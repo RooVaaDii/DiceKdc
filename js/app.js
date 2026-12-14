@@ -5,7 +5,7 @@ import * as A from './art.js';
 import * as S from './store.js';
 import { Live, newCode, normaliseCode, CODE_RE, inviteUrl } from './live.js';
 import qrcode from './vendor/qrcode.mjs';
-import { comboFx, bankFx, clearFx, drawFx } from './fx.js';
+import { comboFx, bankFx, clearFx, drawFx, burstAt, clearBursts } from './fx.js';
 import { POWERS, COLOR_NAMES, KEEP, RARITIES, RARITY_ORDER, STEAL } from './powers.js';
 
 const $app = document.getElementById('app');
@@ -22,6 +22,25 @@ let joinToast = false; // annoncer l'arrivée à une table rejointe
 let picking = null; // mode pouvoirs : couleur du dé dont on choisit la face
 const revealed = new Set(); // cartes de tirage déjà montrées (pour ne jouer leur apparition qu'une fois)
 const rarityOf = (id) => POWERS[id].rarity;
+// Apparition des cartes, l'une après l'autre : durée de l'animation, instant où la carte se retourne,
+// et temps avant la suivante (le légendaire laisse passer sa bannière).
+const REVEAL = {
+  commun: { dur: 420, mid: 210, slot: 430 },
+  peu: { dur: 520, mid: 260, slot: 580 },
+  rare: { dur: 820, mid: 400, slot: 950 },
+  legend: { dur: 1300, mid: 760, slot: 2900 },
+};
+let revealTimers = [];
+let revealEnd = 0;
+const revealPlan = new Map(); // clé de carte -> instant (absolu) où son animation commence
+const revealing = () => Date.now() < revealEnd;
+function stopReveal() {
+  revealTimers.forEach(clearTimeout);
+  revealTimers = [];
+  revealEnd = 0;
+  revealPlan.clear();
+  clearBursts();
+}
 const rarityTag = (id) => `<em class="pw-rarity r-${rarityOf(id)}">${RARITIES[rarityOf(id)].label}</em>`;
 const live = new Live({ onState: onTableState, onChange: onLiveChange });
 
@@ -650,8 +669,10 @@ function renderDraft() {
   const d = g.draft;
   const p = g.players[d.player];
   const k = (d.player - g.starter + g.players.length) % g.players.length;
+  const now = Date.now();
   const fresh = [];
-  let k0 = 0;
+  let t = 200;
+  const plan = {};
   const cards = d.hand
     .map((id) => {
       const P = POWERS[id];
@@ -659,16 +680,25 @@ function renderDraft() {
       const c = d.colors[id];
       const key = `${g.id}|${d.player}|${id}`;
       const isNew = !revealed.has(key);
+      const R = REVEAL[P.rarity];
       if (isNew) {
         revealed.add(key);
         fresh.push(id);
+        plan[id] = { at: t + R.mid };
+        revealPlan.set(key, now + t);
+        t += R.slot;
       }
-      return `<div class="pw-card r-${P.rarity} ${on ? 'on' : ''} ${isNew ? 'reveal' : ''}" style="--i:${isNew ? k0++ : 0}" data-act="draft-mark" data-id="${id}" role="button" tabindex="0" aria-pressed="${on}">
+      // Carte en cours d'apparition (même après un redessin) : l'animation reprend où elle en est.
+      const start = revealPlan.get(key);
+      const anim = start !== undefined && now < start + R.mid + 3300;
+      const flip = anim ? `style="--delay:${start - now}ms;--dur:${R.dur}ms;--mid:${R.mid}ms"` : '';
+      return `<div class="pw-card r-${P.rarity} ${on ? 'on' : ''} ${anim ? 'flip' : ''}" ${flip} data-act="draft-mark" data-id="${id}" role="button" tabindex="0" aria-pressed="${on}">
         <span class="pw-art">${on ? A.blankDie(c, 'card-die', A.powerGlyph(id)) : A.powerIcon(id, 'card-ico')}</span>
         <span class="pw-text">
           <span class="pw-name">${esc(P.name)}</span>${rarityTag(id)}
           <span class="pw-desc">${esc(P.desc)}</span>
         </span>
+        ${anim ? `<span class="pw-back" aria-hidden="true">${A.powerIcon('fortune', 'back-ico')}</span>` : ''}
         ${
           on
             ? `<button class="pw-color" data-act="draft-color" data-id="${id}" aria-label="Changer de dé">dé ${COLOR_NAMES[c]} <small>changer</small></button>`
@@ -703,12 +733,30 @@ function renderDraft() {
       </button>
     </div>
   </main>`;
-  // Un pouvoir rare ou légendaire vient d'apparaître : on le fête.
-  const best = fresh.slice().sort((a, b) => RARITY_ORDER.indexOf(rarityOf(b)) - RARITY_ORDER.indexOf(rarityOf(a)))[0];
-  if (best && RARITY_ORDER.indexOf(rarityOf(best)) >= 2) {
-    const delay = (fresh.indexOf(best) + 1) * 140 + 350;
-    setTimeout(() => drawFx({ id: best, name: POWERS[best].name, rarity: rarityOf(best), label: RARITIES[rarityOf(best)].label, icon: A.powerIcon(best, 'fx-pw') }), delay);
+  // Chaque carte, en se retournant, joue l'effet de sa rareté.
+  if (!fresh.length) return;
+  revealEnd = now + t;
+  for (const id of fresh) {
+    const r = rarityOf(id);
+    revealTimers.push(
+      setTimeout(() => {
+        const el = $app.querySelector(`.pw-card[data-id="${id}"]`);
+        if (el) burstAt(el, r);
+        if (r === 'rare') vibrate(25);
+        if (r === 'legend') {
+          vibrate([40, 30, 80]);
+          drawFx({ name: POWERS[id].name, rarity: r, label: RARITIES[r].label, icon: A.powerIcon(id, 'fx-pw') });
+        }
+      }, plan[id].at)
+    );
   }
+}
+
+/** Toucher pendant l'apparition : tout s'affiche d'un coup. */
+function skipReveal() {
+  stopReveal();
+  clearFx();
+  render();
 }
 
 function liveButton() {
@@ -1030,6 +1078,11 @@ function askQuit() {
 /* ------------------------------------------------------------------ */
 
 document.addEventListener('click', (e) => {
+  // Tirage en cours d'apparition : un toucher n'importe où affiche tout d'un coup.
+  if (revealing() && e.target.closest('.draft')) {
+    skipReveal();
+    return;
+  }
   const el = e.target.closest('[data-act]');
   if (!el || el.disabled) return;
   const a = el.dataset.act;

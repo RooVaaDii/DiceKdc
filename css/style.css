@@ -1629,15 +1629,86 @@ body {
   .pw-text .pw-rarity { align-self: center; }
 }
 
-/* ---------- Apparition des cartes au tirage ---------- */
+/* ---------- Apparition des cartes au tirage : face cachée, puis retournées une à une ---------- */
 .pw-card { position: relative; isolation: isolate; overflow: hidden; }
-.pw-card.reveal { animation: card-in 0.5s cubic-bezier(0.3, 1.45, 0.5, 1) calc(var(--i) * 140ms) both; }
-@keyframes card-in {
-  0% { transform: perspective(600px) rotateY(95deg) scale(0.7); opacity: 0; }
-  60% { opacity: 1; }
-  100% { transform: none; opacity: 1; }
+.pw-back {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  display: grid;
+  place-items: center;
+  background: #3f1d16 url('../img/diaper.svg') 0 0 / 40px 40px;
+  border: 3px solid var(--gold);
+  box-shadow: inset 0 0 0 3px #3f1d16, inset 0 0 0 5px var(--gold);
+  pointer-events: none;
 }
-.pw-card.reveal::before {
+.back-ico { width: 46px; height: 46px; opacity: 0.9; }
+.pw-card.flip { animation: flip var(--dur) cubic-bezier(0.4, 0, 0.3, 1) var(--delay) both; }
+.pw-card.flip .pw-back { animation: back-off var(--dur) linear var(--delay) both; }
+@keyframes back-off { 0%, 49.9% { opacity: 1; } 50%, 100% { opacity: 0; } }
+@keyframes flip {
+  0% { transform: perspective(700px) rotateY(0) scale(0.97); }
+  50% { transform: perspective(700px) rotateY(90deg) scale(1); }
+  80% { transform: perspective(700px) rotateY(-8deg) scale(1.03); }
+  100% { transform: none; }
+}
+/* peu commun : petit rebond, anneau vert */
+.pw-card.flip.r-peu { animation-name: flip-peu; }
+@keyframes flip-peu {
+  0% { transform: perspective(700px) rotateY(0) scale(0.97); }
+  50% { transform: perspective(700px) rotateY(90deg) scale(1.02); }
+  75% { transform: perspective(700px) rotateY(-10deg) scale(1.06); }
+  100% { transform: none; }
+}
+.pw-card.flip.r-peu::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  pointer-events: none;
+  animation: ring-out 0.8s ease-out calc(var(--delay) + var(--mid)) both;
+}
+@keyframes ring-out { from { box-shadow: inset 0 0 0 16px rgba(61, 112, 88, 0.95); } to { box-shadow: inset 0 0 0 0 rgba(61, 112, 88, 0); } }
+/* rare : le dos s'illumine de bleu, puis retournement et rayons bleus */
+.pw-card.flip.r-rare { animation-name: flip-rare; animation-timing-function: ease-in-out; }
+@keyframes flip-rare {
+  0% { transform: scale(0.97); }
+  30% { transform: translateY(-6px) scale(1.04); }
+  49% { transform: perspective(700px) rotateY(90deg) translateY(-6px) scale(1.04); }
+  75% { transform: perspective(700px) rotateY(-10deg) scale(1.08); }
+  100% { transform: none; }
+}
+.pw-card.flip.r-rare .pw-back { animation-name: back-rare; }
+@keyframes back-rare {
+  0% { opacity: 1; box-shadow: inset 0 0 0 3px #3f1d16, inset 0 0 0 5px var(--gold); }
+  35%, 48.9% { opacity: 1; box-shadow: inset 0 0 0 3px #3f1d16, inset 0 0 0 5px var(--gold), inset 0 0 30px 10px rgba(90, 140, 230, 0.95); }
+  49%, 100% { opacity: 0; }
+}
+/* légendaire : le dos tremble et s'embrase d'or, retournement, la carte grossit */
+.pw-card.flip.r-legend { animation-name: flip-legend; animation-timing-function: ease-in-out; z-index: 2; }
+@keyframes flip-legend {
+  0% { transform: scale(0.97); }
+  8% { transform: rotate(-2deg) scale(1.02); }
+  16% { transform: rotate(2deg) scale(1.03); }
+  24% { transform: rotate(-3deg) scale(1.04); }
+  32% { transform: rotate(3deg) scale(1.05); }
+  40% { transform: rotate(-3deg) scale(1.07); }
+  48% { transform: rotate(0) scale(1.08); }
+  58.4% { transform: perspective(700px) rotateY(90deg) scale(1.12); }
+  75% { transform: perspective(700px) rotateY(-12deg) scale(1.16); }
+  88% { transform: scale(0.97); }
+  100% { transform: none; }
+}
+.pw-card.flip.r-legend .pw-back { animation-name: back-legend; }
+@keyframes back-legend {
+  0% { opacity: 1; }
+  45%, 58.3% { opacity: 1; box-shadow: inset 0 0 0 3px #3f1d16, inset 0 0 0 5px var(--gold), inset 0 0 40px 16px rgba(255, 200, 60, 1); }
+  58.4%, 100% { opacity: 0; }
+}
+.pw-card.flip.r-legend .back-ico { animation: back-glow var(--dur) linear var(--delay) both; }
+@keyframes back-glow { 0% { transform: none; } 50% { transform: scale(1.3) rotate(180deg); } 100% { transform: scale(1.3) rotate(180deg); } }
+/* rayons derrière la carte retournée (rare, légendaire) */
+.pw-card.flip.r-rare::before, .pw-card.flip.r-legend::before {
   content: '';
   position: absolute;
   inset: -60%;
@@ -1645,38 +1716,48 @@ body {
   pointer-events: none;
   opacity: 0;
 }
-.pw-card.reveal.r-peu::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-  box-shadow: inset 0 0 0 4px var(--r-peu);
-  animation: ring-out 0.9s ease-out calc(var(--i) * 140ms + 0.35s) both;
+.pw-card.flip.r-rare::before {
+  background: repeating-conic-gradient(rgba(46, 78, 134, 0.3) 0deg 8deg, transparent 8deg 20deg);
+  animation: card-rays 1.8s ease-out calc(var(--delay) + var(--mid)) both;
 }
-@keyframes ring-out { from { box-shadow: inset 0 0 0 14px rgba(61, 112, 88, 0.9); } to { box-shadow: inset 0 0 0 0 rgba(61, 112, 88, 0); } }
-.pw-card.reveal.r-rare { animation-duration: 0.7s; }
-.pw-card.reveal.r-rare::before {
-  background: repeating-conic-gradient(rgba(46, 78, 134, 0.28) 0deg 8deg, transparent 8deg 20deg);
-  animation: card-rays 1.8s ease-out calc(var(--i) * 140ms + 0.2s) both;
-}
-.pw-card.reveal.r-legend { animation: card-legend 1.1s cubic-bezier(0.3, 1.3, 0.5, 1) calc(var(--i) * 140ms) both; }
-.pw-card.reveal.r-legend::before {
+.pw-card.flip.r-legend::before {
   background: repeating-conic-gradient(rgba(240, 198, 78, 0.6) 0deg 7deg, rgba(179, 54, 31, 0.25) 7deg 12deg, transparent 12deg 18deg);
-  animation: card-rays-legend 3s linear calc(var(--i) * 140ms + 0.3s) both;
+  animation: card-rays-legend 3.2s linear calc(var(--delay) + var(--mid)) both;
 }
-.pw-card.r-legend:not(.reveal)::before { content: none; }
-@keyframes card-legend {
-  0% { transform: perspective(600px) rotateY(95deg) scale(0.5); opacity: 0; }
-  35% { transform: perspective(600px) rotateY(0) scale(1.12); opacity: 1; }
-  45% { transform: rotate(-2deg) scale(1.1); }
-  55% { transform: rotate(2deg) scale(1.08); }
-  65% { transform: rotate(-1deg) scale(1.04); }
-  100% { transform: none; opacity: 1; }
-}
-@keyframes card-rays { 0% { opacity: 0; transform: rotate(0); } 25% { opacity: 1; } 100% { opacity: 0; transform: rotate(60deg); } }
-@keyframes card-rays-legend { 0% { opacity: 0; transform: rotate(0); } 15% { opacity: 1; } 75% { opacity: 0.8; } 100% { opacity: 0; transform: rotate(120deg); } }
-.pw-card.reveal.r-legend .pw-art { animation: art-pop 0.6s cubic-bezier(0.3, 1.8, 0.5, 1) calc(var(--i) * 140ms + 0.45s) both; }
+@keyframes card-rays { 0% { opacity: 0; transform: rotate(0); } 20% { opacity: 1; } 100% { opacity: 0; transform: rotate(60deg); } }
+@keyframes card-rays-legend { 0% { opacity: 0; transform: rotate(0); } 12% { opacity: 1; } 75% { opacity: 0.8; } 100% { opacity: 0; transform: rotate(140deg); } }
+.pw-card.flip.r-legend .pw-art { animation: art-pop 0.6s cubic-bezier(0.3, 1.8, 0.5, 1) calc(var(--delay) + var(--mid)) both; }
 @keyframes art-pop { 0% { transform: scale(0.2) rotate(-30deg); } 100% { transform: none; } }
+
+/* Gerbes d'étincelles sur les cartes */
+#fx-burst { position: fixed; inset: 0; z-index: 26; pointer-events: none; overflow: hidden; }
+.burst { position: absolute; width: 0; height: 0; }
+.burst .spark { left: 0; top: 0; animation: spark-b 0.85s ease-out var(--d) both; }
+@keyframes spark-b {
+  from { transform: translate(0, 0) rotate(45deg) scale(0.3); opacity: 1; }
+  75% { opacity: 1; }
+  to { transform: translate(calc(var(--x) * var(--reach)), calc(var(--y) * var(--reach))) rotate(225deg) scale(1); opacity: 0; }
+}
+.spark.brown { background: #b08a5a; width: 9px; height: 9px; margin: -4px; }
+.spark.green { background: #57a57c; }
+.spark.blue { background: #6d95e0; }
+.spark.gold { background: var(--gold-hi); }
+.b-ring {
+  position: absolute;
+  left: -30px;
+  top: -30px;
+  width: 60px;
+  height: 60px;
+  border-radius: 50%;
+  border: 5px solid #57a57c;
+  outline: 2px solid var(--ink);
+  animation: ring 0.7s ease-out both;
+}
+.b-rare .b-ring { border-color: #6d95e0; }
+.b-legend .b-ring { border-color: var(--gold-hi); animation-duration: 1s; }
+@media (prefers-reduced-motion: reduce) {
+  .pw-card.flip, .pw-card.flip .pw-back, .pw-card.flip::before, .pw-card.flip::after, .pw-card.flip .pw-art, .pw-card.flip .back-ico { animation-duration: 1ms !important; animation-delay: 0ms !important; }
+}
 
 /* Bannière « Pouvoir rare / Légendaire » */
 .fx-draw { position: relative; width: 100%; height: 100%; display: grid; place-items: center; }
@@ -1699,3 +1780,11 @@ body {
 @media (prefers-reduced-motion: reduce) {
   .pw-card.reveal, .pw-card.reveal::before, .pw-card.reveal::after, .pw-card.reveal .pw-art { animation: none !important; }
 }
+/* Avant le retournement, rien ne trahit la rareté (bordure neutre) */
+.pw-card.flip { animation-name: flip, hide-r50; animation-duration: var(--dur), var(--dur); animation-delay: var(--delay), var(--delay); animation-fill-mode: both, both; }
+.pw-card.flip.r-peu { animation-name: flip-peu, hide-r50; }
+.pw-card.flip.r-rare { animation-name: flip-rare, hide-r49; animation-timing-function: ease-in-out, linear; }
+.pw-card.flip.r-legend { animation-name: flip-legend, hide-r58; animation-timing-function: ease-in-out, linear; }
+@keyframes hide-r50 { 0%, 49.9% { border-color: var(--ink); border-left-width: 2.5px; box-shadow: 0 3px 0 var(--ink); animation-timing-function: steps(1, start); } }
+@keyframes hide-r49 { 0%, 48.9% { border-color: var(--ink); border-left-width: 2.5px; box-shadow: 0 3px 0 var(--ink); animation-timing-function: steps(1, start); } }
+@keyframes hide-r58 { 0%, 58.3% { border-color: var(--ink); border-left-width: 2.5px; box-shadow: 0 3px 0 var(--ink); animation-timing-function: steps(1, start); } }

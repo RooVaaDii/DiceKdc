@@ -172,6 +172,7 @@ export function bankFx(ev, { name, total, reached, note = null }) {
 
 export function drawFx({ name, rarity, label, icon }) {
   const legend = rarity === 'legend';
+  clearBursts(false);
   play(
     `<div class="fx-draw d-${rarity}">
       <i class="fx-rays"></i>
@@ -184,7 +185,41 @@ export function drawFx({ name, rarity, label, icon }) {
       </div>
     </div>`,
     'draw',
-    legend ? 2300 : 1600,
+    legend ? 2000 : 1400,
     legend ? 2 : 0
   );
+}
+
+/* Gerbe d'étincelles sur une carte de tirage (calque à part : plusieurs peuvent se suivre). */
+let $burst = null;
+const BURST = {
+  commun: { n: 7, cls: 'spark brown', ring: false },
+  peu: { n: 12, cls: 'spark green', ring: true },
+  rare: { n: 18, cls: 'spark blue big', ring: true },
+  legend: { n: 26, cls: 'spark gold big', ring: true },
+};
+
+export function burstAt(el, rarity) {
+  if (reduced()) return;
+  if (!$burst) {
+    $burst = document.createElement('div');
+    $burst.id = 'fx-burst';
+    $burst.setAttribute('aria-hidden', 'true');
+  }
+  if (!$burst.isConnected) document.body.append($burst);
+  const r = el.getBoundingClientRect();
+  const b = BURST[rarity];
+  const wrap = document.createElement('div');
+  wrap.className = `burst b-${rarity}`;
+  wrap.style.left = `${r.left + r.width / 2}px`;
+  wrap.style.top = `${r.top + r.height / 2}px`;
+  const reach = Math.min(1.4, Math.max(0.6, r.width / 220));
+  wrap.style.setProperty('--reach', reach.toFixed(2));
+  wrap.innerHTML = `${b.ring ? '<i class="b-ring"></i>' : ''}${sparks(b.n, b.cls)}${rarity === 'legend' ? sparks(14, 'spark red big') : ''}`;
+  $burst.append(wrap);
+  setTimeout(() => wrap.remove(), 1500);
+}
+
+export function clearBursts(all = true) {
+  if (all && $burst) $burst.innerHTML = '';
 }
