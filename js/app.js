@@ -3,6 +3,8 @@ import * as G from './game.js';
 import { SCORE_TABLE } from './rules.js';
 import * as A from './art.js';
 import * as S from './store.js';
+import { Live, newCode, normaliseCode, CODE_RE, inviteUrl } from './live.js';
+import qrcode from './vendor/qrcode.mjs';
 
 const $app = document.getElementById('app');
 const $toast = document.getElementById('toast');
@@ -13,6 +15,9 @@ const DEFAULT_NAMES = ['Aldric', 'Bertille', 'Gauvain', 'Mahaut', 'Perceval', 'Y
 let game = null; // état de la partie (null = écran de préparation)
 let history = []; // états précédents, pour « Annuler »
 let setup = normaliseSetup(S.loadSetup());
+let quietUntil = 0; // garde l'avertissement « partie mise à jour » à l'écran
+let joinToast = false; // annoncer l'arrivée à une table rejointe
+const live = new Live({ onState: onTableState, onChange: onLiveChange });
 
 const fmt = (n) => n.toLocaleString('fr-FR').replace(/ | /g, ' ');
 const plural = (n, word) => `${n} ${word}${n > 1 ? 's' : ''}`;
@@ -47,52 +52,307 @@ function normaliseSetup(s) {
 /* Actions                                                             */
 /* ------------------------------------------------------------------ */
 
+/** Enregistre l'état (appareil, parties passées) puis redessine. */
+function commit() {
+  S.saveGame(game, history);
+  if (game?.phase === 'over') {
+    S.upsertPast(game);
+    S.rememberPlayers(game.players.map((p) => p.name));
+  } else if (game?.id) {
+    S.removePast(game.id);
+  }
+  render();
+}
+
 function act(fn, ...args) {
   const next = fn(game, ...args);
   if (next === game) return false;
   history.push(game);
   game = next;
-  S.saveGame(game, history);
-  render();
+  live.send({ type: 'act', game });
+  commit();
   announce(game.last);
   return true;
 }
 
+function canUndo() {
+  return history.length > 0 || (live.active && live.status === 'online' && live.canUndo);
+}
+
 function undo() {
-  if (!history.length) return;
-  game = history.pop();
-  S.saveGame(game, history);
+  if (!canUndo()) return;
+  if (history.length) game = history.pop();
+  live.send({ type: 'undo' });
   hideToast();
-  render();
+  commit();
   toast(`<p class="t-main">Action annulée</p>`, 'info', 1100);
+}
+
+/** Remplace la partie pour toute la table (nouvelle partie, revanche, abandon). */
+function resetGame(next) {
+  game = next;
+  history = [];
+  if (game && !live.active) live.join(newCode());
+  live.send({ type: 'reset', game });
+  commit();
 }
 
 function startGame() {
   const names = placeholders(setup.names).map((n, i) => G.cleanName(n, i));
   S.saveSetup(setup);
-  game = G.newGame({ names, starter: setup.starter, target: setup.target, diceCount: setup.diceCount });
-  history = [];
-  S.saveGame(game, history);
-  render();
+  S.rememberPlayers(names);
+  resetGame(G.newGame({ names, starter: setup.starter, target: setup.target, diceCount: setup.diceCount }));
+}
+
+/** Reprend les joueurs et réglages d'une partie pour préparer la suivante. */
+function keepSetupFrom(g) {
+  setup = normaliseSetup({ ...setup, names: g.players.map((p) => p.name), target: g.target, diceCount: g.diceCount, starter: g.starter });
+  S.saveSetup(setup);
 }
 
 function quitToSetup() {
-  if (game) {
-    setup = normaliseSetup({ ...setup, names: game.players.map((p) => p.name), target: game.target, diceCount: game.diceCount, starter: game.starter });
-    S.saveSetup(setup);
-  }
-  game = null;
-  history = [];
-  S.saveGame(null, []);
+  if (game) keepSetupFrom(game);
   closeModal();
-  render();
+  resetGame(null);
 }
 
 function rematch() {
-  history = [];
-  game = G.rematch(game);
-  S.saveGame(game, history);
+  resetGame(G.rematch(game));
+}
+
+/* ------------------------------------------------------------------ */
+/* Table en direct                                                     */
+/* ------------------------------------------------------------------ */
+
+function onTableState(msg, { mine, dropped }) {
+  const changed = JSON.stringify(game) !== JSON.stringify(msg.game ?? null);
+  if (!changed) {
+    if (joinToast) announceJoin();
+    return;
+  }
+  const prev = game;
+  game = msg.game ?? null;
+  if (!mine) history = [];
+  if (!game && prev) keepSetupFrom(prev);
+  commit();
+  if (joinToast) return announceJoin();
+  if (dropped) {
+    quietUntil = Date.now() + 2600;
+    toast(`<p class="t-main">Partie mise à jour</p><p class="t-sub">Un autre appareil a joué pendant la coupure.</p>`, 'info', 2800);
+  } else if (!mine && Date.now() > quietUntil) {
+    if (msg.op === 'undo') toast(`<p class="t-main">Action annulée</p>`, 'info', 1100);
+    else if (msg.op === 'act' && game?.last) announce(game.last);
+    else if (msg.op === 'reset') toast(`<p class="t-main">${game ? 'Nouvelle partie !' : 'Partie abandonnée'}</p>`, 'info', 1800);
+  }
+}
+
+function announceJoin() {
+  joinToast = false;
+  toast(
+    `<p class="t-main">Table ${live.code}</p><p class="t-sub">${game ? 'Vous suivez la partie en direct.' : 'En attente du lancement de la partie.'}</p>`,
+    'info',
+    2200
+  );
+}
+
+function onLiveChange() {
+  if (game) {
+    render();
+  } else {
+    const el = $app.querySelector('.table-banner');
+    const html = tableBanner();
+    if (el) el.outerHTML = html || '<div class="table-banner" hidden></div>';
+  }
+  const st = $modal.querySelector('#invite-status');
+  if (st) st.outerHTML = inviteStatus();
+}
+
+function liveLabel() {
+  if (!live.active) return '';
+  if (live.status === 'online') return plural(Math.max(1, live.peers), 'appareil') + ' connecté' + (live.peers > 1 ? 's' : '');
+  if (live.status === 'connecting') return 'Connexion…';
+  return 'Hors ligne — la partie continue ici';
+}
+
+function inviteStatus() {
+  return `<p id="invite-status" class="live-status s-${live.status}"><i></i>${liveLabel()}</p>`;
+}
+
+function tableBanner() {
+  if (!live.active || game) return '';
+  return `<div class="table-banner">
+    <p><b>Table ${live.code}</b> · ${live.status === 'online' ? 'en attente du lancement' : liveLabel()}</p>
+    <button class="link-btn" data-act="leave">Quitter</button>
+  </div>`;
+}
+
+function joinTable(raw) {
+  const code = normaliseCode(raw);
+  if (!CODE_RE.test(code)) {
+    const err = $modal.querySelector('.join-err');
+    if (err) err.textContent = 'Le code fait 5 caractères (lettres et chiffres).';
+    return;
+  }
+  closeModal();
+  if (live.code === code) return;
+  joinToast = true;
+  live.join(code);
   render();
+}
+
+function leaveTable() {
+  const code = live.code;
+  live.leave();
+  closeModal();
+  render();
+  toast(`<p class="t-main">Table ${code} quittée</p><p class="t-sub">La partie continue sur cet appareil seulement.</p>`, 'info', 2400);
+}
+
+function qrSvg(text) {
+  const qr = qrcode(0, 'M');
+  qr.addData(text);
+  qr.make();
+  const n = qr.getModuleCount();
+  let d = '';
+  for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) if (qr.isDark(r, c)) d += `M${c} ${r}h1v1h-1z`;
+  return `<svg class="qr" viewBox="-2 -2 ${n + 4} ${n + 4}" role="img" aria-label="QR code du lien d'invitation"><rect x="-2" y="-2" width="${n + 4}" height="${n + 4}" fill="#fffaf0"/><path d="${d}" fill="#2b1a0e"/></svg>`;
+}
+
+function openInvite() {
+  if (!live.active) {
+    live.join(newCode());
+    if (game) live.send({ type: 'reset', game });
+  }
+  const url = inviteUrl(live.code);
+  openModal(
+    `<h2>Inviter à la table</h2>
+    <div class="invite">
+      ${qrSvg(url)}
+      <div class="invite-info">
+        <p class="invite-help">Les autres scannent ce code ou ouvrent le lien : tout le monde voit la partie en direct et peut jouer.</p>
+        <p class="invite-code" aria-label="Code de la table">${live.code}</p>
+        ${inviteStatus()}
+        <div class="menu-list row">
+          ${navigator.share ? `<button class="btn green" data-act="share"><span class="b-main">Partager</span></button>` : ''}
+          <button class="btn ghost" data-act="copy"><span class="b-main">Copier le lien</span></button>
+        </div>
+        <button class="link-btn" data-act="leave">Quitter la table (jouer seul ici)</button>
+      </div>
+    </div>`,
+    'invite-box'
+  );
+}
+
+function openJoin() {
+  openModal(
+    `<h2>Rejoindre une table</h2>
+    <p class="modal-text">Entrez le code affiché sur l'appareil qui a lancé la partie (ou scannez son QR code).</p>
+    <form class="join-form" data-form="join">
+      <input class="code-input" name="code" maxlength="5" autocomplete="off" autocapitalize="characters" spellcheck="false"
+        enterkeyhint="go" placeholder="ABCDE" aria-label="Code de la table">
+      <button class="btn gold" type="submit"><span class="b-main">Rejoindre</span></button>
+    </form>
+    <p class="join-err" role="alert"></p>`,
+    'join-box'
+  );
+}
+
+/* ------------------------------------------------------------------ */
+/* Historique                                                          */
+/* ------------------------------------------------------------------ */
+
+function openHistory(tab) {
+  tab ??= game?.log?.length ? 'game' : 'past';
+  const tabs = [
+    ['game', 'Cette partie'],
+    ['past', 'Parties'],
+    ['players', 'Joueurs'],
+  ];
+  let body = '';
+  if (tab === 'game') {
+    const log = game?.log ?? [];
+    if (!log.length) body = `<p class="empty">Aucun tour joué pour l'instant.</p>`;
+    else {
+      let round = null;
+      body = '<ol class="log">';
+      for (const e of log.slice().reverse()) {
+        if (e.r !== round) {
+          round = e.r;
+          body += `<li class="log-round">Manche ${round}</li>`;
+        }
+        const name = esc(game.players[e.p]?.name ?? '?');
+        body +=
+          e.t === 'bank'
+            ? `<li class="log-row"><span class="lg-name">${name}</span><span class="lg-what">encaisse</span><span class="lg-pts up">+${fmt(e.pts)}</span><span class="lg-total">${fmt(e.total)}</span></li>`
+            : `<li class="log-row"><span class="lg-name">${name}</span><span class="lg-what">rien ne marque</span><span class="lg-pts down">${e.pts ? '−' + fmt(e.pts) : '0'}</span><span class="lg-total">${fmt(e.total)}</span></li>`;
+      }
+      body += '</ol>';
+    }
+  } else if (tab === 'past') {
+    const past = S.loadPast();
+    if (!past.length) body = `<p class="empty">Les parties terminées s'afficheront ici.</p>`;
+    else {
+      body =
+        '<ol class="past">' +
+        past
+          .map((g) => {
+            const date = new Date(g.endedAt || g.at).toLocaleDateString('fr-FR', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+            const ranked = g.players.map((p, i) => ({ ...p, win: g.winners?.includes(i) })).sort((a, b) => b.score - a.score);
+            return `<li class="past-game">
+              <p class="pg-head"><span>${date}</span><span>objectif ${fmt(g.target)} · ${g.diceCount} dés</span></p>
+              <p class="pg-players">${ranked
+                .map((p) => `<span class="${p.win ? 'win' : ''}">${p.win ? A.crown('mini') : ''}${esc(p.name)} <b>${fmt(p.score)}</b></span>`)
+                .join('')}</p>
+            </li>`;
+          })
+          .join('') +
+        '</ol><button class="link-btn" data-act="clear-past">Effacer l\'historique des parties</button>';
+    }
+  } else {
+    const past = S.loadPast();
+    const roster = S.loadRoster();
+    if (!roster.length) body = `<p class="empty">Les joueurs de vos parties seront retenus ici.</p>`;
+    else {
+      body =
+        '<ol class="roster-list">' +
+        roster
+          .map((name) => {
+            let played = 0;
+            let wins = 0;
+            let best = 0;
+            for (const g of past) {
+              const i = g.players.findIndex((p) => p.name.toLowerCase() === name.toLowerCase());
+              if (i < 0) continue;
+              played++;
+              if (g.winners?.includes(i)) wins++;
+              best = Math.max(best, g.players[i].bestTurn || 0);
+            }
+            return `<li class="rs-row">
+              <span class="rs-name">${esc(name)}</span>
+              <span class="rs-stats">${plural(played, 'partie')} · ${plural(wins, 'victoire')}${best ? ` · meilleur tour ${fmt(best)}` : ''}</span>
+              <button class="icon-btn danger" data-act="forget" data-name="${esc(name)}" aria-label="Oublier ${esc(name)}">${A.icons.trash}</button>
+            </li>`;
+          })
+          .join('') +
+        '</ol>';
+    }
+  }
+  openModal(
+    `<h2>Historique</h2>
+    <div class="tabs" role="tablist">${tabs
+      .map(([k, label]) => `<button role="tab" data-act="hist-tab" data-tab="${k}" aria-selected="${k === tab}">${label}</button>`)
+      .join('')}</div>
+    <div class="hist-body">${body}</div>`,
+    'history'
+  );
+}
+
+function addFromRoster(name) {
+  const empty = setup.names.findIndex((n) => !n.trim());
+  if (empty >= 0) setup.names[empty] = name;
+  else if (setup.names.length < G.MAX_PLAYERS) setup.names.push(name);
+  else return toast(`<p class="t-main">6 joueurs au plus</p>`, 'info', 1400);
+  saveAndRenderSetup();
 }
 
 /* ------------------------------------------------------------------ */
@@ -147,16 +407,33 @@ function renderSetup() {
       <p class="hint">${A.crown('inline')} touchez la couronne : ce joueur commence.</p>
       <ol class="p-list">${rows}</ol>
       ${n < G.MAX_PLAYERS ? `<button class="btn ghost add" data-act="add">${A.icons.plus}<span>Ajouter un joueur</span></button>` : ''}
+      ${rosterChips()}
     </section>
     <section class="card parchment options" aria-label="Réglages">
+      ${tableBanner() || '<div class="table-banner" hidden></div>'}
       <h2>Objectif</h2>
       ${seg('target', G.TARGETS, 'Objectif de points')}
       <h2>Nombre de dés</h2>
       ${seg('diceCount', G.DICE_COUNTS, 'Nombre de dés')}
       <button class="btn gold start" data-act="start">À vos dés !</button>
-      <button class="link-btn" data-act="rules">${A.icons.book}<span>Règles et barème</span></button>
+      <div class="setup-links">
+        ${live.active ? '' : `<button class="link-btn" data-act="join">${A.icons.people}<span>Rejoindre une table</span></button>`}
+        <button class="link-btn" data-act="history">${A.icons.scroll}<span>Historique</span></button>
+        <button class="link-btn" data-act="rules">${A.icons.book}<span>Règles</span></button>
+      </div>
     </section>
   </main>`;
+}
+
+function rosterChips() {
+  if (setup.names.length >= G.MAX_PLAYERS) return '';
+  const used = new Set(placeholders(setup.names).map((n) => n.trim().toLowerCase()));
+  const free = S.loadRoster().filter((n) => !used.has(n.toLowerCase())).slice(0, 8);
+  if (!free.length) return '';
+  return `<div class="roster" aria-label="Joueurs habitués">
+    <span class="roster-label">Habitués :</span>
+    ${free.map((n) => `<button class="chip" data-act="roster" data-name="${esc(n)}">${A.icons.plus}${esc(n)}</button>`).join('')}
+  </div>`;
 }
 
 /* ---------- Partie ---------- */
@@ -243,13 +520,14 @@ function renderGame() {
   $app.innerHTML = `
   <main class="screen game players-${n}">
     <header class="topbar">
-      <button class="icon-btn undo" data-act="undo" ${history.length ? '' : 'disabled'} aria-label="Annuler la dernière action">${A.icons.undo}<span>Annuler</span></button>
+      <button class="icon-btn undo" data-act="undo" ${canUndo() ? '' : 'disabled'} aria-label="Annuler la dernière action">${A.icons.undo}<span>Annuler</span></button>
       <p class="topinfo">${status}<span class="target">Objectif ${fmt(g.target)}</span></p>
-      <button class="icon-btn" data-act="rules" aria-label="Règles">${A.icons.book}</button>
+      ${liveButton()}
       <button class="icon-btn" data-act="menu" aria-label="Menu">${A.icons.menu}</button>
     </header>
 
     <section class="board parchment" aria-label="Scores">
+      <p class="board-head">${status}<span class="target">Objectif ${fmt(g.target)}</span></p>
       <ol class="pl-list">${board}</ol>
     </section>
 
@@ -286,6 +564,12 @@ function renderGame() {
   </main>`;
 }
 
+function liveButton() {
+  if (!live.active) return `<button class="icon-btn live-btn" data-act="invite" aria-label="Inviter d'autres appareils">${A.icons.people}</button>`;
+  const n = live.status === 'online' ? Math.max(1, live.peers) : '!';
+  return `<button class="icon-btn live-btn s-${live.status}" data-act="invite" aria-label="Table ${live.code} : ${liveLabel()}">${A.icons.people}<span>${n}</span><i class="dot"></i></button>`;
+}
+
 function deadMessage(dead) {
   if (!dead.length) return '';
   const vals = [...new Set(dead)];
@@ -318,7 +602,7 @@ function renderOver() {
       <h1 class="over-title">${tie ? 'Égalité !' : 'Victoire !'}</h1>
       <p class="over-who">${tie ? winners.join(' &amp; ') : winners[0]}</p>
       <p class="over-sub">${tie ? 'se partagent la coupe' : 'remporte la coupe'} · objectif ${fmt(g.target)}</p>
-      <button class="link-btn light" data-act="undo" ${history.length ? '' : 'disabled'}>${A.icons.undo}<span>Annuler le dernier coup</span></button>
+      <button class="link-btn light" data-act="undo" ${canUndo() ? '' : 'disabled'}>${A.icons.undo}<span>Annuler le dernier coup</span></button>
     </section>
     <section class="card parchment ranking">
       <h2>Classement</h2>
@@ -440,6 +724,8 @@ function openMenu() {
     `<h2>La taverne</h2>
     <div class="menu-list">
       <button class="btn green" data-act="close"><span class="b-main">Reprendre la partie</span></button>
+      <button class="btn ghost" data-act="invite">${A.icons.people}<span class="b-main">${live.active ? `Table ${live.code}` : 'Inviter des joueurs'}</span></button>
+      <button class="btn ghost" data-act="history">${A.icons.scroll}<span class="b-main">Historique</span></button>
       <button class="btn ghost" data-act="rules">${A.icons.book}<span class="b-main">Règles et barème</span></button>
       ${canFull ? `<button class="btn ghost" data-act="fullscreen">${A.icons.full}<span class="b-main">Plein écran</span></button>` : ''}
       <button class="btn red" data-act="ask-quit"><span class="b-main">Abandonner la partie</span></button>
@@ -451,7 +737,7 @@ function openMenu() {
 function askQuit() {
   openModal(
     `<h2>Abandonner la partie ?</h2>
-    <p class="modal-text">Les scores seront effacés. Les noms et réglages sont gardés pour la prochaine partie.</p>
+    <p class="modal-text">Les scores seront effacés${live.active ? ', pour tous les appareils de la table' : ''}. Les noms et réglages sont gardés pour la prochaine partie.</p>
     <div class="menu-list row">
       <button class="btn ghost" data-act="close"><span class="b-main">Non, continuer</span></button>
       <button class="btn red" data-act="quit"><span class="b-main">Oui, abandonner</span></button>
@@ -478,6 +764,23 @@ document.addEventListener('click', (e) => {
     case 'farkle': act(G.farkle); break;
     case 'undo': undo(); break;
     case 'rules': openRules(); break;
+    case 'invite': openInvite(); break;
+    case 'join': openJoin(); break;
+    case 'leave': leaveTable(); break;
+    case 'history': openHistory(); break;
+    case 'hist-tab': openHistory(el.dataset.tab); break;
+    case 'clear-past': S.clearPast(); openHistory('past'); break;
+    case 'forget': S.forgetPlayer(el.dataset.name); openHistory('players'); if (!game) renderSetup(); break;
+    case 'roster': addFromRoster(el.dataset.name); break;
+    case 'share':
+      navigator.share?.({ title: 'Dés de Taverne', text: `Rejoins la table ${live.code}`, url: inviteUrl(live.code) }).catch(() => {});
+      break;
+    case 'copy':
+      navigator.clipboard?.writeText(inviteUrl(live.code)).then(
+        () => toast(`<p class="t-main">Lien copié</p>`, 'info', 1200),
+        () => toast(`<p class="t-main">${esc(inviteUrl(live.code))}</p>`, 'info', 4000)
+      );
+      break;
     case 'menu': openMenu(); break;
     case 'close': closeModal(); break;
     case 'ask-quit': askQuit(); break;
@@ -523,6 +826,12 @@ function saveAndRenderSetup() {
   S.saveSetup(setup);
   renderSetup();
 }
+
+document.addEventListener('submit', (e) => {
+  if (e.target.dataset.form !== 'join') return;
+  e.preventDefault();
+  joinTable(e.target.elements.code.value);
+});
 
 // Saisie des noms : enregistrée à la volée, sans redessiner (le clavier reste ouvert).
 document.addEventListener('input', (e) => {
@@ -597,6 +906,15 @@ const saved = S.loadGame();
 if (saved) {
   game = saved.game;
   history = saved.history;
+}
+// Lien d'invitation : ?t=CODE
+const invited = normaliseCode(new URLSearchParams(location.search).get('t'));
+if (CODE_RE.test(invited)) {
+  if (live.code !== invited) {
+    joinToast = true;
+    live.join(invited);
+  }
+  window.history.replaceState(null, '', location.pathname);
 }
 render();
 document.fonts?.ready.then(() => document.body.classList.add('fonts-ok'));

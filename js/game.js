@@ -22,6 +22,8 @@ export function newGame({ names, starter = 0, target = 2000, diceCount = 6 }) {
   if (starter < 0 || starter >= names.length) throw new RangeError('Premier joueur invalide.');
   return {
     v: 1,
+    id: newId(),
+    startedAt: Date.now(),
     phase: 'playing',
     target,
     diceCount,
@@ -39,7 +41,12 @@ export function newGame({ names, starter = 0, target = 2000, diceCount = 6 }) {
     turn: freshTurn(diceCount),
     last: null, // dernier évènement, pour l'affichage { type, player, points }
     winners: null,
+    log: [], // journal des tours : { r: manche, p: joueur, t: 'bank'|'farkle', pts, total }
   };
+}
+
+function newId() {
+  return globalThis.crypto?.randomUUID?.() ?? `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
 }
 
 export function cleanName(name, i) {
@@ -125,6 +132,7 @@ export function bank(state) {
   p.turns++;
   p.bestTurn = Math.max(p.bestTurn, gained);
   s.last = { type: 'bank', player: s.current, points: gained };
+  (s.log ??= []).push({ r: s.round, p: s.current, t: 'bank', pts: gained, total: p.score });
   if (!s.finalRound && p.score >= s.target) {
     s.finalRound = { by: s.current };
     s.last.reached = true;
@@ -140,6 +148,7 @@ export function farkle(state) {
   p.turns++;
   p.farkles++;
   s.last = { type: 'farkle', player: s.current, points: s.turn.points };
+  (s.log ??= []).push({ r: s.round, p: s.current, t: 'farkle', pts: s.turn.points, total: p.score });
   return endTurn(s);
 }
 

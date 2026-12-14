@@ -149,3 +149,15 @@ test('revanche : mêmes joueurs, premier joueur suivant', () => {
   assert.deepEqual(r.players.map((p) => p.name), ['A', 'B']);
   assert.equal(r.players[0].score, 0);
 });
+
+test('journal des tours', () => {
+  let s = start();
+  s = G.bank(pick(s, 1, 1, 1)); // Ana 1000
+  s = G.keepAndReroll(pick(s, 5));
+  s = G.farkle(s); // Bert perd 50
+  assert.deepEqual(s.log, [
+    { r: 1, p: 0, t: 'bank', pts: 1000, total: 1000 },
+    { r: 1, p: 1, t: 'farkle', pts: 50, total: 0 },
+  ]);
+  assert.ok(s.id && s.id !== G.rematch(s).id, 'chaque partie a son identifiant');
+});

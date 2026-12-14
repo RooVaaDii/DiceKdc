@@ -1,5 +1,5 @@
 // Service worker : tout est mis en cache pour jouer hors ligne.
-const CACHE = 'des-de-taverne-v2';
+const CACHE = 'des-de-taverne-v3';
 const ASSETS = [
   './',
   'index.html',
@@ -10,6 +10,8 @@ const ASSETS = [
   'js/rules.js',
   'js/art.js',
   'js/store.js',
+  'js/live.js',
+  'js/vendor/qrcode.mjs',
   'img/wood.svg',
   'img/parchment.svg',
   'fonts/grenze-gotisch.woff2',
@@ -38,7 +40,8 @@ self.addEventListener('activate', (e) => {
 // Cache d'abord (hors ligne garanti), mise à jour en arrière-plan.
 self.addEventListener('fetch', (e) => {
   const req = e.request;
-  if (req.method !== 'GET' || new URL(req.url).origin !== location.origin) return;
+  const url = new URL(req.url);
+  if (req.method !== 'GET' || url.origin !== location.origin || url.pathname.startsWith('/api/')) return;
   e.respondWith(
     caches.open(CACHE).then(async (cache) => {
       const cached = await cache.match(req, { ignoreSearch: true });

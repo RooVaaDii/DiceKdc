@@ -3,5 +3,11 @@
   "name": "dicekdc",
   "main": "worker/index.js",
   "compatibility_date": "2026-11-01",
-  "workers_dev": true
+  "workers_dev": true,
+  "preview_urls": false,
+  // Tables partagées pour jouer en direct à plusieurs appareils
+  "durable_objects": {
+    "bindings": [{ "name": "TABLES", "class_name": "Table" }]
+  },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Table"] }]
 }

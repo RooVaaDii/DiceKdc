@@ -19,6 +19,13 @@ L'app suit la partie et calcule les points ; c'est une PWA installable et jouabl
   - **Encaisser** : ajoute les points du tour au score.
   - **Rien ne marque** : les points du tour sont perdus.
 - **Annuler** : revient d'une action en arrière (même après la fin de partie).
+- **En direct à plusieurs appareils** : chaque partie ouvre une « table » (code de 5 caractères).
+  Le bouton 👥 affiche le QR code et le lien d'invitation ; « Rejoindre une table » permet aussi de
+  taper le code. Tous les appareils voient les coups, les animations et les annulations en direct, et
+  chacun peut jouer. Sans réseau, la partie continue sur l'appareil et se resynchronise ensuite
+  (si un autre appareil a joué entre-temps, c'est sa version qui est gardée, avec un avertissement).
+- **Historique** : journal des tours de la partie en cours, parties terminées (scores, gagnant),
+  et joueurs habitués avec leurs victoires. Les habitués sont proposés en un toucher à la préparation.
 - **Fin** : dès qu'un joueur atteint l'objectif, ceux qui n'ont pas joué dans la manche ont un
   dernier tour. Le meilleur score gagne ; l'égalité est possible. *Revanche* relance la même
   table, le joueur suivant commence.
@@ -49,8 +56,10 @@ npm test           # tests des règles et de la logique de partie (node --test)
 
 En ligne : **https://dicekdc.romain-vadillo.workers.dev**
 
-`npm run deploy` construit `dist/` puis un Worker (`worker/`) qui embarque les fichiers de l'app,
-et le publie avec wrangler (`wrangler.jsonc`, Worker « dicekdc »). Il faut un jeton d'API Cloudflare
+`npm run deploy` construit `dist/` puis un Worker (`worker/`) qui embarque les fichiers de l'app
+et héberge les tables en direct (Durable Object `Table` + WebSocket, `/api/table/CODE`),
+et le publie avec wrangler (`wrangler.jsonc`, Worker « dicekdc »). Pour tester le direct en local :
+`npm run build && npx wrangler dev`. Il faut un jeton d'API Cloudflare
 (modèle « Edit Cloudflare Workers ») dans `CLOUDFLARE_API_TOKEN`.
 
 Pour l'installer sur un téléphone, il faut le servir en HTTPS (GitHub Pages, Netlify…),
@@ -67,7 +76,10 @@ js/rules.js           calcul des points (module pur)
 js/game.js            déroulé de la partie : tours, dernier tour, vainqueurs (module pur)
 js/app.js             interface, sauvegarde, annulation, clavier, écran allumé
 js/art.js             illustrations SVG originales (enseigne, chope, bougie, coupe, dés…)
-js/store.js           sauvegarde locale (localStorage)
+js/store.js           sauvegarde locale (partie, historique, joueurs, table)
+js/live.js            connexion en direct à une table (WebSocket, file d'attente hors ligne)
+js/vendor/qrcode.mjs  générateur de QR code (qrcode-generator, licence MIT)
+scripts/worker.js     Worker Cloudflare : fichiers de l'app + tables en direct (Durable Object)
 sw.js                 service worker (hors ligne)
 manifest.webmanifest  PWA
 fonts/                Grenze Gotisch et Alegreya (licence SIL OFL, fichiers inclus)
