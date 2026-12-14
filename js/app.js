@@ -200,7 +200,7 @@ function renderGame() {
     ? `<span class="status final">Dernier tour !</span>`
     : `<span class="status">Manche ${g.round}</span>`;
 
-  const miniDice = Array.from({ length: g.diceCount }, (_, i) => A.miniDie(i < t.diceLeft)).join('');
+  const miniDice = Array.from({ length: g.diceCount }, (_, i) => A.miniDie(i < t.diceLeft, i)).join('');
 
   let tray;
   if (!sel.length) {

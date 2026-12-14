@@ -45,14 +45,13 @@ npm start          # sert le dossier sur http://localhost:8080
 npm test           # tests des règles et de la logique de partie (node --test)
 ```
 
-### Déployer sur Cloudflare Pages
+### Déployer sur Cloudflare
 
-- **Depuis GitHub** (rien à installer) : Cloudflare → *Workers & Pages* → *Create* → *Pages* →
-  *Connect to Git*, choisir ce dépôt, puis commande de build `npm run build`, dossier de sortie `dist`.
-- **En ligne de commande** : `CLOUDFLARE_API_TOKEN=… npm run deploy` (jeton avec la permission
-  *Cloudflare Pages : Edit*).
+En ligne : **https://dicekdc.romain-vadillo.workers.dev**
 
-Le fichier `_headers` empêche la mise en cache de `sw.js` et `index.html`, pour que les mises à jour arrivent.
+`npm run deploy` construit `dist/` puis un Worker (`worker/`) qui embarque les fichiers de l'app,
+et le publie avec wrangler (`wrangler.jsonc`, Worker « dicekdc »). Il faut un jeton d'API Cloudflare
+(modèle « Edit Cloudflare Workers ») dans `CLOUDFLARE_API_TOKEN`.
 
 Pour l'installer sur un téléphone, il faut le servir en HTTPS (GitHub Pages, Netlify…),
 l'ouvrir puis « Ajouter à l'écran d'accueil ».
@@ -76,3 +75,5 @@ tests/                tests node:test
 ```
 
 Les illustrations sont dessinées pour ce projet en SVG ; aucun visuel n'est repris d'un jeu existant.
+Les six dés reprennent les couleurs des vrais dés de la table : noir à point doré, nacré, blanc à points dorés,
+violet, jaune et vert marbré.

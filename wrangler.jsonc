@@ -1,0 +1,7 @@
+// Déploiement Cloudflare : npm run deploy (le build génère worker/ à partir des fichiers de l'app)
+{
+  "name": "dicekdc",
+  "main": "worker/index.js",
+  "compatibility_date": "2026-11-01",
+  "workers_dev": true
+}

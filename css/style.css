@@ -472,7 +472,7 @@ ol, ul { margin: 0; padding: 0; list-style: none; }
 .tray-dice { display: flex; gap: 6px; flex: 0 1 auto; min-width: 0; height: 100%; align-items: center; flex-wrap: wrap; align-content: center; }
 .kept { border: 0; background: none; padding: 0; width: var(--kept, clamp(40px, 11vmin, 64px)); aspect-ratio: 1; flex: none; }
 .kept .die { width: 100%; height: 100%; }
-.kept.dead .die { filter: sepia(0.5) saturate(2.5) hue-rotate(-30deg) brightness(0.8); }
+.kept.dead .die { filter: brightness(0.55); }
 .kept.dead { position: relative; }
 .kept.dead::after {
   content: '';

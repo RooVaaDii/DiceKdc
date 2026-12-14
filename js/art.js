@@ -10,28 +10,46 @@ const PIPS = {
   6: [[28, 26], [72, 26], [28, 50], [72, 50], [28, 74], [72, 74]],
 };
 
-/** Dé en os, avec points gravés (le 1 est rouge). */
-export function die(value, cls = '') {
-  const pips = PIPS[value]
-    .map(([x, y]) =>
-      value === 1
-        ? `<circle cx="${x}" cy="${y}" r="13" fill="url(#g-pip-red)"/><circle cx="${x - 3}" cy="${y - 4}" r="3.5" fill="#fff" opacity=".25"/>`
-        : `<circle cx="${x}" cy="${y}" r="9" fill="url(#g-pip)"/>`
-    )
-    .join('');
+// Les six dés de la table (d'après les vrais dés du joueur) : corps, contour, points, reflets.
+export const DIE_STYLES = [
+  { body: 'url(#g-die-black)', edge: '#000', pip: 'url(#g-pip-gold)', shine: '#fff', shineOp: 0.18 },
+  { body: 'url(#g-die-pearl)', edge: '#7c7f7b', pip: 'url(#g-pip)', shine: '#fff', shineOp: 0.7, swirl: ['#ffffff', '#9fa39f'] },
+  { body: 'url(#g-die-white)', edge: '#a9a49a', pip: 'url(#g-pip-gold)', shine: '#fff', shineOp: 0.8 },
+  { body: 'url(#g-die-purple)', edge: '#2a1040', pip: 'url(#g-pip-white)', shine: '#e6d2ff', shineOp: 0.3 },
+  { body: 'url(#g-die-yellow)', edge: '#8a6d00', pip: 'url(#g-pip)', shine: '#fffbd0', shineOp: 0.6 },
+  { body: 'url(#g-die-green)', edge: '#04231a', pip: 'url(#g-pip-white)', shine: '#bff5dc', shineOp: 0.25, swirl: ['#3fae84', '#06301f'] },
+];
+
+/** Style du dé qui montre une valeur donnée (chaque face du pavé a « son » dé). */
+export const styleFor = (value) => DIE_STYLES[value - 1];
+
+function swirls([light, dark]) {
+  return `<g fill="none" stroke-linecap="round" opacity=".55">
+      <path d="M14 30 C30 12 46 40 62 22 S84 30 82 48" stroke="${light}" stroke-width="9"/>
+      <path d="M12 66 C26 52 40 78 58 62 S78 70 84 80" stroke="${light}" stroke-width="7"/>
+      <path d="M20 46 C36 40 46 58 70 44" stroke="${dark}" stroke-width="5" opacity=".7"/>
+    </g>`;
+}
+
+/** Dé vu de face. */
+export function die(value, cls = '', style = styleFor(value)) {
+  const r = value === 1 ? 12 : 9;
+  const pips = PIPS[value].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="${r}" fill="${style.pip}"/>`).join('');
   return `<svg class="die ${cls}" viewBox="-4 -4 108 108" aria-hidden="true">
-    <rect x="2" y="5" width="96" height="96" rx="20" fill="#2a170b" opacity=".45"/>
-    <rect x="0" y="0" width="96" height="96" rx="20" fill="url(#g-bone)" stroke="#4a3018" stroke-width="3"/>
-    <rect x="6" y="5" width="84" height="84" rx="15" fill="none" stroke="#fff8e6" stroke-opacity=".55" stroke-width="2"/>
+    <rect x="2" y="5" width="96" height="96" rx="20" fill="#000" opacity=".4"/>
+    <rect x="0" y="0" width="96" height="96" rx="20" fill="${style.body}" stroke="${style.edge}" stroke-width="3"/>
+    ${style.swirl ? swirls(style.swirl) : ''}
+    <rect x="6" y="5" width="84" height="84" rx="15" fill="none" stroke="${style.shine}" stroke-opacity="${style.shineOp}" stroke-width="2"/>
     <g transform="translate(-2 -2)">${pips}</g>
   </svg>`;
 }
 
-/** Petit dé vu en icône, pour compter les dés restants. */
-export function miniDie(on = true) {
+/** Petit dé vu en icône, pour compter les dés restants (un par vrai dé de la table). */
+export function miniDie(on = true, index = 0) {
+  const st = DIE_STYLES[index % DIE_STYLES.length];
   return `<svg class="mini-die ${on ? 'on' : 'off'}" viewBox="0 0 20 20" aria-hidden="true">
-    <rect x="1.5" y="1.5" width="17" height="17" rx="4" fill="${on ? 'url(#g-bone)' : 'none'}" stroke="${on ? '#4a3018' : '#c9a35b'}" stroke-width="1.6" stroke-dasharray="${on ? '0' : '3 2'}"/>
-    ${on ? '<circle cx="10" cy="10" r="2.6" fill="#3b1a10"/>' : ''}
+    <rect x="1.5" y="1.5" width="17" height="17" rx="4" fill="${on ? st.body : 'none'}" stroke="${on ? st.edge : '#c9a35b'}" stroke-width="1.6" stroke-dasharray="${on ? '0' : '3 2'}"/>
+    ${on ? `<circle cx="10" cy="10" r="2.6" fill="${st.pip}"/>` : ''}
   </svg>`;
 }
 
