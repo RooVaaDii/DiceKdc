@@ -414,6 +414,20 @@ function render() {
   keepAwake(!!game && game.phase !== 'over');
 }
 
+// Zones qui défilent : on garde leur position d'un rendu à l'autre du même écran (sinon un clic ramène en haut).
+const SCROLLERS = ['.setup', '.p-list', '.pw-cards', '.rk-list', '.hist-body'];
+function setApp(html) {
+  const screenOf = (el) => el?.className.split(' ')[1];
+  const before = screenOf($app.firstElementChild);
+  const kept = SCROLLERS.map((sel) => $app.querySelector(sel)?.scrollTop ?? 0);
+  $app.innerHTML = html;
+  if (screenOf($app.firstElementChild) !== before) return;
+  SCROLLERS.forEach((sel, i) => {
+    const el = kept[i] && $app.querySelector(sel);
+    if (el) el.scrollTop = kept[i];
+  });
+}
+
 /* ---------- Préparation ---------- */
 
 function renderSetup() {
@@ -443,7 +457,7 @@ function renderSetup() {
         .join('')}
     </div>`;
 
-  $app.innerHTML = `
+  setApp(`
   <main class="screen setup">
     <header class="hero">
       ${A.candle('hero-candle left')}
@@ -474,7 +488,7 @@ function renderSetup() {
         <button class="link-btn" data-act="rules">${A.icons.book}<span>Règles</span></button>
       </div>
     </section>
-  </main>`;
+  </main>`);
 }
 
 function rosterChips() {
@@ -611,7 +625,7 @@ function renderGame() {
     ? `<span class="b-main">Tout relancer</span><span class="b-sub">${after} dés</span>`
     : `<span class="b-main">Relancer</span><span class="b-sub">${valid ? plural(after, 'dé') : '—'}</span>`;
 
-  $app.innerHTML = `
+  setApp(`
   <main class="screen game players-${n} ${powered ? 'mode-powers' : ''} ${picking !== null ? 'is-picking' : ''}">
     <header class="topbar">
       <button class="icon-btn" data-act="history" aria-label="Historique">${A.icons.scroll}</button>
@@ -659,7 +673,7 @@ function renderGame() {
         </button>
       </div>
     </section>
-  </main>`;
+  </main>`);
 }
 
 /* ---------- Tirage des pouvoirs ---------- */
@@ -709,7 +723,7 @@ function renderDraft() {
     .join('');
   const left = KEEP - d.marks.length;
   const canReroll = G.canDraftReroll(g);
-  $app.innerHTML = `
+  setApp(`
   <main class="screen draft">
     <header class="topbar">
       <button class="icon-btn" data-act="undo" ${canUndo() ? '' : 'disabled'} aria-label="Annuler">${A.icons.undo}</button>
@@ -732,7 +746,7 @@ function renderDraft() {
         <span class="b-main">Valider</span><span class="b-sub">${left ? `encore ${left}` : 'mes 3 pouvoirs'}</span>
       </button>
     </div>
-  </main>`;
+  </main>`);
   // Chaque carte, en se retournant, joue l'effet de sa rareté.
   if (!fresh.length) return;
   revealEnd = now + t;
@@ -900,7 +914,7 @@ function renderOver() {
     )
     .join('');
 
-  $app.innerHTML = `
+  setApp(`
   <main class="screen over players-${g.players.length}">
     <section class="trophy">
       ${A.goblet()}
@@ -917,7 +931,7 @@ function renderOver() {
         <button class="btn green" data-act="newgame"><span class="b-main">Nouvelle partie</span><span class="b-sub">changer les réglages</span></button>
       </div>
     </section>
-  </main>`;
+  </main>`);
 }
 
 /* ------------------------------------------------------------------ */
@@ -1253,39 +1267,18 @@ document.addEventListener('visibilitychange', () => {
 /* Taille de l'écran                                                   */
 /* ------------------------------------------------------------------ */
 
-// iPhone, app installée : iOS donne parfois une fenêtre trop petite (hauteur de l'écran moins
-// la barre d'état et la barre du bas) alors que la page s'affiche sous la barre d'état, ce qui
-// laisse une bande vide en bas. On prend alors la vraie taille de l'écran.
-/** Hauteur de la zone sûre du haut (barre d'état superposée). */
-function safeTop() {
-  const probe = document.createElement('div');
-  probe.style.cssText = 'position:fixed;top:0;left:0;width:1px;height:env(safe-area-inset-top);visibility:hidden;pointer-events:none';
-  document.body.append(probe);
-  const h = probe.getBoundingClientRect().height;
-  probe.remove();
-  return h;
-}
-
 /*
- * iPhone, app installée avec la barre d'état superposée : iOS donne à la page la hauteur de l'écran
- * moins cette barre, mais annonce une fenêtre encore plus courte (innerHeight). On prend toute la
- * hauteur réellement affichée : écran − barre d'état. La bande sous la page appartient à iOS.
+ * iPhone, app installée (barre d'état superposée) : iOS lance l'app en portrait avec une fenêtre trop
+ * courte de la hauteur de la barre d'état, et peint la bande restante en bas avec le fond de la page.
+ * Il ne l'agrandit que si la racine de la page mesure 100vh (voir style.css, display-mode: standalone) :
+ * la fenêtre grandit alors en moins d'une seconde et un « resize » arrive. Ici on suit simplement la
+ * hauteur réelle de la fenêtre, à chaque changement. (Ne jamais forcer une hauteur plus grande : tout ce
+ * qui dépasse la fenêtre est coupé.)
  */
 function fitViewport() {
-  const w = window.innerWidth;
-  let h = Math.max(window.innerHeight, document.documentElement.clientHeight);
-  const typing = document.activeElement?.matches?.('input');
-  let short = false;
-  if (navigator.standalone === true && !typing && matchMedia('(orientation: portrait)').matches) {
-    const sat = safeTop();
-    if (sat > 0) {
-      h = Math.max(h, Math.max(screen.width, screen.height) - sat);
-      short = true;
-    }
-  }
   const root = document.documentElement;
-  root.classList.toggle('ios-short', short);
-  root.style.setProperty('--app-w', `${w}px`);
+  const h = navigator.standalone === true ? window.innerHeight : Math.max(window.innerHeight, root.clientHeight);
+  root.style.setProperty('--app-w', `${window.innerWidth}px`);
   root.style.setProperty('--app-h', `${h}px`);
 }
 for (const ev of ['resize', 'orientationchange', 'pageshow']) addEventListener(ev, () => requestAnimationFrame(fitViewport));

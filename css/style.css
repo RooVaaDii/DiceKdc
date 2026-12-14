@@ -61,6 +61,11 @@ html, body {
   overflow: hidden;
   overscroll-behavior: none;
 }
+/* iPhone, app installée : une racine en 100vh fait grandir la fenêtre jusqu'en bas de l'écran
+   (avec 100 % ou 100dvh, iOS la laisse trop courte d'une barre d'état et laisse une bande vide en bas). */
+@media (display-mode: standalone), (display-mode: fullscreen) {
+  html, body { height: 100vh; }
+}
 
 body {
   font-family: var(--serif);
@@ -1555,7 +1560,6 @@ body {
 }
 
 /* iPhone, ancienne installation : la page s'arrête avant la barre du bas, inutile de la contourner */
-.ios-short #app { padding-bottom: var(--gap); }
 
 /* Objectif : 6 valeurs, sur deux lignes de trois */
 .opt-row .opt:first-child .seg { grid-auto-flow: row; grid-template-columns: repeat(3, minmax(0, 1fr)); }
