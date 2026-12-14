@@ -411,10 +411,10 @@ function renderSetup() {
     </section>
     <section class="card parchment options" aria-label="Réglages">
       ${tableBanner() || '<div class="table-banner" hidden></div>'}
-      <h2>Objectif</h2>
-      ${seg('target', G.TARGETS, 'Objectif de points')}
-      <h2>Nombre de dés</h2>
-      ${seg('diceCount', G.DICE_COUNTS, 'Nombre de dés')}
+      <div class="opt-row">
+        <div class="opt"><h2>Objectif</h2>${seg('target', G.TARGETS, 'Objectif de points')}</div>
+        <div class="opt"><h2>Dés</h2>${seg('diceCount', G.DICE_COUNTS, 'Nombre de dés')}</div>
+      </div>
       <button class="btn gold start" data-act="start">À vos dés !</button>
       <div class="setup-links">
         ${live.active ? '' : `<button class="link-btn" data-act="join">${A.icons.people}<span>Rejoindre une table</span></button>`}
@@ -899,6 +899,33 @@ document.addEventListener('visibilitychange', () => {
 });
 
 /* ------------------------------------------------------------------ */
+/* Taille de l'écran                                                   */
+/* ------------------------------------------------------------------ */
+
+// iPhone, app installée : iOS donne parfois une fenêtre trop petite (hauteur de l'écran moins
+// la barre d'état et la barre du bas) alors que la page s'affiche sous la barre d'état, ce qui
+// laisse une bande vide en bas. On prend alors la vraie taille de l'écran.
+function fitViewport() {
+  let w = window.innerWidth;
+  let h = window.innerHeight;
+  const typing = document.activeElement?.matches?.('input');
+  if (navigator.standalone === true && !typing) {
+    const land = matchMedia('(orientation: landscape)').matches;
+    const short = Math.min(screen.width, screen.height);
+    const long = Math.max(screen.width, screen.height);
+    w = Math.max(w, land ? long : short);
+    h = Math.max(h, land ? short : long);
+  }
+  const root = document.documentElement.style;
+  root.setProperty('--app-w', `${w}px`);
+  root.setProperty('--app-h', `${h}px`);
+}
+for (const ev of ['resize', 'orientationchange', 'pageshow']) addEventListener(ev, () => requestAnimationFrame(fitViewport));
+document.addEventListener('focusout', () => setTimeout(fitViewport, 300));
+document.addEventListener('focusin', () => setTimeout(fitViewport, 0));
+visualViewport?.addEventListener('resize', () => requestAnimationFrame(fitViewport));
+
+/* ------------------------------------------------------------------ */
 /* Démarrage                                                           */
 /* ------------------------------------------------------------------ */
 
@@ -916,6 +943,7 @@ if (CODE_RE.test(invited)) {
   }
   window.history.replaceState(null, '', location.pathname);
 }
+fitViewport();
 render();
 document.fonts?.ready.then(() => document.body.classList.add('fonts-ok'));
 

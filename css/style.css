@@ -84,9 +84,17 @@ h1, h2, h3, p { margin: 0; }
 ol, ul { margin: 0; padding: 0; list-style: none; }
 :focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
 
-#app {
+html { background-color: #1b110a; }
+
+/* Taille fixée en JS (--app-w / --app-h) : contourne la fenêtre trop petite d'iOS en app installée */
+#app, #toast, #modal {
   position: fixed;
-  inset: 0;
+  top: 0;
+  left: 0;
+  width: var(--app-w, 100%);
+  height: var(--app-h, 100%);
+}
+#app {
   padding: max(var(--gap), env(safe-area-inset-top)) max(var(--gap), env(safe-area-inset-right))
     max(var(--gap), env(safe-area-inset-bottom)) max(var(--gap), env(safe-area-inset-left));
 }
@@ -258,7 +266,7 @@ ol, ul { margin: 0; padding: 0; list-style: none; }
   overscroll-behavior: contain;
 }
 .hero { grid-area: hero; display: flex; align-items: flex-end; justify-content: center; min-height: 0; }
-.hero .sign { width: min(100%, 430px, 30dvh * 1.4); height: auto; }
+.hero .sign { width: min(100%, 400px, var(--app-h, 100dvh) * 0.3); height: auto; }
 .hero-candle { width: clamp(28px, 9vmin, 64px); height: auto; flex: none; }
 .hero-candle.left { margin-right: -6px; }
 .hero-candle.right { margin-left: -6px; }
@@ -683,8 +691,6 @@ ol, ul { margin: 0; padding: 0; list-style: none; }
 /* ========================================================== */
 
 #toast {
-  position: fixed;
-  inset: 0;
   display: grid;
   place-items: center;
   pointer-events: none;
@@ -716,7 +722,7 @@ ol, ul { margin: 0; padding: 0; list-style: none; }
 #toast.info .toast-box { min-width: 0; padding: 10px 22px; }
 #toast.info .t-main { font-size: 1.5rem; }
 
-#modal { position: fixed; inset: 0; z-index: 30; display: grid; place-items: center; padding: 12px; }
+#modal { z-index: 30; display: grid; place-items: center; padding: 12px; }
 #modal[hidden] { display: none; }
 .modal-back { position: absolute; inset: 0; background: rgba(8, 4, 1, 0.7); }
 .modal-box {
@@ -917,4 +923,14 @@ ol, ul { margin: 0; padding: 0; list-style: none; }
   .setup-links { column-gap: 12px; }
   .setup-links .link-btn { min-height: 34px; font-size: 1rem; }
   .setup-links .ico { display: none; }
+}
+
+/* Objectif et nombre de dés sur une ligne (portrait) */
+.opt-row { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: 10px; }
+.opt { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.opt-row .seg { gap: 5px; }
+.opt-row .seg button { padding: 0 2px; white-space: nowrap; font-size: 1.1rem; }
+@media (orientation: landscape) {
+  .opt-row { grid-template-columns: minmax(0, 1fr); gap: 6px; }
+  .opt-row .seg button { font-size: 1.15rem; }
 }
