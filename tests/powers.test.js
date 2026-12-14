@@ -51,9 +51,8 @@ test('Alchimiste et Porte-bonheur', () => {
   assert.equal(scorePowered(sel([5, 3], [1, 4]), pw({ 5: 'porte' })).valid, false);
 });
 
-test('arrondis Ange et Usurier', () => {
-  assert.equal(angelSave(750), 350);
-  assert.equal(angelSave(50), 0);
+test('Ange (tout le tour) et arrondi de l\'Usurier', () => {
+  assert.equal(angelSave(750), 750);
   assert.equal(usuryBonus(450), 90);
 });
 
@@ -145,9 +144,10 @@ test('Ange gardien et Sorcière quand rien ne marque', () => {
   assert.equal(witch.current, 0);
   assert.equal(witch.turn.diceLeft, 6);
   assert.equal(witch.turn.points, 1000);
-  assert.deepEqual(G.rescues(witch).map((r) => r.id), ['ange']);
+  assert.deepEqual(G.rescues(witch).map((r) => r.id), ['ange']); // Sorcière : 1× par tour
+  assert.ok(G.powerSpent(witch, 0, 'sorciere'));
   const angel = G.rescue(g, 'ange');
-  assert.equal(angel.players[0].score, 500);
+  assert.equal(angel.players[0].score, 1000);
   assert.equal(angel.current, 1);
   assert.equal(angel.log.at(-1).save, 'ange');
   // dé de l'Ange déjà mis de côté : pas de sauvetage
@@ -155,6 +155,11 @@ test('Ange gardien et Sorcière quand rien ne marque', () => {
   h = G.addDie(h, 1, 0);
   h = G.keepAndReroll(h);
   assert.deepEqual(G.rescues(h), []);
+  // la Sorcière revient au tour suivant
+  let w = G.farkle(G.rescue(G.keepAndReroll(G.addDie(playing([['sorciere', 1]]), 1, 0)), 'sorciere'));
+  w = G.farkle(w); // B
+  assert.ok(!G.powerSpent(w, 0, 'sorciere'));
+  assert.deepEqual(G.rescues(w).map((r) => r.id), ['sorciere']);
 });
 
 test('Tricheur (1× par tour) et Plombé (1× par partie)', () => {
@@ -198,27 +203,30 @@ test('nouveaux pouvoirs de score', () => {
   assert.equal(scorePowered(sel([0, 2], [1, 2], [2, 2]), pw({ 0: 'chevalier' })).points, 400);
   const suite = sel([0, 1], [1, 2], [2, 3], [3, 4], [4, 5]);
   assert.equal(scorePowered(suite, pw({ 2: 'menestrel' })).points, 750);
-  assert.equal(scorePowered(sel([0, 3], [1, 1]), pw({ 0: 'mage' })).points, 200);
+  assert.equal(scorePowered(sel([0, 6], [1, 1]), pw({ 0: 'mage' })).points, 200); // 6 → 1 (le 6 et le 1 se touchent)
+  assert.equal(scorePowered(sel([0, 4], [1, 5], [2, 5]), pw({ 0: 'mage' })).points, 500); // 4 → 5 : brelan
+  assert.equal(scorePowered(sel([0, 3]), pw({ 0: 'mage' })).valid, false); // 3 → 2 ou 4 : rien
   assert.equal(scorePowered(sel([0, 1], [1, 5]), pw({ 0: 'dragon' })).points, 300);
   assert.equal(scorePowered(sel([0, 1], [1, 1], [2, 1]), pw({ 1: 'dragon' })).points, 2000);
 });
 
-test('Voleur : 200 points pris au meneur, une fois', () => {
+test('Voleur : 300 points pris au meneur, une fois', () => {
   let g = playing([['voleur', 0]]);
   assert.equal(G.togglePower(g, 'voleur'), g); // personne n'a de points
   g.players[1].score = 900;
   g = G.togglePower(g, 'voleur');
-  assert.equal(g.players[0].score, 200);
-  assert.equal(g.players[1].score, 700);
+  assert.equal(g.players[0].score, 300);
+  assert.equal(g.players[1].score, 600);
   assert.equal(g.log.at(-1).t, 'steal');
   assert.ok(G.powerSpent(g, 0, 'voleur'));
   assert.equal(G.togglePower(g, 'voleur'), g);
 });
 
-test('Mendiant : 150 quand rien ne marque', () => {
+test('Mendiant : 300 quand rien ne marque, même hors de la main', () => {
   let g = playing([['mendiant', 2]]);
-  assert.deepEqual(G.rescues(g).map((r) => [r.id, r.save]), [['mendiant', 150]]);
+  g = G.keepAndReroll(G.addDie(g, 1, 2)); // son dé est mis de côté
+  assert.deepEqual(G.rescues(g).map((r) => [r.id, r.save]), [['mendiant', 300]]);
   g = G.rescue(g, 'mendiant');
-  assert.equal(g.players[0].score, 150);
+  assert.equal(g.players[0].score, 300);
   assert.equal(g.current, 1);
 });

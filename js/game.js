@@ -391,7 +391,8 @@ export function rescues(state) {
   if (!isPowers(state) || state.phase !== 'playing') return [];
   const hand = handColors(state);
   return (state.players[state.current].powers ?? [])
-    .filter((p) => POWERS[p.id].kind === 'rescue' && !p.used && hand.includes(p.c))
+    .filter((p) => POWERS[p.id].kind === 'rescue' && !powerSpent(state, state.current, p.id))
+    .filter((p) => p.id === 'mendiant' || hand.includes(p.c))
     .filter((p) => p.id !== 'ange' || angelSave(state.turn.points) > 0)
     .map((p) => ({ ...p, save: p.id === 'ange' ? angelSave(state.turn.points) : p.id === 'mendiant' ? BEGGAR : 0 }));
 }
@@ -402,7 +403,8 @@ export function rescue(state, id) {
   if (!r) return state;
   const s = clone(state);
   const p = s.players[s.current];
-  p.powers.find((x) => x.id === id).used = true;
+  if (POWERS[id].perTurn) s.turn.used = [...(s.turn.used ?? []), id];
+  else p.powers.find((x) => x.id === id).used = true;
   if (id === 'sorciere') {
     s.turn.selection = [];
     s.turn.aside = [];
@@ -411,7 +413,7 @@ export function rescue(state, id) {
     s.last = { type: 'rescue', id, player: s.current, points: s.turn.points };
     return s;
   }
-  // Ange gardien (la moitié du tour) ou Mendiant (150) : encaissé.
+  // Ange gardien (tout le tour) ou Mendiant : encaissé.
   p.score += r.save;
   p.turns++;
   p.bestTurn = Math.max(p.bestTurn, r.save);
@@ -475,6 +477,6 @@ export function powerSpent(state, player, id) {
   const pw = state.players[player]?.powers?.find((p) => p.id === id);
   if (!pw) return false;
   const kind = POWERS[id].kind;
-  if (kind === 'turn') return player === state.current && (state.turn.used ?? []).includes(id);
+  if (kind === 'turn' || POWERS[id].perTurn) return player === state.current && (state.turn.used ?? []).includes(id);
   return (kind === 'game' || kind === 'rescue' || kind === 'steal') && pw.used;
 }

@@ -24,6 +24,9 @@ L'app suit la partie et calcule les points ; c'est une PWA installable et jouabl
   sa face, et l'app applique le pouvoir. 21 pouvoirs originaux, en 4 raretés (commun 38 %,
   peu commun 30 %, rare 22 %, légendaire 10 % des tirages) ; l'apparition des cartes est de plus en
   plus spectaculaire selon la rareté. Liste complète dans « Règles ».
+  Les raretés sont équilibrées par simulation (20 000 parties à 4 000 points par pouvoir, contre un
+  joueur sans pouvoir) : un commun gagne environ 53–56 % des parties, un peu commun 58–63 %, un rare
+  64–69 %, un légendaire 74–80 %.
 - **Annuler** : 4ᵉ bouton de la barre du bas, revient d'une action en arrière (même après la fin de partie).
 - **Animations** : chaque combinaison mise de côté a la sienne (dé seul, brelan, carré, cinq/six
   identiques, suite, main chaude) ; l'encaissement a 5 paliers, de la chope (moins de 300) à la

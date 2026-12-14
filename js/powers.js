@@ -20,57 +20,166 @@ export const RARITY_ORDER = ['commun', 'peu', 'rare', 'legend'];
 
 /**
  * kind : auto (appliqué au score), turn (1× par tour, à cocher), game (1× par partie, à cocher),
- *        steal (1× par partie, effet immédiat), rescue (1× par partie, proposé quand rien ne marque).
+ *        steal (1× par partie, effet immédiat), rescue (1× par partie, ou par tour si perTurn ; proposé quand rien ne marque).
  */
 export const POWERS = {
   // --- communs ---
-  alchimiste: { name: "L'Alchimiste", short: 'Alchimiste', rarity: 'commun', kind: 'auto', desc: 'Ses 2 se changent en 1.' },
-  forgeron: { name: 'Le Forgeron', short: 'Forgeron', rarity: 'commun', kind: 'auto', desc: 'Ses 4 se changent en 5.' },
-  porte: { name: 'Le Trèfle', short: 'Trèfle', rarity: 'commun', kind: 'auto', desc: 'Il marque toujours : seul, sur 2, 3, 4 ou 6, il vaut 50.' },
-  percepteur: { name: 'Le Percepteur', short: 'Percepteur', rarity: 'commun', kind: 'auto', desc: 'Chaque fois qu’il marque : +50.' },
-  tricheur: { name: 'Le Tricheur', short: 'Tricheur', rarity: 'commun', kind: 'turn', desc: '1× par tour : relancez-le seul.' },
-  heraut: { name: 'Le Héraut', short: 'Héraut', rarity: 'commun', kind: 'turn', desc: '1× par tour : retournez-le sur la face opposée (1↔6, 2↔5, 3↔4).' },
+  forgeron: {
+    name: 'Le Forgeron',
+    short: 'Forgeron',
+    rarity: 'commun',
+    kind: 'auto',
+    desc: 'Ses 4 se changent en 5.',
+  },
+  percepteur: {
+    name: 'Le Percepteur',
+    short: 'Percepteur',
+    rarity: 'commun',
+    kind: 'auto',
+    desc: 'Chaque fois qu’il marque : +50.',
+  },
   mendiant: {
     name: 'Le Mendiant',
     short: 'Mendiant',
     rarity: 'commun',
     kind: 'rescue',
-    desc: "1× par partie, si rien ne marque et qu'il est en main : encaissez 150 de consolation.",
+    desc: '1× par partie, si rien ne marque : encaissez 300 de consolation.',
   },
-  // --- peu communs ---
-  jumeau: { name: 'Le Jumeau', short: 'Jumeau', rarity: 'peu', kind: 'auto', desc: 'Compte pour deux dés de sa face.' },
-  usurier: { name: "L'Usurier", short: 'Usurier', rarity: 'peu', kind: 'auto', desc: "S'il a marqué pendant le tour : +20 % à l'encaissement." },
-  prieur: { name: 'Le Prieur', short: 'Prieur', rarity: 'peu', kind: 'auto', desc: 'Seul, son 1 vaut 200 et son 5 vaut 100.' },
-  menestrel: { name: 'Le Ménestrel', short: 'Ménestrel', rarity: 'peu', kind: 'auto', desc: 'Une suite dont il fait partie : +250.' },
-  chevalier: { name: 'Le Chevalier', short: 'Chevalier', rarity: 'peu', kind: 'auto', desc: 'Une combinaison de 3 dés ou plus dont il fait partie : +200.' },
-  plombe: { name: 'Le Plombé', short: 'Plombé', rarity: 'peu', kind: 'game', desc: '1× par partie : posez-le sur la face de votre choix.' },
-  // --- rares ---
-  fou: { name: 'Le Fou', short: 'Fou', rarity: 'rare', kind: 'auto', desc: 'Sur un 6 : joker, il prend la face qui rapporte le plus.' },
-  seigneur: { name: 'Le Seigneur', short: 'Seigneur', rarity: 'rare', kind: 'auto', desc: 'Double la combinaison (3 dés ou plus) dont il fait partie.' },
-  fortune: { name: 'Dame Fortune', short: 'Fortune', rarity: 'rare', kind: 'game', desc: '1× par partie : relancez tous les dés du lancer que vous venez de faire.' },
-  voleur: { name: 'Le Voleur', short: 'Voleur', rarity: 'rare', kind: 'steal', desc: '1× par partie, pendant votre tour : volez 200 points au meneur.' },
+  prieur: {
+    name: 'Le Prieur',
+    short: 'Prieur',
+    rarity: 'commun',
+    kind: 'auto',
+    desc: 'Seul, son 1 vaut 200 et son 5 vaut 100.',
+  },
+  menestrel: {
+    name: 'Le Ménestrel',
+    short: 'Ménestrel',
+    rarity: 'commun',
+    kind: 'auto',
+    desc: 'Une suite dont il fait partie : +250.',
+  },
+  fortune: {
+    name: 'Dame Fortune',
+    short: 'Fortune',
+    rarity: 'commun',
+    kind: 'game',
+    desc: '1× par partie : relancez tous les dés du lancer que vous venez de faire.',
+  },
   ange: {
     name: "L'Ange gardien",
     short: 'Ange',
-    rarity: 'rare',
+    rarity: 'commun',
     kind: 'rescue',
-    desc: "1× par partie, si rien ne marque et qu'il est en main : encaissez la moitié du tour.",
+    desc: "1× par partie, si rien ne marque et qu'il est en main : encaissez quand même le tour.",
   },
-  // --- légendaires ---
-  mage: { name: 'Le Mage', short: 'Mage', rarity: 'legend', kind: 'auto', desc: 'Joker : quelle que soit sa face, il prend celle qui rapporte le plus.' },
-  dragon: { name: 'Le Dragon', short: 'Dragon', rarity: 'legend', kind: 'auto', desc: 'Double toute la mise de côté dont il fait partie.' },
+  // --- peu communs ---
+  alchimiste: {
+    name: "L'Alchimiste",
+    short: 'Alchimiste',
+    rarity: 'peu',
+    kind: 'auto',
+    desc: 'Ses 2 se changent en 1.',
+  },
+  porte: {
+    name: 'Le Trèfle',
+    short: 'Trèfle',
+    rarity: 'peu',
+    kind: 'auto',
+    desc: 'Il marque toujours : seul, sur 2, 3, 4 ou 6, il vaut 50.',
+  },
+  tricheur: {
+    name: 'Le Tricheur',
+    short: 'Tricheur',
+    rarity: 'peu',
+    kind: 'turn',
+    desc: '1× par tour : relancez-le seul.',
+  },
+  usurier: {
+    name: "L'Usurier",
+    short: 'Usurier',
+    rarity: 'peu',
+    kind: 'auto',
+    desc: "S'il a marqué pendant le tour : +20 % à l'encaissement.",
+  },
+  chevalier: {
+    name: 'Le Chevalier',
+    short: 'Chevalier',
+    rarity: 'peu',
+    kind: 'auto',
+    desc: 'Une combinaison de 3 dés ou plus dont il fait partie : +200.',
+  },
+  voleur: {
+    name: 'Le Voleur',
+    short: 'Voleur',
+    rarity: 'peu',
+    kind: 'steal',
+    desc: '1× par partie, pendant votre tour : volez 300 points au meneur.',
+  },
+  // --- rares ---
+  heraut: {
+    name: 'Le Héraut',
+    short: 'Héraut',
+    rarity: 'rare',
+    kind: 'turn',
+    desc: '1× par tour : retournez-le sur la face opposée (1↔6, 2↔5, 3↔4).',
+  },
+  plombe: {
+    name: 'Le Plombé',
+    short: 'Plombé',
+    rarity: 'rare',
+    kind: 'game',
+    desc: '1× par partie : posez-le sur la face de votre choix.',
+  },
+  fou: {
+    name: 'Le Fou',
+    short: 'Fou',
+    rarity: 'rare',
+    kind: 'auto',
+    desc: 'Sur un 6 : joker, il prend la face qui rapporte le plus.',
+  },
   sorciere: {
     name: 'La Sorcière',
     short: 'Sorcière',
-    rarity: 'legend',
+    rarity: 'rare',
     kind: 'rescue',
-    desc: "1× par partie, si rien ne marque et qu'elle est en main : relancez tous les dés, points gardés.",
+    perTurn: true,
+    desc: "1× par tour, si rien ne marque et qu'elle est en main : relancez tous les dés, points gardés.",
+  },
+  // --- légendaires ---
+  jumeau: {
+    name: 'Le Jumeau',
+    short: 'Jumeau',
+    rarity: 'legend',
+    kind: 'auto',
+    desc: 'Compte pour deux dés de sa face.',
+  },
+  seigneur: {
+    name: 'Le Seigneur',
+    short: 'Seigneur',
+    rarity: 'legend',
+    kind: 'auto',
+    desc: 'Double la combinaison (3 dés ou plus) dont il fait partie.',
+  },
+  mage: {
+    name: 'Le Mage',
+    short: 'Mage',
+    rarity: 'legend',
+    kind: 'auto',
+    desc: "Il change sa face d'un cran au mieux : +1 ou −1 (le 6 et le 1 se touchent).",
+  },
+  dragon: {
+    name: 'Le Dragon',
+    short: 'Dragon',
+    rarity: 'legend',
+    kind: 'auto',
+    desc: 'Double toute la mise de côté dont il fait partie.',
   },
 };
 
 export const POWER_IDS = Object.keys(POWERS);
-export const STEAL = 200;
-export const BEGGAR = 150;
+export const STEAL = 300;
+export const BEGGAR = 300;
 
 /**
  * Tire n pouvoirs distincts, hors de ceux exclus : d'abord une rareté (selon son poids), puis un pouvoir de
@@ -99,9 +208,9 @@ export function drawPowers(n, exclude = [], rng = Math.random) {
   return out;
 }
 
-/** Points sauvés par l'Ange gardien : la moitié, arrondie aux 50 du dessous. */
+/** Points sauvés par l'Ange gardien : tout le tour. */
 export function angelSave(points) {
-  return Math.floor(points / 2 / 50) * 50;
+  return points;
 }
 
 /** Bonus de l'Usurier : 20 %, arrondi à la dizaine. */
@@ -117,9 +226,17 @@ function readings(v, power) {
     case 'jumeau':
       return [{ vals: [v] }, { vals: [v, v], tag: 'Jumeau' }];
     case 'fou':
-      return v === 6 ? ALL_FACES.map((w) => ({ vals: [w], tag: w === 6 ? null : `Fou : 6 → ${w}` })) : [{ vals: [v] }];
+      return v === 6
+        ? ALL_FACES.map((w) => ({
+            vals: [w],
+            tag: w === 6 ? null : `Fou : 6 → ${w}`,
+          }))
+        : [{ vals: [v] }];
     case 'mage':
-      return ALL_FACES.map((w) => ({ vals: [w], tag: w === v ? null : `Mage : ${v} → ${w}` }));
+      return [v, (v % 6) + 1, ((v + 4) % 6) + 1].map((w) => ({
+        vals: [w],
+        tag: w === v ? null : `Mage : ${v} → ${w}`,
+      }));
     case 'alchimiste':
       return v === 2 ? [{ vals: [2] }, { vals: [1], tag: 'Alchimiste : 2 → 1' }] : [{ vals: [v] }];
     case 'forgeron':
@@ -128,7 +245,16 @@ function readings(v, power) {
       return [2, 3, 4, 6].includes(v) ? [{ vals: [v] }, { vals: [], bonus: 50, show: v, label: 'Trèfle', tag: 'Trèfle' }] : [{ vals: [v] }];
     case 'prieur':
       return v === 1 || v === 5
-        ? [{ vals: [v] }, { vals: [], bonus: v === 1 ? 200 : 100, show: v, label: `Prieur : ${v}`, tag: 'Prieur' }]
+        ? [
+            { vals: [v] },
+            {
+              vals: [],
+              bonus: v === 1 ? 200 : 100,
+              show: v,
+              label: `Prieur : ${v}`,
+              tag: 'Prieur',
+            },
+          ]
         : [{ vals: [v] }];
     case 'percepteur':
       return [{ vals: [v], plus: 50 }];
@@ -151,8 +277,7 @@ function evaluate(picked) {
   const combos = base.combos.map((c) => ({ ...c, dice: c.dice.slice() }));
   const tags = picked.filter((o) => o.tag).map((o) => o.tag);
   for (const o of picked) if (o.bonus) combos.push({ label: o.label, points: o.bonus, dice: [o.show] });
-  const big = (v, mark) =>
-    combos.filter((c) => !c[mark] && c.dice.length >= 3 && c.dice.includes(v)).sort((a, b) => b.points - a.points)[0];
+  const big = (v, mark) => combos.filter((c) => !c[mark] && c.dice.length >= 3 && c.dice.includes(v)).sort((a, b) => b.points - a.points)[0];
   for (const o of picked) {
     if (o.lord) {
       const top = big(o.lord, 'lorded');

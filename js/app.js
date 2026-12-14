@@ -827,7 +827,7 @@ function openRescue() {
   const t = game.turn;
   openModal(
     `<h2>Rien ne marque…</h2>
-    <p class="modal-text">${t.points ? `${fmt(t.points)} points sont en jeu.` : 'Le tour est perdu.'} Un pouvoir peut vous sauver (une seule fois dans la partie) :</p>
+    <p class="modal-text">${t.points ? `${fmt(t.points)} points sont en jeu.` : 'Le tour est perdu.'} Un pouvoir peut vous sauver :</p>
     <div class="menu-list">
       ${list
         .map(
