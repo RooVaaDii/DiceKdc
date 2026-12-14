@@ -5,16 +5,17 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
   <title>Dés de Taverne</title>
   <meta name="description" content="Compteur de points pour le jeu de dés de taverne, à jouer avec de vrais dés.">
-  <meta name="theme-color" content="#1b110a">
+  <meta name="theme-color" content="#3f1d16">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
-  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black">
   <meta name="apple-mobile-web-app-title" content="Dés de Taverne">
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
   <link rel="preload" href="fonts/grenze-gotisch.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="fonts/alegreya-400.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="fonts/unifraktur.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
@@ -54,6 +55,9 @@
       <radialGradient id="g-pip-white" cx=".6" cy=".65" r=".75">
         <stop offset="0" stop-color="#ffffff"/><stop offset=".7" stop-color="#eeeeee"/><stop offset="1" stop-color="#a8a8a8"/>
       </radialGradient>
+      <linearGradient id="g-leather" x1="0" y1="0" x2="1" y2="1">
+        <stop offset="0" stop-color="#a8683a"/><stop offset=".55" stop-color="#7a4422"/><stop offset="1" stop-color="#4a2810"/>
+      </linearGradient>
       <linearGradient id="g-gold" x1="0" y1="0" x2="0" y2="1">
         <stop offset="0" stop-color="#fff0b0"/><stop offset=".35" stop-color="#e8bf52"/><stop offset=".7" stop-color="#b9862a"/><stop offset="1" stop-color="#7a5414"/>
       </linearGradient>
@@ -94,6 +98,7 @@
   </svg>
 
   <div id="app" aria-live="polite"></div>
+  <div id="fx" aria-hidden="true"></div>
   <div id="toast" role="status" aria-live="assertive"></div>
   <div id="modal" hidden></div>
 

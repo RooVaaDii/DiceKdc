@@ -14,11 +14,16 @@ L'app suit la partie et calcule les points ; c'est une PWA installable et jouabl
   objectif 1 500 / 2 000 / 3 000 / 4 000, 5 ou 6 dés.
 - **Un tour** : on lance ses vrais dés, puis on touche dans l'app les dés qu'on garde.
   L'app affiche les points de la sélection et refuse un dé qui ne marque pas.
-  - **Relancer** : met la sélection de côté et relance le reste.
+  - **Relancer** : met la sélection de côté (elle reste affichée sur le tapis) et relance le reste.
   - **Tout relancer** : tous les dés ont marqué, on peut tous les relancer.
   - **Encaisser** : ajoute les points du tour au score.
   - **Rien ne marque** : les points du tour sont perdus.
-- **Annuler** : revient d'une action en arrière (même après la fin de partie).
+- **Annuler** : 4ᵉ bouton de la barre du bas, revient d'une action en arrière (même après la fin de partie).
+- **Animations** : chaque combinaison mise de côté a la sienne (dé seul, brelan, carré, cinq/six
+  identiques, suite, main chaude) ; l'encaissement a 5 paliers, de la chope (moins de 300) à la
+  couronne « Légendaire » (3 000 et plus). Réduites si le système demande moins d'animations.
+- **Style** : manuscrit enluminé en aplats (fond losangé, parchemins à double filet, lettrine),
+  polices Grenze Gotisch, UnifrakturMaguntia et Alegreya (licence SIL OFL, incluses).
 - **En direct à plusieurs appareils** : chaque partie ouvre une « table » (code de 5 caractères).
   Le bouton 👥 affiche le QR code et le lien d'invitation ; « Rejoindre une table » permet aussi de
   taper le code. Tous les appareils voient les coups, les animations et les annulations en direct, et

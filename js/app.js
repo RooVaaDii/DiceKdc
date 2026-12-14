@@ -5,6 +5,7 @@ import * as A from './art.js';
 import * as S from './store.js';
 import { Live, newCode, normaliseCode, CODE_RE, inviteUrl } from './live.js';
 import qrcode from './vendor/qrcode.mjs';
+import { comboFx, bankFx, clearFx } from './fx.js';
 
 const $app = document.getElementById('app');
 const $toast = document.getElementById('toast');
@@ -84,6 +85,7 @@ function undo() {
   if (history.length) game = history.pop();
   live.send({ type: 'undo' });
   hideToast();
+  clearFx();
   commit();
   toast(`<p class="t-main">Action annulée</p>`, 'info', 1100);
 }
@@ -509,6 +511,14 @@ function renderGame() {
       <button class="icon-btn clear" data-act="clear" aria-label="Vider la sélection">${A.icons.close}</button>`;
   }
 
+  const aside = t.aside ?? [];
+  const asideHtml = aside.length
+    ? `<div class="tray-aside" aria-label="Dés mis de côté">${aside
+        .map((grp) => `<span class="aside-grp">${grp.dice.map((v) => A.die(v)).join('')}<b>+${fmt(grp.pts)}</b></span>`)
+        .join('')}</div>`
+    : '';
+  tray = `${asideHtml}<div class="tray-main">${tray}</div>`;
+
   const pad = [1, 2, 3, 4, 5, 6]
     .map((v) => `<button class="pad-die" data-act="keep" data-v="${v}" ${full ? 'disabled' : ''} aria-label="Garder un ${v}">${A.die(v)}</button>`)
     .join('');
@@ -520,7 +530,7 @@ function renderGame() {
   $app.innerHTML = `
   <main class="screen game players-${n}">
     <header class="topbar">
-      <button class="icon-btn undo" data-act="undo" ${canUndo() ? '' : 'disabled'} aria-label="Annuler la dernière action">${A.icons.undo}<span>Annuler</span></button>
+      <button class="icon-btn" data-act="history" aria-label="Historique">${A.icons.scroll}</button>
       <p class="topinfo">${status}<span class="target">Objectif ${fmt(g.target)}</span></p>
       ${liveButton()}
       <button class="icon-btn" data-act="menu" aria-label="Menu">${A.icons.menu}</button>
@@ -547,11 +557,14 @@ function renderGame() {
         </div>
       </div>
 
-      <div class="tray ${sel.length ? (valid ? 'ok' : 'bad') : 'empty'}">${tray}</div>
+      <div class="tray ${sel.length ? (valid ? 'ok' : 'bad') : 'empty'} ${aside.length ? 'has-aside' : ''}">${tray}</div>
 
       <div class="pad" role="group" aria-label="Dés à garder">${pad}</div>
 
       <div class="actions">
+        <button class="btn ink undo" data-act="undo" ${canUndo() ? '' : 'disabled'} aria-label="Annuler la dernière action">
+          ${A.icons.undo}<span class="b-main">Annuler</span>
+        </button>
         <button class="btn red farkle" data-act="farkle">
           <span class="b-main">Rien ne marque</span><span class="b-sub">${t.points ? `perd ${fmt(t.points)}` : 'tour perdu'}</span>
         </button>
@@ -637,27 +650,27 @@ function announce(ev) {
   if (!ev || !game) return;
   const name = esc(game.players[ev.player].name);
   if (ev.type === 'farkle') {
+    clearFx();
     vibrate([60, 40, 120]);
     toast(
       `${A.spilled()}<p class="t-main">Rien ne marque !</p><p class="t-sub">${ev.points ? `${name} perd ${fmt(ev.points)} points.` : `${name} passe son tour.`}</p>`,
       'farkle',
       2400
     );
-  } else if (ev.type === 'hot') {
-    vibrate(40);
-    toast(`${A.flames()}<p class="t-main">Main chaude !</p><p class="t-sub">Tous les dés ont marqué : relancez-les tous.</p>`, 'hot', 2000);
+  } else if (ev.type === 'hot' || ev.type === 'keep') {
+    hideToast();
+    if (ev.type === 'hot') vibrate(40);
+    comboFx(ev);
   } else if (ev.type === 'bank') {
+    hideToast();
+    vibrate(ev.points >= 1500 ? [40, 30, 40, 30, 80] : 30);
     const p = game.players[ev.player];
-    if (ev.reached && game.phase === 'playing') {
+    let reached = null;
+    if (ev.reached) {
       const others = G.lastTurnQueue(game).map((i) => esc(game.players[i].name));
-      toast(
-        `${A.goblet()}<p class="t-main">${name} atteint ${fmt(game.target)} !</p><p class="t-sub">Dernier tour pour ${others.join(', ')}.</p>`,
-        'reached',
-        3400
-      );
-    } else if (game.phase === 'playing') {
-      toast(`${A.tankard()}<p class="t-main">${name} encaisse ${fmt(ev.points)}</p><p class="t-sub">Total : ${fmt(p.score)}</p>`, 'bank', 1700);
+      reached = `${name} atteint ${fmt(game.target)} !${others.length ? ` Dernier tour pour ${others.join(', ')}.` : ''}`;
     }
+    bankFx(ev, { name: p.name, total: p.score, reached });
   }
 }
 
@@ -908,14 +921,6 @@ document.addEventListener('visibilitychange', () => {
 function fitViewport() {
   let w = window.innerWidth;
   let h = window.innerHeight;
-  const typing = document.activeElement?.matches?.('input');
-  if (navigator.standalone === true && !typing) {
-    const land = matchMedia('(orientation: landscape)').matches;
-    const short = Math.min(screen.width, screen.height);
-    const long = Math.max(screen.width, screen.height);
-    w = Math.max(w, land ? long : short);
-    h = Math.max(h, land ? short : long);
-  }
   const root = document.documentElement.style;
   root.setProperty('--app-w', `${w}px`);
   root.setProperty('--app-h', `${h}px`);

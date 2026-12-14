@@ -9,7 +9,7 @@ export const MAX_PLAYERS = 6;
 const clone = (o) => JSON.parse(JSON.stringify(o));
 
 function freshTurn(diceCount) {
-  return { points: 0, diceLeft: diceCount, selection: [], rolls: 0, hotDice: 0 };
+  return { points: 0, diceLeft: diceCount, selection: [], rolls: 0, hotDice: 0, aside: [] };
 }
 
 /**
@@ -113,12 +113,21 @@ export function keepAndReroll(state) {
   s.turn.points += info.points;
   s.turn.diceLeft -= s.turn.selection.length;
   s.turn.rolls++;
+  // dés mis de côté, posés sur le tapis (reprennent tous la main si tous ont marqué)
+  s.turn.aside = [...(s.turn.aside ?? []), { dice: s.turn.selection.slice(), pts: info.points }];
   if (s.turn.diceLeft === 0) {
     s.turn.diceLeft = s.diceCount;
     s.turn.hotDice++;
+    s.turn.aside = [];
   }
   s.turn.selection = [];
-  s.last = { type: s.turn.diceLeft === s.diceCount ? 'hot' : 'keep', player: s.current, points: info.points };
+  s.last = {
+    type: s.turn.diceLeft === s.diceCount ? 'hot' : 'keep',
+    player: s.current,
+    points: info.points,
+    dice: state.turn.selection.slice(),
+    combos: info.combos.map(({ label, points, dice }) => ({ label, points, dice })),
+  };
   return s;
 }
 
@@ -127,11 +136,18 @@ export function bank(state) {
   if (!canBank(state)) return state;
   const s = clone(state);
   const gained = pendingPoints(state);
+  const info = selectionInfo(state);
   const p = s.players[s.current];
   p.score += gained;
   p.turns++;
   p.bestTurn = Math.max(p.bestTurn, gained);
-  s.last = { type: 'bank', player: s.current, points: gained };
+  s.last = {
+    type: 'bank',
+    player: s.current,
+    points: gained,
+    dice: state.turn.selection.slice(),
+    combos: info.combos.map(({ label, points, dice }) => ({ label, points, dice })),
+  };
   (s.log ??= []).push({ r: s.round, p: s.current, t: 'bank', pts: gained, total: p.score });
   if (!s.finalRound && p.score >= s.target) {
     s.finalRound = { by: s.current };

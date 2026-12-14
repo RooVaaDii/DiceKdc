@@ -161,3 +161,32 @@ test('journal des tours', () => {
   ]);
   assert.ok(s.id && s.id !== G.rematch(s).id, 'chaque partie a son identifiant');
 });
+
+test('l’évènement de jeu décrit les combinaisons (pour les animations)', () => {
+  let s = start();
+  s = G.keepAndReroll(pick(s, 4, 4, 4, 5));
+  assert.deepEqual(s.last.dice, [4, 4, 4, 5]);
+  assert.deepEqual(s.last.combos.map((c) => c.label).sort(), ['Brelan de 4', 'Un 5']);
+  s = G.bank(pick(s, 1));
+  assert.equal(s.last.type, 'bank');
+  assert.equal(s.last.points, 550);
+  assert.deepEqual(s.last.combos.map((c) => c.label), ['Un 1']);
+});
+
+test('les dés mis de côté restent sur le tapis, et repartent en main chaude', () => {
+  let g = G.newGame({ names: ['A', 'B'], diceCount: 6 });
+  g = G.addDie(g, 1); g = G.addDie(g, 5);
+  g = G.keepAndReroll(g);
+  assert.deepEqual(g.turn.aside, [{ dice: [1, 5], pts: 150 }]);
+  g = G.addDie(g, 2); g = G.addDie(g, 2); g = G.addDie(g, 2);
+  g = G.keepAndReroll(g);
+  assert.equal(g.turn.aside.length, 2);
+  assert.deepEqual(g.turn.aside[1], { dice: [2, 2, 2], pts: 200 });
+  g = G.addDie(g, 5);
+  g = G.keepAndReroll(g);
+  assert.deepEqual(g.turn.aside, []);
+  assert.equal(g.turn.diceLeft, 6);
+  g = G.addDie(g, 1);
+  g = G.bank(g);
+  assert.deepEqual(g.turn.aside, []);
+});
