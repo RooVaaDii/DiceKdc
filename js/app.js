@@ -276,7 +276,9 @@ function openHistory(tab) {
     if (!log.length) body = `<p class="empty">Aucun tour joué pour l'instant.</p>`;
     else {
       let round = null;
-      body = '<ol class="log">';
+      body = `<ul class="avg-list">${game.players
+        .map((p) => `<li><span>${esc(p.name)}</span><b>${fmt(G.average(p))}</b><small>par tour · ${plural(p.turns, 'tour')}</small></li>`)
+        .join('')}</ul><ol class="log">`;
       for (const e of log.slice().reverse()) {
         if (e.r !== round) {
           round = e.r;
@@ -322,16 +324,28 @@ function openHistory(tab) {
             let played = 0;
             let wins = 0;
             let best = 0;
+            let total = 0;
+            let pts = 0;
+            let turns = 0;
             for (const g of past) {
               const i = g.players.findIndex((p) => p.name.toLowerCase() === name.toLowerCase());
               if (i < 0) continue;
+              const pl = g.players[i];
               played++;
               if (g.winners?.includes(i)) wins++;
-              best = Math.max(best, g.players[i].bestTurn || 0);
+              best = Math.max(best, pl.bestTurn || 0);
+              total += pl.score;
+              if (pl.turns) {
+                pts += pl.score;
+                turns += pl.turns;
+              }
             }
+            const avg = [];
+            if (played) avg.push(`score moyen ${fmt(Math.round(total / played))}`);
+            if (turns) avg.push(`${fmt(Math.round(pts / turns))} par tour`);
             return `<li class="rs-row">
               <span class="rs-name">${esc(name)}</span>
-              <span class="rs-stats">${plural(played, 'partie')} · ${plural(wins, 'victoire')}${best ? ` · meilleur tour ${fmt(best)}` : ''}</span>
+              <span class="rs-stats">${plural(played, 'partie')} · ${plural(wins, 'victoire')}${best ? ` · meilleur tour ${fmt(best)}` : ''}${avg.length ? `<br>moyenne : ${avg.join(' · ')}` : ''}</span>
               <button class="icon-btn danger" data-act="forget" data-name="${esc(name)}" aria-label="Oublier ${esc(name)}">${A.icons.trash}</button>
             </li>`;
           })
@@ -603,7 +617,7 @@ function renderOver() {
         <span class="rk-pos">${p.rank === 1 ? A.crown('mini') : p.rank + '<sup>e</sup>'}</span>
         <span class="rk-name">${esc(p.name)}</span>
         <span class="rk-score">${fmt(p.score)}</span>
-        <span class="rk-stats">meilleur tour ${fmt(p.bestTurn)} · ${plural(p.farkles, 'tour')} à vide</span>
+        <span class="rk-stats"><span class="rk-avg">moyenne ${fmt(G.average(p))} par tour</span><span class="rk-more"> · meilleur ${fmt(p.bestTurn)} · ${plural(p.farkles, 'tour')} à vide</span></span>
       </li>`
     )
     .join('');
@@ -950,6 +964,19 @@ if (CODE_RE.test(invited)) {
 }
 fitViewport();
 render();
+// Ancienne installation (barre d'état superposée) : iOS laisse une bande vide en bas, seule une réinstallation corrige.
+if (navigator.standalone === true) {
+  const probe = document.createElement('div');
+  probe.style.cssText = 'position:fixed;top:0;height:env(safe-area-inset-top);visibility:hidden';
+  document.body.append(probe);
+  const inset = probe.getBoundingClientRect().height;
+  probe.remove();
+  const seen = Number(localStorage.getItem('des-de-taverne.reinstall') || 0);
+  if (inset > 0 && seen < 3) {
+    localStorage.setItem('des-de-taverne.reinstall', String(seen + 1));
+    setTimeout(() => toast(`<p class="t-main">Bande vide en bas ?</p><p class="t-sub">Supprimez l'app de l'écran d'accueil puis ajoutez-la à nouveau depuis Safari : iOS ne relit son affichage qu'à l'installation.</p>`, 'info', 9000), 1200);
+  }
+}
 document.fonts?.ready.then(() => document.body.classList.add('fonts-ok'));
 
 if ('serviceWorker' in navigator && location.protocol !== 'file:') {

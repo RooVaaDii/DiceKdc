@@ -62,7 +62,7 @@ export function upsertPast(game) {
     diceCount: game.diceCount,
     rounds: game.round,
     winners: game.winners,
-    players: game.players.map((p) => ({ name: p.name, score: p.score, bestTurn: p.bestTurn, farkles: p.farkles })),
+    players: game.players.map((p) => ({ name: p.name, score: p.score, turns: p.turns, bestTurn: p.bestTurn, farkles: p.farkles })),
   };
   const list = loadPast().filter((g) => g.id !== game.id);
   list.unshift(entry);

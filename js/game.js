@@ -218,3 +218,8 @@ export function rematch(state) {
     diceCount: state.diceCount,
   });
 }
+
+/** Moyenne de points par tour joué (0 si aucun tour). */
+export function average(p) {
+  return p.turns ? Math.round(p.score / p.turns) : 0;
+}

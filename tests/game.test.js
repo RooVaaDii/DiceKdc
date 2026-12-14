@@ -190,3 +190,16 @@ test('les dés mis de côté restent sur le tapis, et repartent en main chaude',
   g = G.bank(g);
   assert.deepEqual(g.turn.aside, []);
 });
+
+test('moyenne de points par tour', () => {
+  assert.equal(G.average({ score: 0, turns: 0 }), 0);
+  assert.equal(G.average({ score: 1000, turns: 3 }), 333);
+  let g = G.newGame({ names: ['A', 'B'] });
+  g = G.addDie(g, 1);
+  g = G.bank(g);
+  g = G.farkle(g);
+  g = G.addDie(g, 5);
+  g = G.bank(g);
+  assert.equal(G.average(g.players[0]), 75);
+  assert.equal(G.average(g.players[1]), 0);
+});

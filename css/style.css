@@ -681,7 +681,7 @@ html { background-color: #1b110a; }
   .over-actions .btn { min-height: 56px; }
   .rk { grid-template-columns: 2em minmax(0, 1fr) auto auto; grid-template-areas: 'pos name stats score'; column-gap: 10px; }
   .rk-stats { text-align: right; }
-  .players-6 .rk-stats, .players-5 .rk-stats { display: none; }
+  .players-6 .rk-more, .players-5 .rk-more { display: none; }
   .modal-box { padding: 12px 18px 14px; gap: 8px; }
   .modal-box h2 { font-size: 1.6rem; }
   .modal-box h3 { font-size: 1.2rem; margin: 2px 0; }
@@ -767,7 +767,7 @@ html { background-color: #1b110a; }
   .trophy .goblet { height: 14dvh; }
   .over-title { font-size: 2.5rem; }
   .over-who { font-size: 1.6rem; }
-  .players-5 .rk-stats, .players-6 .rk-stats { display: none; }
+  .players-5 .rk-more, .players-6 .rk-more { display: none; }
   .rk { padding: 2px 8px; }
 }
 .name::placeholder { color: rgba(43, 26, 14, 0.62); font-style: italic; opacity: 1; }
@@ -1348,3 +1348,11 @@ body {
   .tier-3 .fx-amount, .tier-4 .fx-amount { font-size: 2.3rem; }
   .fx-label { font-size: 1.7rem; }
 }
+
+/* Moyennes */
+.avg-list { list-style: none; display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 6px; margin: 0 0 10px; padding: 0; }
+.avg-list li { display: grid; padding: 6px 10px; border: 2px solid var(--ink); border-radius: 3px; background: var(--parch-hi); line-height: 1.15; }
+.avg-list span { font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.avg-list b { font-size: 1.4rem; color: var(--red); font-variant-numeric: lining-nums; }
+.avg-list small { font-size: 0.9rem; font-style: italic; color: var(--ink-soft); }
+.players-5 .rk-more, .players-6 .rk-more { display: none; }
