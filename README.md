@@ -45,6 +45,15 @@ npm start          # sert le dossier sur http://localhost:8080
 npm test           # tests des règles et de la logique de partie (node --test)
 ```
 
+### Déployer sur Cloudflare Pages
+
+- **Depuis GitHub** (rien à installer) : Cloudflare → *Workers & Pages* → *Create* → *Pages* →
+  *Connect to Git*, choisir ce dépôt, puis commande de build `npm run build`, dossier de sortie `dist`.
+- **En ligne de commande** : `CLOUDFLARE_API_TOKEN=… npm run deploy` (jeton avec la permission
+  *Cloudflare Pages : Edit*).
+
+Le fichier `_headers` empêche la mise en cache de `sw.js` et `index.html`, pour que les mises à jour arrivent.
+
 Pour l'installer sur un téléphone, il faut le servir en HTTPS (GitHub Pages, Netlify…),
 l'ouvrir puis « Ajouter à l'écran d'accueil ».
 Après une modification des fichiers, changer `CACHE` dans `sw.js` pour que les appareils
