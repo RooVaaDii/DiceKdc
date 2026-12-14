@@ -19,7 +19,7 @@ function freshTurn(diceCount) {
 /**
  * @param {{names:string[], starter:number, target:number, diceCount:number}} cfg
  */
-export function newGame({ names, starter = 0, target = 2000, diceCount = 6, mode = 'classic', rng = Math.random }) {
+export function newGame({ names, starter = 0, target = 2000, diceCount = 6, mode = 'classic', virtual = false, rng = Math.random }) {
   if (names.length < MIN_PLAYERS || names.length > MAX_PLAYERS) throw new RangeError('Il faut de 2 à 6 joueurs.');
   if (!TARGETS.includes(target)) throw new RangeError('Objectif invalide.');
   if (!DICE_COUNTS.includes(diceCount)) throw new RangeError('Nombre de dés invalide.');
@@ -32,6 +32,9 @@ export function newGame({ names, starter = 0, target = 2000, diceCount = 6, mode
     startedAt: Date.now(),
     phase: powers ? 'draft' : 'playing',
     mode,
+    // virtual : l'app lance les dés (sinon on joue avec de vrais dés). seed : hasard des lancers, gardé dans
+    // l'état pour qu'« Annuler » ne permette pas de relancer autrement.
+    ...(virtual ? { virtual: true, seed: Math.floor(rng() * 2 ** 32) >>> 0 } : {}),
     draft: powers ? draftFor(starter, rng) : null,
     target,
     diceCount,
@@ -67,8 +70,10 @@ export const isPowers = (state) => state.mode === 'powers';
 
 /** Valeurs des dés de la sélection (quel que soit le mode). */
 export const selectionValues = (state) => state.turn.selection.map((d) => (typeof d === 'number' ? d : d.v));
-/** Couleurs des dés de la sélection (mode pouvoirs). */
-export const selectionColors = (state) => (isPowers(state) ? state.turn.selection.map((d) => d.c) : []);
+/** Couleurs des dés de la sélection (mode pouvoirs, ou dés de l'app). */
+export const selectionColors = (state) => state.turn.selection.filter((d) => typeof d === 'object').map((d) => d.c);
+/** Chaque dé est suivi individuellement (sa couleur) : mode pouvoirs, ou dés lancés par l'app. */
+export const tracked = (state) => isPowers(state) || !!state.virtual;
 
 /** Pouvoir attaché à une couleur de dé, pour un joueur. */
 export function powerOf(state, player, color) {
@@ -76,7 +81,7 @@ export function powerOf(state, player, color) {
 }
 
 export function selectionInfo(state) {
-  if (!isPowers(state)) return { ...scoreDice(state.turn.selection), tags: [] };
+  if (!isPowers(state)) return { ...scoreDice(selectionValues(state)), tags: [] };
   return scorePowered(state.turn.selection, (c) => powerOf(state, state.current, c)?.id ?? null);
 }
 
@@ -148,7 +153,7 @@ export function bankGain(state) {
 function keptSummary(state, info) {
   return {
     dice: selectionValues(state),
-    colors: isPowers(state) ? selectionColors(state) : null,
+    colors: tracked(state) ? selectionColors(state) : null,
     combos: info.combos.map(({ label, points, dice }) => ({ label, points, dice })),
     tags: info.tags ?? [],
   };
@@ -169,6 +174,7 @@ export const canBank = canContinue;
 /** Met de côté la sélection et relance les dés restants (ou tous, si tous ont marqué). */
 export function keepAndReroll(state) {
   if (!canContinue(state)) return state;
+  if (state.virtual && !state.turn.roll) return state;
   const s = clone(state);
   const info = selectionInfo(state);
   s.turn.points += info.points;
@@ -176,7 +182,7 @@ export function keepAndReroll(state) {
   s.turn.rolls++;
   // dés mis de côté, posés sur le tapis (reprennent tous la main si tous ont marqué)
   const group = { dice: selectionValues(state), pts: info.points };
-  if (isPowers(state)) {
+  if (tracked(state)) {
     group.colors = selectionColors(state);
     s.turn.scored = [...new Set([...(s.turn.scored ?? []), ...group.colors])];
   }
@@ -187,6 +193,7 @@ export function keepAndReroll(state) {
     s.turn.aside = [];
   }
   s.turn.selection = [];
+  if (s.virtual) throwDice(s);
   s.last = {
     type: s.turn.diceLeft === s.diceCount ? 'hot' : 'keep',
     player: s.current,
@@ -282,6 +289,7 @@ export function rematch(state, rng = Math.random) {
     target: state.target,
     diceCount: state.diceCount,
     mode: state.mode ?? 'classic',
+    virtual: !!state.virtual,
     rng,
   });
 }
@@ -410,6 +418,7 @@ export function rescue(state, id) {
     s.turn.aside = [];
     s.turn.diceLeft = s.diceCount;
     s.turn.rolls++;
+    if (s.virtual) throwDice(s);
     s.last = { type: 'rescue', id, player: s.current, points: s.turn.points };
     return s;
   }
@@ -479,4 +488,101 @@ export function powerSpent(state, player, id) {
   const kind = POWERS[id].kind;
   if (kind === 'turn' || POWERS[id].perTurn) return player === state.current && (state.turn.used ?? []).includes(id);
   return (kind === 'game' || kind === 'rescue' || kind === 'steal') && pw.used;
+}
+
+/* ------------------------------------------------------------------ */
+/* Dés de l'app (sans dés physiques)                                   */
+/* ------------------------------------------------------------------ */
+
+/** Hasard des lancers, tiré de l'état (mulberry32) : rejouable à l'identique après « Annuler ». */
+function nextRandom(s) {
+  s.seed = (s.seed + 0x6d2b79f5) >>> 0;
+  let t = s.seed;
+  t = Math.imul(t ^ (t >>> 15), t | 1);
+  t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+  return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+}
+const d6 = (s) => 1 + Math.floor(nextRandom(s) * 6);
+
+/** Lance tous les dés en main (mutation d'un état déjà cloné). */
+function throwDice(s) {
+  s.turn.roll = handColors(s).map((c) => ({ c, v: d6(s) }));
+  s.turn.selection = [];
+}
+
+/** Dés de l'app : lance les dés en main (début du tour). */
+export function rollDice(state) {
+  if (!state.virtual || state.phase !== 'playing' || state.turn.roll) return state;
+  const s = clone(state);
+  throwDice(s);
+  s.last = { type: 'roll', player: s.current };
+  return s;
+}
+
+/** Dés de l'app : garde / rend un dé du lancer. */
+export function toggleRolled(state, c) {
+  const roll = state.turn.roll;
+  if (!state.virtual || state.phase !== 'playing' || !roll) return state;
+  const s = clone(state);
+  const i = s.turn.selection.findIndex((d) => d.c === c);
+  if (i >= 0) s.turn.selection.splice(i, 1);
+  else {
+    const d = roll.find((x) => x.c === c);
+    if (!d) return state;
+    s.turn.selection.push({ c, v: d.v });
+    s.turn.selection.sort((a, b) => a.v - b.v || a.c - b.c);
+  }
+  s.last = null;
+  return s;
+}
+
+/** Dés de l'app : le lancer contient-il au moins un dé (ou une combinaison) qui marque ? */
+export function rollScores(state) {
+  const roll = state.turn.roll;
+  if (!roll) return true;
+  const n = roll.length;
+  for (let m = 1; m < 1 << n; m++) {
+    const sel = roll.filter((_, i) => m & (1 << i));
+    const r = isPowers(state)
+      ? scorePowered(sel, (c) => powerOf(state, state.current, c)?.id ?? null)
+      : scoreDice(sel.map((d) => d.v));
+    if (r.valid) return true;
+  }
+  return false;
+}
+
+/** Dé du lancer qui porte ce pouvoir (et n'est pas déjà gardé), ou null. */
+export function rolledDieOf(state, id) {
+  const pw = state.players[state.current]?.powers?.find((p) => p.id === id);
+  if (!pw || !state.turn.roll) return null;
+  if (selectionColors(state).includes(pw.c)) return null;
+  return state.turn.roll.find((d) => d.c === pw.c) ?? null;
+}
+
+/**
+ * Dés de l'app : joue un pouvoir sur le lancer. Tricheur (relance son dé), Héraut (face opposée),
+ * Plombé (face au choix : face), Dame Fortune (relance tout le lancer).
+ */
+export function playPower(state, id, face) {
+  if (!state.virtual || state.phase !== 'playing' || !state.turn.roll || powerSpent(state, state.current, id)) return state;
+  const kind = POWERS[id]?.kind;
+  if (id === 'fortune') {
+    if (!state.players[state.current].powers?.some((p) => p.id === id)) return state;
+  } else if (!rolledDieOf(state, id)) return state;
+  const s = clone(state);
+  const pw = s.players[s.current].powers.find((p) => p.id === id);
+  const die = s.turn.roll.find((d) => d.c === pw.c);
+  const before = die ? die.v : null;
+  if (id === 'tricheur') die.v = d6(s);
+  else if (id === 'heraut') die.v = 7 - die.v;
+  else if (id === 'plombe') {
+    if (!Number.isInteger(face) || face < 1 || face > 6) return state;
+    die.v = face;
+  } else if (id === 'fortune') throwDice(s);
+  else return state;
+  if (kind === 'turn') s.turn.used = [...(s.turn.used ?? []), id];
+  else pw.used = true;
+  if (id !== 'fortune') s.turn.selection = s.turn.selection.filter((d) => d.c !== pw.c);
+  s.last = { type: 'power', id, on: true, player: s.current, c: pw.c, from: before, to: die ? die.v : null };
+  return s;
 }

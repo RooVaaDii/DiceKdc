@@ -18,6 +18,10 @@ L'app suit la partie et calcule les points ; c'est une PWA installable et jouabl
   - **Tout relancer** : tous les dés ont marqué, on peut tous les relancer.
   - **Encaisser** : ajoute les points du tour au score.
   - **Rien ne marque** : les points du tour sont perdus.
+- **Dés dans l'app** (« Les dés : Dans l'app » à la préparation) : sans dés physiques, l'app lance les dés ;
+  on touche ceux qu'on garde, « Rien ne marque » n'est possible que si c'est vrai, et les pouvoirs (Tricheur,
+  Héraut, Plombé, Dame Fortune) agissent directement sur le lancer. Le hasard est gardé dans la partie :
+  « Annuler » ne permet pas de relancer autrement.
 - **Mode Pouvoirs** (« Jeu : Pouvoirs » à la préparation) : chaque joueur tire 5 pouvoirs et en
   garde 3 ; deux fois, il peut en verrouiller 1 ou 2 et relancer les autres. Chaque pouvoir gardé est
   attaché à un vrai dé de couleur (son dé pipé). En jeu, on touche le dé de la bonne couleur puis

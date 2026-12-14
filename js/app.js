@@ -61,7 +61,7 @@ function placeholders(names) {
 }
 
 function normaliseSetup(s) {
-  const base = { names: ['', ''], starter: 0, target: 2000, diceCount: 6, mode: 'classic' };
+  const base = { names: ['', ''], starter: 0, target: 2000, diceCount: 6, mode: 'classic', roll: 'real' };
   if (!s || !Array.isArray(s.names)) return base;
   const names = s.names.slice(0, G.MAX_PLAYERS).map(String);
   while (names.length < G.MIN_PLAYERS) names.push('');
@@ -71,6 +71,7 @@ function normaliseSetup(s) {
     target: G.TARGETS.includes(s.target) ? s.target : base.target,
     diceCount: G.DICE_COUNTS.includes(s.diceCount) ? s.diceCount : base.diceCount,
     mode: G.MODES.includes(s.mode) ? s.mode : base.mode,
+    roll: s.roll === 'app' ? 'app' : 'real',
   };
 }
 
@@ -129,12 +130,12 @@ function startGame() {
   const names = placeholders(setup.names).map((n, i) => G.cleanName(n, i));
   S.saveSetup(setup);
   S.rememberPlayers(names);
-  resetGame(G.newGame({ names, starter: setup.starter, target: setup.target, diceCount: setup.diceCount, mode: setup.mode }));
+  resetGame(G.newGame({ names, starter: setup.starter, target: setup.target, diceCount: setup.diceCount, mode: setup.mode, virtual: setup.roll === 'app' }));
 }
 
 /** Reprend les joueurs et réglages d'une partie pour préparer la suivante. */
 function keepSetupFrom(g) {
-  setup = normaliseSetup({ ...setup, names: g.players.map((p) => p.name), target: g.target, diceCount: g.diceCount, starter: g.starter, mode: g.mode ?? 'classic' });
+  setup = normaliseSetup({ ...setup, names: g.players.map((p) => p.name), target: g.target, diceCount: g.diceCount, starter: g.starter, mode: g.mode ?? 'classic', roll: g.virtual ? 'app' : 'real' });
   S.saveSetup(setup);
 }
 
@@ -475,6 +476,7 @@ function renderSetup() {
       ${tableBanner() || '<div class="table-banner" hidden></div>'}
       <div class="opt mode-opt">
         <h2>Jeu</h2>${seg('mode', G.MODES, 'Mode de jeu', ['Classique', `${A.powerIcon('fou', 'seg-ico')}Pouvoirs`])}
+        <div class="roll-opt"><h3>Les dés</h3>${seg('roll', ['real', 'app'], 'Qui lance les dés', [`Mes vrais dés`, `${A.die(5, 'seg-die')}Dans l'app`])}</div>
         ${setup.mode === 'powers' ? `<p class="hint mode-hint">Chacun tire 5 pouvoirs et en garde 3, attachés à des dés de couleur. <button class="link-btn" data-act="powers-rules">Les pouvoirs</button></p>` : ''}
       </div>
       <div class="opt-row">
@@ -546,11 +548,34 @@ function renderGame() {
     ? `<span class="status final">Dernier tour !</span>`
     : `<span class="status">Manche ${g.round}</span>`;
 
-  const hand = powered ? G.handColors(g) : null;
-  const miniDice = Array.from({ length: g.diceCount }, (_, i) => A.miniDie(powered ? hand.includes(i) : i < t.diceLeft, i)).join('');
+  const hand = G.tracked(g) ? G.handColors(g) : null;
+  const miniDice = Array.from({ length: g.diceCount }, (_, i) => A.miniDie(hand ? hand.includes(i) : i < t.diceLeft, i)).join('');
 
+  const virtual = !!g.virtual;
+  const roll = virtual ? t.roll : null;
+  const dead = virtual && roll && !G.rollScores(g);
   let tray;
-  if (!sel.length) {
+  if (virtual && !sel.length) {
+    const what = !roll
+      ? t.rolls === 0
+        ? `À vous de lancer !`
+        : 'Lancez les dés'
+      : dead
+        ? 'Rien ne marque !'
+        : 'Touchez les dés à garder';
+    const how = !roll
+      ? `${plural(t.diceLeft, 'dé')} dans le cornet.`
+      : dead
+        ? powered && hasPlayablePower(g)
+          ? 'Un pouvoir peut encore vous sauver (touchez-le), sinon le tour est perdu.'
+          : t.points
+            ? `${fmt(t.points)} points s'envolent.`
+            : 'Le tour est perdu.'
+        : t.rolls === 0
+          ? 'un 1, un 5, ou une combinaison.'
+          : 'au moins un dé qui marque, puis relancez ou encaissez.';
+    tray = `<div class="tray-empty"><p class="tray-what ${dead ? 'bad' : ''}">${what}</p><p class="tray-how">${how}</p></div>`;
+  } else if (!sel.length) {
     const what =
       t.rolls === 0
         ? `Lancez vos ${plural(t.diceLeft, 'dé')}`
@@ -601,7 +626,9 @@ function renderGame() {
   tray = `${asideHtml}<div class="tray-main">${tray}</div>`;
 
   let pad;
-  if (!powered) {
+  if (virtual) {
+    pad = rollPad(g, roll, dead);
+  } else if (!powered) {
     pad = [1, 2, 3, 4, 5, 6]
       .map((v) => `<button class="pad-die" data-act="keep" data-v="${v}" ${full ? 'disabled' : ''} aria-label="Garder un ${v}">${A.die(v)}</button>`)
       .join('');
@@ -626,7 +653,7 @@ function renderGame() {
     : `<span class="b-main">Relancer</span><span class="b-sub">${valid ? plural(after, 'dé') : '—'}</span>`;
 
   setApp(`
-  <main class="screen game players-${n} ${powered ? 'mode-powers' : ''} ${picking !== null ? 'is-picking' : ''}">
+  <main class="screen game players-${n} ${powered ? 'mode-powers' : ''} ${virtual ? 'mode-virtual' : ''} ${picking !== null ? 'is-picking' : ''}">
     <header class="topbar">
       <button class="icon-btn" data-act="history" aria-label="Historique">${A.icons.scroll}</button>
       <p class="topinfo">${status}<span class="target">Objectif ${fmt(g.target)}</span></p>
@@ -664,7 +691,7 @@ function renderGame() {
         <button class="btn ink undo" data-act="undo" ${canUndo() ? '' : 'disabled'} aria-label="Annuler la dernière action">
           ${A.icons.undo}<span class="b-main">Annuler</span>
         </button>
-        <button class="btn red farkle" data-act="farkle">
+        <button class="btn red farkle ${dead ? 'urge' : ''}" data-act="farkle" ${virtual && !dead ? 'disabled' : ''}>
           <span class="b-main">Rien ne marque</span><span class="b-sub">${t.points ? `perd ${fmt(t.points)}` : 'tour perdu'}</span>
         </button>
         <button class="btn green reroll ${allScored ? 'hot' : ''}" data-act="reroll" ${valid ? '' : 'disabled'}>${rerollLabel}</button>
@@ -674,6 +701,38 @@ function renderGame() {
       </div>
     </section>
   </main>`);
+}
+
+/* ---------- Dés de l'app ---------- */
+
+let shownRoll = ''; // dernier lancer affiché : un nouveau lancer roule à l'écran
+
+/** Pouvoir manuel encore jouable sur le lancer en cours (dés de l'app). */
+function hasPlayablePower(g) {
+  return (g.players[g.current].powers ?? []).some(
+    (p) => ['tricheur', 'heraut', 'plombe', 'fortune'].includes(p.id) && !G.powerSpent(g, g.current, p.id) && (p.id === 'fortune' || G.rolledDieOf(g, p.id))
+  );
+}
+
+function rollPad(g, roll, dead) {
+  if (!roll) {
+    return `<button class="btn gold roll-btn" data-act="roll">${A.die(5, 'roll-ico', A.DIE_STYLES[2])}${A.die(3, 'roll-ico', A.DIE_STYLES[0])}<span class="b-main">Lancer les dés</span><span class="b-sub">${plural(g.turn.diceLeft, 'dé')}</span></button>`;
+  }
+  const key = `${g.id}:${g.current}:${g.round}:${g.turn.rolls}:${g.turn.hotDice}:${JSON.stringify(roll)}`;
+  const fresh = key !== shownRoll;
+  shownRoll = key;
+  const chosen = new Set(G.selectionColors(g));
+  const powered = G.isPowers(g);
+  return roll
+    .map((d, k) => {
+      const pw = powered ? G.powerOf(g, g.current, d.c) : null;
+      const style = fresh ? ` style="--k:${k};--rx:${(k * 137) % 360}deg"` : '';
+      return `<button class="pad-die rolled ${chosen.has(d.c) ? 'chosen' : ''} ${fresh ? 'tumble' : ''} ${dead ? 'dead' : ''}" data-act="toggle-roll" data-c="${d.c}"${style}
+        aria-pressed="${chosen.has(d.c)}" aria-label="${d.v} ${COLOR_NAMES[d.c]}${pw ? ` (${POWERS[pw.id].short})` : ''}">${A.die(d.v, pw ? 'powered' : '', A.DIE_STYLES[d.c])}${
+          pw ? `<span class="pad-pw r-${rarityOf(pw.id)}">${POWERS[pw.id].short}</span>` : ''
+        }</button>`;
+    })
+    .join('');
 }
 
 /* ---------- Tirage des pouvoirs ---------- */
@@ -808,6 +867,24 @@ function openPower(id) {
   const P = POWERS[id];
   const spent = G.powerSpent(g, g.current, id);
   const manual = P.kind === 'turn' || P.kind === 'game';
+  const playable = g.virtual && manual && !spent;
+  let useBtn = manual ? `<button class="btn ${spent ? 'ghost' : 'gold'}" data-act="use-power" data-id="${id}"><span class="b-main">${spent ? 'Rendre disponible' : 'Utiliser'}</span></button>` : '';
+  let faces = '';
+  if (g.virtual && manual) {
+    // dés de l'app : le pouvoir agit pour de vrai sur le lancer
+    const die = G.rolledDieOf(g, id);
+    const ready = playable && g.turn.roll && (id === 'fortune' || die);
+    const why = spent ? '' : !g.turn.roll ? 'Lancez d’abord les dés.' : !ready ? `Le dé ${COLOR_NAMES[pw.c]} doit être dans le lancer (pas gardé).` : '';
+    if (id === 'plombe' && ready) {
+      faces = `<p class="pw-note">Posez le dé ${COLOR_NAMES[pw.c]} sur :</p><div class="pw-faces">${[1, 2, 3, 4, 5, 6]
+        .map((v) => `<button class="pad-die" data-act="play-power" data-id="${id}" data-v="${v}" aria-label="Face ${v}">${A.die(v, '', A.DIE_STYLES[pw.c])}</button>`)
+        .join('')}</div>`;
+      useBtn = '';
+    } else {
+      const label = { tricheur: 'Relancer son dé', heraut: 'Retourner son dé', fortune: 'Relancer tout le lancer' }[id] ?? 'Utiliser';
+      useBtn = spent ? '' : `<button class="btn gold" data-act="play-power" data-id="${id}" ${ready ? '' : 'disabled'}><span class="b-main">${label}</span>${why ? `<span class="b-sub">${why}</span>` : ''}</button>`;
+    }
+  }
   openModal(
     `<div class="pw-detail">
       ${A.blankDie(pw.c, 'pw-big', A.powerGlyph(id))}
@@ -815,12 +892,13 @@ function openPower(id) {
         <h2>${esc(P.name)}</h2>${rarityTag(id)}
         <p class="pw-of">Dé ${COLOR_NAMES[pw.c]} de ${esc(g.players[g.current].name)}</p>
         <p class="modal-text">${esc(P.desc)}</p>
-        <p class="pw-note">${powerKindNote(P.kind)}${spent ? ' <b>Déjà utilisé.</b>' : ''}</p>
+        <p class="pw-note">${g.virtual && manual ? '' : powerKindNote(P.kind)}${spent ? ' <b>Déjà utilisé.</b>' : ''}</p>
+        ${faces}
       </div>
     </div>
     <div class="menu-list row">
       <button class="btn ghost" data-act="close"><span class="b-main">Fermer</span></button>
-      ${manual ? `<button class="btn ${spent ? 'ghost' : 'gold'}" data-act="use-power" data-id="${id}"><span class="b-main">${spent ? 'Rendre disponible' : 'Utiliser'}</span></button>` : ''}
+      ${useBtn}
       ${P.kind === 'steal' ? stealButton(g, spent) : ''}
     </div>`,
     'confirm power'
@@ -1107,6 +1185,9 @@ document.addEventListener('click', (e) => {
     case 'pick-cancel': picking = null; render(); break;
     case 'power': openPower(el.dataset.id); break;
     case 'use-power': closeModal(); act(G.togglePower, el.dataset.id); break;
+    case 'play-power': closeModal(); act(G.playPower, el.dataset.id, el.dataset.v === undefined ? undefined : Number(el.dataset.v)); break;
+    case 'roll': act(G.rollDice); break;
+    case 'toggle-roll': act(G.toggleRolled, Number(el.dataset.c)); break;
     case 'rescue': closeModal(); act(G.rescue, el.dataset.id); break;
     case 'farkle-confirm': closeModal(); act(G.farkle); break;
     case 'all-powers': openAllPowers(); break;
@@ -1174,7 +1255,7 @@ document.addEventListener('click', (e) => {
       }
       break;
     case 'opt':
-      setup[el.dataset.key] = el.dataset.key === 'mode' ? el.dataset.v : Number(el.dataset.v);
+      setup[el.dataset.key] = ['mode', 'roll'].includes(el.dataset.key) ? el.dataset.v : Number(el.dataset.v);
       saveAndRenderSetup();
       break;
     case 'start':
