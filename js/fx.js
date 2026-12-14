@@ -165,3 +165,26 @@ export function bankFx(ev, { name, total, reached, note = null }) {
     tier.shake
   );
 }
+
+/* ---------------------------------------------------------------- */
+/* Tirage d'un pouvoir rare ou légendaire                            */
+/* ---------------------------------------------------------------- */
+
+export function drawFx({ name, rarity, label, icon }) {
+  const legend = rarity === 'legend';
+  play(
+    `<div class="fx-draw d-${rarity}">
+      <i class="fx-rays"></i>
+      ${legend ? '<i class="fx-flash"></i>' + sparks(26, 'spark gold big') + sparks(14, 'spark red big') : sparks(14, 'spark')}
+      <div class="fx-card">
+        ${icon}
+        <p class="fx-title">${legend ? 'Légendaire !' : 'Pouvoir rare !'}</p>
+        <p class="fx-amount">${esc(name)}</p>
+        <p class="fx-sub">${esc(label)}</p>
+      </div>
+    </div>`,
+    'draw',
+    legend ? 2300 : 1600,
+    legend ? 2 : 0
+  );
+}

@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as G from '../js/game.js';
-import { scorePowered, drawPowers, POWER_IDS, angelSave, usuryBonus } from '../js/powers.js';
+import { scorePowered, drawPowers, POWER_IDS, POWERS, angelSave, usuryBonus } from '../js/powers.js';
 
 const seq = (...xs) => { let i = 0; return () => xs[i++ % xs.length]; };
 const pw = (map) => (c) => map[c] ?? null;
@@ -12,7 +12,7 @@ test('tirage : n pouvoirs distincts, hors exclus', () => {
   assert.equal(d.length, 5);
   assert.equal(new Set(d).size, 5);
   assert.ok(!d.includes('jumeau') && !d.includes('fou'));
-  assert.equal(POWER_IDS.length, 10);
+  assert.equal(POWER_IDS.length, 21);
 });
 
 test('score sans pouvoir = score classique', () => {
@@ -166,4 +166,50 @@ test('revanche en mode pouvoirs : nouveau tirage', () => {
   assert.equal(g.mode, 'powers');
   assert.equal(g.phase, 'draft');
   assert.equal(g.draft.player, 1);
+});
+
+test('rareté : les communs sortent bien plus souvent que les légendaires', () => {
+  let seed = 7;
+  const rng = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+  const count = { commun: 0, peu: 0, rare: 0, legend: 0 };
+  for (let i = 0; i < 4000; i++) count[POWERS[drawPowers(1, [], rng)[0]].rarity]++;
+  assert.ok(count.commun > count.peu && count.peu > count.rare && count.rare > count.legend, JSON.stringify(count));
+  assert.ok(count.legend > 150 && count.legend < 450, JSON.stringify(count));
+  // tirage de 5 : toujours distinct, même avec un hasard bloqué
+  assert.equal(new Set(drawPowers(5, [], () => 0.99)).size, 5);
+  assert.equal(new Set(drawPowers(21, [], () => 0)).size, 21);
+});
+
+test('nouveaux pouvoirs de score', () => {
+  assert.equal(scorePowered(sel([0, 4]), pw({ 0: 'forgeron' })).points, 50);
+  assert.equal(scorePowered(sel([0, 1]), pw({ 0: 'prieur' })).points, 200);
+  assert.equal(scorePowered(sel([0, 5], [1, 1]), pw({ 0: 'prieur' })).points, 200);
+  assert.equal(scorePowered(sel([0, 1]), pw({ 0: 'percepteur' })).points, 150);
+  assert.equal(scorePowered(sel([0, 3]), pw({ 0: 'percepteur' })).valid, false);
+  assert.equal(scorePowered(sel([0, 2], [1, 2], [2, 2]), pw({ 0: 'chevalier' })).points, 400);
+  const suite = sel([0, 1], [1, 2], [2, 3], [3, 4], [4, 5]);
+  assert.equal(scorePowered(suite, pw({ 2: 'menestrel' })).points, 750);
+  assert.equal(scorePowered(sel([0, 3], [1, 1]), pw({ 0: 'mage' })).points, 200);
+  assert.equal(scorePowered(sel([0, 1], [1, 5]), pw({ 0: 'dragon' })).points, 300);
+  assert.equal(scorePowered(sel([0, 1], [1, 1], [2, 1]), pw({ 1: 'dragon' })).points, 2000);
+});
+
+test('Voleur : 200 points pris au meneur, une fois', () => {
+  let g = playing([['voleur', 0]]);
+  assert.equal(G.togglePower(g, 'voleur'), g); // personne n'a de points
+  g.players[1].score = 900;
+  g = G.togglePower(g, 'voleur');
+  assert.equal(g.players[0].score, 200);
+  assert.equal(g.players[1].score, 700);
+  assert.equal(g.log.at(-1).t, 'steal');
+  assert.ok(G.powerSpent(g, 0, 'voleur'));
+  assert.equal(G.togglePower(g, 'voleur'), g);
+});
+
+test('Mendiant : 150 quand rien ne marque', () => {
+  let g = playing([['mendiant', 2]]);
+  assert.deepEqual(G.rescues(g).map((r) => [r.id, r.save]), [['mendiant', 150]]);
+  g = G.rescue(g, 'mendiant');
+  assert.equal(g.players[0].score, 150);
+  assert.equal(g.current, 1);
 });

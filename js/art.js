@@ -325,6 +325,27 @@ const GLYPHS = {
     <circle cx="20" cy="24" r="3" fill="${OCHRE}" ${S}/>`,
   sorciere: `<path d="M6 32 Q20 27 34 32 Q30 35 20 35 Q10 35 6 32 Z" fill="${INK}" ${S}/><path d="M11 31 L18 6 Q22 4 25 8 L29 31 Z" fill="${LAPIS}" ${S}/><path d="M12 26 H28" stroke="${OCHRE}" stroke-width="3"/>
     <path d="M25 8 Q32 9 33 14" fill="none" ${S}/><path d="M18 14 l1.5 3 3 .5 -2.2 2 .6 3 -2.9 -1.5 -2.9 1.5 .6 -3 -2.2 -2 3 -.5 Z" fill="${OCHRE}"/>`,
+  forgeron: `<path d="M6 25 H30 Q34 25 34 29 H24 L26 35 H12 L14 29 H6 Z" fill="#6b6f78" ${S}/><path d="M17 20 L29 8" stroke="${WOOD}" stroke-width="4" stroke-linecap="round"/>
+    <path d="M24 5 L33 14 L30 17 L21 8 Z" fill="#9aa0a8" ${S}/><path d="M8 18 l2 -4 M12 16 l0 -5 M15 18 l3 -3" stroke="${OCHRE}" stroke-width="2" stroke-linecap="round"/>`,
+  percepteur: `<path d="M8 8 H28 Q32 8 32 12 V32 H12 Q8 32 8 28 Z" fill="${PARCH}" ${S}/><path d="M12 14 H26 M12 19 H26 M12 24 H20" stroke="${INK}" stroke-width="1.8"/>
+    <circle cx="28" cy="29" r="7" fill="${OCHRE}" ${S}/><path d="M28 25 V33 M25.5 27 H30" stroke="${INK}" stroke-width="1.8"/>`,
+  heraut: `<path d="M5 17 L22 11 V29 L5 23 Z" fill="${OCHRE}" ${S}/><path d="M22 11 Q30 8 35 6 V34 Q30 32 22 29 Z" fill="${OCHRE_D}" ${S}/>
+    <path d="M9 23 L12 33 H17 L14 24" fill="${VERM}" ${S}/><path d="M3 17 V23" ${S}/>`,
+  mendiant: `<path d="M5 18 H35 Q34 33 20 33 Q6 33 5 18 Z" fill="${WOOD}" ${S}/><path d="M9 22 Q20 26 31 22" fill="none" stroke="${WOOD_D}" stroke-width="2"/>
+    <circle cx="16" cy="14" r="4" fill="${OCHRE}" ${S}/><circle cx="24" cy="11" r="3.4" fill="${OCHRE}" ${S}/>`,
+  prieur: `<path d="M17 4 H23 V13 H32 V19 H23 V36 H17 V19 H8 V13 H17 Z" fill="${OCHRE}" ${S}/><circle cx="20" cy="16" r="2.4" fill="${VERM}"/>`,
+  menestrel: `<ellipse cx="15" cy="27" rx="10" ry="8.5" fill="${WOOD}" ${S}/><circle cx="15" cy="27" r="3" fill="${INK}"/><path d="M21 21 L33 7" stroke="${WOOD_D}" stroke-width="4.5" stroke-linecap="round"/>
+    <path d="M30 5 L36 9 L33 12 L28 9 Z" fill="${WOOD_D}" ${S}/><path d="M9 33 L22 20" stroke="${PARCH}" stroke-width="1.2"/>`,
+  chevalier: `<path d="M20 4 L34 9 V19 Q34 31 20 37 Q6 31 6 19 V9 Z" fill="${LAPIS}" ${S}/><path d="M20 4 V37 M6 18 H34" stroke="${PARCH}" stroke-width="3"/>
+    <path d="M20 4 L34 9 V19 Q34 31 20 37 Q6 31 6 19 V9 Z" fill="none" ${S}/>`,
+  fortune: `<circle cx="20" cy="20" r="14" fill="${PARCH}" ${S}/><circle cx="20" cy="20" r="4" fill="${VERM}" ${S}/>
+    <path d="M20 6 V34 M6 20 H34 M10 10 L30 30 M30 10 L10 30" stroke="${INK}" stroke-width="2"/><circle cx="20" cy="20" r="14" fill="none" stroke="${OCHRE}" stroke-width="3"/>`,
+  voleur: `<path d="M23 14 Q34 16 33 28 Q32 36 20 36 Q8 36 8 28 Q7 16 18 14 Z" fill="${WOOD}" ${S}/><path d="M16 9 L20 14 L24 9 Z" fill="${WOOD_D}" ${S}/>
+    <path d="M6 6 L18 24" stroke="#9aa0a8" stroke-width="3.4" stroke-linecap="round"/><path d="M4 9 L9 4" stroke="${INK}" stroke-width="3" stroke-linecap="round"/><circle cx="24" cy="27" r="3" fill="${OCHRE}" ${S}/>`,
+  mage: `<path d="M9 35 H31 L28 29 H12 Z" fill="${WOOD_D}" ${S}/><circle cx="20" cy="17" r="12" fill="${LAPIS}" ${S}/>
+    <path d="M14 12 Q17 8 22 9" fill="none" stroke="${PARCH}" stroke-width="2.2" stroke-linecap="round"/><path d="M20 13 l1.5 3 3 .5 -2.2 2 .6 3 -2.9 -1.5 -2.9 1.5 .6 -3 -2.2 -2 3 -.5 Z" fill="${OCHRE}"/>`,
+  dragon: `<path d="M6 30 Q4 18 14 12 L12 5 L19 10 Q26 7 31 12 L37 11 L33 17 Q36 24 30 28 L33 34 L25 31 Q16 35 6 30 Z" fill="${GREEN}" ${S}/>
+    <circle cx="24" cy="16" r="2.4" fill="${OCHRE}" ${S}/><path d="M30 24 L36 26 M30 24 L35 21" stroke="${VERM}" stroke-width="2.4" stroke-linecap="round"/><path d="M10 26 Q16 22 22 25" fill="none" ${S}/>`,
 };
 
 /** Emblème d'un pouvoir (contenu SVG 40×40 brut, ou image complète si cls est donné). */

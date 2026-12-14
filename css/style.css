@@ -1578,3 +1578,124 @@ body {
   .mode-opt h2 { display: none; }
   .mode-opt { margin-top: 4px; }
 }
+
+/* ---------- Raretés ---------- */
+:root {
+  --r-commun: #7a5a3a;
+  --r-peu: #3d7058;
+  --r-rare: #2e4e86;
+  --r-legend: #c08a12;
+}
+.pw-rarity {
+  display: inline-block;
+  font-family: var(--gothic);
+  font-weight: 700;
+  font-style: normal;
+  font-size: 0.9rem;
+  line-height: 1.2;
+  padding: 0 6px;
+  border-radius: 2px;
+  color: var(--parch-hi);
+  background: var(--r-commun);
+  border: 1.5px solid var(--ink);
+  align-self: flex-start;
+}
+.pw-rarity.r-peu { background: var(--r-peu); }
+.pw-rarity.r-rare { background: var(--r-rare); }
+.pw-rarity.r-legend { background: linear-gradient(90deg, #f0c64e, #c08a12); color: var(--ink); }
+.pw-detail .pw-rarity { margin: 2px 0 4px; }
+.pw-text .pw-rarity { margin: 1px 0 2px; }
+
+.pw-card.r-peu { border-left: 7px solid var(--r-peu); }
+.pw-card.r-rare { border-color: var(--r-rare); box-shadow: 0 3px 0 var(--ink), inset 0 0 0 2px var(--r-rare); }
+.pw-card.r-legend { border-color: var(--r-legend); background-color: #f6e3a8; box-shadow: 0 3px 0 var(--ink), inset 0 0 0 3px var(--r-legend), inset 0 0 0 5px var(--red); }
+.pw-card.on.r-rare, .pw-card.on.r-legend, .pw-card.on.r-peu { background-color: #f3d98d; }
+.pad-pw.r-commun { background: var(--r-commun); }
+.pad-pw.r-peu { background: var(--r-peu); }
+.pad-pw.r-rare { background: var(--r-rare); }
+.pad-pw.r-legend { background: linear-gradient(90deg, #f0c64e, #c08a12); color: var(--ink); }
+.pw-chip.r-peu { border-color: var(--r-peu); box-shadow: 0 2px 0 #000, inset 0 0 0 1.5px var(--r-peu); }
+.pw-chip.r-rare { border-color: var(--r-rare); box-shadow: 0 2px 0 #000, inset 0 0 0 1.5px var(--r-rare); }
+.pw-chip.r-legend { background: #f6e3a8; border-color: var(--r-legend); box-shadow: 0 2px 0 #000, inset 0 0 0 2px var(--r-legend); }
+.pw-item.r-legend { color: #8a5f00; }
+.pw-item.r-rare { color: var(--r-rare); }
+.pw-tier { font-family: var(--gothic); font-size: 1.15rem; margin: 10px 0 4px; }
+.pw-tier small { font-family: var(--serif); font-weight: 400; font-size: 0.95rem; color: var(--ink-soft); }
+.pw-tier.r-commun { color: var(--r-commun); }
+.pw-tier.r-peu { color: var(--r-peu); }
+.pw-tier.r-rare { color: var(--r-rare); }
+.pw-tier.r-legend { color: #9a6c00; }
+@media (orientation: landscape) {
+  .pw-text .pw-rarity { align-self: center; }
+}
+
+/* ---------- Apparition des cartes au tirage ---------- */
+.pw-card { position: relative; isolation: isolate; overflow: hidden; }
+.pw-card.reveal { animation: card-in 0.5s cubic-bezier(0.3, 1.45, 0.5, 1) calc(var(--i) * 140ms) both; }
+@keyframes card-in {
+  0% { transform: perspective(600px) rotateY(95deg) scale(0.7); opacity: 0; }
+  60% { opacity: 1; }
+  100% { transform: none; opacity: 1; }
+}
+.pw-card.reveal::before {
+  content: '';
+  position: absolute;
+  inset: -60%;
+  z-index: -1;
+  pointer-events: none;
+  opacity: 0;
+}
+.pw-card.reveal.r-peu::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  box-shadow: inset 0 0 0 4px var(--r-peu);
+  animation: ring-out 0.9s ease-out calc(var(--i) * 140ms + 0.35s) both;
+}
+@keyframes ring-out { from { box-shadow: inset 0 0 0 14px rgba(61, 112, 88, 0.9); } to { box-shadow: inset 0 0 0 0 rgba(61, 112, 88, 0); } }
+.pw-card.reveal.r-rare { animation-duration: 0.7s; }
+.pw-card.reveal.r-rare::before {
+  background: repeating-conic-gradient(rgba(46, 78, 134, 0.28) 0deg 8deg, transparent 8deg 20deg);
+  animation: card-rays 1.8s ease-out calc(var(--i) * 140ms + 0.2s) both;
+}
+.pw-card.reveal.r-legend { animation: card-legend 1.1s cubic-bezier(0.3, 1.3, 0.5, 1) calc(var(--i) * 140ms) both; }
+.pw-card.reveal.r-legend::before {
+  background: repeating-conic-gradient(rgba(240, 198, 78, 0.6) 0deg 7deg, rgba(179, 54, 31, 0.25) 7deg 12deg, transparent 12deg 18deg);
+  animation: card-rays-legend 3s linear calc(var(--i) * 140ms + 0.3s) both;
+}
+.pw-card.r-legend:not(.reveal)::before { content: none; }
+@keyframes card-legend {
+  0% { transform: perspective(600px) rotateY(95deg) scale(0.5); opacity: 0; }
+  35% { transform: perspective(600px) rotateY(0) scale(1.12); opacity: 1; }
+  45% { transform: rotate(-2deg) scale(1.1); }
+  55% { transform: rotate(2deg) scale(1.08); }
+  65% { transform: rotate(-1deg) scale(1.04); }
+  100% { transform: none; opacity: 1; }
+}
+@keyframes card-rays { 0% { opacity: 0; transform: rotate(0); } 25% { opacity: 1; } 100% { opacity: 0; transform: rotate(60deg); } }
+@keyframes card-rays-legend { 0% { opacity: 0; transform: rotate(0); } 15% { opacity: 1; } 75% { opacity: 0.8; } 100% { opacity: 0; transform: rotate(120deg); } }
+.pw-card.reveal.r-legend .pw-art { animation: art-pop 0.6s cubic-bezier(0.3, 1.8, 0.5, 1) calc(var(--i) * 140ms + 0.45s) both; }
+@keyframes art-pop { 0% { transform: scale(0.2) rotate(-30deg); } 100% { transform: none; } }
+
+/* Bannière « Pouvoir rare / Légendaire » */
+.fx-draw { position: relative; width: 100%; height: 100%; display: grid; place-items: center; }
+.fx-draw .fx-card { z-index: 2; }
+.fx-draw .fx-pw { width: 78px; height: 78px; }
+.fx-draw .fx-title { font-family: var(--fraktur); font-weight: 400; font-size: 2.3rem; }
+.fx-draw .fx-amount { font-size: 1.7rem; }
+.fx-draw.d-rare .fx-rays { opacity: 0.55; background: repeating-conic-gradient(rgba(46, 78, 134, 0.35) 0deg 7deg, transparent 7deg 18deg); }
+.fx-draw.d-rare .fx-title { color: var(--r-rare); }
+.fx-draw.d-legend .fx-card { box-shadow: inset 0 0 0 4px var(--parch), inset 0 0 0 6px var(--gold), inset 0 0 0 8px var(--red), 0 6px 0 rgba(0, 0, 0, 0.45); }
+.fx-draw.d-legend .fx-title { font-size: 2.8rem; animation: blazon 0.5s steps(1) 0.3s infinite; }
+.fx-draw.d-legend .fx-pw { width: 96px; height: 96px; animation: crown-drop 0.7s cubic-bezier(0.3, 1.6, 0.5, 1) 0.1s both; }
+.fx-draw .spark { top: 50%; animation-delay: calc(0.15s + var(--d)); animation-duration: 1s; }
+#fx.draw { animation: fx-fade 0.4s ease-in calc(var(--ms, 1600ms) - 0.4s) forwards; }
+@media (max-height: 500px) {
+  .fx-draw .fx-pw { width: 56px; height: 56px; }
+  .fx-draw.d-legend .fx-pw { width: 64px; height: 64px; }
+  .fx-draw .fx-title, .fx-draw.d-legend .fx-title { font-size: 2rem; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .pw-card.reveal, .pw-card.reveal::before, .pw-card.reveal::after, .pw-card.reveal .pw-art { animation: none !important; }
+}

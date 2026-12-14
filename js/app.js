@@ -5,8 +5,8 @@ import * as A from './art.js';
 import * as S from './store.js';
 import { Live, newCode, normaliseCode, CODE_RE, inviteUrl } from './live.js';
 import qrcode from './vendor/qrcode.mjs';
-import { comboFx, bankFx, clearFx } from './fx.js';
-import { POWERS, COLOR_NAMES, KEEP } from './powers.js';
+import { comboFx, bankFx, clearFx, drawFx } from './fx.js';
+import { POWERS, COLOR_NAMES, KEEP, RARITIES, RARITY_ORDER, STEAL } from './powers.js';
 
 const $app = document.getElementById('app');
 const $toast = document.getElementById('toast');
@@ -20,6 +20,9 @@ let setup = normaliseSetup(S.loadSetup());
 let quietUntil = 0; // garde l'avertissement « partie mise à jour » à l'écran
 let joinToast = false; // annoncer l'arrivée à une table rejointe
 let picking = null; // mode pouvoirs : couleur du dé dont on choisit la face
+const revealed = new Set(); // cartes de tirage déjà montrées (pour ne jouer leur apparition qu'une fois)
+const rarityOf = (id) => POWERS[id].rarity;
+const rarityTag = (id) => `<em class="pw-rarity r-${rarityOf(id)}">${RARITIES[rarityOf(id)].label}</em>`;
 const live = new Live({ onState: onTableState, onChange: onLiveChange });
 
 const fmt = (n) => n.toLocaleString('fr-FR').replace(/ | /g, ' ');
@@ -290,9 +293,13 @@ function openHistory(tab) {
           body += `<li class="log-round">Manche ${round}</li>`;
         }
         const name = esc(game.players[e.p]?.name ?? '?');
+        if (e.t === 'steal') {
+          body += `<li class="log-row"><span class="lg-name">${name}</span><span class="lg-what">vole ${esc(game.players[e.from]?.name ?? '?')}</span><span class="lg-pts up">+${fmt(e.pts)}</span><span class="lg-total">${fmt(e.total)}</span></li>`;
+          continue;
+        }
         body +=
           e.t === 'bank'
-            ? `<li class="log-row"><span class="lg-name">${name}</span><span class="lg-what">${e.save ? 'sauvé par l\'Ange' : 'encaisse'}</span><span class="lg-pts up">+${fmt(e.pts)}</span><span class="lg-total">${fmt(e.total)}</span></li>`
+            ? `<li class="log-row"><span class="lg-name">${name}</span><span class="lg-what">${e.save ? `sauvé (${esc(POWERS[e.save]?.short ?? '')})` : 'encaisse'}</span><span class="lg-pts up">+${fmt(e.pts)}</span><span class="lg-total">${fmt(e.total)}</span></li>`
             : `<li class="log-row"><span class="lg-name">${name}</span><span class="lg-what">rien ne marque</span><span class="lg-pts down">${e.pts ? '−' + fmt(e.pts) : '0'}</span><span class="lg-total">${fmt(e.total)}</span></li>`;
       }
       body += '</ol>';
@@ -576,7 +583,7 @@ function renderGame() {
       const spent = pw && G.powerSpent(g, g.current, pw.id);
       return `<button class="pad-die pick ${pw ? 'has-pw' : ''} ${spent ? 'spent' : ''}" data-act="pick" data-c="${c}" ${free ? '' : 'disabled'}
         aria-label="Dé ${COLOR_NAMES[c]}${pw ? ` (${POWERS[pw.id].short})` : ''}">${A.blankDie(c, '', pw ? A.powerGlyph(pw.id) : '')}${
-          pw ? `<span class="pad-pw">${POWERS[pw.id].short}</span>` : ''
+          pw ? `<span class="pad-pw r-${rarityOf(pw.id)}">${POWERS[pw.id].short}</span>` : ''
         }</button>`;
     }).join('');
   }
@@ -643,15 +650,23 @@ function renderDraft() {
   const d = g.draft;
   const p = g.players[d.player];
   const k = (d.player - g.starter + g.players.length) % g.players.length;
+  const fresh = [];
+  let k0 = 0;
   const cards = d.hand
     .map((id) => {
       const P = POWERS[id];
       const on = d.marks.includes(id);
       const c = d.colors[id];
-      return `<div class="pw-card ${on ? 'on' : ''}" data-act="draft-mark" data-id="${id}" role="button" tabindex="0" aria-pressed="${on}">
+      const key = `${g.id}|${d.player}|${id}`;
+      const isNew = !revealed.has(key);
+      if (isNew) {
+        revealed.add(key);
+        fresh.push(id);
+      }
+      return `<div class="pw-card r-${P.rarity} ${on ? 'on' : ''} ${isNew ? 'reveal' : ''}" style="--i:${isNew ? k0++ : 0}" data-act="draft-mark" data-id="${id}" role="button" tabindex="0" aria-pressed="${on}">
         <span class="pw-art">${on ? A.blankDie(c, 'card-die', A.powerGlyph(id)) : A.powerIcon(id, 'card-ico')}</span>
         <span class="pw-text">
-          <span class="pw-name">${esc(P.name)}</span>
+          <span class="pw-name">${esc(P.name)}</span>${rarityTag(id)}
           <span class="pw-desc">${esc(P.desc)}</span>
         </span>
         ${
@@ -688,6 +703,12 @@ function renderDraft() {
       </button>
     </div>
   </main>`;
+  // Un pouvoir rare ou légendaire vient d'apparaître : on le fête.
+  const best = fresh.slice().sort((a, b) => RARITY_ORDER.indexOf(rarityOf(b)) - RARITY_ORDER.indexOf(rarityOf(a)))[0];
+  if (best && RARITY_ORDER.indexOf(rarityOf(best)) >= 2) {
+    const delay = (fresh.indexOf(best) + 1) * 140 + 350;
+    setTimeout(() => drawFx({ id: best, name: POWERS[best].name, rarity: rarityOf(best), label: RARITIES[rarityOf(best)].label, icon: A.powerIcon(best, 'fx-pw') }), delay);
+  }
 }
 
 function liveButton() {
@@ -702,7 +723,7 @@ function powerChips(g, player) {
   return `<div class="pw-chips">${list
     .map((pw) => {
       const spent = G.powerSpent(g, player, pw.id);
-      return `<button class="pw-chip ${spent ? 'spent' : ''}" data-act="power" data-id="${pw.id}" aria-label="${esc(POWERS[pw.id].name)}, dé ${COLOR_NAMES[pw.c]}${spent ? ', utilisé' : ''}">
+      return `<button class="pw-chip r-${rarityOf(pw.id)} ${spent ? 'spent' : ''}" data-act="power" data-id="${pw.id}" aria-label="${esc(POWERS[pw.id].name)}, dé ${COLOR_NAMES[pw.c]}${spent ? ', utilisé' : ''}">
         ${A.blankDie(pw.c, 'chip-die', A.powerGlyph(pw.id))}<span>${POWERS[pw.id].short}</span></button>`;
     })
     .join('')}</div>`;
@@ -714,6 +735,7 @@ function powerKindNote(kind) {
     turn: 'Une fois par tour : touchez « Utiliser » pour vous en souvenir.',
     game: 'Une fois par partie : touchez « Utiliser » quand vous le jouez.',
     rescue: 'Proposé automatiquement quand rien ne marque.',
+    steal: 'Une fois par partie, pendant votre tour : touchez « Voler ».',
   }[kind];
 }
 
@@ -728,7 +750,7 @@ function openPower(id) {
     `<div class="pw-detail">
       ${A.blankDie(pw.c, 'pw-big', A.powerGlyph(id))}
       <div>
-        <h2>${esc(P.name)}</h2>
+        <h2>${esc(P.name)}</h2>${rarityTag(id)}
         <p class="pw-of">Dé ${COLOR_NAMES[pw.c]} de ${esc(g.players[g.current].name)}</p>
         <p class="modal-text">${esc(P.desc)}</p>
         <p class="pw-note">${powerKindNote(P.kind)}${spent ? ' <b>Déjà utilisé.</b>' : ''}</p>
@@ -737,9 +759,18 @@ function openPower(id) {
     <div class="menu-list row">
       <button class="btn ghost" data-act="close"><span class="b-main">Fermer</span></button>
       ${manual ? `<button class="btn ${spent ? 'ghost' : 'gold'}" data-act="use-power" data-id="${id}"><span class="b-main">${spent ? 'Rendre disponible' : 'Utiliser'}</span></button>` : ''}
+      ${P.kind === 'steal' ? stealButton(g, spent) : ''}
     </div>`,
     'confirm power'
   );
+}
+
+function stealButton(g, spent) {
+  if (spent) return '';
+  const v = G.stealTarget(g);
+  if (v < 0) return `<button class="btn ghost" disabled><span class="b-main">Personne à voler</span></button>`;
+  const pts = Math.min(STEAL, g.players[v].score);
+  return `<button class="btn red" data-act="use-power" data-id="voleur"><span class="b-main">Voler ${fmt(pts)}</span><span class="b-sub">à ${esc(g.players[v].name)}</span></button>`;
 }
 
 /** Rien ne marque, mais un pouvoir peut sauver le tour. */
@@ -752,8 +783,8 @@ function openRescue() {
     <div class="menu-list">
       ${list
         .map(
-          (r) => `<button class="btn ${r.id === 'ange' ? 'gold' : 'ink'} rescue-btn" data-act="rescue" data-id="${r.id}">${A.blankDie(r.c, 'chip-die', A.powerGlyph(r.id))}
-            <span class="b-main">${esc(POWERS[r.id].name)}</span><span class="b-sub">${r.id === 'ange' ? `encaisser ${fmt(r.save)}` : 'relancer tous les dés'}</span></button>`
+          (r) => `<button class="btn ${r.save ? 'gold' : 'ink'} rescue-btn" data-act="rescue" data-id="${r.id}">${A.blankDie(r.c, 'chip-die', A.powerGlyph(r.id))}
+            <span class="b-main">${esc(POWERS[r.id].name)}</span><span class="b-sub">${r.save ? `encaisser ${fmt(r.save)}` : 'relancer tous les dés'}</span></button>`
         )
         .join('')}
       <button class="btn red" data-act="farkle-confirm"><span class="b-main">Perdre le tour</span></button>
@@ -771,7 +802,7 @@ function openAllPowers() {
       .map(
         (p, i) => `<li><span class="pw-who">${esc(p.name)}</span><span class="pw-list">${(p.powers ?? [])
           .map(
-            (pw) => `<span class="pw-item ${G.powerSpent(g, i, pw.id) ? 'spent' : ''}">${A.blankDie(pw.c, 'chip-die', A.powerGlyph(pw.id))}${esc(POWERS[pw.id].short)}<small>${COLOR_NAMES[pw.c]}</small></span>`
+            (pw) => `<span class="pw-item r-${rarityOf(pw.id)} ${G.powerSpent(g, i, pw.id) ? 'spent' : ''}">${A.blankDie(pw.c, 'chip-die', A.powerGlyph(pw.id))}${esc(POWERS[pw.id].short)}<small>${COLOR_NAMES[pw.c]}</small></span>`
           )
           .join('')}</span></li>`
       )
@@ -783,14 +814,17 @@ function openAllPowers() {
 function powersRulesHtml() {
   return `<h3>Mode Pouvoirs</h3>
     <ul>
-      <li>En début de partie, chaque joueur tire 5 pouvoirs et en garde 3.</li>
+      <li>En début de partie, chaque joueur tire 5 pouvoirs et en garde 3. Plus un pouvoir est rare, moins il sort.</li>
       <li>Une fois, il peut verrouiller 1 ou 2 pouvoirs et relancer les autres.</li>
       <li>Chaque pouvoir gardé est attaché à un vrai dé de couleur : c'est votre dé pipé.</li>
       <li>En jeu, touchez le dé de la bonne couleur, puis sa face : l'app applique le pouvoir.</li>
     </ul>
-    <ul class="pw-rules">${Object.entries(POWERS)
-      .map(([id, P]) => `<li>${A.powerIcon(id, 'inline')}<b>${esc(P.name)}</b> — ${esc(P.desc)}</li>`)
-      .join('')}</ul>`;
+    ${RARITY_ORDER.map((r) => {
+      const total = RARITY_ORDER.reduce((s, x) => s + RARITIES[x].weight, 0);
+      const ids = Object.keys(POWERS).filter((id) => POWERS[id].rarity === r);
+      return `<h4 class="pw-tier r-${r}">${RARITIES[r].label} <small>· ${Math.round((RARITIES[r].weight / total) * 100)} % des tirages</small></h4>
+      <ul class="pw-rules">${ids.map((id) => `<li>${A.powerIcon(id, 'inline')}<b>${esc(POWERS[id].name)}</b> — ${esc(POWERS[id].desc)}</li>`).join('')}</ul>`;
+    }).join('')}`;
 }
 
 function deadMessage(dead) {
@@ -880,6 +914,12 @@ function announce(ev) {
   } else if (ev.type === 'power') {
     const P = POWERS[ev.id];
     toast(`<p class="t-main">${esc(P.name)}</p><p class="t-sub">${ev.on ? (P.kind === 'turn' ? 'utilisé pour ce tour' : 'utilisé pour la partie') : 'de nouveau disponible'}</p>`, 'info', 1500);
+  } else if (ev.type === 'steal') {
+    vibrate([20, 40, 20]);
+    const victim = esc(game.players[ev.from].name);
+    let extra = '';
+    if (ev.reached) extra = ` ${name} atteint ${fmt(game.target)} !`;
+    toast(`${A.powerIcon('voleur', 'toast-ico')}<p class="t-main">Au voleur !</p><p class="t-sub">${name} prend ${fmt(ev.points)} points à ${victim}.${extra}</p>`, 'info', 2600);
   } else if (ev.type === 'rescue') {
     vibrate([30, 30, 60]);
     toast(`${A.powerIcon(ev.id, 'toast-ico')}<p class="t-main">${esc(POWERS[ev.id].name)} !</p><p class="t-sub">Relancez tous les dés : ${fmt(ev.points)} points toujours en jeu.</p>`, 'info', 2600);

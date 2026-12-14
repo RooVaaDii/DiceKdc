@@ -1,6 +1,6 @@
 // Logique de partie — fonctions pures : (état, …) -> nouvel état. Aucune dépendance au DOM.
 import { scoreDice } from './rules.js';
-import { POWERS, HAND, KEEP, drawPowers, scorePowered, angelSave, usuryBonus } from './powers.js';
+import { POWERS, HAND, KEEP, STEAL, BEGGAR, drawPowers, scorePowered, angelSave, usuryBonus } from './powers.js';
 
 export const TARGETS = [1500, 2000, 3000, 4000, 6000, 10000];
 export const DICE_COUNTS = [5, 6];
@@ -386,7 +386,7 @@ export function rescues(state) {
   return (state.players[state.current].powers ?? [])
     .filter((p) => POWERS[p.id].kind === 'rescue' && !p.used && hand.includes(p.c))
     .filter((p) => p.id !== 'ange' || angelSave(state.turn.points) > 0)
-    .map((p) => ({ ...p, save: p.id === 'ange' ? angelSave(state.turn.points) : 0 }));
+    .map((p) => ({ ...p, save: p.id === 'ange' ? angelSave(state.turn.points) : p.id === 'mendiant' ? BEGGAR : 0 }));
 }
 
 /** Rien ne marque, mais l'Ange gardien ou la Sorcière intervient. */
@@ -404,7 +404,7 @@ export function rescue(state, id) {
     s.last = { type: 'rescue', id, player: s.current, points: s.turn.points };
     return s;
   }
-  // Ange gardien : la moitié des points du tour est encaissée.
+  // Ange gardien (la moitié du tour) ou Mendiant (150) : encaissé.
   p.score += r.save;
   p.turns++;
   p.bestTurn = Math.max(p.bestTurn, r.save);
@@ -433,9 +433,34 @@ export function togglePower(state, id) {
     const p = s.players[s.current].powers.find((x) => x.id === id);
     on = !p.used;
     p.used = on;
+  } else if (kind === 'steal') {
+    const p = s.players[s.current].powers.find((x) => x.id === id);
+    const victim = stealTarget(state);
+    if (p.used || victim < 0) return state;
+    const pts = Math.min(STEAL, s.players[victim].score);
+    p.used = true;
+    s.players[victim].score -= pts;
+    const me = s.players[s.current];
+    me.score += pts;
+    (s.log ??= []).push({ r: s.round, p: s.current, t: 'steal', from: victim, pts, total: me.score });
+    s.last = { type: 'steal', id, player: s.current, from: victim, points: pts };
+    if (!s.finalRound && me.score >= s.target) {
+      s.finalRound = { by: s.current };
+      s.last.reached = true;
+    }
+    return s;
   } else return state;
   s.last = { type: 'power', id, on, player: s.current };
   return s;
+}
+
+/** Victime du Voleur : le meneur parmi les autres joueurs (-1 si personne n'a de points). */
+export function stealTarget(state) {
+  let best = -1;
+  state.players.forEach((p, i) => {
+    if (i !== state.current && p.score > 0 && (best < 0 || p.score > state.players[best].score)) best = i;
+  });
+  return best;
 }
 
 /** Un pouvoir est-il épuisé (pour ce tour ou la partie) ? */
@@ -444,5 +469,5 @@ export function powerSpent(state, player, id) {
   if (!pw) return false;
   const kind = POWERS[id].kind;
   if (kind === 'turn') return player === state.current && (state.turn.used ?? []).includes(id);
-  return (kind === 'game' || kind === 'rescue') && pw.used;
+  return (kind === 'game' || kind === 'rescue' || kind === 'steal') && pw.used;
 }
