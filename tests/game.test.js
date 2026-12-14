@@ -1,0 +1,151 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import * as G from '../js/game.js';
+
+const start = (o = {}) => G.newGame({ names: ['Ana', 'Bert', 'Cid'], starter: 0, target: 1500, diceCount: 6, ...o });
+const pick = (s, ...dice) => dice.reduce((acc, d) => G.addDie(acc, d), s);
+
+test('création de partie et validations', () => {
+  const s = start({ starter: 1 });
+  assert.equal(s.current, 1);
+  assert.equal(s.turn.diceLeft, 6);
+  assert.throws(() => G.newGame({ names: ['Seul'] }));
+  assert.throws(() => G.newGame({ names: ['a', 'b', 'c', 'd', 'e', 'f', 'g'] }));
+  assert.throws(() => G.newGame({ names: ['a', 'b'], target: 2500 }));
+  assert.throws(() => G.newGame({ names: ['a', 'b'], diceCount: 4 }));
+  assert.equal(G.newGame({ names: ['  ', 'b'] }).players[0].name, 'Joueur 1');
+});
+
+test('il faut garder au moins un dé qui marque', () => {
+  let s = start();
+  assert.equal(G.canContinue(s), false);
+  assert.equal(G.keepAndReroll(s), s, 'sans sélection : rien ne se passe');
+  s = pick(s, 2);
+  assert.equal(G.canContinue(s), false);
+  assert.equal(G.canBank(s), false);
+  s = G.removeDie(s, 0);
+  s = pick(s, 5);
+  assert.equal(G.canContinue(s), true);
+});
+
+test('relancer puis encaisser cumule les points du tour', () => {
+  let s = start();
+  s = pick(s, 1, 1, 1);
+  s = G.keepAndReroll(s);
+  assert.equal(s.turn.points, 1000);
+  assert.equal(s.turn.diceLeft, 3);
+  s = pick(s, 5);
+  assert.equal(G.pendingPoints(s), 1050);
+  s = G.bank(s);
+  assert.equal(s.players[0].score, 1050);
+  assert.equal(s.current, 1);
+  assert.equal(s.turn.points, 0);
+  assert.equal(s.turn.diceLeft, 6);
+});
+
+test('on ne peut pas mettre de côté plus de dés qu’il n’en reste', () => {
+  let s = start({ diceCount: 5 });
+  s = pick(s, 1, 1, 1, 5, 5);
+  assert.equal(G.canAddDie(s), false);
+  assert.equal(G.addDie(s, 5).turn.selection.length, 5);
+});
+
+test('tous les dés ont marqué : on peut tous les relancer', () => {
+  let s = start();
+  s = pick(s, 1, 2, 3, 4, 5, 6);
+  assert.equal(G.diceAfterKeep(s), 6);
+  s = G.keepAndReroll(s);
+  assert.equal(s.turn.diceLeft, 6);
+  assert.equal(s.turn.points, 1500);
+  assert.equal(s.last.type, 'hot');
+  // en plusieurs étapes
+  s = pick(s, 1, 1, 1);
+  s = G.keepAndReroll(s);
+  s = pick(s, 5, 5, 5);
+  s = G.keepAndReroll(s);
+  assert.equal(s.turn.diceLeft, 6);
+  assert.equal(s.turn.points, 3000);
+});
+
+test('rien ne marque : les points du tour sont perdus', () => {
+  let s = start();
+  s = G.keepAndReroll(pick(s, 1, 1, 1));
+  s = G.farkle(s);
+  assert.equal(s.players[0].score, 0);
+  assert.equal(s.players[0].farkles, 1);
+  assert.equal(s.last.type, 'farkle');
+  assert.equal(s.last.points, 1000);
+  assert.equal(s.current, 1);
+});
+
+test('fin de partie : les joueurs restants de la manche ont un dernier tour', () => {
+  let s = start({ starter: 0 });
+  s = G.bank(pick(s, 1, 2, 3, 4, 5, 6)); // Ana : 1500 -> objectif atteint
+  assert.equal(s.phase, 'playing');
+  assert.deepEqual(s.finalRound, { by: 0 });
+  assert.deepEqual(G.lastTurnQueue(s), [1, 2]);
+  s = G.farkle(s); // Bert
+  assert.equal(s.phase, 'playing');
+  s = G.bank(pick(s, 1, 1, 1, 1)); // Cid : 2000
+  assert.equal(s.phase, 'over');
+  assert.deepEqual(s.winners, [2]);
+});
+
+test('le dernier joueur de la manche atteint l’objectif : fin immédiate', () => {
+  let s = start({ starter: 1 }); // ordre : Bert, Cid, Ana
+  s = G.farkle(s);
+  s = G.farkle(s);
+  assert.equal(s.current, 0);
+  s = G.bank(pick(s, 1, 2, 3, 4, 5, 6));
+  assert.equal(s.phase, 'over');
+  assert.deepEqual(s.winners, [0]);
+});
+
+test('égalité possible', () => {
+  let s = G.newGame({ names: ['A', 'B'], target: 1500 });
+  s = G.bank(pick(s, 1, 2, 3, 4, 5, 6));
+  s = G.bank(pick(s, 1, 2, 3, 4, 5, 6));
+  assert.equal(s.phase, 'over');
+  assert.deepEqual(s.winners, [0, 1]);
+  const r = G.ranking(s.players);
+  assert.deepEqual(r.map((p) => p.rank), [1, 1]);
+});
+
+test('un seul déclenchement du dernier tour', () => {
+  let s = G.newGame({ names: ['A', 'B', 'C', 'D'], starter: 2, target: 1500 }); // C, D, A, B
+  s = G.farkle(s); // C
+  s = G.bank(pick(s, 1, 2, 3, 4, 5, 6)); // D atteint
+  assert.deepEqual(G.lastTurnQueue(s), [0, 1]);
+  s = G.bank(pick(s, 1, 1, 1, 1)); // A dépasse aussi : pas de nouveau tour
+  assert.deepEqual(s.finalRound, { by: 3 });
+  s = G.farkle(s); // B
+  assert.equal(s.phase, 'over');
+  assert.deepEqual(s.winners, [0]);
+});
+
+test('les manches se comptent depuis le premier joueur', () => {
+  let s = start({ starter: 2 });
+  assert.equal(s.round, 1);
+  s = G.farkle(s); // Cid
+  s = G.farkle(s); // Ana
+  assert.equal(s.round, 1);
+  s = G.farkle(s); // Bert
+  assert.equal(s.round, 2);
+  assert.equal(s.current, 2);
+});
+
+test('les fonctions ne modifient pas l’état reçu', () => {
+  const s = start();
+  const before = JSON.stringify(s);
+  G.bank(pick(s, 1));
+  G.farkle(s);
+  assert.equal(JSON.stringify(s), before);
+});
+
+test('revanche : mêmes joueurs, premier joueur suivant', () => {
+  let s = G.newGame({ names: ['A', 'B'], target: 1500, starter: 1 });
+  const r = G.rematch(s);
+  assert.equal(r.starter, 0);
+  assert.deepEqual(r.players.map((p) => p.name), ['A', 'B']);
+  assert.equal(r.players[0].score, 0);
+});

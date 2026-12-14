@@ -1,1 +1,69 @@
-# DiceKdc
+# Dés de Taverne
+
+Compteur de points pour le jeu de dés de taverne (famille Farkle), à jouer **avec de vrais dés**.
+L'app suit la partie et calcule les points ; c'est une PWA installable et jouable hors ligne.
+
+| Accueil | Partie |
+| --- | --- |
+| ![Accueil en paysage](docs/accueil-paysage.png) | ![Partie en paysage](docs/partie-paysage.png) |
+| ![Accueil en portrait](docs/accueil-portrait.png) | ![Partie en portrait](docs/partie-portrait.png) |
+
+## Jouer
+
+- **Préparation** : de 2 à 6 joueurs (noms modifiables), la couronne désigne qui commence,
+  objectif 1 500 / 2 000 / 3 000 / 4 000, 5 ou 6 dés.
+- **Un tour** : on lance ses vrais dés, puis on touche dans l'app les dés qu'on garde.
+  L'app affiche les points de la sélection et refuse un dé qui ne marque pas.
+  - **Relancer** : met la sélection de côté et relance le reste.
+  - **Tout relancer** : tous les dés ont marqué, on peut tous les relancer.
+  - **Encaisser** : ajoute les points du tour au score.
+  - **Rien ne marque** : les points du tour sont perdus.
+- **Annuler** : revient d'une action en arrière (même après la fin de partie).
+- **Fin** : dès qu'un joueur atteint l'objectif, ceux qui n'ont pas joué dans la manche ont un
+  dernier tour. Le meilleur score gagne ; l'égalité est possible. *Revanche* relance la même
+  table, le joueur suivant commence.
+
+### Barème
+
+| Combinaison | Points |
+| --- | --- |
+| Un 1 / un 5 | 100 / 50 |
+| Trois 1 | 1 000 |
+| Trois 2, 3, 4, 5, 6 | valeur × 100 |
+| Chaque dé identique en plus | double le total (quatre 2 = 400, cinq 2 = 800…) |
+| Suite 1-5 / 2-6 / 1-6 | 500 / 750 / 1 500 |
+
+Les combinaisons se font dans un même lancer. Quand plusieurs lectures sont possibles,
+l'app retient la meilleure (ex. 2-3-4-5-6 + 1 = suite 1-6 = 1 500).
+
+## Lancer en local
+
+Aucune dépendance, aucun outil de build : ce sont des fichiers statiques.
+
+```sh
+npm start          # sert le dossier sur http://localhost:8080
+npm test           # tests des règles et de la logique de partie (node --test)
+```
+
+Pour l'installer sur un téléphone, il faut le servir en HTTPS (GitHub Pages, Netlify…),
+l'ouvrir puis « Ajouter à l'écran d'accueil ».
+Après une modification des fichiers, changer `CACHE` dans `sw.js` pour que les appareils
+récupèrent la nouvelle version.
+
+## Organisation
+
+```
+index.html            page unique + dégradés SVG partagés
+css/style.css         mise en page mobile (portrait / paysage), matières bois et parchemin
+js/rules.js           calcul des points (module pur)
+js/game.js            déroulé de la partie : tours, dernier tour, vainqueurs (module pur)
+js/app.js             interface, sauvegarde, annulation, clavier, écran allumé
+js/art.js             illustrations SVG originales (enseigne, chope, bougie, coupe, dés…)
+js/store.js           sauvegarde locale (localStorage)
+sw.js                 service worker (hors ligne)
+manifest.webmanifest  PWA
+fonts/                Grenze Gotisch et Alegreya (licence SIL OFL, fichiers inclus)
+tests/                tests node:test
+```
+
+Les illustrations sont dessinées pour ce projet en SVG ; aucun visuel n'est repris d'un jeu existant.

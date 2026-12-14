@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="480" height="360" viewBox="0 0 480 360">
+  <filter id="grain" x="0" y="0" width="100%" height="100%">
+    <feTurbulence type="fractalNoise" baseFrequency="0.004 0.18" numOctaves="3" seed="7" stitchTiles="stitch"/>
+    <feColorMatrix values="0 0 0 0 0.10  0 0 0 0 0.05  0 0 0 0 0.02  0 0 0 1.1 -0.35"/>
+  </filter>
+  <filter id="knots" x="0" y="0" width="100%" height="100%">
+    <feTurbulence type="fractalNoise" baseFrequency="0.02 0.06" numOctaves="2" seed="3" stitchTiles="stitch"/>
+    <feColorMatrix values="0 0 0 0 0.45  0 0 0 0 0.25  0 0 0 0 0.10  0 0 0 0.9 -0.35"/>
+  </filter>
+  <rect width="480" height="360" fill="#3a2414"/>
+  <rect y="0" width="480" height="90" fill="#43291a"/>
+  <rect y="90" width="480" height="90" fill="#3b2314"/>
+  <rect y="180" width="480" height="90" fill="#462b18"/>
+  <rect y="270" width="480" height="90" fill="#3d2515"/>
+  <rect width="480" height="360" filter="url(#knots)" opacity=".6"/>
+  <rect width="480" height="360" filter="url(#grain)"/>
+  <g stroke="#140a04" stroke-width="3" opacity=".85">
+    <path d="M0 1.5 H480 M0 90 H480 M0 180 H480 M0 270 H480"/>
+    <path d="M150 0 V90 M390 90 V180 M90 180 V270 M300 270 V360"/>
+  </g>
+  <g stroke="#7a5034" stroke-width="1" opacity=".35">
+    <path d="M0 4 H480 M0 93 H480 M0 183 H480 M0 273 H480"/>
+  </g>
+  <g fill="#120904">
+    <circle cx="140" cy="10" r="2.5"/><circle cx="160" cy="80" r="2.5"/>
+    <circle cx="380" cy="100" r="2.5"/><circle cx="400" cy="170" r="2.5"/>
+    <circle cx="80" cy="190" r="2.5"/><circle cx="100" cy="260" r="2.5"/>
+    <circle cx="290" cy="280" r="2.5"/><circle cx="310" cy="350" r="2.5"/>
+  </g>
+</svg>
