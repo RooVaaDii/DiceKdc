@@ -203,3 +203,9 @@ test('moyenne de points par tour', () => {
   assert.equal(G.average(g.players[0]), 75);
   assert.equal(G.average(g.players[1]), 0);
 });
+
+test('objectifs élevés : 6 000 et 10 000', () => {
+  assert.equal(G.newGame({ names: ['A', 'B'], target: 6000 }).target, 6000);
+  assert.equal(G.newGame({ names: ['A', 'B'], target: 10000 }).target, 10000);
+  assert.throws(() => G.newGame({ names: ['A', 'B'], target: 5000 }));
+});

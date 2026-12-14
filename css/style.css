@@ -1556,3 +1556,25 @@ body {
 
 /* iPhone, ancienne installation : la page s'arrête avant la barre du bas, inutile de la contourner */
 .ios-short #app { padding-bottom: var(--gap); }
+
+/* Objectif : 6 valeurs, sur deux lignes de trois */
+.opt-row .opt:first-child .seg { grid-auto-flow: row; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+@media (orientation: landscape) {
+  .opt-row .opt:first-child .seg { gap: 4px; }
+  .mode-hint { display: none; }
+  .mode-opt { margin-bottom: 2px; }
+}
+@media (orientation: landscape) and (max-height: 430px) {
+  .options h2 { font-size: 1.15rem; margin-bottom: 2px; }
+  .options .seg button { min-height: 36px; }
+  .options .start { min-height: 48px; }
+  .options .setup-links .link-btn { min-height: 36px; }
+}
+@media (orientation: landscape) and (max-height: 380px) {
+  .options .seg button { min-height: 33px; }
+  .options .start { min-height: 44px; }
+}
+@media (orientation: landscape) and (max-height: 430px) {
+  .mode-opt h2 { display: none; }
+  .mode-opt { margin-top: 4px; }
+}

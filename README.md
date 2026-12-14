@@ -11,7 +11,7 @@ L'app suit la partie et calcule les points ; c'est une PWA installable et jouabl
 ## Jouer
 
 - **Préparation** : de 2 à 6 joueurs (noms modifiables), la couronne désigne qui commence,
-  objectif 1 500 / 2 000 / 3 000 / 4 000, 5 ou 6 dés.
+  objectif 1 500 / 2 000 / 3 000 / 4 000 / 6 000 / 10 000, 5 ou 6 dés.
 - **Un tour** : on lance ses vrais dés, puis on touche dans l'app les dés qu'on garde.
   L'app affiche les points de la sélection et refuse un dé qui ne marque pas.
   - **Relancer** : met la sélection de côté (elle reste affichée sur le tapis) et relance le reste.

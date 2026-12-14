@@ -2,7 +2,7 @@
 import { scoreDice } from './rules.js';
 import { POWERS, HAND, KEEP, drawPowers, scorePowered, angelSave, usuryBonus } from './powers.js';
 
-export const TARGETS = [1500, 2000, 3000, 4000];
+export const TARGETS = [1500, 2000, 3000, 4000, 6000, 10000];
 export const DICE_COUNTS = [5, 6];
 export const MIN_PLAYERS = 2;
 export const MAX_PLAYERS = 6;
