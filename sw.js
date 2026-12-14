@@ -1,5 +1,5 @@
 // Service worker : tout est mis en cache pour jouer hors ligne.
-const CACHE = 'des-de-taverne-v7';
+const CACHE = 'des-de-taverne-v8';
 const ASSETS = [
   './',
   'index.html',
@@ -41,28 +41,51 @@ self.addEventListener('activate', (e) => {
   );
 });
 
-// Cache d'abord (hors ligne garanti), mise à jour en arrière-plan.
+// Code (page, scripts, styles) : réseau d'abord, pour toujours avoir la dernière version ;
+// le cache sert hors ligne ou si le réseau traîne. Polices, images, icônes : cache d'abord.
+const STATIC = /\/(fonts|img|icons)\//;
+
 self.addEventListener('fetch', (e) => {
   const req = e.request;
   const url = new URL(req.url);
   if (req.method !== 'GET' || url.origin !== location.origin || url.pathname.startsWith('/api/')) return;
-  e.respondWith(
-    caches.open(CACHE).then(async (cache) => {
-      const cached = await cache.match(req, { ignoreSearch: true });
-      const network = fetch(req)
-        .then((res) => {
-          if (res.ok) cache.put(req, res.clone());
-          return res;
-        })
-        .catch(() => null);
-      if (cached) {
-        e.waitUntil(network);
-        return cached;
-      }
-      const res = await network;
-      if (res) return res;
-      if (req.mode === 'navigate') return cache.match('index.html');
-      return Response.error();
-    })
-  );
+  e.respondWith(STATIC.test(url.pathname) ? cacheFirst(req, e) : networkFirst(req));
 });
+
+async function cacheFirst(req, e) {
+  const cache = await caches.open(CACHE);
+  const cached = await cache.match(req, { ignoreSearch: true });
+  const network = fetch(req)
+    .then((res) => {
+      if (res.ok) cache.put(req, res.clone());
+      return res;
+    })
+    .catch(() => null);
+  if (cached) {
+    e.waitUntil(network);
+    return cached;
+  }
+  return (await network) || Response.error();
+}
+
+async function networkFirst(req) {
+  const cache = await caches.open(CACHE);
+  const network = fetch(req, { cache: 'no-store' }).then((res) => {
+    if (res.ok) cache.put(req, res.clone());
+    return res;
+  });
+  const slow = new Promise((resolve) => setTimeout(resolve, 3500, null));
+  try {
+    const res = await Promise.race([network, slow]);
+    if (res) return res;
+  } catch {
+    /* hors ligne */
+  }
+  const cached = (await cache.match(req, { ignoreSearch: true })) || (req.mode === 'navigate' ? await cache.match('index.html') : null);
+  if (cached) return cached;
+  try {
+    return await network;
+  } catch {
+    return Response.error();
+  }
+}

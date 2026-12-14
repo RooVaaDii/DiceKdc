@@ -1553,3 +1553,6 @@ body {
   .pw-name { font-size: 1.05rem; }
   .pw-card .pw-color, .pw-card .pw-take { min-height: 0; padding: 3px 8px; }
 }
+
+/* iPhone, ancienne installation : la page s'arrête avant la barre du bas, inutile de la contourner */
+.ios-short #app { padding-bottom: var(--gap); }

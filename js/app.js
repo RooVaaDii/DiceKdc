@@ -1163,12 +1163,37 @@ document.addEventListener('visibilitychange', () => {
 // iPhone, app installée : iOS donne parfois une fenêtre trop petite (hauteur de l'écran moins
 // la barre d'état et la barre du bas) alors que la page s'affiche sous la barre d'état, ce qui
 // laisse une bande vide en bas. On prend alors la vraie taille de l'écran.
+/** Hauteur de la zone sûre du haut (barre d'état superposée). */
+function safeTop() {
+  const probe = document.createElement('div');
+  probe.style.cssText = 'position:fixed;top:0;left:0;width:1px;height:env(safe-area-inset-top);visibility:hidden;pointer-events:none';
+  document.body.append(probe);
+  const h = probe.getBoundingClientRect().height;
+  probe.remove();
+  return h;
+}
+
+/*
+ * iPhone, app installée avec la barre d'état superposée : iOS donne à la page la hauteur de l'écran
+ * moins cette barre, mais annonce une fenêtre encore plus courte (innerHeight). On prend toute la
+ * hauteur réellement affichée : écran − barre d'état. La bande sous la page appartient à iOS.
+ */
 function fitViewport() {
-  let w = window.innerWidth;
-  let h = window.innerHeight;
-  const root = document.documentElement.style;
-  root.setProperty('--app-w', `${w}px`);
-  root.setProperty('--app-h', `${h}px`);
+  const w = window.innerWidth;
+  let h = Math.max(window.innerHeight, document.documentElement.clientHeight);
+  const typing = document.activeElement?.matches?.('input');
+  let short = false;
+  if (navigator.standalone === true && !typing && matchMedia('(orientation: portrait)').matches) {
+    const sat = safeTop();
+    if (sat > 0) {
+      h = Math.max(h, Math.max(screen.width, screen.height) - sat);
+      short = true;
+    }
+  }
+  const root = document.documentElement;
+  root.classList.toggle('ios-short', short);
+  root.style.setProperty('--app-w', `${w}px`);
+  root.style.setProperty('--app-h', `${h}px`);
 }
 for (const ev of ['resize', 'orientationchange', 'pageshow']) addEventListener(ev, () => requestAnimationFrame(fitViewport));
 document.addEventListener('focusout', () => setTimeout(fitViewport, 300));
@@ -1195,21 +1220,19 @@ if (CODE_RE.test(invited)) {
 }
 fitViewport();
 render();
-// Ancienne installation (barre d'état superposée) : iOS laisse une bande vide en bas, seule une réinstallation corrige.
-if (navigator.standalone === true) {
-  const probe = document.createElement('div');
-  probe.style.cssText = 'position:fixed;top:0;height:env(safe-area-inset-top);visibility:hidden';
-  document.body.append(probe);
-  const inset = probe.getBoundingClientRect().height;
-  probe.remove();
-  const seen = Number(localStorage.getItem('des-de-taverne.reinstall') || 0);
-  if (inset > 0 && seen < 3) {
-    localStorage.setItem('des-de-taverne.reinstall', String(seen + 1));
-    setTimeout(() => toast(`<p class="t-main">Bande vide en bas ?</p><p class="t-sub">Supprimez l'app de l'écran d'accueil puis ajoutez-la à nouveau depuis Safari : iOS ne relit son affichage qu'à l'installation.</p>`, 'info', 9000), 1200);
-  }
-}
 document.fonts?.ready.then(() => document.body.classList.add('fonts-ok'));
 
 if ('serviceWorker' in navigator && location.protocol !== 'file:') {
-  window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
+  // Nouvelle version installée : on recharge aussitôt (la partie est sauvegardée), plus de version périmée.
+  const hadController = !!navigator.serviceWorker.controller;
+  let reloading = false;
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    if (!hadController || reloading) return;
+    reloading = true;
+    location.reload();
+  });
+  window.addEventListener('load', () => navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then((r) => r.update()).catch(() => {}));
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible') navigator.serviceWorker.getRegistration().then((r) => r?.update()).catch(() => {});
+  });
 }
