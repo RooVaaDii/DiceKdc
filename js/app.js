@@ -6,6 +6,7 @@ import * as S from './store.js';
 import { Live, newCode, normaliseCode, CODE_RE, inviteUrl } from './live.js';
 import qrcode from './vendor/qrcode.mjs';
 import { comboFx, bankFx, clearFx } from './fx.js';
+import { POWERS, COLOR_NAMES, KEEP } from './powers.js';
 
 const $app = document.getElementById('app');
 const $toast = document.getElementById('toast');
@@ -18,6 +19,7 @@ let history = []; // états précédents, pour « Annuler »
 let setup = normaliseSetup(S.loadSetup());
 let quietUntil = 0; // garde l'avertissement « partie mise à jour » à l'écran
 let joinToast = false; // annoncer l'arrivée à une table rejointe
+let picking = null; // mode pouvoirs : couleur du dé dont on choisit la face
 const live = new Live({ onState: onTableState, onChange: onLiveChange });
 
 const fmt = (n) => n.toLocaleString('fr-FR').replace(/ | /g, ' ');
@@ -37,7 +39,7 @@ function placeholders(names) {
 }
 
 function normaliseSetup(s) {
-  const base = { names: ['', ''], starter: 0, target: 2000, diceCount: 6 };
+  const base = { names: ['', ''], starter: 0, target: 2000, diceCount: 6, mode: 'classic' };
   if (!s || !Array.isArray(s.names)) return base;
   const names = s.names.slice(0, G.MAX_PLAYERS).map(String);
   while (names.length < G.MIN_PLAYERS) names.push('');
@@ -46,6 +48,7 @@ function normaliseSetup(s) {
     starter: Math.min(Math.max(0, s.starter | 0), names.length - 1),
     target: G.TARGETS.includes(s.target) ? s.target : base.target,
     diceCount: G.DICE_COUNTS.includes(s.diceCount) ? s.diceCount : base.diceCount,
+    mode: G.MODES.includes(s.mode) ? s.mode : base.mode,
   };
 }
 
@@ -68,6 +71,7 @@ function commit() {
 function act(fn, ...args) {
   const next = fn(game, ...args);
   if (next === game) return false;
+  picking = null;
   history.push(game);
   game = next;
   live.send({ type: 'act', game });
@@ -103,12 +107,12 @@ function startGame() {
   const names = placeholders(setup.names).map((n, i) => G.cleanName(n, i));
   S.saveSetup(setup);
   S.rememberPlayers(names);
-  resetGame(G.newGame({ names, starter: setup.starter, target: setup.target, diceCount: setup.diceCount }));
+  resetGame(G.newGame({ names, starter: setup.starter, target: setup.target, diceCount: setup.diceCount, mode: setup.mode }));
 }
 
 /** Reprend les joueurs et réglages d'une partie pour préparer la suivante. */
 function keepSetupFrom(g) {
-  setup = normaliseSetup({ ...setup, names: g.players.map((p) => p.name), target: g.target, diceCount: g.diceCount, starter: g.starter });
+  setup = normaliseSetup({ ...setup, names: g.players.map((p) => p.name), target: g.target, diceCount: g.diceCount, starter: g.starter, mode: g.mode ?? 'classic' });
   S.saveSetup(setup);
 }
 
@@ -135,6 +139,7 @@ function onTableState(msg, { mine, dropped }) {
   const prev = game;
   game = msg.game ?? null;
   if (!mine) history = [];
+  if (game?.current !== prev?.current || game?.phase !== prev?.phase) picking = null;
   if (!game && prev) keepSetupFrom(prev);
   commit();
   if (joinToast) return announceJoin();
@@ -287,7 +292,7 @@ function openHistory(tab) {
         const name = esc(game.players[e.p]?.name ?? '?');
         body +=
           e.t === 'bank'
-            ? `<li class="log-row"><span class="lg-name">${name}</span><span class="lg-what">encaisse</span><span class="lg-pts up">+${fmt(e.pts)}</span><span class="lg-total">${fmt(e.total)}</span></li>`
+            ? `<li class="log-row"><span class="lg-name">${name}</span><span class="lg-what">${e.save ? 'sauvé par l\'Ange' : 'encaisse'}</span><span class="lg-pts up">+${fmt(e.pts)}</span><span class="lg-total">${fmt(e.total)}</span></li>`
             : `<li class="log-row"><span class="lg-name">${name}</span><span class="lg-what">rien ne marque</span><span class="lg-pts down">${e.pts ? '−' + fmt(e.pts) : '0'}</span><span class="lg-total">${fmt(e.total)}</span></li>`;
       }
       body += '</ol>';
@@ -303,7 +308,7 @@ function openHistory(tab) {
             const date = new Date(g.endedAt || g.at).toLocaleDateString('fr-FR', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
             const ranked = g.players.map((p, i) => ({ ...p, win: g.winners?.includes(i) })).sort((a, b) => b.score - a.score);
             return `<li class="past-game">
-              <p class="pg-head"><span>${date}</span><span>objectif ${fmt(g.target)} · ${g.diceCount} dés</span></p>
+              <p class="pg-head"><span>${date}</span><span>${g.mode === 'powers' ? 'pouvoirs · ' : ''}objectif ${fmt(g.target)} · ${g.diceCount} dés</span></p>
               <p class="pg-players">${ranked
                 .map((p) => `<span class="${p.win ? 'win' : ''}">${p.win ? A.crown('mini') : ''}${esc(p.name)} <b>${fmt(p.score)}</b></span>`)
                 .join('')}</p>
@@ -378,8 +383,9 @@ function addFromRoster(name) {
 function render() {
   if (!game) renderSetup();
   else if (game.phase === 'over') renderOver();
+  else if (game.phase === 'draft') renderDraft();
   else renderGame();
-  keepAwake(!!game && game.phase === 'playing');
+  keepAwake(!!game && game.phase !== 'over');
 }
 
 /* ---------- Préparation ---------- */
@@ -404,10 +410,10 @@ function renderSetup() {
     )
     .join('');
 
-  const seg = (key, values, label) => `
+  const seg = (key, values, label, names = null) => `
     <div class="seg" role="radiogroup" aria-label="${label}">
       ${values
-        .map((v) => `<button role="radio" data-act="opt" data-key="${key}" data-v="${v}" aria-checked="${setup[key] === v}">${key === 'target' ? fmt(v) : v}</button>`)
+        .map((v, k) => `<button role="radio" data-act="opt" data-key="${key}" data-v="${v}" aria-checked="${setup[key] === v}">${names ? names[k] : key === 'target' ? fmt(v) : v}</button>`)
         .join('')}
     </div>`;
 
@@ -427,6 +433,10 @@ function renderSetup() {
     </section>
     <section class="card parchment options" aria-label="Réglages">
       ${tableBanner() || '<div class="table-banner" hidden></div>'}
+      <div class="opt mode-opt">
+        <h2>Jeu</h2>${seg('mode', G.MODES, 'Mode de jeu', ['Classique', `${A.powerIcon('fou', 'seg-ico')}Pouvoirs`])}
+        ${setup.mode === 'powers' ? `<p class="hint mode-hint">Chacun tire 5 pouvoirs et en garde 3, attachés à des dés de couleur. <button class="link-btn" data-act="powers-rules">Les pouvoirs</button></p>` : ''}
+      </div>
       <div class="opt-row">
         <div class="opt"><h2>Objectif</h2>${seg('target', G.TARGETS, 'Objectif de points')}</div>
         <div class="opt"><h2>Dés</h2>${seg('diceCount', G.DICE_COUNTS, 'Nombre de dés')}</div>
@@ -467,6 +477,9 @@ function renderGame() {
   const allScored = valid && sel.length === t.diceLeft;
   const queue = G.lastTurnQueue(g);
   const n = g.players.length;
+  const powered = G.isPowers(g);
+  if (picking !== null && !G.colorFree(g, picking)) picking = null;
+  const dieOf = (d) => (typeof d === 'number' ? A.die(d) : A.die(d.v, G.powerOf(g, g.current, d.c) ? 'powered' : '', A.DIE_STYLES[d.c]));
 
   const board = g.players
     .map((p, i) => {
@@ -493,7 +506,8 @@ function renderGame() {
     ? `<span class="status final">Dernier tour !</span>`
     : `<span class="status">Manche ${g.round}</span>`;
 
-  const miniDice = Array.from({ length: g.diceCount }, (_, i) => A.miniDie(i < t.diceLeft, i)).join('');
+  const hand = powered ? G.handColors(g) : null;
+  const miniDice = Array.from({ length: g.diceCount }, (_, i) => A.miniDie(powered ? hand.includes(i) : i < t.diceLeft, i)).join('');
 
   let tray;
   if (!sel.length) {
@@ -505,20 +519,24 @@ function renderGame() {
           : `Relancez ${t.diceLeft === 1 ? 'le dernier dé' : `les ${t.diceLeft} dés`}`;
     tray = `<div class="tray-empty">
         <p class="tray-what">${what}</p>
-        <p class="tray-how">puis touchez ci-dessous les dés que vous gardez.</p>
+        <p class="tray-how">${powered ? 'puis touchez chaque dé gardé (sa couleur), et sa face.' : 'puis touchez ci-dessous les dés que vous gardez.'}</p>
       </div>`;
   } else {
     const dead = info.dead.slice();
     const diceHtml = sel
       .map((v, i) => {
-        const k = dead.indexOf(v);
+        const k = dead.indexOf(typeof v === 'number' ? v : v.v);
         const isDead = !valid && k >= 0;
         if (isDead) dead.splice(k, 1);
-        return `<button class="kept ${isDead ? 'dead' : ''}" data-act="unkeep" data-i="${i}" aria-label="Retirer le ${v}">${A.die(v)}</button>`;
+        const val = typeof v === 'number' ? v : v.v;
+        const colorName = typeof v === 'number' ? '' : ` ${COLOR_NAMES[v.c]}`;
+        return `<button class="kept ${isDead ? 'dead' : ''}" data-act="unkeep" data-i="${i}" aria-label="Retirer le ${val}${colorName}">${dieOf(v)}</button>`;
       })
       .join('');
     const detail = valid
-      ? `<p class="sel-pts">+${fmt(info.points)}</p><p class="sel-combos">${info.combos.map((c) => esc(c.label)).join(' · ')}</p>`
+      ? `<p class="sel-pts">+${fmt(info.points)}</p><p class="sel-combos">${info.combos.map((c) => esc(c.label)).join(' · ')}</p>${
+          info.tags?.length ? `<p class="sel-tags">✦ ${info.tags.map(esc).join(' · ')}</p>` : ''
+        }`
       : `<p class="sel-pts bad">${info.points ? '+' + fmt(info.points) : '0'}</p>
          <p class="sel-combos bad">${deadMessage(info.dead)}</p>`;
     tray = `<div class="tray-dice">${diceHtml}</div><div class="tray-detail">${detail}</div>
@@ -528,21 +546,47 @@ function renderGame() {
   const aside = t.aside ?? [];
   const asideHtml = aside.length
     ? `<div class="tray-aside" aria-label="Dés mis de côté">${aside
-        .map((grp) => `<span class="aside-grp">${grp.dice.map((v) => A.die(v)).join('')}<b>+${fmt(grp.pts)}</b></span>`)
+        .map((grp) => `<span class="aside-grp">${grp.dice.map((v, k) => (grp.colors ? A.die(v, '', A.DIE_STYLES[grp.colors[k]]) : A.die(v))).join('')}<b>+${fmt(grp.pts)}</b></span>`)
         .join('')}</div>`
     : '';
+  if (picking !== null) {
+    const pw = G.powerOf(g, g.current, picking);
+    const keptHtml = sel.length ? `<div class="tray-dice">${sel.map((d) => `<span class="kept">${dieOf(d)}</span>`).join('')}</div>` : '';
+    tray = `${keptHtml}<div class="tray-pick">
+        <p class="tray-what">Dé ${COLOR_NAMES[picking]} : quelle face ?</p>
+        ${pw ? `<p class="tray-how pw-how">${A.powerIcon(pw.id, 'inline')}<b>${esc(POWERS[pw.id].name)}</b> — ${esc(POWERS[pw.id].desc)}</p>` : ''}
+      </div>
+      <button class="icon-btn clear" data-act="pick-cancel" aria-label="Choisir un autre dé">${A.icons.close}</button>`;
+  }
   tray = `${asideHtml}<div class="tray-main">${tray}</div>`;
 
-  const pad = [1, 2, 3, 4, 5, 6]
-    .map((v) => `<button class="pad-die" data-act="keep" data-v="${v}" ${full ? 'disabled' : ''} aria-label="Garder un ${v}">${A.die(v)}</button>`)
-    .join('');
+  let pad;
+  if (!powered) {
+    pad = [1, 2, 3, 4, 5, 6]
+      .map((v) => `<button class="pad-die" data-act="keep" data-v="${v}" ${full ? 'disabled' : ''} aria-label="Garder un ${v}">${A.die(v)}</button>`)
+      .join('');
+  } else if (picking !== null) {
+    pad = [1, 2, 3, 4, 5, 6]
+      .map((v) => `<button class="pad-die" data-act="keep" data-v="${v}" data-c="${picking}" aria-label="Face ${v}">${A.die(v, '', A.DIE_STYLES[picking])}</button>`)
+      .join('');
+  } else {
+    pad = Array.from({ length: g.diceCount }, (_, c) => {
+      const pw = G.powerOf(g, g.current, c);
+      const free = G.colorFree(g, c);
+      const spent = pw && G.powerSpent(g, g.current, pw.id);
+      return `<button class="pad-die pick ${pw ? 'has-pw' : ''} ${spent ? 'spent' : ''}" data-act="pick" data-c="${c}" ${free ? '' : 'disabled'}
+        aria-label="Dé ${COLOR_NAMES[c]}${pw ? ` (${POWERS[pw.id].short})` : ''}">${A.blankDie(c, '', pw ? A.powerGlyph(pw.id) : '')}${
+          pw ? `<span class="pad-pw">${POWERS[pw.id].short}</span>` : ''
+        }</button>`;
+    }).join('');
+  }
 
   const rerollLabel = allScored
     ? `<span class="b-main">Tout relancer</span><span class="b-sub">${after} dés</span>`
     : `<span class="b-main">Relancer</span><span class="b-sub">${valid ? plural(after, 'dé') : '—'}</span>`;
 
   $app.innerHTML = `
-  <main class="screen game players-${n}">
+  <main class="screen game players-${n} ${powered ? 'mode-powers' : ''} ${picking !== null ? 'is-picking' : ''}">
     <header class="topbar">
       <button class="icon-btn" data-act="history" aria-label="Historique">${A.icons.scroll}</button>
       <p class="topinfo">${status}<span class="target">Objectif ${fmt(g.target)}</span></p>
@@ -569,6 +613,7 @@ function renderGame() {
           <span class="dl-icons">${miniDice}</span>
           <span class="dl-label">${plural(t.diceLeft, 'dé')} en main</span>
         </div>
+        ${powered ? powerChips(g, g.current) : ''}
       </div>
 
       <div class="tray ${sel.length ? (valid ? 'ok' : 'bad') : 'empty'} ${aside.length ? 'has-aside' : ''}">${tray}</div>
@@ -591,10 +636,161 @@ function renderGame() {
   </main>`;
 }
 
+/* ---------- Tirage des pouvoirs ---------- */
+
+function renderDraft() {
+  const g = game;
+  const d = g.draft;
+  const p = g.players[d.player];
+  const k = (d.player - g.starter + g.players.length) % g.players.length;
+  const cards = d.hand
+    .map((id) => {
+      const P = POWERS[id];
+      const on = d.marks.includes(id);
+      const c = d.colors[id];
+      return `<div class="pw-card ${on ? 'on' : ''}" data-act="draft-mark" data-id="${id}" role="button" tabindex="0" aria-pressed="${on}">
+        <span class="pw-art">${on ? A.blankDie(c, 'card-die', A.powerGlyph(id)) : A.powerIcon(id, 'card-ico')}</span>
+        <span class="pw-text">
+          <span class="pw-name">${esc(P.name)}</span>
+          <span class="pw-desc">${esc(P.desc)}</span>
+        </span>
+        ${
+          on
+            ? `<button class="pw-color" data-act="draft-color" data-id="${id}" aria-label="Changer de dé">dé ${COLOR_NAMES[c]} <small>changer</small></button>`
+            : `<span class="pw-take">garder</span>`
+        }
+      </div>`;
+    })
+    .join('');
+  const left = KEEP - d.marks.length;
+  const canReroll = G.canDraftReroll(g);
+  $app.innerHTML = `
+  <main class="screen draft">
+    <header class="topbar">
+      <button class="icon-btn" data-act="undo" ${canUndo() ? '' : 'disabled'} aria-label="Annuler">${A.icons.undo}</button>
+      <p class="topinfo"><span class="status">Tirage des pouvoirs</span><span class="target">joueur ${k + 1} sur ${g.players.length}</span></p>
+      ${liveButton()}
+      <button class="icon-btn" data-act="menu" aria-label="Menu">${A.icons.menu}</button>
+    </header>
+    <section class="draft-head">
+      <h1 class="who-name">${esc(p.name)}</h1>
+      <p class="draft-hint">${
+        left ? `Gardez encore ${plural(left, 'pouvoir')}.` : 'Vos 3 dés pipés sont prêts.'
+      } ${d.rerolled ? 'Tirage déjà relancé.' : 'Verrouillez-en 1 ou 2 pour relancer les autres (une fois).'}</p>
+    </section>
+    <section class="pw-cards">${cards}</section>
+    <div class="actions draft-actions">
+      <button class="btn green" data-act="draft-reroll" ${canReroll ? '' : 'disabled'}>
+        <span class="b-main">Relancer le tirage</span><span class="b-sub">${d.rerolled ? 'déjà fait' : canReroll ? `${plural(5 - d.marks.length, 'pouvoir')}` : 'verrouillez 1 ou 2'}</span>
+      </button>
+      <button class="btn gold" data-act="draft-ok" ${left ? 'disabled' : ''}>
+        <span class="b-main">Valider</span><span class="b-sub">${left ? `encore ${left}` : 'mes 3 pouvoirs'}</span>
+      </button>
+    </div>
+  </main>`;
+}
+
 function liveButton() {
   if (!live.active) return `<button class="icon-btn live-btn" data-act="invite" aria-label="Inviter d'autres appareils">${A.icons.people}</button>`;
   const n = live.status === 'online' ? Math.max(1, live.peers) : '!';
   return `<button class="icon-btn live-btn s-${live.status}" data-act="invite" aria-label="Table ${live.code} : ${liveLabel()}">${A.icons.people}<span>${n}</span><i class="dot"></i></button>`;
+}
+
+/** Pouvoirs d'un joueur : dé de couleur + nom ; touchez pour le détail. */
+function powerChips(g, player) {
+  const list = g.players[player].powers ?? [];
+  return `<div class="pw-chips">${list
+    .map((pw) => {
+      const spent = G.powerSpent(g, player, pw.id);
+      return `<button class="pw-chip ${spent ? 'spent' : ''}" data-act="power" data-id="${pw.id}" aria-label="${esc(POWERS[pw.id].name)}, dé ${COLOR_NAMES[pw.c]}${spent ? ', utilisé' : ''}">
+        ${A.blankDie(pw.c, 'chip-die', A.powerGlyph(pw.id))}<span>${POWERS[pw.id].short}</span></button>`;
+    })
+    .join('')}</div>`;
+}
+
+function powerKindNote(kind) {
+  return {
+    auto: 'Automatique : appliqué au score.',
+    turn: 'Une fois par tour : touchez « Utiliser » pour vous en souvenir.',
+    game: 'Une fois par partie : touchez « Utiliser » quand vous le jouez.',
+    rescue: 'Proposé automatiquement quand rien ne marque.',
+  }[kind];
+}
+
+function openPower(id) {
+  const g = game;
+  const pw = g.players[g.current].powers?.find((p) => p.id === id);
+  if (!pw) return;
+  const P = POWERS[id];
+  const spent = G.powerSpent(g, g.current, id);
+  const manual = P.kind === 'turn' || P.kind === 'game';
+  openModal(
+    `<div class="pw-detail">
+      ${A.blankDie(pw.c, 'pw-big', A.powerGlyph(id))}
+      <div>
+        <h2>${esc(P.name)}</h2>
+        <p class="pw-of">Dé ${COLOR_NAMES[pw.c]} de ${esc(g.players[g.current].name)}</p>
+        <p class="modal-text">${esc(P.desc)}</p>
+        <p class="pw-note">${powerKindNote(P.kind)}${spent ? ' <b>Déjà utilisé.</b>' : ''}</p>
+      </div>
+    </div>
+    <div class="menu-list row">
+      <button class="btn ghost" data-act="close"><span class="b-main">Fermer</span></button>
+      ${manual ? `<button class="btn ${spent ? 'ghost' : 'gold'}" data-act="use-power" data-id="${id}"><span class="b-main">${spent ? 'Rendre disponible' : 'Utiliser'}</span></button>` : ''}
+    </div>`,
+    'confirm power'
+  );
+}
+
+/** Rien ne marque, mais un pouvoir peut sauver le tour. */
+function openRescue() {
+  const list = G.rescues(game);
+  const t = game.turn;
+  openModal(
+    `<h2>Rien ne marque…</h2>
+    <p class="modal-text">${t.points ? `${fmt(t.points)} points sont en jeu.` : 'Le tour est perdu.'} Un pouvoir peut vous sauver (une seule fois dans la partie) :</p>
+    <div class="menu-list">
+      ${list
+        .map(
+          (r) => `<button class="btn ${r.id === 'ange' ? 'gold' : 'ink'} rescue-btn" data-act="rescue" data-id="${r.id}">${A.blankDie(r.c, 'chip-die', A.powerGlyph(r.id))}
+            <span class="b-main">${esc(POWERS[r.id].name)}</span><span class="b-sub">${r.id === 'ange' ? `encaisser ${fmt(r.save)}` : 'relancer tous les dés'}</span></button>`
+        )
+        .join('')}
+      <button class="btn red" data-act="farkle-confirm"><span class="b-main">Perdre le tour</span></button>
+    </div>`,
+    'confirm rescue'
+  );
+}
+
+/** Pouvoirs de tous les joueurs. */
+function openAllPowers() {
+  const g = game;
+  openModal(
+    `<h2>Pouvoirs de la table</h2>
+    <ul class="pw-table">${g.players
+      .map(
+        (p, i) => `<li><span class="pw-who">${esc(p.name)}</span><span class="pw-list">${(p.powers ?? [])
+          .map(
+            (pw) => `<span class="pw-item ${G.powerSpent(g, i, pw.id) ? 'spent' : ''}">${A.blankDie(pw.c, 'chip-die', A.powerGlyph(pw.id))}${esc(POWERS[pw.id].short)}<small>${COLOR_NAMES[pw.c]}</small></span>`
+          )
+          .join('')}</span></li>`
+      )
+      .join('')}</ul>`,
+    'all-powers'
+  );
+}
+
+function powersRulesHtml() {
+  return `<h3>Mode Pouvoirs</h3>
+    <ul>
+      <li>En début de partie, chaque joueur tire 5 pouvoirs et en garde 3.</li>
+      <li>Une fois, il peut verrouiller 1 ou 2 pouvoirs et relancer les autres.</li>
+      <li>Chaque pouvoir gardé est attaché à un vrai dé de couleur : c'est votre dé pipé.</li>
+      <li>En jeu, touchez le dé de la bonne couleur, puis sa face : l'app applique le pouvoir.</li>
+    </ul>
+    <ul class="pw-rules">${Object.entries(POWERS)
+      .map(([id, P]) => `<li>${A.powerIcon(id, 'inline')}<b>${esc(P.name)}</b> — ${esc(P.desc)}</li>`)
+      .join('')}</ul>`;
 }
 
 function deadMessage(dead) {
@@ -675,6 +871,18 @@ function announce(ev) {
     hideToast();
     if (ev.type === 'hot') vibrate(40);
     comboFx(ev);
+  } else if (ev.type === 'draft-next') {
+    toast(`<p class="t-main">À ${name} de tirer</p><p class="t-sub">Passez-lui l'appareil : 5 pouvoirs, gardez-en 3.</p>`, 'info', 2600);
+  } else if (ev.type === 'draft-done') {
+    toast(`<p class="t-main">Que la partie commence !</p><p class="t-sub">${name} lance les dés.</p>`, 'info', 2200);
+  } else if (ev.type === 'draft-reroll') {
+    toast(`<p class="t-main">Tirage relancé</p>`, 'info', 1100);
+  } else if (ev.type === 'power') {
+    const P = POWERS[ev.id];
+    toast(`<p class="t-main">${esc(P.name)}</p><p class="t-sub">${ev.on ? (P.kind === 'turn' ? 'utilisé pour ce tour' : 'utilisé pour la partie') : 'de nouveau disponible'}</p>`, 'info', 1500);
+  } else if (ev.type === 'rescue') {
+    vibrate([30, 30, 60]);
+    toast(`${A.powerIcon(ev.id, 'toast-ico')}<p class="t-main">${esc(POWERS[ev.id].name)} !</p><p class="t-sub">Relancez tous les dés : ${fmt(ev.points)} points toujours en jeu.</p>`, 'info', 2600);
   } else if (ev.type === 'bank') {
     hideToast();
     vibrate(ev.points >= 1500 ? [40, 30, 40, 30, 80] : 30);
@@ -684,7 +892,8 @@ function announce(ev) {
       const others = G.lastTurnQueue(game).map((i) => esc(game.players[i].name));
       reached = `${name} atteint ${fmt(game.target)} !${others.length ? ` Dernier tour pour ${others.join(', ')}.` : ''}`;
     }
-    bankFx(ev, { name: p.name, total: p.score, reached });
+    const note = ev.rescue ? `sauvé par ${POWERS[ev.rescue].name}` : ev.bonus ? `dont +${fmt(ev.bonus)} de l'Usurier` : null;
+    bankFx(ev, { name: p.name, total: p.score, reached, note });
   }
 }
 
@@ -715,7 +924,7 @@ function closeModal() {
   $modal.innerHTML = '';
 }
 
-function openRules() {
+function openRules(powersFirst = false) {
   const rows = SCORE_TABLE.map((r) => `<tr><td>${r.what}</td><td>${r.points}</td></tr>`).join('');
   openModal(
     `<h2>Règles de la taverne</h2>
@@ -740,9 +949,11 @@ function openRules() {
         <table class="score-table"><tbody>${rows}</tbody></table>
         <p class="ex">Ex. : quatre 2 = 400, cinq 2 = 800, six 2 = 1 600.</p>
       </div>
-    </div>`,
+    </div>
+    <div class="rules-powers" id="rules-powers">${powersRulesHtml()}</div>`,
     'rules'
   );
+  if (powersFirst) $modal.querySelector('#rules-powers')?.scrollIntoView({ block: 'start' });
 }
 
 function openMenu() {
@@ -753,6 +964,7 @@ function openMenu() {
       <button class="btn green" data-act="close"><span class="b-main">Reprendre la partie</span></button>
       <button class="btn ghost" data-act="invite">${A.icons.people}<span class="b-main">${live.active ? `Table ${live.code}` : 'Inviter des joueurs'}</span></button>
       <button class="btn ghost" data-act="history">${A.icons.scroll}<span class="b-main">Historique</span></button>
+      ${game && G.isPowers(game) && game.phase === 'playing' ? `<button class="btn ghost" data-act="all-powers">${A.powerIcon('seigneur', 'ico')}<span class="b-main">Pouvoirs de la table</span></button>` : ''}
       <button class="btn ghost" data-act="rules">${A.icons.book}<span class="b-main">Règles et barème</span></button>
       ${canFull ? `<button class="btn ghost" data-act="fullscreen">${A.icons.full}<span class="b-main">Plein écran</span></button>` : ''}
       <button class="btn red" data-act="ask-quit"><span class="b-main">Abandonner la partie</span></button>
@@ -783,12 +995,27 @@ document.addEventListener('click', (e) => {
   const a = el.dataset.act;
   const i = Number(el.dataset.i);
   switch (a) {
-    case 'keep': act(G.addDie, Number(el.dataset.v)); break;
-    case 'unkeep': act(G.removeDie, i); break;
+    case 'keep': act(G.addDie, Number(el.dataset.v), el.dataset.c === undefined ? undefined : Number(el.dataset.c)); break;
+    case 'pick': picking = Number(el.dataset.c); render(); break;
+    case 'pick-cancel': picking = null; render(); break;
+    case 'power': openPower(el.dataset.id); break;
+    case 'use-power': closeModal(); act(G.togglePower, el.dataset.id); break;
+    case 'rescue': closeModal(); act(G.rescue, el.dataset.id); break;
+    case 'farkle-confirm': closeModal(); act(G.farkle); break;
+    case 'all-powers': openAllPowers(); break;
+    case 'powers-rules': openRules(true); break;
+    case 'draft-mark': act(G.draftToggle, el.dataset.id, Math.random); break;
+    case 'draft-color': act(G.draftColor, el.dataset.id); break;
+    case 'draft-reroll': act(G.draftReroll, Math.random); break;
+    case 'draft-ok': act(G.draftConfirm, Math.random); break;
+    case 'unkeep': if (!Number.isNaN(i)) act(G.removeDie, i); break;
     case 'clear': act(G.clearSelection); break;
     case 'reroll': act(G.keepAndReroll); break;
     case 'bank': act(G.bank); break;
-    case 'farkle': act(G.farkle); break;
+    case 'farkle':
+      if (G.rescues(game).length) openRescue();
+      else act(G.farkle);
+      break;
     case 'undo': undo(); break;
     case 'rules': openRules(); break;
     case 'invite': openInvite(); break;
@@ -840,7 +1067,7 @@ document.addEventListener('click', (e) => {
       }
       break;
     case 'opt':
-      setup[el.dataset.key] = Number(el.dataset.v);
+      setup[el.dataset.key] = el.dataset.key === 'mode' ? el.dataset.v : Number(el.dataset.v);
       saveAndRenderSetup();
       break;
     case 'start':
@@ -876,6 +1103,10 @@ document.addEventListener('keydown', (e) => {
     e.target.blur();
   }
   if (e.key === 'Escape' && !$modal.hidden) closeModal();
+  if ((e.key === 'Enter' || e.key === ' ') && e.target.matches('.pw-card')) {
+    e.preventDefault();
+    e.target.click();
+  }
 });
 
 document.addEventListener('pointerdown', (e) => {

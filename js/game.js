@@ -1,30 +1,38 @@
 // Logique de partie — fonctions pures : (état, …) -> nouvel état. Aucune dépendance au DOM.
 import { scoreDice } from './rules.js';
+import { POWERS, HAND, KEEP, drawPowers, scorePowered, angelSave, usuryBonus } from './powers.js';
 
 export const TARGETS = [1500, 2000, 3000, 4000];
 export const DICE_COUNTS = [5, 6];
 export const MIN_PLAYERS = 2;
 export const MAX_PLAYERS = 6;
+export const MODES = ['classic', 'powers'];
 
 const clone = (o) => JSON.parse(JSON.stringify(o));
 
 function freshTurn(diceCount) {
-  return { points: 0, diceLeft: diceCount, selection: [], rolls: 0, hotDice: 0, aside: [] };
+  // selection : valeurs (classique) ou { c: couleur, v: valeur } (pouvoirs)
+  // scored : couleurs ayant marqué pendant le tour ; used : pouvoirs « 1× par tour » déjà utilisés
+  return { points: 0, diceLeft: diceCount, selection: [], rolls: 0, hotDice: 0, aside: [], scored: [], used: [] };
 }
 
 /**
  * @param {{names:string[], starter:number, target:number, diceCount:number}} cfg
  */
-export function newGame({ names, starter = 0, target = 2000, diceCount = 6 }) {
+export function newGame({ names, starter = 0, target = 2000, diceCount = 6, mode = 'classic', rng = Math.random }) {
   if (names.length < MIN_PLAYERS || names.length > MAX_PLAYERS) throw new RangeError('Il faut de 2 à 6 joueurs.');
   if (!TARGETS.includes(target)) throw new RangeError('Objectif invalide.');
   if (!DICE_COUNTS.includes(diceCount)) throw new RangeError('Nombre de dés invalide.');
   if (starter < 0 || starter >= names.length) throw new RangeError('Premier joueur invalide.');
+  if (!MODES.includes(mode)) throw new RangeError('Mode de jeu invalide.');
+  const powers = mode === 'powers';
   return {
     v: 1,
     id: newId(),
     startedAt: Date.now(),
-    phase: 'playing',
+    phase: powers ? 'draft' : 'playing',
+    mode,
+    draft: powers ? draftFor(starter, rng) : null,
     target,
     diceCount,
     players: names.map((name, i) => ({
@@ -33,6 +41,7 @@ export function newGame({ names, starter = 0, target = 2000, diceCount = 6 }) {
       turns: 0,
       farkles: 0,
       bestTurn: 0,
+      ...(powers ? { powers: [] } : {}),
     })),
     starter,
     current: starter,
@@ -54,19 +63,49 @@ export function cleanName(name, i) {
   return n || `Joueur ${i + 1}`;
 }
 
+export const isPowers = (state) => state.mode === 'powers';
+
+/** Valeurs des dés de la sélection (quel que soit le mode). */
+export const selectionValues = (state) => state.turn.selection.map((d) => (typeof d === 'number' ? d : d.v));
+/** Couleurs des dés de la sélection (mode pouvoirs). */
+export const selectionColors = (state) => (isPowers(state) ? state.turn.selection.map((d) => d.c) : []);
+
+/** Pouvoir attaché à une couleur de dé, pour un joueur. */
+export function powerOf(state, player, color) {
+  return state.players[player]?.powers?.find((p) => p.c === color) ?? null;
+}
+
 export function selectionInfo(state) {
-  return scoreDice(state.turn.selection);
+  if (!isPowers(state)) return { ...scoreDice(state.turn.selection), tags: [] };
+  return scorePowered(state.turn.selection, (c) => powerOf(state, state.current, c)?.id ?? null);
+}
+
+/** Couleurs des dés encore en main (pas mis de côté pendant ce tour). */
+export function handColors(state) {
+  const aside = new Set((state.turn.aside ?? []).flatMap((g) => g.colors ?? []));
+  return Array.from({ length: state.diceCount }, (_, c) => c).filter((c) => !aside.has(c));
+}
+
+/** Dé de couleur qu'on peut encore ajouter à la sélection. */
+export function colorFree(state, c) {
+  return canAddDie(state) && handColors(state).includes(c) && !selectionColors(state).includes(c);
 }
 
 export function canAddDie(state) {
   return state.phase === 'playing' && state.turn.selection.length < state.turn.diceLeft;
 }
 
-export function addDie(state, value) {
-  if (!canAddDie(state)) return state;
+export function addDie(state, value, color) {
+  if (!canAddDie(state) || !Number.isInteger(value) || value < 1 || value > 6) return state;
+  if (isPowers(state) && !colorFree(state, color)) return state;
   const s = clone(state);
-  s.turn.selection.push(value);
-  s.turn.selection.sort((a, b) => a - b);
+  if (isPowers(state)) {
+    s.turn.selection.push({ c: color, v: value });
+    s.turn.selection.sort((a, b) => a.v - b.v || a.c - b.c);
+  } else {
+    s.turn.selection.push(value);
+    s.turn.selection.sort((a, b) => a - b);
+  }
   s.last = null;
   return s;
 }
@@ -87,10 +126,32 @@ export function clearSelection(state) {
   return s;
 }
 
-/** Points du tour si le joueur encaisse maintenant (sélection comprise). */
+/** Points du tour si le joueur encaisse maintenant (sélection comprise, bonus de l'Usurier compris). */
 export function pendingPoints(state) {
+  return bankGain(state).total;
+}
+
+/** Détail de l'encaissement : { total, bonus } (bonus : Usurier). */
+export function bankGain(state) {
   const info = selectionInfo(state);
-  return state.turn.points + (info.valid ? info.points : 0);
+  const base = state.turn.points + (info.valid ? info.points : 0);
+  let bonus = 0;
+  if (isPowers(state) && info.valid) {
+    const usurer = state.players[state.current].powers?.find((p) => p.id === 'usurier');
+    const scored = new Set([...(state.turn.scored ?? []), ...selectionColors(state)]);
+    if (usurer && scored.has(usurer.c)) bonus = usuryBonus(base);
+  }
+  return { total: base + bonus, bonus };
+}
+
+/** Résumé d'une mise de côté pour l'affichage (animations). */
+function keptSummary(state, info) {
+  return {
+    dice: selectionValues(state),
+    colors: isPowers(state) ? selectionColors(state) : null,
+    combos: info.combos.map(({ label, points, dice }) => ({ label, points, dice })),
+    tags: info.tags ?? [],
+  };
 }
 
 /** Nombre de dés à relancer si le joueur continue avec la sélection actuelle. */
@@ -114,7 +175,12 @@ export function keepAndReroll(state) {
   s.turn.diceLeft -= s.turn.selection.length;
   s.turn.rolls++;
   // dés mis de côté, posés sur le tapis (reprennent tous la main si tous ont marqué)
-  s.turn.aside = [...(s.turn.aside ?? []), { dice: s.turn.selection.slice(), pts: info.points }];
+  const group = { dice: selectionValues(state), pts: info.points };
+  if (isPowers(state)) {
+    group.colors = selectionColors(state);
+    s.turn.scored = [...new Set([...(s.turn.scored ?? []), ...group.colors])];
+  }
+  s.turn.aside = [...(s.turn.aside ?? []), group];
   if (s.turn.diceLeft === 0) {
     s.turn.diceLeft = s.diceCount;
     s.turn.hotDice++;
@@ -125,8 +191,7 @@ export function keepAndReroll(state) {
     type: s.turn.diceLeft === s.diceCount ? 'hot' : 'keep',
     player: s.current,
     points: info.points,
-    dice: state.turn.selection.slice(),
-    combos: info.combos.map(({ label, points, dice }) => ({ label, points, dice })),
+    ...keptSummary(state, info),
   };
   return s;
 }
@@ -135,7 +200,7 @@ export function keepAndReroll(state) {
 export function bank(state) {
   if (!canBank(state)) return state;
   const s = clone(state);
-  const gained = pendingPoints(state);
+  const { total: gained, bonus } = bankGain(state);
   const info = selectionInfo(state);
   const p = s.players[s.current];
   p.score += gained;
@@ -145,8 +210,8 @@ export function bank(state) {
     type: 'bank',
     player: s.current,
     points: gained,
-    dice: state.turn.selection.slice(),
-    combos: info.combos.map(({ label, points, dice }) => ({ label, points, dice })),
+    ...keptSummary(state, info),
+    ...(bonus ? { bonus } : {}),
   };
   (s.log ??= []).push({ r: s.round, p: s.current, t: 'bank', pts: gained, total: p.score });
   if (!s.finalRound && p.score >= s.target) {
@@ -210,16 +275,174 @@ export function ranking(players) {
 }
 
 /** Revanche : mêmes joueurs et réglages, le joueur suivant commence. */
-export function rematch(state) {
+export function rematch(state, rng = Math.random) {
   return newGame({
     names: state.players.map((p) => p.name),
     starter: (state.starter + 1) % state.players.length,
     target: state.target,
     diceCount: state.diceCount,
+    mode: state.mode ?? 'classic',
+    rng,
   });
 }
 
 /** Moyenne de points par tour joué (0 si aucun tour). */
 export function average(p) {
   return p.turns ? Math.round(p.score / p.turns) : 0;
+}
+
+/* ------------------------------------------------------------------ */
+/* Mode « Pouvoirs » : tirage en début de partie                       */
+/* ------------------------------------------------------------------ */
+
+function draftFor(player, rng) {
+  return { player, hand: drawPowers(HAND, [], rng), marks: [], colors: {}, rerolled: false };
+}
+
+function freeColor(state, exceptId, rng, from = null) {
+  const d = state.draft;
+  const taken = new Set(Object.entries(d.colors).filter(([id]) => id !== exceptId).map(([, c]) => c));
+  const free = Array.from({ length: state.diceCount }, (_, c) => c).filter((c) => !taken.has(c));
+  if (!free.length) return null;
+  if (from === null) return free[Math.floor(rng() * free.length)];
+  for (let k = 1; k <= state.diceCount; k++) {
+    const c = (from + k) % state.diceCount;
+    if (free.includes(c)) return c;
+  }
+  return from;
+}
+
+/** Garde / rend un pouvoir du tirage (3 au plus). Un pouvoir gardé reçoit un dé de couleur libre. */
+export function draftToggle(state, id, rng = Math.random) {
+  const d = state.draft;
+  if (state.phase !== 'draft' || !d.hand.includes(id)) return state;
+  const s = clone(state);
+  const sd = s.draft;
+  if (sd.marks.includes(id)) {
+    sd.marks = sd.marks.filter((m) => m !== id);
+    delete sd.colors[id];
+  } else {
+    if (sd.marks.length >= KEEP) return state;
+    sd.marks.push(id);
+    sd.colors[id] = freeColor(s, id, rng);
+  }
+  s.last = null;
+  return s;
+}
+
+/** Passe le pouvoir gardé au dé de couleur libre suivant. */
+export function draftColor(state, id) {
+  const d = state.draft;
+  if (state.phase !== 'draft' || !d.marks.includes(id)) return state;
+  const s = clone(state);
+  s.draft.colors[id] = freeColor(s, id, Math.random, d.colors[id]);
+  s.last = null;
+  return s;
+}
+
+export function canDraftReroll(state) {
+  const d = state.draft;
+  return state.phase === 'draft' && !d.rerolled && d.marks.length >= 1 && d.marks.length <= KEEP - 1;
+}
+
+/** Relance (une fois) les pouvoirs non gardés : il faut en avoir verrouillé 1 ou 2. */
+export function draftReroll(state, rng = Math.random) {
+  if (!canDraftReroll(state)) return state;
+  const s = clone(state);
+  const d = s.draft;
+  const fresh = drawPowers(HAND - d.marks.length, d.hand, rng);
+  d.hand = d.hand.map((id) => (d.marks.includes(id) ? id : fresh.shift() ?? id));
+  d.rerolled = true;
+  s.last = { type: 'draft-reroll', player: d.player };
+  return s;
+}
+
+/** Valide les 3 pouvoirs du joueur ; au suivant, ou début de la partie. */
+export function draftConfirm(state, rng = Math.random) {
+  const d = state.draft;
+  if (state.phase !== 'draft' || d.marks.length !== KEEP) return state;
+  const s = clone(state);
+  s.players[d.player].powers = d.marks.map((id) => ({ id, c: d.colors[id], used: false }));
+  const next = (d.player + 1) % s.players.length;
+  if (next === s.starter) {
+    s.phase = 'playing';
+    s.draft = null;
+    s.last = { type: 'draft-done', player: s.current };
+  } else {
+    s.draft = draftFor(next, rng);
+    s.last = { type: 'draft-next', player: next };
+  }
+  return s;
+}
+
+/* ------------------------------------------------------------------ */
+/* Mode « Pouvoirs » : en jeu                                          */
+/* ------------------------------------------------------------------ */
+
+/** Pouvoirs qui peuvent sauver le tour quand rien ne marque. */
+export function rescues(state) {
+  if (!isPowers(state) || state.phase !== 'playing') return [];
+  const hand = handColors(state);
+  return (state.players[state.current].powers ?? [])
+    .filter((p) => POWERS[p.id].kind === 'rescue' && !p.used && hand.includes(p.c))
+    .filter((p) => p.id !== 'ange' || angelSave(state.turn.points) > 0)
+    .map((p) => ({ ...p, save: p.id === 'ange' ? angelSave(state.turn.points) : 0 }));
+}
+
+/** Rien ne marque, mais l'Ange gardien ou la Sorcière intervient. */
+export function rescue(state, id) {
+  const r = rescues(state).find((p) => p.id === id);
+  if (!r) return state;
+  const s = clone(state);
+  const p = s.players[s.current];
+  p.powers.find((x) => x.id === id).used = true;
+  if (id === 'sorciere') {
+    s.turn.selection = [];
+    s.turn.aside = [];
+    s.turn.diceLeft = s.diceCount;
+    s.turn.rolls++;
+    s.last = { type: 'rescue', id, player: s.current, points: s.turn.points };
+    return s;
+  }
+  // Ange gardien : la moitié des points du tour est encaissée.
+  p.score += r.save;
+  p.turns++;
+  p.bestTurn = Math.max(p.bestTurn, r.save);
+  s.last = { type: 'bank', player: s.current, points: r.save, rescue: id, dice: [], colors: null, combos: [], tags: [] };
+  (s.log ??= []).push({ r: s.round, p: s.current, t: 'bank', pts: r.save, total: p.score, save: id });
+  if (!s.finalRound && p.score >= s.target) {
+    s.finalRound = { by: s.current };
+    s.last.reached = true;
+  }
+  return endTurn(s);
+}
+
+/** Pouvoir à usage limité (Tricheur, Plombé) : marque comme utilisé, ou rend disponible. */
+export function togglePower(state, id) {
+  if (!isPowers(state) || state.phase !== 'playing') return state;
+  const pw = state.players[state.current].powers?.find((p) => p.id === id);
+  if (!pw) return state;
+  const kind = POWERS[id].kind;
+  const s = clone(state);
+  let on;
+  if (kind === 'turn') {
+    const used = s.turn.used ?? [];
+    on = !used.includes(id);
+    s.turn.used = on ? [...used, id] : used.filter((u) => u !== id);
+  } else if (kind === 'game') {
+    const p = s.players[s.current].powers.find((x) => x.id === id);
+    on = !p.used;
+    p.used = on;
+  } else return state;
+  s.last = { type: 'power', id, on, player: s.current };
+  return s;
+}
+
+/** Un pouvoir est-il épuisé (pour ce tour ou la partie) ? */
+export function powerSpent(state, player, id) {
+  const pw = state.players[player]?.powers?.find((p) => p.id === id);
+  if (!pw) return false;
+  const kind = POWERS[id].kind;
+  if (kind === 'turn') return player === state.current && (state.turn.used ?? []).includes(id);
+  return (kind === 'game' || kind === 'rescue') && pw.used;
 }

@@ -284,3 +284,53 @@ export const icons = {
   scroll: `<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4 H18 Q20 4 20 6 V7 H16 M6 4 Q4 4 4 6 Q4 8 6 8 M6 4 Q8 4 8 6 V18 Q8 20 10 20 H18 Q20 20 20 18 V7" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M11 10 H17 M11 13 H17 M11 16 H15" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>`,
   full: `<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9 V4 H9 M15 4 H20 V9 M20 15 V20 H15 M9 20 H4 V15" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>`,
 };
+
+/* ---------- Mode « Pouvoirs » ---------- */
+
+/** Dé de couleur, sans points (le vrai dé de la table), avec un motif au centre. */
+export function blankDie(index, cls = '', inner = '') {
+  const st = DIE_STYLES[index % DIE_STYLES.length];
+  const swirl = st.swirl
+    ? `<path d="M10 30 C28 16 42 40 60 24 S82 26 86 44 M10 68 C26 56 40 80 58 64 S80 70 86 82" fill="none" stroke="${st.swirl}" stroke-width="6" stroke-linecap="round"/>`
+    : '';
+  return `<svg class="die blank ${cls}" viewBox="-5 -5 110 110" aria-hidden="true">
+    <rect x="4" y="4" width="96" height="96" rx="16" fill="${INK}"/>
+    <rect x="0" y="0" width="96" height="96" rx="16" fill="${st.body}" stroke="${st.line}" stroke-width="4"/>
+    ${swirl}
+    <path d="M10 90 H86 Q90 90 90 86 V10" fill="none" stroke="${st.hatch}" stroke-width="2" stroke-dasharray="2 5" opacity=".55"/>
+    ${inner ? `<circle cx="48" cy="48" r="31" fill="${PARCH}" stroke="${INK}" stroke-width="3.5"/><g transform="translate(22 22) scale(1.3)">${inner}</g>` : ''}
+  </svg>`;
+}
+
+const S = `stroke="${INK}" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"`;
+const GLYPHS = {
+  jumeau: `<rect x="5" y="9" width="19" height="19" rx="4" fill="${VERM}" ${S}/><rect x="16" y="13" width="19" height="19" rx="4" fill="${PARCH}" ${S}/>
+    <circle cx="11" cy="15" r="2" fill="${PARCH}"/><circle cx="21.5" cy="19.5" r="2" fill="${INK}"/><circle cx="29.5" cy="26" r="2" fill="${INK}"/>`,
+  fou: `<path d="M8 30 Q10 14 20 11 Q30 14 32 30 Z" fill="${OCHRE}" ${S}/><path d="M20 11 Q14 6 6 9 Q9 18 13 24" fill="${VERM}" ${S}/><path d="M20 11 Q26 6 34 9 Q31 18 27 24" fill="${GREEN}" ${S}/>
+    <circle cx="6" cy="9" r="2.6" fill="${OCHRE}" ${S}/><circle cx="34" cy="9" r="2.6" fill="${OCHRE}" ${S}/><path d="M7 30 H33 V34 H7 Z" fill="${LAPIS}" ${S}/>`,
+  seigneur: `<path d="M6 30 L4 12 L13 20 L20 8 L27 20 L36 12 L34 30 Z" fill="${OCHRE}" ${S}/><path d="M6 30 H34 V35 H6 Z" fill="${OCHRE_D}" ${S}/>
+    <circle cx="20" cy="24" r="3" fill="${VERM}" ${S}/><circle cx="12" cy="26" r="1.8" fill="${LAPIS}"/><circle cx="28" cy="26" r="1.8" fill="${LAPIS}"/>`,
+  alchimiste: `<path d="M15 5 H25 M17 5 V15 L7 31 Q6 35 10 35 H30 Q34 35 33 31 L23 15 V5" fill="${PARCH}" ${S}/><path d="M11 25 H29 L32 31 Q33 34 30 34 H10 Q7 34 8 31 Z" fill="${GREEN}" ${S}/>
+    <circle cx="17" cy="29" r="1.6" fill="${PARCH}"/><circle cx="23" cy="27" r="1.2" fill="${PARCH}"/>`,
+  porte: `<g fill="${GREEN}" ${S}><circle cx="14" cy="14" r="6.5"/><circle cx="26" cy="14" r="6.5"/><circle cx="14" cy="26" r="6.5"/><circle cx="26" cy="26" r="6.5"/></g>
+    <path d="M20 20 Q24 30 30 36" fill="none" ${S}/><circle cx="20" cy="20" r="2.4" fill="${OCHRE}" ${S}/>`,
+  usurier: `<g fill="${OCHRE}" ${S}><ellipse cx="20" cy="31" rx="12" ry="4"/><path d="M8 27 V31 M32 27 V31"/><ellipse cx="20" cy="27" rx="12" ry="4"/><ellipse cx="17" cy="21" rx="12" ry="4"/><ellipse cx="22" cy="14" rx="12" ry="4"/></g>
+    <path d="M18 14 H26" ${S}/>`,
+  plombe: `<path d="M12 14 H28 L34 34 H6 Z" fill="#6b6f78" ${S}/><circle cx="20" cy="9" r="4.5" fill="none" ${S}/><path d="M14 22 H26" stroke="${PARCH}" stroke-width="2.4"/>
+    <text x="20" y="31" font-size="8" font-weight="700" text-anchor="middle" fill="${PARCH}">Pb</text>`,
+  tricheur: `<path d="M4 17 Q4 11 12 12 Q17 13 20 16 Q23 13 28 12 Q36 11 36 17 Q36 27 28 27 Q23 27 20 22 Q17 27 12 27 Q4 27 4 17 Z" fill="${INK}" ${S}/>
+    <ellipse cx="12" cy="19" rx="4" ry="2.6" fill="${PARCH}"/><ellipse cx="28" cy="19" rx="4" ry="2.6" fill="${PARCH}"/><path d="M4 14 L1 10 M36 14 L39 10" ${S}/>`,
+  ange: `<path d="M19 20 Q12 6 3 9 Q5 14 8 15 Q4 17 6 21 Q10 22 12 22 Q10 26 14 28 Q18 26 19 20 Z" fill="${PARCH}" ${S}/>
+    <path d="M21 20 Q28 6 37 9 Q35 14 32 15 Q36 17 34 21 Q30 22 28 22 Q30 26 26 28 Q22 26 21 20 Z" fill="${PARCH}" ${S}/><ellipse cx="20" cy="7" rx="6" ry="2.2" fill="none" stroke="${OCHRE}" stroke-width="2.4"/>
+    <circle cx="20" cy="24" r="3" fill="${OCHRE}" ${S}/>`,
+  sorciere: `<path d="M6 32 Q20 27 34 32 Q30 35 20 35 Q10 35 6 32 Z" fill="${INK}" ${S}/><path d="M11 31 L18 6 Q22 4 25 8 L29 31 Z" fill="${LAPIS}" ${S}/><path d="M12 26 H28" stroke="${OCHRE}" stroke-width="3"/>
+    <path d="M25 8 Q32 9 33 14" fill="none" ${S}/><path d="M18 14 l1.5 3 3 .5 -2.2 2 .6 3 -2.9 -1.5 -2.9 1.5 .6 -3 -2.2 -2 3 -.5 Z" fill="${OCHRE}"/>`,
+};
+
+/** Emblème d'un pouvoir (contenu SVG 40×40 brut, ou image complète si cls est donné). */
+export function powerGlyph(id) {
+  return GLYPHS[id] ?? '';
+}
+export function powerIcon(id, cls = '') {
+  return `<svg class="pw-icon ${cls}" viewBox="0 0 40 40" aria-hidden="true">${GLYPHS[id] ?? ''}</svg>`;
+}

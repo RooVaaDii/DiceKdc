@@ -61,6 +61,7 @@ export function upsertPast(game) {
     target: game.target,
     diceCount: game.diceCount,
     rounds: game.round,
+    mode: game.mode ?? 'classic',
     winners: game.winners,
     players: game.players.map((p) => ({ name: p.name, score: p.score, turns: p.turns, bestTurn: p.bestTurn, farkles: p.farkles })),
   };

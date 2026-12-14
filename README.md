@@ -18,6 +18,12 @@ L'app suit la partie et calcule les points ; c'est une PWA installable et jouabl
   - **Tout relancer** : tous les dés ont marqué, on peut tous les relancer.
   - **Encaisser** : ajoute les points du tour au score.
   - **Rien ne marque** : les points du tour sont perdus.
+- **Mode Pouvoirs** (« Jeu : Pouvoirs » à la préparation) : chaque joueur tire 5 pouvoirs et en
+  garde 3 ; une fois, il peut en verrouiller 1 ou 2 et relancer les autres. Chaque pouvoir gardé est
+  attaché à un vrai dé de couleur (son dé pipé). En jeu, on touche le dé de la bonne couleur puis
+  sa face, et l'app applique le pouvoir. Les 10 pouvoirs : Jumeau, Fou, Seigneur, Alchimiste,
+  Trèfle, Usurier (automatiques), Plombé, Tricheur (à cocher quand on les joue), Ange gardien et
+  Sorcière (proposés quand rien ne marque).
 - **Annuler** : 4ᵉ bouton de la barre du bas, revient d'une action en arrière (même après la fin de partie).
 - **Animations** : chaque combinaison mise de côté a la sienne (dé seul, brelan, carré, cinq/six
   identiques, suite, main chaude) ; l'encaissement a 5 paliers, de la chope (moins de 300) à la

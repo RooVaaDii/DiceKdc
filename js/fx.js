@@ -69,7 +69,7 @@ export function comboFx(ev, playerName) {
   const best = (ev.combos || []).slice().sort((a, b) => b.points - a.points)[0];
   const title = hot ? 'Main chaude !' : COMBO_TITLES[kind] || (best ? `${best.label} !` : '');
   const dice = ev.dice
-    .map((v, i) => `<span class="fx-die" style="--i:${i};--n:${ev.dice.length};--rot:${rnd(-14, 14).toFixed(0)}deg">${A.die(v)}</span>`)
+    .map((v, i) => `<span class="fx-die" style="--i:${i};--n:${ev.dice.length};--rot:${rnd(-14, 14).toFixed(0)}deg">${ev.colors ? A.die(v, '', A.DIE_STYLES[ev.colors[i]]) : A.die(v)}</span>`)
     .join('');
   let extra = '';
   if (kind === 'single') extra = sparks(8, 'spark');
@@ -86,6 +86,7 @@ export function comboFx(ev, playerName) {
       <div class="fx-dice">${dice}</div>
       <p class="fx-label">${esc(title)}</p>
       <p class="fx-pts">+${fmt(ev.points)}${hot ? ' · relancez tout' : ''}</p>
+      ${ev.tags?.length ? `<p class="fx-tags">✦ ${ev.tags.map(esc).join(' · ')}</p>` : ''}
     </div>`,
     'combo',
     ms,
@@ -131,9 +132,9 @@ export function bankTier(points) {
 
 /**
  * @param {{points:number}} ev
- * @param {{name:string, total:number, reached?:string|null}} info
+ * @param {{name:string, total:number, reached?:string|null, note?:string|null}} info
  */
-export function bankFx(ev, { name, total, reached }) {
+export function bankFx(ev, { name, total, reached, note = null }) {
   const t = bankTier(ev.points);
   const tier = BANK_TIERS[t];
   const n = reduced() ? Math.min(10, tier.coins) : tier.coins;
@@ -154,6 +155,7 @@ export function bankFx(ev, { name, total, reached }) {
         <p class="fx-title">${tier.title}</p>
         <p class="fx-amount">+${fmt(ev.points)}</p>
         <p class="fx-sub">${esc(name)} · total ${fmt(total)}</p>
+        ${note ? `<p class="fx-note">${esc(note)}</p>` : ''}
         ${reached ? `<p class="fx-reached">${reached}</p>` : ''}
       </div>
       <div class="fx-coins">${coins}</div>
