@@ -1,6 +1,6 @@
 // Logique de partie — fonctions pures : (état, …) -> nouvel état. Aucune dépendance au DOM.
 import { scoreDice } from './rules.js';
-import { POWERS, HAND, KEEP, STEAL, BEGGAR, drawPowers, scorePowered, angelSave, usuryBonus } from './powers.js';
+import { POWERS, HAND, KEEP, REROLLS, STEAL, BEGGAR, drawPowers, scorePowered, angelSave, usuryBonus } from './powers.js';
 
 export const TARGETS = [1500, 2000, 3000, 4000, 6000, 10000];
 export const DICE_COUNTS = [5, 6];
@@ -296,7 +296,7 @@ export function average(p) {
 /* ------------------------------------------------------------------ */
 
 function draftFor(player, rng) {
-  return { player, hand: drawPowers(HAND, [], rng), marks: [], colors: {}, rerolled: false };
+  return { player, hand: drawPowers(HAND, [], rng), marks: [], colors: {}, rerolls: 0 };
 }
 
 function freeColor(state, exceptId, rng, from = null) {
@@ -342,17 +342,24 @@ export function draftColor(state, id) {
 
 export function canDraftReroll(state) {
   const d = state.draft;
-  return state.phase === 'draft' && !d.rerolled && d.marks.length >= 1 && d.marks.length <= KEEP - 1;
+  return state.phase === 'draft' && rerollsLeft(state) > 0 && d.marks.length >= 1 && d.marks.length <= KEEP - 1;
 }
 
-/** Relance (une fois) les pouvoirs non gardés : il faut en avoir verrouillé 1 ou 2. */
+/** Relances du tirage encore permises (anciennes parties : « rerolled » booléen). */
+export function rerollsLeft(state) {
+  const d = state.draft;
+  if (!d) return 0;
+  return REROLLS - (d.rerolls ?? (d.rerolled ? REROLLS : 0));
+}
+
+/** Relance (2 fois au plus) les pouvoirs non gardés : il faut en avoir verrouillé 1 ou 2. */
 export function draftReroll(state, rng = Math.random) {
   if (!canDraftReroll(state)) return state;
   const s = clone(state);
   const d = s.draft;
   const fresh = drawPowers(HAND - d.marks.length, d.hand, rng);
   d.hand = d.hand.map((id) => (d.marks.includes(id) ? id : fresh.shift() ?? id));
-  d.rerolled = true;
+  d.rerolls = (d.rerolls ?? 0) + 1;
   s.last = { type: 'draft-reroll', player: d.player };
   return s;
 }

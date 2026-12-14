@@ -721,12 +721,12 @@ function renderDraft() {
       <h1 class="who-name">${esc(p.name)}</h1>
       <p class="draft-hint">${
         left ? `Gardez encore ${plural(left, 'pouvoir')}.` : 'Vos 3 dés pipés sont prêts.'
-      } ${d.rerolled ? 'Tirage déjà relancé.' : 'Verrouillez-en 1 ou 2 pour relancer les autres (une fois).'}</p>
+      } ${G.rerollsLeft(g) ? `Verrouillez-en 1 ou 2 pour relancer les autres (${G.rerollsLeft(g) > 1 ? `${G.rerollsLeft(g)} relances` : 'dernière relance'}).` : 'Plus de relance.'}</p>
     </section>
     <section class="pw-cards">${cards}</section>
     <div class="actions draft-actions">
       <button class="btn green" data-act="draft-reroll" ${canReroll ? '' : 'disabled'}>
-        <span class="b-main">Relancer le tirage</span><span class="b-sub">${d.rerolled ? 'déjà fait' : canReroll ? `${plural(5 - d.marks.length, 'pouvoir')}` : 'verrouillez 1 ou 2'}</span>
+        <span class="b-main">Relancer le tirage</span><span class="b-sub">${!G.rerollsLeft(g) ? 'plus de relance' : canReroll ? `${plural(5 - d.marks.length, 'pouvoir')} · reste ${G.rerollsLeft(g)}` : `verrouillez 1 ou 2 · reste ${G.rerollsLeft(g)}`}</span>
       </button>
       <button class="btn gold" data-act="draft-ok" ${left ? 'disabled' : ''}>
         <span class="b-main">Valider</span><span class="b-sub">${left ? `encore ${left}` : 'mes 3 pouvoirs'}</span>
@@ -863,7 +863,7 @@ function powersRulesHtml() {
   return `<h3>Mode Pouvoirs</h3>
     <ul>
       <li>En début de partie, chaque joueur tire 5 pouvoirs et en garde 3. Plus un pouvoir est rare, moins il sort.</li>
-      <li>Une fois, il peut verrouiller 1 ou 2 pouvoirs et relancer les autres.</li>
+      <li>Deux fois, il peut verrouiller 1 ou 2 pouvoirs et relancer les autres.</li>
       <li>Chaque pouvoir gardé est attaché à un vrai dé de couleur : c'est votre dé pipé.</li>
       <li>En jeu, touchez le dé de la bonne couleur, puis sa face : l'app applique le pouvoir.</li>
     </ul>

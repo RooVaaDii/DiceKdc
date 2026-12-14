@@ -19,10 +19,10 @@ L'app suit la partie et calcule les points ; c'est une PWA installable et jouabl
   - **Encaisser** : ajoute les points du tour au score.
   - **Rien ne marque** : les points du tour sont perdus.
 - **Mode Pouvoirs** (« Jeu : Pouvoirs » à la préparation) : chaque joueur tire 5 pouvoirs et en
-  garde 3 ; une fois, il peut en verrouiller 1 ou 2 et relancer les autres. Chaque pouvoir gardé est
+  garde 3 ; deux fois, il peut en verrouiller 1 ou 2 et relancer les autres. Chaque pouvoir gardé est
   attaché à un vrai dé de couleur (son dé pipé). En jeu, on touche le dé de la bonne couleur puis
-  sa face, et l'app applique le pouvoir. 21 pouvoirs originaux, en 4 raretés (commun 45 %,
-  peu commun 30 %, rare 18 %, légendaire 7 % des tirages) ; l'apparition des cartes est de plus en
+  sa face, et l'app applique le pouvoir. 21 pouvoirs originaux, en 4 raretés (commun 38 %,
+  peu commun 30 %, rare 22 %, légendaire 10 % des tirages) ; l'apparition des cartes est de plus en
   plus spectaculaire selon la rareté. Liste complète dans « Règles ».
 - **Annuler** : 4ᵉ bouton de la barre du bas, revient d'une action en arrière (même après la fin de partie).
 - **Animations** : chaque combinaison mise de côté a la sienne (dé seul, brelan, carré, cinq/six

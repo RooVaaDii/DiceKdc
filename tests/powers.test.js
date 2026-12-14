@@ -65,7 +65,7 @@ function drafted() {
   return g;
 }
 
-test('tirage en début de partie : garder 3, relancer une fois après en avoir verrouillé 1 ou 2', () => {
+test('tirage en début de partie : garder 3, relancer deux fois après en avoir verrouillé 1 ou 2', () => {
   let g = drafted();
   const [a, b, c] = g.draft.hand;
   assert.equal(G.canDraftReroll(g), false);
@@ -75,7 +75,16 @@ test('tirage en début de partie : garder 3, relancer une fois après en avoir v
   g = G.draftReroll(g, seq(0));
   assert.equal(g.draft.hand[0], a);
   assert.ok(g.draft.hand.slice(1).every((id) => !before.includes(id)));
+  assert.equal(G.rerollsLeft(g), 1);
+  assert.equal(G.canDraftReroll(g), true); // seconde relance
+  const mid = g.draft.hand.slice();
+  g = G.draftReroll(g, seq(0.5));
+  assert.equal(g.draft.hand[0], a);
+  assert.ok(g.draft.hand.slice(1).every((id) => !mid.includes(id)));
+  assert.equal(G.rerollsLeft(g), 0);
   assert.equal(G.canDraftReroll(g), false);
+  // ancienne partie (booléen) : plus de relance
+  assert.equal(G.rerollsLeft({ ...g, draft: { ...g.draft, rerolls: undefined, rerolled: true } }), 0);
   g = G.draftToggle(g, g.draft.hand[1], seq(0));
   g = G.draftToggle(g, g.draft.hand[2], seq(0));
   assert.equal(G.draftToggle(g, g.draft.hand[3]), g); // pas plus de 3
@@ -174,7 +183,7 @@ test('rareté : les communs sortent bien plus souvent que les légendaires', () 
   const count = { commun: 0, peu: 0, rare: 0, legend: 0 };
   for (let i = 0; i < 4000; i++) count[POWERS[drawPowers(1, [], rng)[0]].rarity]++;
   assert.ok(count.commun > count.peu && count.peu > count.rare && count.rare > count.legend, JSON.stringify(count));
-  assert.ok(count.legend > 150 && count.legend < 450, JSON.stringify(count));
+  assert.ok(count.legend > 250 && count.legend < 600, JSON.stringify(count));
   // tirage de 5 : toujours distinct, même avec un hasard bloqué
   assert.equal(new Set(drawPowers(5, [], () => 0.99)).size, 5);
   assert.equal(new Set(drawPowers(21, [], () => 0)).size, 21);
