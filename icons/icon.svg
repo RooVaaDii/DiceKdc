@@ -1,36 +1,16 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
-  <defs>
-    <pattern id="diaper" width="64" height="64" patternUnits="userSpaceOnUse">
-      <rect width="64" height="64" fill="#3f1d16"/>
-      <path d="M32 0 L64 32 L32 64 L0 32 Z" fill="none" stroke="#7a4a22" stroke-width="2"/>
-      <circle cx="32" cy="32" r="3.6" fill="#a8762a"/>
-    </pattern>
-  </defs>
-  <rect width="512" height="512" fill="url(#diaper)"/>
-  <!-- rayons d'or -->
-  <g stroke="#2a1d14" stroke-width="5" fill="#d1a133" stroke-linejoin="round">
-    <path d="M256 40 L272 112 L240 112 Z"/><path d="M256 472 L240 400 L272 400 Z"/>
-    <path d="M40 256 L112 240 L112 272 Z"/><path d="M472 256 L400 272 L400 240 Z"/>
-    <path d="M103 103 L164 144 L144 164 Z"/><path d="M409 409 L348 368 L368 348 Z"/>
-    <path d="M409 103 L368 164 L348 144 Z"/><path d="M103 409 L144 348 L164 368 Z"/>
+  <rect width="256" height="256" fill="#2b4f8c"/><rect x="256" y="256" width="256" height="256" fill="#2b4f8c"/>
+  <rect x="256" width="256" height="256" fill="#a9341f"/><rect y="256" width="256" height="256" fill="#a9341f"/>
+  <rect x="14" y="14" width="484" height="484" fill="none" stroke="#d2a947" stroke-width="28"/>
+  <rect x="28" y="28" width="456" height="456" fill="none" stroke="#1c140e" stroke-width="4"/>
+  <g transform="translate(221 196) rotate(-14)">
+    <rect x="-108" y="-100" width="216" height="216" rx="40" fill="#1c140e" opacity=".5"/>
+    <rect x="-115" y="-115" width="230" height="230" rx="40" fill="#f1e7cf" stroke="#6b5c40" stroke-width="6"/>
+    <g fill="#d2a947" stroke="#7a5414" stroke-width="4"><circle cx="-50" cy="-50" r="20"/><circle cx="50" cy="-50" r="20"/><circle r="20"/><circle cx="-50" cy="50" r="20"/><circle cx="50" cy="50" r="20"/></g>
   </g>
-  <!-- médaillon -->
-  <circle cx="256" cy="256" r="170" fill="#2a1d14"/>
-  <circle cx="256" cy="256" r="160" fill="#2e4e86" stroke="#d1a133" stroke-width="12"/>
-  <circle cx="256" cy="256" r="140" fill="none" stroke="#f1e4c3" stroke-width="3" stroke-dasharray="4 10"/>
-  <!-- dé blanc à points dorés -->
-  <g transform="translate(206 276) rotate(-14)">
-    <rect x="-78" y="-78" width="156" height="156" rx="26" fill="#2a1d14" transform="translate(10 12)"/>
-    <rect x="-78" y="-78" width="156" height="156" rx="26" fill="#fbf8ef" stroke="#2a1d14" stroke-width="8"/>
-    <g fill="#a87a1c" stroke="#2a1d14" stroke-width="4">
-      <circle cx="-38" cy="-38" r="16"/><circle cx="38" cy="-38" r="16"/><circle cx="0" cy="0" r="16"/>
-      <circle cx="-38" cy="38" r="16"/><circle cx="38" cy="38" r="16"/>
-    </g>
-  </g>
-  <!-- dé noir, point d'or -->
-  <g transform="translate(320 196) rotate(16)">
-    <rect x="-58" y="-58" width="116" height="116" rx="20" fill="#2a1d14" transform="translate(8 10)"/>
-    <rect x="-58" y="-58" width="116" height="116" rx="20" fill="#1f1b18" stroke="#000" stroke-width="7"/>
-    <circle cx="0" cy="0" r="20" fill="#d1a133" stroke="#2a1d14" stroke-width="4"/>
+  <g transform="translate(328 338) rotate(12)">
+    <rect x="-86" y="-80" width="185" height="185" rx="32" fill="#1c140e" opacity=".5"/>
+    <rect x="-92" y="-92" width="185" height="185" rx="32" fill="#1f1b18" stroke="#000" stroke-width="5"/>
+    <circle r="17" fill="#d2a947" stroke="#7a5414" stroke-width="3"/>
   </g>
 </svg>

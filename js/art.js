@@ -21,43 +21,66 @@ const PIPS = {
   6: [[28, 26], [72, 26], [28, 50], [72, 50], [28, 74], [72, 74]],
 };
 
-// Les six dés de la table (d'après les vrais dés du joueur), en aplats.
+// Les six dés de la table (d'après les vrais dés du joueur) : matières peintes, un peu usées.
+// Les dégradés et textures (or, marbre, verre) sont dans index.html (#defs).
 export const DIE_STYLES = [
-  { body: '#1f1b18', pip: OCHRE, line: '#000', hatch: '#5b5048' }, // noir, point doré
-  { body: '#e3e4df', pip: INK, line: INK, hatch: INK, swirl: '#b9bbb5' }, // nacré
-  { body: '#fbf8ef', pip: OCHRE_D, line: INK, hatch: INK }, // blanc, points dorés
-  { body: '#5b2d86', pip: '#f6efe0', line: '#1a0d26', hatch: '#1a0d26' }, // violet
-  { body: '#f0cc22', pip: INK, line: INK, hatch: INK }, // jaune
-  { body: '#1f6a4c', pip: '#f6efe0', line: '#0b2a1d', hatch: '#0b2a1d', swirl: '#3f9a73' }, // vert marbré
+  { kind: 'noir', body: 'url(#d-noir)', flat: '#1f1b18', pip: 'url(#gold-tex)', flatPip: OCHRE, rim: '#000', pipEdge: '#3b2808' },
+  { kind: 'marbre', body: 'url(#marble-tex)', flat: '#b9bab6', pip: '#232325', flatPip: INK, rim: '#4a4a4e', pipEdge: '#111' },
+  { kind: 'ivoire', body: 'url(#d-ivoire)', flat: '#f1e7cf', pip: 'url(#gold-tex)', flatPip: OCHRE_D, rim: '#6b5c40', pipEdge: '#5a3d0c' },
+  { kind: 'violet', body: 'url(#d-violet)', flat: '#5b2d86', pip: '#f2ead8', flatPip: '#f2ead8', rim: '#1d0f2c', pipEdge: '#8d82a0' },
+  { kind: 'jaune', body: 'url(#d-jaune)', flat: '#e6bd2f', pip: '#1a1410', flatPip: INK, rim: '#5a420c', pipEdge: '#000' },
+  { kind: 'verre', glass: true, flat: '#2f9a63', pip: '#f6fff8', flatPip: '#f6fff8', rim: '#0d3a20' },
 ];
 
 /** Style du dé qui montre une valeur donnée (chaque face du pavé a « son » dé). */
 export const styleFor = (value) => DIE_STYLES[value - 1];
 
-/** Dé vu de face, à plat, contour à l'encre et petite ombre hachurée. */
-export function die(value, cls = '', st = styleFor(value)) {
-  const r = value === 1 ? 12 : 9.5;
-  const pips = PIPS[value]
-    .map(([x, y]) => `<circle cx="${x}" cy="${y}" r="${r}" fill="${st.pip}" stroke="${st.line}" stroke-width="${st.pip === INK ? 0 : 2}"/>`)
+let uid = 0;
+
+/** Corps du dé (sans les points) : matière, biseau, éraflures ; ou verre teinté. */
+function dieBody(st, backPips = []) {
+  if (st.glass) {
+    const id = `dg${uid++}`;
+    const back = backPips.map(([x, y]) => `<circle cx="${100 - x}" cy="${y}" r="7.5" fill="#dff7e6" opacity=".32"/>`).join('');
+    return `<defs><clipPath id="${id}"><rect x="6" y="6" width="88" height="88" rx="17"/></clipPath></defs>
+      <rect x="6" y="6" width="88" height="88" rx="17" fill="url(#glass-body)"/>
+      <g clip-path="url(#${id})">
+        <g filter="url(#glass-blur)">${back}</g>
+        <rect x="6" y="6" width="88" height="88" rx="17" fill="url(#glass-depth)"/>
+        <path d="M6,40 C30,22 60,14 94,10 L94,6 L6,6Z" fill="#fff" opacity=".18"/>
+        <path d="M14,88 C40,80 70,84 92,70" stroke="#c9ffd9" stroke-width="2.2" fill="none" opacity=".45"/>
+      </g>
+      <rect x="7.5" y="7.5" width="85" height="85" rx="16" fill="none" stroke="#c7f5d4" stroke-opacity=".75" stroke-width="2.4"/>
+      <rect x="6" y="6" width="88" height="88" rx="17" fill="none" stroke="#0d3a20" stroke-width="2.2"/>
+      <path d="M18,14 Q24,10 36,11" stroke="#fff" stroke-width="3" stroke-linecap="round" opacity=".8" fill="none"/>`;
+  }
+  return `<rect x="6" y="6" width="88" height="88" rx="17" fill="${st.body}"/>
+    <rect x="6" y="6" width="88" height="88" rx="17" fill="url(#bevel)"/>
+    <rect x="6" y="6" width="88" height="88" rx="17" fill="url(#scuffs)" opacity=".7"/>
+    <rect x="6.6" y="6.6" width="86.8" height="86.8" rx="16.5" fill="none" stroke="${st.rim}" stroke-width="2.2" opacity=".85"/>`;
+}
+
+function diePips(st, value) {
+  return PIPS[value]
+    .map(([x, y]) =>
+      st.glass
+        ? `<circle cx="${x}" cy="${y}" r="8" fill="#f6fff8" stroke="#2e6b45" stroke-width="1"/><circle cx="${x - 2}" cy="${y - 2.4}" r="2.6" fill="#fff" opacity=".9"/>`
+        : `<circle cx="${x}" cy="${y}" r="8.4" fill="${st.pip}"/><circle cx="${x}" cy="${y}" r="8.4" fill="url(#pip-hollow)"/><circle cx="${x}" cy="${y}" r="8.4" fill="none" stroke="${st.pipEdge}" stroke-width="1.1" opacity=".8"/>`
+    )
     .join('');
-  const swirl = st.swirl
-    ? `<path d="M10 30 C28 16 42 40 60 24 S82 26 86 44 M10 68 C26 56 40 80 58 64 S80 70 86 82" fill="none" stroke="${st.swirl}" stroke-width="6" stroke-linecap="round"/>`
-    : '';
-  return `<svg class="die ${cls}" viewBox="-5 -5 110 110" aria-hidden="true">
-    <rect x="4" y="4" width="96" height="96" rx="16" fill="${INK}"/>
-    <rect x="0" y="0" width="96" height="96" rx="16" fill="${st.body}" stroke="${st.line}" stroke-width="4"/>
-    ${swirl}
-    <path d="M10 90 H86 Q90 90 90 86 V10" fill="none" stroke="${st.hatch}" stroke-width="2" stroke-dasharray="2 5" opacity=".55"/>
-    ${pips}
-  </svg>`;
+}
+
+/** Dé vu de dessus. */
+export function die(value, cls = '', st = styleFor(value)) {
+  return `<svg class="die die-${st.kind} ${cls}" viewBox="0 0 100 100" aria-hidden="true">${dieBody(st, PIPS[value])}${diePips(st, value)}</svg>`;
 }
 
 /** Petit dé vu en icône, pour compter les dés restants (un par vrai dé de la table). */
 export function miniDie(on = true, index = 0) {
   const st = DIE_STYLES[index % DIE_STYLES.length];
   return `<svg class="mini-die ${on ? 'on' : 'off'}" viewBox="0 0 20 20" aria-hidden="true">
-    <rect x="1.5" y="1.5" width="17" height="17" rx="3.5" fill="${on ? st.body : 'none'}" stroke="${on ? INK : 'currentColor'}" stroke-width="1.8" stroke-dasharray="${on ? '0' : '3 2'}"/>
-    ${on ? `<circle cx="10" cy="10" r="2.8" fill="${st.pip}"/>` : ''}
+    <rect x="1.5" y="1.5" width="17" height="17" rx="3.5" fill="${on ? st.flat : 'none'}" stroke="${on ? INK : 'currentColor'}" stroke-width="1.8" stroke-dasharray="${on ? '0' : '3 2'}"/>
+    ${on ? `<circle cx="10" cy="10" r="2.8" fill="${st.flatPip}"/>` : ''}
   </svg>`;
 }
 
@@ -84,10 +107,10 @@ function flameShape(x, y, s = 1) {
 }
 
 function miniDieDrawing(x, y, rot, value, st) {
-  const p = PIPS[value].map(([px, py]) => `<circle cx="${(px - 50) * 0.42}" cy="${(py - 50) * 0.42}" r="4.2" fill="${st.pip}"/>`).join('');
+  const p = PIPS[value].map(([px, py]) => `<circle cx="${(px - 50) * 0.42}" cy="${(py - 50) * 0.42}" r="4.2" fill="${st.flatPip}"/>`).join('');
   return `<g transform="translate(${x} ${y}) rotate(${rot})">
     <rect x="-21" y="-21" width="46" height="46" rx="8" fill="${INK}"/>
-    <rect x="-23" y="-23" width="46" height="46" rx="8" fill="${st.body}" stroke="${INK}" stroke-width="3"/>${p}</g>`;
+    <rect x="-23" y="-23" width="46" height="46" rx="8" fill="${st.flat}" stroke="${INK}" stroke-width="3"/>${p}</g>`;
 }
 
 /** En-tête : médaillon gravé (chope et dés), titre gothique à lettrine et phylactère. */
@@ -290,15 +313,8 @@ export const icons = {
 /** Dé de couleur, sans points (le vrai dé de la table), avec un motif au centre. */
 export function blankDie(index, cls = '', inner = '') {
   const st = DIE_STYLES[index % DIE_STYLES.length];
-  const swirl = st.swirl
-    ? `<path d="M10 30 C28 16 42 40 60 24 S82 26 86 44 M10 68 C26 56 40 80 58 64 S80 70 86 82" fill="none" stroke="${st.swirl}" stroke-width="6" stroke-linecap="round"/>`
-    : '';
-  return `<svg class="die blank ${cls}" viewBox="-5 -5 110 110" aria-hidden="true">
-    <rect x="4" y="4" width="96" height="96" rx="16" fill="${INK}"/>
-    <rect x="0" y="0" width="96" height="96" rx="16" fill="${st.body}" stroke="${st.line}" stroke-width="4"/>
-    ${swirl}
-    <path d="M10 90 H86 Q90 90 90 86 V10" fill="none" stroke="${st.hatch}" stroke-width="2" stroke-dasharray="2 5" opacity=".55"/>
-    ${inner ? `<circle cx="48" cy="48" r="31" fill="${PARCH}" stroke="${INK}" stroke-width="3.5"/><g transform="translate(22 22) scale(1.3)">${inner}</g>` : ''}
+  return `<svg class="die blank die-${st.kind} ${cls}" viewBox="0 0 100 100" aria-hidden="true">${dieBody(st)}
+    ${inner ? `<circle cx="50" cy="50" r="30" fill="${PARCH}" stroke="${INK}" stroke-width="3"/><circle cx="50" cy="50" r="26.5" fill="none" stroke="${OCHRE}" stroke-width="1.4"/><g transform="translate(26 26) scale(1.2)">${inner}</g>` : ''}
   </svg>`;
 }
 

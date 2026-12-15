@@ -7,7 +7,7 @@ export const KEEP = 3; // pouvoirs gardés
 export const REROLLS = 2; // relances du tirage
 
 /** Couleurs des vrais dés de la table, dans l'ordre de DIE_STYLES (art.js). */
-export const COLOR_NAMES = ['noir', 'nacré', 'blanc', 'violet', 'jaune', 'vert'];
+export const COLOR_NAMES = ['noir', 'gris', 'blanc', 'violet', 'jaune', 'vert'];
 
 /** Raretés : poids de tirage (chances relatives de tomber sur cette rareté). */
 export const RARITIES = {

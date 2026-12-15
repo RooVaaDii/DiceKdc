@@ -1,5 +1,5 @@
 // Service worker : tout est mis en cache pour jouer hors ligne.
-const CACHE = 'des-de-taverne-v15';
+const CACHE = 'des-de-taverne-v16';
 const ASSETS = [
   './',
   'index.html',
@@ -27,6 +27,39 @@ const ASSETS = [
   'icons/icon-512.png',
   'icons/icon-maskable-512.png',
   'icons/apple-touch-icon.png',
+  'css/livre.css',
+  'fonts/ebgaramond-400.woff2',
+  'fonts/ebgaramond-400i.woff2',
+  'img/tex/gold.jpg',
+  'img/tex/leather.jpg',
+  'img/tex/marble.jpg',
+  'img/tex/vellum.jpg',
+  'img/tex/wall.jpg',
+  'img/ui/banner-gold.svg',
+  'img/ui/banner-verm.svg',
+  'img/ui/btn-azur.svg',
+  'img/ui/btn-gold.svg',
+  'img/ui/btn-ink.svg',
+  'img/ui/btn-verm.svg',
+  'img/ui/btn-vert.svg',
+  'img/ui/cuir-edge.svg',
+  'img/ui/cuir-mask.svg',
+  'img/ui/lattice.svg',
+  'img/ui/phyl-gold.svg',
+  'img/ui/phyl-verm.svg',
+  'img/ui/plaque-azur.svg',
+  'img/ui/plaque-gold.svg',
+  'img/ui/plaque-velin.svg',
+  'img/ui/plaque-verm.svg',
+  'img/ui/rinceaux.svg',
+  'img/ui/roundel-azur.svg',
+  'img/ui/roundel-velin.svg',
+  'img/ui/roundel.svg',
+  'img/ui/seal.svg',
+  'img/ui/shield-velin.svg',
+  'img/ui/underline.svg',
+  'img/ui/velin-edge.svg',
+  'img/ui/velin-mask.svg',
 ];
 
 self.addEventListener('install', (e) => {
