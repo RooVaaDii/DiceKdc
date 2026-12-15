@@ -1274,7 +1274,10 @@ function toast(html, kind = 'info', ms = 2200) {
 
 function hideToast() {
   clearTimeout(toastTimer);
+  if (!$toast.className) return;
   $toast.className = '';
+  // une fois effacée, la bulle quitte la page (Safari en gardait les coins du bord de vélin)
+  toastTimer = setTimeout(() => $toast.replaceChildren(), 250);
 }
 
 function announce(ev) {

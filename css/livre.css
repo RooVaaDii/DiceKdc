@@ -456,3 +456,9 @@ body { font-variant-numeric: lining-nums; }
 .pl-bar .ga-pin, .pl-trail .ga-pin { display: block; background: none; }
 .pl:not(.current) .pl-bar .ga-cap { height: 11px; }
 .pl:not(.current) .pl-bar .ga-pin { height: 17px; }
+
+/* Safari garde les coins du bord de vélin d'une bulle transparente : on la cache vraiment une fois effacée */
+#toast .toast-box { transition: transform 0.18s ease, opacity 0.18s ease, visibility 0s linear 0.18s; }
+#toast:not(.show) .toast-box { visibility: hidden; }
+#toast.show .toast-box { visibility: visible; transition: transform 0.18s ease, opacity 0.18s ease, visibility 0s; }
+#toast:empty { display: none; }
