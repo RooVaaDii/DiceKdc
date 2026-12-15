@@ -32,11 +32,17 @@ L'app suit la partie et calcule les points ; c'est une PWA installable et jouabl
   joueur sans pouvoir) : un commun gagne environ 53–56 % des parties, un peu commun 58–63 %, un rare
   64–69 %, un légendaire 74–80 %.
 - **Annuler** : 4ᵉ bouton de la barre du bas, revient d'une action en arrière (même après la fin de partie).
-- **Animations** : chaque combinaison mise de côté a la sienne (dé seul, brelan, carré, cinq/six
-  identiques, suite, main chaude) ; l'encaissement a 5 paliers, de la chope (moins de 300) à la
-  couronne « Légendaire » (3 000 et plus). Réduites si le système demande moins d'animations.
-- **Style** : manuscrit enluminé en aplats (fond losangé, parchemins à double filet, lettrine),
-  polices Grenze Gotisch, UnifrakturMaguntia et Alegreya (licence SIL OFL, incluses).
+- **Animations** : chaque combinaison mise de côté frappe son médaillon d'or (épées croisées pour un
+  brelan, heaume pour un carré, couronne pour cinq ou six identiques, roue de Fortune pour une suite,
+  calice en flammes pour la main chaude) ; l'encaissement a 5 paliers, du calice (moins de 300) à la
+  couronne aux épées « Légendaire » (3 000 et plus) ; « Rien ne marque » brise l'épée. Les dés gardés
+  volent jusqu'au plateau, les boutons jettent un éclat d'or au toucher, les scores défilent, la
+  bannière passe au joueur suivant, et la victoire fait tomber des feuilles d'or sous les gonfanons.
+  Tout est réduit si le système demande moins d'animations.
+- **Style « Livre d'heures »** : mur de pierre grise sous une tenture vermillon à losanges écaillée,
+  pages de vélin aux bords irréguliers avec bandeau de treillis d'or, plateau de cuir vieilli cousu,
+  boutons peints en forme de bannière, d'arche, d'écu, de sceau de cire et de phylactère.
+  Polices UnifrakturMaguntia, EB Garamond et Grenze Gotisch (licence SIL OFL, incluses).
 - **En direct à plusieurs appareils** : chaque partie ouvre une « table » (code de 5 caractères).
   Le bouton 👥 affiche le QR code et le lien d'invitation ; « Rejoindre une table » permet aussi de
   taper le code. Tous les appareils voient les coups, les animations et les annulations en direct, et
@@ -89,21 +95,27 @@ récupèrent la nouvelle version.
 
 ```
 index.html            page unique + dégradés SVG partagés
-css/style.css         mise en page mobile (portrait / paysage), matières bois et parchemin
+css/style.css         mise en page mobile (portrait / paysage)
+css/livre.css         habillage « Livre d'heures » (vélin, cuir, boutons peints)
+css/anim.css          animations (médaillons, vol des dés, victoire…)
+img/tex/              matières (pierre peinte, vélin, cuir, or, marbre)
+img/ui/               formes peintes des boutons et des cadres (générées par scripts/ui-art.mjs)
 js/rules.js           calcul des points (module pur)
 js/game.js            déroulé de la partie : tours, dernier tour, vainqueurs (module pur)
 js/app.js             interface, sauvegarde, annulation, clavier, écran allumé
-js/art.js             illustrations SVG originales (enseigne, chope, bougie, coupe, dés…)
+js/art.js             illustrations SVG originales (enseigne, dés, médaillons, gonfanons, épées…)
+js/fx.js              grandes animations (combinaisons, encaissement, rien ne marque)
+js/anim.js            petites animations (éclats au toucher, vol des dés, chiffres, feuilles d'or)
 js/store.js           sauvegarde locale (partie, historique, joueurs, table)
 js/live.js            connexion en direct à une table (WebSocket, file d'attente hors ligne)
 js/vendor/qrcode.mjs  générateur de QR code (qrcode-generator, licence MIT)
 scripts/worker.js     Worker Cloudflare : fichiers de l'app + tables en direct (Durable Object)
 sw.js                 service worker (hors ligne)
 manifest.webmanifest  PWA
-fonts/                Grenze Gotisch et Alegreya (licence SIL OFL, fichiers inclus)
+fonts/                Grenze Gotisch, UnifrakturMaguntia, EB Garamond, Alegreya (licence SIL OFL, fichiers inclus)
 tests/                tests node:test
 ```
 
 Les illustrations sont dessinées pour ce projet en SVG ; aucun visuel n'est repris d'un jeu existant.
-Les six dés reprennent les couleurs des vrais dés de la table : noir à point doré, nacré, blanc à points dorés,
-violet, jaune et vert marbré.
+Les six dés reprennent les vrais dés de la table : noir à point doré, marbre gris, ivoire à points dorés,
+violet, jaune, et verre vert translucide.

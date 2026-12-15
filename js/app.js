@@ -5,7 +5,8 @@ import * as A from './art.js';
 import * as S from './store.js';
 import { Live, newCode, normaliseCode, CODE_RE, inviteUrl } from './live.js';
 import qrcode from './vendor/qrcode.mjs';
-import { comboFx, bankFx, clearFx, drawFx, burstAt, clearBursts } from './fx.js';
+import { comboFx, bankFx, farkleFx, clearFx, drawFx, burstAt, clearBursts } from './fx.js';
+import * as UI from './anim.js';
 import { POWERS, COLOR_NAMES, KEEP, RARITIES, RARITY_ORDER, STEAL } from './powers.js';
 
 const $app = document.getElementById('app');
@@ -422,7 +423,10 @@ function setApp(html) {
   const before = screenOf($app.firstElementChild);
   const kept = SCROLLERS.map((sel) => $app.querySelector(sel)?.scrollTop ?? 0);
   $app.innerHTML = html;
-  if (screenOf($app.firstElementChild) !== before) return;
+  if (screenOf($app.firstElementChild) !== before) {
+    $app.firstElementChild?.classList.add('screen-in');
+    return;
+  }
   SCROLLERS.forEach((sel, i) => {
     const el = kept[i] && $app.querySelector(sel);
     if (el) el.scrollTop = kept[i];
@@ -505,6 +509,43 @@ function rosterChips() {
 }
 
 /* ---------- Partie ---------- */
+
+/** Garde un dé : s'il rejoint la sélection, il vole du pavé jusqu'au plateau. */
+function flyKeep(el, doIt) {
+  const svg = el.querySelector('.die');
+  const from = svg?.getBoundingClientRect();
+  const html = svg?.outerHTML;
+  const before = game?.turn.selection.length ?? 0;
+  if (!doIt() || !game || game.turn.selection.length <= before) return;
+  const kept = $app.querySelectorAll('.tray .kept');
+  UI.flyDie(html, from, kept[kept.length - 1]);
+}
+
+// Ce qui a changé depuis le dernier rendu de la partie (pour animer seulement la nouveauté).
+let seen = null;
+function animateChanges(g) {
+  const prev = seen && seen.id === g.id ? seen : null;
+  const main = $app.querySelector('.game');
+  if (!main) return;
+  const turnKey = `${g.current}:${g.round}`;
+  if (!prev || prev.turnKey !== turnKey) main.classList.add('turn-new');
+  if (prev) {
+    g.players.forEach((p, i) => {
+      if (p.score !== prev.scores[i]) {
+        const row = main.querySelectorAll('.pl')[i];
+        row?.classList.add(p.score > prev.scores[i] ? 'score-up' : 'score-down');
+        UI.countUp(row?.querySelector('.pl-score'), prev.scores[i], p.score, 900);
+      }
+    });
+    if (g.turn.points > prev.points && prev.turnKey === turnKey) {
+      main.querySelector('.turn-pts')?.classList.add('pts-up');
+      UI.countUp(main.querySelector('.tp-val'), prev.points, g.turn.points, 600);
+    }
+    const aside = g.turn.aside?.length ?? 0;
+    if (aside > prev.aside && prev.turnKey === turnKey) main.querySelector('.aside-grp:last-child')?.classList.add('aside-new');
+  }
+  seen = { id: g.id, turnKey, scores: g.players.map((p) => p.score), points: g.turn.points, aside: g.turn.aside?.length ?? 0 };
+}
 
 function renderGame() {
   const g = game;
@@ -701,6 +742,7 @@ function renderGame() {
       </div>
     </section>
   </main>`);
+  animateChanges(g);
 }
 
 /* ---------- Dés de l'app ---------- */
@@ -976,6 +1018,8 @@ function deadMessage(dead) {
 
 /* ---------- Fin de partie ---------- */
 
+let celebrated = ''; // partie déjà fêtée (les feuilles d'or ne tombent qu'une fois)
+
 function renderOver() {
   const g = game;
   const ranks = G.ranking(g.players);
@@ -995,7 +1039,12 @@ function renderOver() {
   setApp(`
   <main class="screen over players-${g.players.length}">
     <section class="trophy">
-      ${A.goblet()}
+      <div class="victory">
+        ${A.gonfanon('azur', 'tour', 'gf-left')}
+        ${A.swords('v-swords')}
+        ${A.medal('couronne', 'v-medal', 'gueules')}
+        ${A.gonfanon('verm', 'heaume', 'gf-right')}
+      </div>
       <h1 class="over-title">${tie ? 'Égalité !' : 'Victoire !'}</h1>
       <p class="over-who">${tie ? winners.join(' &amp; ') : winners[0]}</p>
       <p class="over-sub">${tie ? 'se partagent la coupe' : 'remporte la coupe'} · objectif ${fmt(g.target)}</p>
@@ -1010,6 +1059,11 @@ function renderOver() {
       </div>
     </section>
   </main>`);
+  if (celebrated !== g.id) {
+    celebrated = g.id;
+    $app.querySelector('.over')?.classList.add('celebrate');
+    UI.confetti();
+  }
 }
 
 /* ------------------------------------------------------------------ */
@@ -1034,13 +1088,9 @@ function announce(ev) {
   if (!ev || !game) return;
   const name = esc(game.players[ev.player].name);
   if (ev.type === 'farkle') {
-    clearFx();
+    hideToast();
     vibrate([60, 40, 120]);
-    toast(
-      `${A.spilled()}<p class="t-main">Rien ne marque !</p><p class="t-sub">${ev.points ? `${name} perd ${fmt(ev.points)} points.` : `${name} passe son tour.`}</p>`,
-      'farkle',
-      2400
-    );
+    farkleFx({ name: game.players[ev.player].name, points: ev.points });
   } else if (ev.type === 'hot' || ev.type === 'keep') {
     hideToast();
     if (ev.type === 'hot') vibrate(40);
@@ -1180,14 +1230,14 @@ document.addEventListener('click', (e) => {
   const a = el.dataset.act;
   const i = Number(el.dataset.i);
   switch (a) {
-    case 'keep': act(G.addDie, Number(el.dataset.v), el.dataset.c === undefined ? undefined : Number(el.dataset.c)); break;
+    case 'keep': flyKeep(el, () => act(G.addDie, Number(el.dataset.v), el.dataset.c === undefined ? undefined : Number(el.dataset.c))); break;
     case 'pick': picking = Number(el.dataset.c); render(); break;
     case 'pick-cancel': picking = null; render(); break;
     case 'power': openPower(el.dataset.id); break;
     case 'use-power': closeModal(); act(G.togglePower, el.dataset.id); break;
     case 'play-power': closeModal(); act(G.playPower, el.dataset.id, el.dataset.v === undefined ? undefined : Number(el.dataset.v)); break;
     case 'roll': act(G.rollDice); break;
-    case 'toggle-roll': act(G.toggleRolled, Number(el.dataset.c)); break;
+    case 'toggle-roll': flyKeep(el, () => act(G.toggleRolled, Number(el.dataset.c))); break;
     case 'rescue': closeModal(); act(G.rescue, el.dataset.id); break;
     case 'farkle-confirm': closeModal(); act(G.farkle); break;
     case 'all-powers': openAllPowers(); break;
@@ -1300,6 +1350,9 @@ document.addEventListener('keydown', (e) => {
 document.addEventListener('pointerdown', (e) => {
   const active = document.activeElement;
   if (active && active.matches('input') && !e.target.closest('input')) active.blur();
+  // éclat d'or au toucher des boutons
+  const b = e.target.closest('.btn, .icon-btn, .seg button, .tabs button, .chip, .crown-btn, .pad-die, .kept, .pw-color');
+  if (b && !b.disabled) UI.tapBurst(e.clientX, e.clientY, b.matches('.red, .farkle') ? 'red' : b.matches('.green, .live-btn') ? 'blue' : 'gold');
 });
 
 document.addEventListener('focusin', (e) => {

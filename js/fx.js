@@ -61,6 +61,16 @@ const COMBO_TITLES = {
   full: 'Grande suite !',
 };
 
+/** Médaillon de chaque combinaison : emblème et fond. */
+const COMBO_MEDALS = {
+  double: ['epees', 'quart'],
+  triple: ['epees', 'quart'],
+  quad: ['heaume', 'azur'],
+  epic: ['couronne', 'gueules'],
+  straight: ['roue', 'azur'],
+  full: ['roue', 'gueules'],
+};
+
 /** Animation de la mise de côté. ev : { dice, combos, points, type: 'keep' | 'hot' }. */
 export function comboFx(ev, playerName) {
   if (!ev?.dice?.length) return;
@@ -71,26 +81,45 @@ export function comboFx(ev, playerName) {
   const dice = ev.dice
     .map((v, i) => `<span class="fx-die" style="--i:${i};--n:${ev.dice.length};--rot:${rnd(-14, 14).toFixed(0)}deg">${ev.colors ? A.die(v, '', A.DIE_STYLES[ev.colors[i]]) : A.die(v)}</span>`)
     .join('');
+  const [emblem, ground] = hot ? ['calice', 'gueules'] : COMBO_MEDALS[kind] ?? [];
   let extra = '';
   if (kind === 'single') extra = sparks(8, 'spark');
-  if (kind === 'triple' || kind === 'double') extra = dust(10);
-  if (kind === 'quad') extra = `<i class="fx-ring"></i>${dust(14)}`;
-  if (kind === 'epic') extra = `<i class="fx-ring"></i><i class="fx-ring r2"></i><div class="fx-flames">${A.flames()}${A.flames()}${A.flames()}</div>${dust(16)}`;
-  if (kind === 'straight' || kind === 'full') extra = `<i class="fx-trail"></i>${kind === 'full' ? sparks(18, 'spark gold') : sparks(8, 'spark')}`;
-  if (hot) extra += `<div class="fx-flames hot">${A.flames()}${A.flames()}${A.flames()}${A.flames()}</div>`;
-  const ms = { single: 1300, double: 1700, triple: 1600, quad: 1900, epic: 2300, straight: 1800, full: 2300 }[kind] + (hot ? 300 : 0);
+  if (kind === 'triple' || kind === 'double') extra = `${sparks(10, 'spark')}${dust(10)}`;
+  if (kind === 'quad') extra = `<i class="fx-ring"></i>${sparks(14, 'spark')}${dust(12)}`;
+  if (kind === 'epic') extra = `<i class="fx-ring"></i><i class="fx-ring r2"></i>${sparks(20, 'spark gold big')}${dust(16)}`;
+  if (kind === 'straight' || kind === 'full') extra = `<i class="fx-trail"></i>${kind === 'full' ? sparks(22, 'spark gold big') : sparks(12, 'spark')}`;
+  const flames = hot || kind === 'epic' ? `<div class="fx-flames">${A.flames()}${A.flames()}${A.flames()}${A.flames()}</div>` : '';
+  const ms = { single: 1300, double: 1900, triple: 1800, quad: 2100, epic: 2500, straight: 2000, full: 2500 }[kind] + (hot ? 300 : 0);
   const shake = kind === 'epic' || kind === 'full' ? 2 : kind === 'quad' ? 1 : 0;
   play(
-    `<div class="fx-combo k-${kind} ${hot ? 'is-hot' : ''}">
+    `<div class="fx-combo k-${kind} ${hot ? 'is-hot' : ''} ${emblem ? 'has-medal' : ''}">
+      <i class="fx-veil"></i>
+      ${emblem ? `<i class="fx-rays"></i><div class="fx-medal">${flames}${A.medal(emblem, '', ground)}</div>` : ''}
       ${extra}
       <div class="fx-dice">${dice}</div>
-      <p class="fx-label">${esc(title)}</p>
+      ${A.ribbon(esc(title), 'fx-ribbon')}
       <p class="fx-pts">+${fmt(ev.points)}${hot ? ' · relancez tout' : ''}</p>
       ${ev.tags?.length ? `<p class="fx-tags">✦ ${ev.tags.map(esc).join(' · ')}</p>` : ''}
     </div>`,
     'combo',
     ms,
     shake
+  );
+}
+
+/** Rien ne marque : l'épée se brise. */
+export function farkleFx({ name, points }) {
+  play(
+    `<div class="fx-farkle">
+      <i class="fx-veil dark"></i>
+      <div class="fx-medal">${A.medal('brisee', '', 'sable')}</div>
+      ${dust(12)}
+      ${A.ribbon('Rien ne marque !', 'fx-ribbon sable')}
+      <p class="fx-pts">${points ? `${esc(name)} perd ${fmt(points)} points` : `${esc(name)} passe son tour`}</p>
+    </div>`,
+    'farkle',
+    2300,
+    1
   );
 }
 
@@ -117,11 +146,11 @@ function dust(n) {
 /* ---------------------------------------------------------------- */
 
 export const BANK_TIERS = [
-  { min: 0, title: 'Encaissé !', coins: 8, ms: 1700, shake: 0, art: A.tankard },
-  { min: 300, title: 'Belle prise !', coins: 18, ms: 2100, shake: 0, art: A.purse },
-  { min: 750, title: 'Jolie bourse !', coins: 30, ms: 2500, shake: 1, art: A.purse },
-  { min: 1500, title: 'Un trésor !', coins: 46, ms: 3000, shake: 2, art: A.chest },
-  { min: 3000, title: 'Légendaire !', coins: 70, ms: 3600, shake: 3, art: A.bigCrown },
+  { min: 0, title: 'Encaissé !', coins: 8, ms: 1800, shake: 0, medal: ['calice', 'azur'] },
+  { min: 300, title: 'Belle prise !', coins: 18, ms: 2200, shake: 0, medal: ['tour', 'quart'] },
+  { min: 750, title: 'Beau butin !', coins: 30, ms: 2600, shake: 1, medal: ['heaume', 'gueules'] },
+  { min: 1500, title: 'Un trésor !', coins: 46, ms: 3100, shake: 2, medal: ['couronne', 'azur'] },
+  { min: 3000, title: 'Légendaire !', coins: 70, ms: 3700, shake: 3, medal: ['couronne', 'gueules'] },
 ];
 
 export function bankTier(points) {
@@ -150,9 +179,10 @@ export function bankFx(ev, { name, total, reached, note = null }) {
       ${t >= 2 ? '<i class="fx-rays"></i>' : ''}
       ${t >= 4 ? '<i class="fx-flash"></i>' : ''}
       ${fireworks}
+      <i class="fx-veil"></i>
       <div class="fx-card">
-        ${tier.art('fx-art')}
-        <p class="fx-title">${tier.title}</p>
+        <div class="fx-medal">${t >= 4 ? `<span class="fx-swords">${A.swords()}</span>` : ''}${A.medal(tier.medal[0], '', tier.medal[1])}</div>
+        ${A.ribbon(tier.title, 'fx-ribbon')}
         <p class="fx-amount">+${fmt(ev.points)}</p>
         <p class="fx-sub">${esc(name)} · total ${fmt(total)}</p>
         ${note ? `<p class="fx-note">${esc(note)}</p>` : ''}

@@ -371,3 +371,143 @@ export function powerGlyph(id) {
 export function powerIcon(id, cls = '') {
   return `<svg class="pw-icon ${cls}" viewBox="0 0 40 40" aria-hidden="true">${GLYPHS[id] ?? ''}</svg>`;
 }
+
+/* ---------- Médaillons (emblèmes d'or des animations) ---------- */
+
+/** Figures d'enluminure (viewBox 0 0 100 100) : tracés originaux, contour à l'encre. */
+const FIGURES = {
+  epee: {
+    d: `M50,8 L55.5,20 L55,64 L45,64 L44.5,20Z
+        M30,64 C30,60 34,59 38,61 L62,61 C66,59 70,60 70,64 C70,68 66,69 62,67 L38,67 C34,69 30,68 30,64Z
+        M46.5,67 L53.5,67 L53.5,83 L46.5,83Z
+        M50,82 C55,82 57.5,85.5 57.5,89 C57.5,93 54,95.5 50,95.5 C46,95.5 42.5,93 42.5,89 C42.5,85.5 45,82 50,82Z`,
+    details: `M50,20 L50,60`,
+  },
+  couronne: {
+    d: `M18,72 L18,44 L32,56 L40,30 L50,46 L60,30 L68,56 L82,44 L82,72Z M15,72 L85,72 L85,84 L15,84Z`,
+    gems: [[50, 78, 4.2, VERM], [32, 78, 3.2, LAPIS], [68, 78, 3.2, LAPIS]],
+    balls: [[18, 40, 4.4], [40, 26, 4.4], [60, 26, 4.4], [82, 40, 4.4], [50, 42, 3.4]],
+    details: `M22,62 L78,62`,
+  },
+  roue: { d: `M50,10 A40,40 0 1 0 50.01,10Z M50,22 A28,28 0 1 1 49.99,22Z`, spokes: true },
+  calice: {
+    d: `M26,16 L74,16 C74,40 64,52 50,54 C36,52 26,40 26,16Z
+        M46,54 L54,54 L54,62 C58,63 58,69 54,70 L54,78 L46,78 L46,70 C42,69 42,63 46,62Z
+        M50,77 C62,77 72,82 74,90 L26,90 C28,82 38,77 50,77Z`,
+    details: `M30,24 L70,24`,
+  },
+  tour: {
+    d: `M24,92 L28,34 L72,34 L76,92Z M22,34 L22,18 L31,18 L31,25 L40,25 L40,18 L48,18 L48,25 L56,25 L56,18 L64,18 L64,25 L69,25 L69,18 L78,18 L78,34Z`,
+    holes: `M42,92 L42,72 C42,64 58,64 58,72 L58,92Z M46,44 L54,44 L54,56 L46,56Z`,
+  },
+  heaume: {
+    d: `M24,88 L24,40 C24,20 36,10 50,10 C64,10 76,20 76,40 L76,88 C66,92 34,92 24,88Z`,
+    holes: `M28,46 L47,46 L47,51 L28,51Z M53,46 L72,46 L72,51 L53,51Z`,
+    details: `M50,12 L50,88 M36,64 L40,64 M36,70 L40,70 M36,76 L40,76 M60,64 L64,64 M60,70 L64,70 M60,76 L64,76`,
+  },
+  ecu: {
+    d: `M20,14 C38,20 62,20 80,14 L80,50 C80,72 66,84 50,92 C34,84 20,72 20,50Z`,
+    details: `M50,18 L50,90 M21,46 L79,46`,
+  },
+};
+
+function spokes() {
+  let s = '';
+  for (let k = 0; k < 8; k++) {
+    const a = (Math.PI / 4) * k;
+    s += `M${(50 + 10 * Math.cos(a)).toFixed(1)},${(50 + 10 * Math.sin(a)).toFixed(1)} L${(50 + 28 * Math.cos(a)).toFixed(1)},${(50 + 28 * Math.sin(a)).toFixed(1)} `;
+  }
+  return s;
+}
+
+/** Une figure peinte en or (ou couleur), contour encre, rehaut clair. */
+function figure(name, id, fill = 'url(#gold-tex)') {
+  const f = FIGURES[name];
+  const knobs = f.spokes
+    ? Array.from({ length: 8 }, (_, k) => {
+        const a = (Math.PI / 4) * k + Math.PI / 8;
+        return `<circle cx="${(50 + 44 * Math.cos(a)).toFixed(1)}" cy="${(50 + 44 * Math.sin(a)).toFixed(1)}" r="4.2"/>`;
+      }).join('') + `<circle cx="50" cy="50" r="10"/>`
+    : '';
+  const body = `<path d="${f.d}${f.holes ? ' ' + f.holes : ''}" fill-rule="evenodd"/>${knobs}${(f.balls ?? []).map(([x, y, r]) => `<circle cx="${x}" cy="${y}" r="${r}"/>`).join('')}`;
+  return `<defs><clipPath id="${id}f"><path d="${f.d}"/>${knobs}</clipPath></defs>
+    <g fill="${fill}" stroke="${INK}" stroke-width="2.4" stroke-linejoin="round">${body}</g>
+    ${f.spokes ? `<path d="${spokes()}" stroke="${INK}" stroke-width="7" stroke-linecap="round"/><path d="${spokes()}" stroke="#e3c46a" stroke-width="3.6" stroke-linecap="round"/>` : ''}
+    <g clip-path="url(#${id}f)"><g transform="translate(1.6,1.8)" fill="none" stroke="#fffaf0" stroke-width="1.6" opacity=".7">${body}</g></g>
+    ${f.details ? `<path d="${f.details}" stroke="${INK}" stroke-width="1.6" fill="none" opacity=".7"/>` : ''}
+    ${(f.gems ?? []).map(([x, y, r, c]) => `<circle cx="${x}" cy="${y}" r="${r}" fill="${c}" stroke="${INK}" stroke-width="1.3"/><circle cx="${x - r / 3}" cy="${y - r / 3}" r="${r / 3}" fill="#fff" opacity=".8"/>`).join('')}`;
+}
+
+let mid = 0;
+/**
+ * Médaillon : anneau d'or perlé, fond écartelé azur et gueules semé de filigranes, emblème d'or.
+ * name : epee | epees (croisées) | couronne | roue | calice | tour | heaume | ecu | brisee (épée brisée)
+ */
+export function medal(name, cls = '', ground = 'quart') {
+  const id = `md${mid++}`;
+  const beads = Array.from({ length: 22 }, (_, k) => {
+    const a = (k / 22) * Math.PI * 2;
+    return `<circle cx="${(60 + 49.6 * Math.cos(a)).toFixed(1)}" cy="${(60 + 49.6 * Math.sin(a)).toFixed(1)}" r="2.1" fill="#f6e2a0" stroke="${INK}" stroke-width=".7"/>`;
+  }).join('');
+  const grounds = {
+    quart: `<rect x="0" y="0" width="60" height="60" fill="${LAPIS}"/><rect x="60" y="60" width="60" height="60" fill="${LAPIS}"/><rect x="60" y="0" width="60" height="60" fill="#a9341f"/><rect x="0" y="60" width="60" height="60" fill="#a9341f"/>`,
+    azur: `<rect width="120" height="120" fill="${LAPIS}"/>`,
+    gueules: `<rect width="120" height="120" fill="#a9341f"/>`,
+    sable: `<rect width="120" height="120" fill="#2e2620"/>`,
+  };
+  const place = (inner, t = '') => `<g transform="${t} translate(24 24) scale(.72)">${inner}</g>`;
+  let fig;
+  if (name === 'epees') {
+    fig = `<g transform="rotate(-38 60 60)">${place(figure('epee', id + 'a'))}</g><g transform="rotate(38 60 60)">${place(figure('epee', id + 'b'))}</g>`;
+  } else if (name === 'brisee') {
+    fig = `<defs><clipPath id="${id}t"><path d="M0,0 H120 V58 L70,52 L60,62 L50,54 L0,60Z"/></clipPath><clipPath id="${id}b"><path d="M0,60 L50,54 L60,62 L70,52 L120,58 V120 H0Z"/></clipPath></defs>
+      <g transform="rotate(-20 60 60)"><g class="half-a" clip-path="url(#${id}t)">${place(figure('epee', id + 'a'))}</g><g class="half-b" clip-path="url(#${id}b)">${place(figure('epee', id + 'b'))}</g></g>`;
+  } else {
+    fig = place(figure(name, id));
+  }
+  return `<svg class="medal ${cls}" viewBox="0 0 120 120" aria-hidden="true">
+    <defs><clipPath id="${id}c"><circle cx="60" cy="60" r="44"/></clipPath>
+      <radialGradient id="${id}v" cx=".5" cy=".45" r=".6"><stop offset=".6" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".45"/></radialGradient>
+      <linearGradient id="${id}s" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#fff" stop-opacity="0"/><stop offset=".5" stop-color="#fff" stop-opacity=".55"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient></defs>
+    <circle cx="60" cy="60" r="58" fill="${INK}"/>
+    <circle cx="60" cy="60" r="55.5" fill="url(#gold-tex)"/>
+    <circle cx="60" cy="60" r="55.5" fill="none" stroke="#fff3c4" stroke-width="1" opacity=".5"/>
+    ${beads}
+    <circle cx="60" cy="60" r="45.5" fill="${INK}"/>
+    <g clip-path="url(#${id}c)">${grounds[ground] ?? grounds.quart}<rect width="120" height="120" fill="url(#filigree)" opacity=".6"/><circle cx="60" cy="60" r="44" fill="url(#${id}v)"/></g>
+    <g class="medal-fig">${fig}</g>
+    <g clip-path="url(#${id}c)"><rect class="medal-shine" x="-60" y="-20" width="40" height="160" fill="url(#${id}s)" transform="rotate(20 60 60)"/></g>
+  </svg>`;
+}
+
+/** Phylactère : banderole aux bouts fendus, pour les titres des animations. */
+export function ribbon(text, cls = '') {
+  return `<span class="ribbon ${cls}"><span class="ribbon-text">${text}</span></span>`;
+}
+
+/** Deux épées d'or croisées (derrière le médaillon de victoire). */
+export function swords(cls = '') {
+  const id = `sw${mid++}`;
+  return `<svg class="swords ${cls}" viewBox="0 0 100 100" aria-hidden="true">
+    <g class="sw-l" transform="rotate(-42 50 50)">${figure('epee', id + 'a')}</g>
+    <g class="sw-r" transform="rotate(42 50 50)">${figure('epee', id + 'b')}</g>
+  </svg>`;
+}
+
+/** Gonfanon : bannière pendue à sa hampe, trois pointes, frange d'or, emblème. */
+export function gonfanon(color = 'verm', emblem = 'tour', cls = '') {
+  const id = `gf${mid++}`;
+  const [hi, lo] = color === 'azur' ? ['#3d64a6', '#1d3766'] : ['#c04a2c', '#7f2413'];
+  const cloth = 'M8,14 H52 V104 L45,96 L41,124 L30,106 L19,124 L15,96 L8,104Z';
+  return `<svg class="gonfanon ${cls}" viewBox="0 0 60 130" aria-hidden="true">
+    <defs><linearGradient id="${id}g" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="${lo}"/><stop offset=".35" stop-color="${hi}"/><stop offset=".7" stop-color="${hi}"/><stop offset="1" stop-color="${lo}"/></linearGradient></defs>
+    <g class="gf-cloth">
+      <path d="${cloth}" fill="url(#${id}g)" stroke="${INK}" stroke-width="2" stroke-linejoin="round"/>
+      <path d="M13,19 H47 V99 L44,94 L41,113 L30,99 L19,113 L16,94 L13,99Z" fill="none" stroke="#e3c46a" stroke-width="1.2" opacity=".9"/>
+      <g transform="translate(14 36) scale(.32)">${figure(emblem, id)}</g>
+    </g>
+    <rect x="2" y="8" width="56" height="7" rx="3.5" fill="url(#gold-tex)" stroke="${INK}" stroke-width="1.6"/>
+    <circle cx="3" cy="11.5" r="4.5" fill="url(#gold-tex)" stroke="${INK}" stroke-width="1.4"/><circle cx="57" cy="11.5" r="4.5" fill="url(#gold-tex)" stroke="${INK}" stroke-width="1.4"/>
+    <path d="M30,8 L30,1" stroke="${INK}" stroke-width="1.6"/>
+  </svg>`;
+}
