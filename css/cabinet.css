@@ -1,7 +1,8 @@
 /* ========================================================== */
-/* Dés de Taverne — « le cabinet » : boiserie sombre, ors       */
-/* sculptés, émaux bleu nuit, parchemins encadrés d'or.        */
-/* Chargé en dernier : reprend l'habillage de tout le reste.   */
+/* Dés de Taverne — « le cabinet »                              */
+/* Planches de noyer, arcade gothique dorée, émaux bleu nuit,   */
+/* tapis de cuir cousu, enluminures. Chargé en dernier.         */
+/* Illustrations : tools/art (npm run art) → img/cab/.          */
 /* ========================================================== */
 
 :root {
@@ -12,10 +13,38 @@
   --gilt-hi: #fbe7a6;
   --gilt-lo: #7a5014;
   --ivory: #f3e6c4;
-  --wood: #2a1a0e;
+  --ink-dark: #24140a;
+  --wood: #2a170b;
+  --gold-bar: linear-gradient(90deg, #3a220c, #9a6516 12%, #fff2bf 30%, #e7b950 45%, #8a5a12 62%, #f2cd6c 78%, #4a2c0c);
 }
 
-/* ---------- cadre d'or : panneaux, bandeaux, cases ---------- */
+/* ---------- le meuble : planches de noyer, colonnes dorées sur les bords ---------- */
+html { background: #160c05; }
+body {
+  background-color: var(--wood);
+  background-image:
+    radial-gradient(120% 70% at 50% 30%, rgba(255, 190, 110, 0.12), transparent 65%),
+    radial-gradient(ellipse at center, transparent 45%, rgba(0, 0, 0, 0.6) 100%),
+    url('../img/cab/walnut.jpg');
+  background-size: 100% 100%, 100% 100%, 512px 256px;
+  background-attachment: fixed;
+}
+body::before, body::after {
+  content: '';
+  position: fixed;
+  top: 0;
+  bottom: 0;
+  width: 6px;
+  z-index: 1;
+  background: var(--gold-bar);
+  box-shadow: 0 0 6px rgba(0, 0, 0, 0.7);
+  pointer-events: none;
+}
+body::before { left: 0; }
+body::after { right: 0; }
+#app { padding-left: max(12px, env(safe-area-inset-left)); padding-right: max(12px, env(safe-area-inset-right)); }
+
+/* ---------- panneaux : parchemin cerclé d'or ---------- */
 .gilt, .card, .modal-box, #toast .toast-box, .fx-card, .parchment {
   border: 10px solid transparent;
   border-image: url('../img/ui/gilt.svg') 14 / 10px stretch;
@@ -26,90 +55,88 @@
 }
 .card, .modal-box, #toast .toast-box, .fx-card, .parchment {
   color: var(--ink);
-  background: #efe3c6 url('../img/tex/vellum.jpg') 0 0 / 256px 256px;
-  box-shadow: inset 0 0 30px rgba(120, 80, 30, 0.35);
+  background: #efe3c6 url('../img/cab/parchemin.jpg') center / cover;
+  box-shadow: inset 0 0 30px rgba(120, 80, 30, 0.3);
   filter: drop-shadow(0 6px 8px rgba(0, 0, 0, 0.6));
 }
-/* plus de frise de losanges : une lettrine enluminée ouvre les titres */
 .setup .card::before, .ranking::before, .modal-box::before { display: none; }
-.card h2::first-letter, .modal-box h2::first-letter {
+/* lettrine enluminée : cadre bleu à rinceaux, lettre gothique rouge */
+.card h2::first-letter, .modal-box h2::first-letter, .lettrine {
   font-family: var(--fraktur);
-  color: var(--gilt-hi);
-  background: linear-gradient(180deg, var(--navy-hi), var(--navy-lo));
-  border: 2px solid var(--gilt);
-  outline: 1.5px solid #120a04;
-  padding: 0 0.12em;
-  margin-right: 0.08em;
-  text-shadow: 0 1px 0 #000;
+  font-weight: 400;
+  color: #c0291f;
+  background: url('../img/cab/lettrine.webp') center / 100% 100%;
+  padding: 0.04em 0.16em 0;
+  margin-right: 0.06em;
+  text-shadow: -1px -1px 0 #fbe7a6, 1px 1px 0 #24140a;
 }
 
-/* ---------- boutons : plaques d'ardoise, émaux bleu nuit et gueules, cerclés d'or ---------- */
+/* ---------- boutons : plaques d'ardoise et émaux à pointes, cerclés d'or ---------- */
 .btn,
 .btn.gold, .btn.green, .btn.red, .btn.ink, .btn.ghost,
 .actions .btn, .actions .undo, .actions .farkle, .actions .reroll, .actions .bank,
 .roll-btn, .btn.start {
   background: none !important;
-  border: 9px solid transparent;
+  border: 0 solid transparent;
+  border-width: 0 12px;
   border-radius: 0;
   box-shadow: none;
-  border-image: url('../img/ui/plaque-slate.svg') 16 fill / 9px stretch;
+  border-image: url('../img/cab/plaque-slate.webp') 30 fill / 13px stretch;
   color: var(--ivory);
-  text-shadow: 0 1px 1px rgba(0, 0, 0, 0.8);
-  filter: drop-shadow(0 3px 2px rgba(0, 0, 0, 0.6));
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.9);
+  filter: drop-shadow(0 4px 3px rgba(0, 0, 0, 0.6));
   font-family: var(--serif);
   font-weight: 600;
-  padding: 2px 10px !important;
+  padding: 4px 10px !important;
 }
 .btn .b-sub { color: #d9c9a2; font-weight: 500; }
 .btn.green, .actions .reroll, .roll-btn, .btn.start, .btn.gold {
-  border-width: 12px 26px;
-  border-image: url('../img/ui/plaque-navy.svg') 16 32 fill / 12px 26px stretch;
-  color: var(--gilt-hi);
+  border-width: 0 30px;
+  border-image: url('../img/cab/plaque-navy.webp') 84 96 fill / 50% 46px stretch;
+  color: #fff4d0;
   font-weight: 700;
 }
-.actions .bank {
-  border-width: 9px;
-  border-image: url('../img/ui/plaque-slate.svg') 16 fill / 9px stretch;
-}
 .btn.red, .actions .farkle {
-  border-width: 12px 26px;
-  border-image: url('../img/ui/plaque-crimson.svg') 16 32 fill / 12px 26px stretch;
+  border-width: 0 30px;
+  border-image: url('../img/cab/plaque-crimson.webp') 84 96 fill / 50% 46px stretch;
   color: #fff0d8;
 }
-.btn.ghost { border-image-source: url('../img/ui/plaque-slate.svg'); }
+.actions .bank, .actions .undo { border-image: url('../img/cab/plaque-slate.webp') 30 fill / 13px stretch; border-width: 0 12px; }
 .btn:active:not(:disabled) { translate: 0 2px; scale: 0.98; filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.6)); }
-.btn:disabled { opacity: 0.55; filter: grayscale(0.5) drop-shadow(0 2px 1px rgba(0, 0, 0, 0.5)); }
-.btn.hot { filter: drop-shadow(0 0 7px rgba(255, 205, 100, 0.95)) drop-shadow(0 3px 2px rgba(0, 0, 0, 0.6)); }
-.btn.start { font-size: 1.7rem; min-height: 64px; }
+.btn:disabled { opacity: 0.55; filter: grayscale(0.45) drop-shadow(0 2px 1px rgba(0, 0, 0, 0.5)); }
+.btn.hot { filter: drop-shadow(0 0 8px rgba(255, 205, 100, 0.95)) drop-shadow(0 3px 2px rgba(0, 0, 0, 0.6)); }
+.btn.start { font-size: 1.7rem; min-height: 66px; }
 .btn .ico { width: 22px; height: 22px; }
-/* les petits boutons ronds (fermer, vider…) restent des médaillons */
 
-/* choix segmentés (réglages) : plaques d'ardoise, le choix en émail bleu */
 .seg button {
-  border: 7px solid transparent;
+  border: 0 solid transparent;
+  border-width: 0 8px;
   border-radius: 0;
-  border-image: url('../img/ui/plaque-slate.svg') 16 fill / 7px stretch;
+  border-image: url('../img/cab/plaque-slate.webp') 30 fill / 10px stretch;
   background: none !important;
   color: var(--ivory);
   box-shadow: none;
   filter: drop-shadow(0 2px 1px rgba(0, 0, 0, 0.45));
 }
 .seg button[aria-checked='true'] {
-  border-image: url('../img/ui/plaque-navy.svg') 16 32 fill / 7px 14px stretch;
-  border-width: 7px 14px;
+  border-image: url('../img/cab/plaque-navy.webp') 84 96 fill / 50% 24px stretch;
+  border-width: 0 16px;
   color: var(--gilt-hi);
   background: none !important;
   box-shadow: none;
 }
 
-/* ---------- onglets du haut : arches gothiques sur une frise d'or ---------- */
+/* ---------- onglets : arches dorées sur l'arcade gothique ---------- */
 .tabs-bar {
   grid-area: top;
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 3px;
-  padding: 0 2px 6px;
-  background: linear-gradient(180deg, transparent 0 calc(100% - 7px), #120a04 calc(100% - 7px) calc(100% - 6px), var(--gilt) calc(100% - 6px) calc(100% - 3px), var(--gilt-lo) calc(100% - 3px) calc(100% - 1px), #120a04 calc(100% - 1px));
+  gap: 4px;
+  margin: calc(-1 * var(--gap)) -12px 0;
+  padding: 4px 10px 10px;
+  background: url('../img/cab/arcade.webp') left bottom / auto 100% repeat-x;
+  position: relative;
+  z-index: 2;
 }
 .tab {
   position: relative;
@@ -117,26 +144,26 @@
   flex-direction: column;
   align-items: center;
   justify-content: flex-end;
-  gap: 1px;
-  min-height: 60px;
-  padding: 12px 2px 7px;
+  gap: 2px;
+  min-height: 62px;
+  padding: 16px 2px 12px;
   border: 0;
-  background: url('../img/ui/tab-wood.svg') center bottom / 100% 100% no-repeat;
-  color: #e8d6ae;
+  background: url('../img/cab/tab.webp') center bottom / 100% 100% no-repeat;
+  color: #f0dfb4;
   font-family: var(--serif);
-  font-size: 0.86rem;
+  font-size: 0.9rem;
   font-weight: 600;
   line-height: 1;
-  text-shadow: 0 1px 1px #000;
-  filter: drop-shadow(0 2px 1px rgba(0, 0, 0, 0.5));
+  text-shadow: 0 1px 2px #000;
+  filter: drop-shadow(0 3px 2px rgba(0, 0, 0, 0.55));
 }
-.tab.on { background-image: url('../img/ui/tab-navy.svg'); color: var(--gilt-hi); }
+.tab.on { background-image: url('../img/cab/tab-on.webp'); color: #fff4d0; }
 .tab:active { translate: 0 1px; }
-.tab-ico { width: 26px; height: 26px; filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.6)); }
+.tab-ico { width: 26px; height: 26px; filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.7)); }
 .tab span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
 .tab-count {
   position: absolute;
-  right: 12%;
+  right: 14%;
   top: 30%;
   min-width: 17px;
   height: 17px;
@@ -148,30 +175,28 @@
   font: 700 0.72rem var(--serif);
   border: 1.5px solid #120a04;
 }
-.live-tab .dot { position: absolute; left: 14%; top: 30%; width: 9px; height: 9px; border-radius: 50%; background: #888; box-shadow: 0 0 0 1.5px #120a04; }
+.live-tab .dot { position: absolute; left: 16%; top: 30%; width: 9px; height: 9px; border-radius: 50%; background: #888; box-shadow: 0 0 0 1.5px #120a04; }
 .live-tab.s-online .dot { background: #4fbf7a; }
 .live-tab.s-connecting .dot { background: #f0b545; }
 .live-tab.s-offline .dot { background: #e0553c; }
 
-/* ---------- bandeau des scores : émail bleu nuit cerclé d'or ---------- */
+/* ---------- bandeau des scores : émail bleu nuit à pointes, filets d'or ---------- */
 .board.band {
   position: relative;
   overflow: visible;
-  border: 9px solid transparent;
-  border-image: url('../img/ui/gilt.svg') 14 / 9px stretch;
-  background-origin: border-box;
-  background:
-    radial-gradient(ellipse 70% 90% at 50% 0%, rgba(80, 120, 200, 0.28), transparent 70%),
-    linear-gradient(180deg, #22386b, #142249 60%, #0e1834);
+  border: 0 solid transparent;
+  border-width: 0 16px;
+  border-image: url('../img/cab/band.webp') 64 32 fill / 50% 16px stretch;
+  background: none;
   color: var(--ivory);
-  padding: 16px 4px 4px;
-  filter: drop-shadow(0 5px 6px rgba(0, 0, 0, 0.6));
-  margin-top: 4px;
+  padding: 12px 0 8px;
+  filter: drop-shadow(0 6px 8px rgba(0, 0, 0, 0.6));
+  margin-top: 2px;
 }
 .band-round {
   position: absolute;
   left: 50%;
-  top: -19px;
+  top: -16px;
   translate: -50% 0;
   z-index: 2;
   display: flex;
@@ -182,14 +207,14 @@
 .band-ribbon {
   display: grid;
   place-items: center;
-  min-width: 150px;
-  height: 34px;
-  padding: 0 34px 4px;
-  background: url('../img/ui/ribbon-velin.svg') center / 100% 100% no-repeat;
-  filter: drop-shadow(0 2px 2px rgba(0, 0, 0, 0.55));
+  min-width: 140px;
+  height: 36px;
+  padding: 0 32px 6px;
+  background: url('../img/cab/ribbon.webp') center / 100% 100% no-repeat;
+  filter: drop-shadow(0 3px 2px rgba(0, 0, 0, 0.55));
 }
-.band-ribbon .status { font-family: var(--serif); font-weight: 700; font-size: 1.05rem; color: var(--ink); text-shadow: none; white-space: nowrap; }
-.band-ribbon .status.final { color: var(--verm); }
+.band-ribbon .status { font-family: var(--serif); font-weight: 600; font-size: 1.05rem; color: #2e1a0c; text-shadow: none; white-space: nowrap; }
+.band-ribbon .status.final { color: #9c1f14; }
 .band-round .target { display: none; }
 
 .band .pl-list { display: grid; gap: 0; grid-template-columns: repeat(var(--cols, 3), minmax(0, 1fr)); height: auto; }
@@ -200,7 +225,7 @@
   grid-template-areas: 'mark name' 'mark score' 'bar bar';
   align-items: center;
   column-gap: 8px;
-  padding: 4px 8px 5px;
+  padding: 2px 6px 3px;
   background: none;
   border: 0;
   border-radius: 0;
@@ -209,150 +234,361 @@
   filter: none;
   max-height: none;
 }
-.band .pl + .pl { background: linear-gradient(180deg, transparent 8%, rgba(217, 169, 69, 0.7) 30%, rgba(217, 169, 69, 0.7) 70%, transparent 92%) left / 1px 100% no-repeat; }
-.band .pl.current { background-image: radial-gradient(ellipse 55% 75% at 24px 42%, rgba(255, 200, 100, 0.45), transparent 75%); }
-.band .pl + .pl.current {
-  background-image: linear-gradient(180deg, transparent 8%, rgba(217, 169, 69, 0.7) 30%, rgba(217, 169, 69, 0.7) 70%, transparent 92%), radial-gradient(ellipse 55% 75% at 30px 42%, rgba(255, 200, 100, 0.45), transparent 75%);
-  background-size: 1px 100%, 100% 100%;
-  background-position: left, center;
-  background-repeat: no-repeat;
+.band .pl + .pl::before {
+  content: '✦';
+  position: absolute;
+  left: -0.4em;
+  top: 34%;
+  color: #e7b950;
+  font-size: 0.8rem;
+  text-shadow: 0 1px 1px #000;
 }
+.band .pl.current { background-image: radial-gradient(ellipse 55% 75% at 24px 42%, rgba(255, 200, 100, 0.42), transparent 75%); }
 .band .pl-mark { position: relative; grid-area: mark; width: auto; display: block; }
-.band .pl-shield { display: block; width: 36px; height: 40px; filter: drop-shadow(0 2px 2px rgba(0, 0, 0, 0.6)); }
-.band .pl:not(.current) .pl-shield { filter: drop-shadow(0 2px 2px rgba(0, 0, 0, 0.6)) saturate(0.7) brightness(0.85); }
+.band .pl-shield { display: block; width: 38px; height: 43px; filter: drop-shadow(0 3px 2px rgba(0, 0, 0, 0.65)); }
+.band .pl:not(.current) .pl-shield { filter: drop-shadow(0 3px 2px rgba(0, 0, 0, 0.65)) saturate(0.75) brightness(0.85); }
 .band .pl-crown { position: absolute; left: 50%; top: -10px; width: 18px; height: 13px; translate: -50% 0; }
 .band .pl-flame { position: absolute; right: -9px; top: -11px; width: 16px; height: 21px; filter: drop-shadow(0 0 4px rgba(255, 170, 60, 0.9)); }
-.band .pl-name { grid-area: name; align-self: end; font-family: var(--serif); font-weight: 600; font-size: 1rem; color: #d9c9a2; }
-.band .pl.current .pl-name { color: var(--gilt-hi); font-weight: 700; }
-.band .pl-score { grid-area: score; align-self: start; font-family: var(--serif); font-weight: 700; font-size: 1.55rem; line-height: 1.05; color: var(--ivory); text-align: left; }
+.band .pl-name { grid-area: name; align-self: end; font-family: var(--serif); font-weight: 500; font-size: 1rem; color: #d9c9a2; }
+.band .pl.current .pl-name { color: var(--gilt-hi); font-weight: 600; }
+.band .pl-score { grid-area: score; align-self: start; font-family: var(--serif); font-weight: 600; font-size: 1.6rem; line-height: 1.02; color: #efe1bb; text-align: left; text-shadow: 0 2px 2px #050a1a; }
 .band .pl.current .pl-score { color: #fff4d6; }
-.band .pl-bar { grid-area: bar; position: relative; margin: 5px 5px 1px; height: 11px; background: none; border: 0; border-radius: 0; overflow: visible; }
+.band .pl-bar { grid-area: bar; position: relative; margin: 4px 4px 1px; height: 11px; background: none; border: 0; border-radius: 0; overflow: visible; }
 .band .pl-bar > i:not([class]) { display: none; }
 .band .badge { font-size: 0.7rem; }
-/* la gorge des jauges, sur l'émail bleu */
 .band .ga-cracks { stroke: #0b1226; }
 
-/* deux joueurs : face à face, le ruban entre eux, comme à la table */
+/* deux joueurs : face à face, le ruban entre eux */
+.players-2 .band { padding-top: 8px; }
+.players-2 .band .pl-list { column-gap: 118px; }
+.players-2 .band-round { top: 50%; translate: -50% -60%; }
+.players-2 .band .pl + .pl::before { display: none; }
 .players-2 .band .pl:nth-child(2) { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: 'name mark' 'score mark' 'bar bar'; text-align: right; }
 .players-2 .band .pl:nth-child(2) .pl-name, .players-2 .band .pl:nth-child(2) .pl-score { text-align: right; }
 .players-2 .band .pl:nth-child(2) .pl-flame { right: auto; left: -9px; }
-.players-2 .band .pl:nth-child(2).current { background-image: linear-gradient(180deg, transparent 8%, rgba(217, 169, 69, 0.7) 30%, rgba(217, 169, 69, 0.7) 70%, transparent 92%), radial-gradient(ellipse 55% 75% at calc(100% - 24px) 42%, rgba(255, 200, 100, 0.45), transparent 75%); }
+.players-2 .band .pl:nth-child(2).current { background-image: radial-gradient(ellipse 55% 75% at calc(100% - 24px) 42%, rgba(255, 200, 100, 0.42), transparent 75%); }
 /* trois colonnes et plus : le nom au-dessus */
 .players-3 .band .pl, .players-5 .band .pl, .players-6 .band .pl { grid-template-areas: 'name name' 'mark score' 'bar bar'; }
 .players-3 .band .pl-name, .players-5 .band .pl-name, .players-6 .band .pl-name { text-align: center; }
+.players-3 .band, .players-4 .band, .players-5 .band, .players-6 .band { padding-top: 20px; }
 .players-5 .band .pl-shield, .players-6 .band .pl-shield { width: 28px; height: 32px; }
 .players-5 .band .pl-score, .players-6 .band .pl-score { font-size: 1.3rem; }
-.players-4 .band .pl:nth-child(2n + 1), .players-5 .band .pl:nth-child(3n + 1), .players-6 .band .pl:nth-child(3n + 1) { background-size: 0 0, 100% 100%; }
-.players-4 .band .pl:nth-child(n + 3), .players-5 .band .pl:nth-child(n + 4), .players-6 .band .pl:nth-child(n + 4) { border-top: 1px solid rgba(217, 169, 69, 0.5); }
+.players-4 .band .pl:nth-child(2n + 1)::before, .players-5 .band .pl:nth-child(3n + 1)::before, .players-6 .band .pl:nth-child(3n + 1)::before { display: none; }
 
-/* ---------- le tour ---------- */
-.turn-head { align-items: end; }
-.who-label { color: #d9c9a2; }
-.who-name { font-family: var(--fraktur); font-weight: 400; color: var(--gilt-hi); text-shadow: 0 2px 2px #000, 0 0 16px rgba(255, 170, 60, 0.35); }
+/* ---------- le tour : nom sur ruban, points du tour sur une pièce ---------- */
+.turn-head { align-items: center; }
+.who-label { color: #d9c9a2; font-size: 0.85rem; padding-left: 4px; }
+.who-name {
+  display: inline-block;
+  max-width: 100%;
+  font-family: var(--serif);
+  font-weight: 600;
+  font-size: 1.5rem;
+  color: #2e1a0c;
+  text-shadow: none;
+  padding: 3px 34px 9px;
+  background: url('../img/cab/ribbon.webp') center / 100% 100% no-repeat;
+  filter: drop-shadow(0 3px 2px rgba(0, 0, 0, 0.55));
+}
 .turn-pts {
-  background: linear-gradient(180deg, #22386b, #101a36) !important;
-  border: 7px solid transparent !important;
-  border-image: url('../img/ui/gilt.svg') 14 / 7px stretch !important;
-  background-origin: border-box !important;
+  flex-direction: row !important;
+  gap: 8px;
+  background: linear-gradient(rgba(0, 0, 0, 0.3), rgba(0, 0, 0, 0.55)), url('../img/cab/walnut.jpg') center / 300px !important;
+  border: 2px solid var(--gilt) !important;
+  outline: 2px solid #1a0d05;
   border-radius: 0 !important;
-  padding: 0 12px 2px !important;
+  padding: 4px 12px !important;
   min-width: 5.2em;
   filter: drop-shadow(0 3px 3px rgba(0, 0, 0, 0.6));
 }
-.turn-pts .tp-label { color: #d9c9a2; font-size: 0.85rem; }
-.turn-pts .tp-val { color: var(--gilt-hi); font-size: 1.7rem; }
+.turn-pts::before, .coin-ico { content: ''; width: 22px; height: 22px; flex: none; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #fff2bf, #e7b950 45%, #8a5a12); box-shadow: 0 0 0 1.5px #24140a, inset 0 0 0 4px rgba(120, 80, 20, 0.45); }
+.turn-pts .tp-label { display: none; }
+.turn-pts .tp-val { color: var(--gilt-hi); font-size: 1.6rem; }
 
-/* tapis de cuir : la fleur de lys dorée au fer, au centre */
-.tray { isolation: isolate; }
+/* ---------- tapis : cuir brun cousu, fleur de lys dorée au fer, bourse de cuir ---------- */
+.tray {
+  isolation: isolate;
+  border: 0;
+  border-image: none;
+  -webkit-mask-box-image: none;
+  mask-border: none;
+  border-radius: 24px 28px 22px 26px;
+  background: #4a2412 url('../img/cab/cuir-brun.jpg') center / cover;
+  box-shadow:
+    0 0 0 2px #140903,
+    0 14px 26px rgba(0, 0, 0, 0.7),
+    inset 0 0 44px rgba(0, 0, 0, 0.75),
+    inset 0 2px 0 rgba(255, 200, 140, 0.22);
+  padding: 14px 16px;
+}
+.tray.ok, .tray.bad { box-shadow: 0 0 0 2px #140903, 0 14px 26px rgba(0, 0, 0, 0.7), inset 0 0 44px rgba(0, 0, 0, 0.75); }
+.tray.ok { background-image: radial-gradient(ellipse at 50% 40%, rgba(243, 217, 138, 0.18), transparent 70%), url('../img/cab/cuir-brun.jpg'); background-size: auto, cover; }
+.tray.bad { background-image: radial-gradient(ellipse at 50% 50%, rgba(200, 50, 30, 0.3), transparent 75%), url('../img/cab/cuir-brun.jpg'); background-size: auto, cover; }
+.tray::before {
+  content: '';
+  position: absolute;
+  inset: 8px;
+  z-index: -1;
+  border: 2px dashed rgba(214, 160, 96, 0.55);
+  border-radius: 18px;
+  box-shadow: 0 1px 0 rgba(0, 0, 0, 0.5), inset 0 1px 0 rgba(0, 0, 0, 0.5);
+  pointer-events: none;
+}
 .tray::after {
   content: '';
   position: absolute;
   inset: 0;
   z-index: -1;
-  background: url('../img/ui/fleur.svg') center / auto min(46%, 170px) no-repeat;
-  opacity: 0.2;
-  mix-blend-mode: screen;
+  background: url('../img/cab/embleme.webp') center / auto min(52%, 190px) no-repeat;
+  opacity: 0.72;
+  mix-blend-mode: normal;
   pointer-events: none;
 }
+.tray .pouch {
+  position: absolute;
+  left: 4px;
+  top: 2px;
+  z-index: -1;
+  width: clamp(46px, 15%, 96px);
+  aspect-ratio: 190 / 210;
+  background: url('../img/cab/bourse.webp') center / contain no-repeat;
+  rotate: -10deg;
+  pointer-events: none;
+}
+.tray-what { color: var(--gilt-hi); }
 
-/* cases des dés mis de côté : niches de bois cerclées d'or, fleur de lys quand elles sont vides */
+/* ---------- cases des dés mis de côté : niches de noyer cerclées d'or ---------- */
 .slots { display: flex; justify-content: center; gap: 6px; flex: none; }
 .slot {
   position: relative;
-  width: var(--slot, clamp(38px, 12vw, 56px));
+  width: var(--slot, clamp(40px, 12.5vw, 62px));
   aspect-ratio: 1;
-  border: 4px solid transparent;
-  border-image: url('../img/ui/gilt.svg') 14 / 4px stretch;
-  background-origin: border-box;
+  border: 3px solid #a87424;
+  border-image: none;
+  outline: 2px solid #140903;
   background:
-    url('../img/ui/fleur.svg') center / 46% auto no-repeat,
-    radial-gradient(ellipse at 50% 35%, #3b2414, #1a0e06);
-  box-shadow: inset 0 3px 6px rgba(0, 0, 0, 0.8);
+    url('../img/ui/fleur.svg') center / 42% auto no-repeat,
+    linear-gradient(rgba(0, 0, 0, 0.4), rgba(0, 0, 0, 0.6)),
+    url('../img/cab/walnut.jpg') center / 260px;
+  box-shadow: inset 0 4px 10px rgba(0, 0, 0, 0.85), inset 0 0 0 1px rgba(255, 230, 160, 0.25);
   display: grid;
   place-items: center;
   filter: drop-shadow(0 2px 2px rgba(0, 0, 0, 0.5));
 }
-.slot:not(.full) { background-blend-mode: soft-light, normal; }
-.slot:not(.full)::before { content: ''; position: absolute; inset: 0; background: rgba(26, 14, 6, 0.7); }
-.slot.full { background: radial-gradient(ellipse at 50% 35%, #6a4a1c, #2a1a0a); box-shadow: inset 0 0 8px rgba(255, 210, 120, 0.5); }
-.slot .die { width: 86%; height: 86%; filter: drop-shadow(0 2px 1px rgba(0, 0, 0, 0.6)); }
+.slot:not(.full)::before { content: ''; position: absolute; inset: 0; background: rgba(26, 12, 4, 0.66); }
+.slot.full {
+  border-color: #f2cd6c;
+  background: radial-gradient(ellipse at 50% 40%, rgba(120, 80, 30, 0.6), rgba(30, 16, 6, 0.85)), url('../img/cab/walnut.jpg') center / 260px;
+  box-shadow: inset 0 0 12px rgba(255, 214, 120, 0.45), 0 0 12px rgba(255, 214, 120, 0.45);
+}
+.slot .die { width: 84%; height: 84%; filter: drop-shadow(0 3px 2px rgba(0, 0, 0, 0.6)); }
 .slot-new { animation: slot-in 0.45s cubic-bezier(0.3, 1.5, 0.5, 1) both; }
 @keyframes slot-in { from { scale: 0.4; opacity: 0; } }
 
-/* ---------- boutons d'action : ardoise | émail | ardoise ---------- */
-.actions { display: grid; gap: 6px; align-items: stretch; }
-.actions.is-live { grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.5fr) minmax(0, 1fr); grid-template-areas: 'undo reroll bank'; }
-.actions.is-dead { grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.5fr) minmax(0, 1fr); grid-template-areas: 'undo farkle bank'; }
-.actions.is-real { grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.5fr) minmax(0, 1fr); grid-template-areas: 'farkle farkle farkle' 'undo reroll bank'; }
+/* ---------- boutons d'action : ardoise | émail à pointes | ardoise ---------- */
+.actions { display: grid; gap: 6px; align-items: center; }
+.actions.is-live { grid-template-columns: minmax(0, 1fr) minmax(0, 1.55fr) minmax(0, 1fr); grid-template-areas: 'undo reroll bank'; }
+.actions.is-dead { grid-template-columns: minmax(0, 1fr) minmax(0, 1.55fr) minmax(0, 1fr); grid-template-areas: 'undo farkle bank'; }
+.actions.is-real { grid-template-columns: minmax(0, 1fr) minmax(0, 1.55fr) minmax(0, 1fr); grid-template-areas: 'farkle farkle farkle' 'undo reroll bank'; }
 .actions.is-live .farkle, .actions.is-dead .reroll { display: none; }
 .actions .undo { grid-area: undo; flex-direction: column; gap: 0; }
 .actions .farkle { grid-area: farkle; }
 .actions .reroll { grid-area: reroll; }
 .actions .bank { grid-area: bank; }
-.actions .btn { min-height: 64px; font-size: 1.12rem; }
-.actions .reroll, .actions.is-dead .farkle { font-size: 1.35rem; }
-.actions.is-real .farkle { min-height: 50px; flex-direction: row; gap: 10px; }
-.actions .undo .b-main { font-size: 0.92rem; }
-.actions .undo .ico { width: 24px; height: 24px; }
+.actions .btn { min-height: 58px; font-size: 1.08rem; }
+.actions .reroll, .actions.is-dead .farkle { min-height: 72px; font-size: 1.4rem; }
+.actions .reroll .b-main, .actions.is-dead .farkle .b-main { font-size: 1.45rem; }
+.actions.is-real .farkle { min-height: 54px; flex-direction: row; gap: 10px; }
+.actions .undo .b-main { font-size: 0.95rem; }
+.actions .undo .ico { width: 22px; height: 22px; }
 .actions .bank .b-main { color: var(--gilt-hi); }
-.actions .b-sub { font-size: 0.85rem; }
+.actions .b-sub { font-size: 0.82rem; }
 
-/* bouton « Lancer les dés » dans le tapis */
-.roll-zone .roll-btn { padding: 4px 18px !important; }
-.roll-btn .b-main { color: var(--gilt-hi); font-size: 1.4rem; }
+.roll-zone .roll-btn { padding: 6px 18px !important; min-height: 76px; }
+.roll-btn .b-main { color: #fff4d0; font-size: 1.4rem; }
 .roll-btn .b-sub { color: #d9c9a2; }
 
-/* ---------- paysage : onglets et bandeau à gauche, en colonne ---------- */
-@media (orientation: landscape) {
-  .tab { min-height: 50px; padding-top: 10px; font-size: 0.78rem; }
+/* ---------- panneaux latéraux (grand écran couché seulement) ---------- */
+.side { display: none; }
+
+/* ---------- téléphone couché : onglets et bandeau à gauche, en colonne ---------- */
+@media (orientation: landscape) and (max-width: 999px), (orientation: landscape) and (max-height: 599px) {
+  .tabs-bar { margin: 0; padding: 0 0 8px; background-size: auto 70%; }
+  .tab { min-height: 50px; padding-top: 12px; padding-bottom: 9px; font-size: 0.8rem; }
   .tab-ico { width: 22px; height: 22px; }
-  .band .pl-list { display: flex; flex-direction: column; }
-  .board.band { padding-top: 18px; }
+  .board.band {
+    padding: 20px 2px 4px;
+    border: 9px solid transparent;
+    border-image: url('../img/ui/gilt.svg') 14 / 9px stretch;
+    background: radial-gradient(ellipse 80% 50% at 50% 0%, rgba(80, 120, 200, 0.25), transparent 70%), linear-gradient(180deg, #22397a, #142250 60%, #0c1534);
+    background-origin: border-box;
+  }
+  .band .pl-list { display: flex; flex-direction: column; column-gap: 0; }
+  .players-2 .band .pl-list { column-gap: 0; }
+  .players-2 .band-round { top: -16px; translate: -50% 0; }
   .band .pl, .players-2 .band .pl:nth-child(2), .players-3 .band .pl, .players-5 .band .pl, .players-6 .band .pl {
     grid-template-columns: auto minmax(0, 1fr) auto;
     grid-template-areas: 'mark name score' 'bar bar bar';
     text-align: left;
     flex: 1 1 0;
-    background-image: none;
-    border-top: 0;
   }
+  .band .pl + .pl::before { display: none; }
+  .band .pl + .pl { border-top: 1px solid rgba(217, 169, 69, 0.45); }
   .players-2 .band .pl:nth-child(2) .pl-name { text-align: left; }
   .band .pl-name, .players-3 .band .pl-name, .players-5 .band .pl-name, .players-6 .band .pl-name { align-self: center; text-align: left; }
   .band .pl-score, .players-2 .band .pl:nth-child(2) .pl-score { align-self: center; text-align: right; }
   .players-2 .band .pl:nth-child(2) .pl-flame { left: auto; right: -9px; }
-  .band .pl + .pl { background: linear-gradient(90deg, transparent 6%, rgba(217, 169, 69, 0.7) 30%, rgba(217, 169, 69, 0.7) 70%, transparent 94%) top / 100% 1px no-repeat; }
-  .band .pl.current, .band .pl + .pl.current, .players-2 .band .pl:nth-child(2).current {
-    background-image: radial-gradient(ellipse 40% 80% at 22px 45%, rgba(255, 200, 100, 0.45), transparent 75%);
-    background-size: auto;
-    background-position: 0 0;
-  }
-  .actions .btn { min-height: 54px; }
+  .band .pl.current, .players-2 .band .pl:nth-child(2).current { background-image: radial-gradient(ellipse 40% 80% at 22px 45%, rgba(255, 200, 100, 0.42), transparent 75%); }
+  .actions .btn { min-height: 52px; }
+  .actions .reroll, .actions.is-dead .farkle { min-height: 60px; }
+  .who-name { font-size: 1.25rem; }
 }
 @media (orientation: landscape) and (max-height: 430px) {
   .tab span { display: none; }
-  .tab { min-height: 42px; justify-content: center; padding: 8px 0 4px; }
+  .tab { min-height: 44px; justify-content: center; padding: 10px 0 8px; }
   .slot { --slot: clamp(30px, 9vh, 40px); }
-  .actions .btn { min-height: 48px; font-size: 1rem; }
+  .actions .btn { min-height: 46px; font-size: 1rem; }
+  .actions .reroll, .actions.is-dead .farkle { min-height: 52px; font-size: 1.15rem; }
+  .actions .reroll .b-main, .actions.is-dead .farkle .b-main { font-size: 1.2rem; }
   .band .pl-shield { width: 28px; height: 32px; }
   .band .pl-score { font-size: 1.3rem; }
+  .tray .pouch { display: none; }
+}
+
+/* ---------- grand écran couché (tablette, ordinateur) : le cabinet complet ---------- */
+@media (orientation: landscape) and (min-width: 1000px) and (min-height: 600px) {
+  body::before, body::after { width: 12px; }
+  .game {
+    grid-template-columns: clamp(190px, 17vw, 250px) minmax(0, 1fr) clamp(210px, 19vw, 280px);
+    grid-template-rows: auto auto minmax(0, 1fr);
+    grid-template-areas: 'sl top sr' 'sl board sr' 'sl turn sr';
+    column-gap: 18px;
+  }
+  .tabs-bar { margin: calc(-1 * var(--gap)) 0 0; padding-inline: 8%; gap: 8px; }
+  .tab { min-height: 76px; font-size: 1.05rem; padding-bottom: 14px; }
+  .tab-ico { width: 30px; height: 30px; }
+  .board.band { margin-inline: 4%; }
+  .band .pl-shield { width: 48px; height: 54px; }
+  .band .pl-score { font-size: 2rem; }
+  .players-2 .band .pl-list { column-gap: 170px; }
+  .band-ribbon { min-width: 190px; height: 44px; }
+  .band-ribbon .status { font-size: 1.25rem; }
+  /* le joueur et ses points sont dans le panneau de gauche */
+  .game .turn-head .who, .game .turn-head .turn-pts { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+  .slot { --slot: clamp(56px, 6.4vw, 84px); }
+  .actions { padding-inline: 6%; column-gap: 14px; }
+  .actions .btn { min-height: 62px; font-size: 1.2rem; }
+  .actions .reroll, .actions.is-dead .farkle { min-height: 84px; }
+  .actions .reroll .b-main, .actions.is-dead .farkle .b-main { font-size: 1.9rem; }
+
+  .side {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    position: relative;
+    margin: calc(-1 * var(--gap)) 0;
+    padding: 6px 12px 8px;
+  }
+  .side::before, .side::after { content: ''; position: absolute; top: 0; bottom: 0; width: 12px; background: var(--gold-bar); box-shadow: 0 0 8px rgba(0, 0, 0, 0.7); }
+  .side::before { left: 0; }
+  .side::after { right: 0; }
+  .side-l { grid-area: sl; margin-left: -14px; }
+  .side-r { grid-area: sr; margin-right: -14px; }
+  .rinc { background: url('../img/cab/rinc-h.webp') center / cover; box-shadow: inset 0 0 0 2px #24140a, inset 0 0 0 5px #d9a945, inset 0 0 0 6px #24140a; }
+  .side-top { flex: none; height: clamp(60px, 11vh, 96px); margin-bottom: 6px; }
+  .side-mini {
+    position: relative;
+    flex: 1 1 46%;
+    min-height: 120px;
+    display: grid;
+    place-items: center;
+    background: url('../img/cab/miniature.webp') center / cover;
+    box-shadow: inset 0 0 0 2px #24140a, inset 0 0 0 5px #d9a945, inset 0 0 0 6px #24140a;
+  }
+  .side-shield { width: 52%; max-width: 120px; height: auto; margin-top: 30%; filter: drop-shadow(0 6px 6px rgba(0, 0, 0, 0.6)); }
+  .side-name { flex: none; margin: -20px -6px 0; position: relative; z-index: 1; text-align: center; }
+  .side-name span {
+    display: block;
+    padding: 6px 30px 12px;
+    background: url('../img/cab/ribbon.webp') center / 100% 100% no-repeat;
+    font-weight: 600;
+    font-size: 1.35rem;
+    color: #2e1a0c;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    filter: drop-shadow(0 3px 2px rgba(0, 0, 0, 0.55));
+  }
+  .side-coin {
+    flex: none;
+    align-self: center;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin: 2px 0 8px;
+    padding: 4px 18px;
+    background: linear-gradient(rgba(0, 0, 0, 0.3), rgba(0, 0, 0, 0.55)), url('../img/cab/walnut.jpg') center / 300px;
+    border: 2px solid var(--gilt);
+    outline: 2px solid #1a0d05;
+    font-weight: 600;
+    font-size: 1.6rem;
+    color: var(--gilt-hi);
+  }
+  .side-rinc { flex: 1 1 30%; min-height: 60px; }
+  .side-l .side-rinc { background-image: url('../img/cab/rinc-v.webp'); }
+
+  .side-parch {
+    position: relative;
+    flex: 1 1 auto;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    padding: 12px 14px 0;
+    color: #2e1a0c;
+    background: url('../img/cab/parchemin.jpg') center / cover;
+    box-shadow: inset 0 0 0 2px #24140a, inset 0 0 0 5px #d9a945, inset 0 0 0 6px #24140a, inset 0 0 30px rgba(120, 80, 30, 0.35);
+    overflow: hidden;
+  }
+  .side-h { font-family: var(--fraktur); font-weight: 400; font-size: 2.2rem; line-height: 1; color: #2e1a0c; display: flex; align-items: flex-end; margin: 4px 0 8px; }
+  .side-h .lettrine { font-size: 2.6rem; padding: 0.06em 0.18em 0; }
+  .bareme { display: flex; flex-direction: column; font-size: 0.95rem; }
+  .bareme li { display: flex; align-items: center; gap: 6px; min-height: 26px; border-bottom: 1px solid rgba(120, 80, 30, 0.35); }
+  .bareme li.sep { border-top: 1px solid rgba(120, 80, 30, 0.65); margin-top: 5px; }
+  .bm-dice { flex: none; width: 66px; display: flex; gap: 1px; }
+  .bm-die { width: 10.5px; height: 10.5px; }
+  .bm-dice .bm-die:only-child { width: 18px; height: 18px; }
+  .bareme b { margin-left: auto; font-weight: 600; white-space: nowrap; }
+  .side-parch .side-rinc { flex: 1 1 auto; min-height: 40px; margin: 4px -14px 0; background: url('../img/cab/rinc-parch.webp') center bottom / contain no-repeat; box-shadow: none; }
+}
+
+/* ---------- réglages et tirage des pouvoirs ---------- */
+.seg button[aria-checked='true'] { border-image-width: 50% 18px; border-width: 0 10px; }
+.draft-actions .btn.green { border-width: 0 12px; border-image: url('../img/cab/plaque-slate.webp') 30 fill / 13px stretch; color: var(--ivory); }
+.draft-actions .b-main { font-size: 1.1rem; }
+.draft-actions .b-sub { font-size: 0.76rem; line-height: 1.1; }
+.draft .topbar { margin: calc(-1 * var(--gap)) -12px 0; padding: 6px 14px 14px; background: url('../img/cab/arcade.webp') left bottom / auto 100% repeat-x; }
+
+/* ---------- petits écrans : on resserre ---------- */
+@media (orientation: portrait) and (max-height: 700px) {
+  .tabs-bar { padding-bottom: 6px; }
+  .tab { min-height: 48px; padding: 12px 2px 9px; font-size: 0.8rem; }
+  .tab-ico { width: 21px; height: 21px; }
+  .band .pl-shield { width: 30px; height: 34px; }
+  .band .pl-score { font-size: 1.35rem; }
+  .who-label { display: none; }
+  .who-name { font-size: 1.15rem; padding: 2px 28px 7px; }
+  .turn-pts { padding: 2px 10px !important; }
+  .turn-pts .tp-val { font-size: 1.3rem; }
+  .slot { --slot: clamp(34px, 11vw, 44px); }
+  .actions .btn { min-height: 48px; font-size: 1rem; }
+  .actions .reroll, .actions.is-dead .farkle { min-height: 56px; }
+  .actions .reroll .b-main, .actions.is-dead .farkle .b-main { font-size: 1.2rem; }
+  .actions.is-real .farkle { min-height: 44px; }
+}
+@media (orientation: landscape) and (max-height: 430px) {
+  .who-label { display: none; }
+  .who-name { font-size: 1.05rem; padding: 2px 26px 7px; }
+  .turn-pts { padding: 2px 10px !important; }
+  .turn-pts .tp-val { font-size: 1.25rem; }
+  .actions.is-real .farkle { min-height: 40px; }
 }

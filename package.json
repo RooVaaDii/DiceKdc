@@ -9,6 +9,7 @@
     "simulate": "node scripts/simulate-powers.mjs 20000 all",
     "start": "python3 -m http.server 8080",
     "build": "node scripts/build.mjs",
+    "art": "python3 tools/art/tex.py && python3 tools/art/build.py && node tools/art/render.cjs && python3 tools/art/convert.py",
     "deploy": "npm run build && npx --yes wrangler@4 deploy"
   },
   "license": "MIT"

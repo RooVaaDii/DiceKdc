@@ -631,6 +631,20 @@ function animateChanges(g) {
   seen = { id: g.id, turnKey, scores: g.players.map((p) => p.score), points: g.turn.points, aside: g.turn.aside?.length ?? 0 };
 }
 
+/** Barème affiché sur le parchemin de droite (grand écran) : dés d'exemple, nom, points. */
+const BAREME = [
+  [[1], 'Un', '100'],
+  [[5], 'Cinq', '50'],
+  [[1, 1, 1], 'Trois 1', '1 000'],
+  [[4, 4, 4], 'Brelan', 'N × 100'],
+  [[4, 4, 4, 4], 'Carré', '× 2'],
+  [[4, 4, 4, 4, 4], 'Cinq dés', '× 4'],
+  [[4, 4, 4, 4, 4, 4], 'Six dés', '× 8'],
+  [[1, 2, 3, 4, 5], 'Suite', '500'],
+  [[2, 3, 4, 5, 6], 'Suite', '750'],
+  [[1, 2, 3, 4, 5, 6], 'Suite', '1 500'],
+];
+
 function renderGame() {
   const g = game;
   const t = g.turn;
@@ -761,9 +775,28 @@ function renderGame() {
     ? `<span class="b-main">Tout relancer</span><span class="b-sub">${after} dés</span>`
     : `<span class="b-main">Relancer</span><span class="b-sub">${valid ? plural(after, 'dé') : '—'}</span>`;
 
+  // Grand écran couché : le joueur enluminé à gauche, le barème sur parchemin à droite.
+  const sides = `
+    <aside class="side side-l" aria-hidden="true">
+      <div class="side-top rinc"></div>
+      <div class="side-mini">${A.playerShield(g.current, cur.name, 'side-shield')}</div>
+      <p class="side-name"><span>${esc(cur.name)}</span></p>
+      <p class="side-coin"><i class="coin-ico"></i><span>${t.points ? '+' + fmt(t.points) : '0'}</span></p>
+      <div class="side-rinc rinc"></div>
+    </aside>
+    <aside class="side side-r" aria-label="Barème">
+      <div class="side-top rinc"></div>
+      <div class="side-parch">
+        <h2 class="side-h"><span class="lettrine">S</span>cores</h2>
+        <ul class="bareme">${BAREME.map(([dice, label, pts], i) => `<li class="${i === 2 || i === 7 ? 'sep' : ''}"><span class="bm-dice">${dice.map((v) => A.die(v, 'bm-die', A.DIE_STYLES[2])).join('')}</span><span class="bm-label">${label}</span><b>${pts}</b></li>`).join('')}</ul>
+        <div class="side-rinc"></div>
+      </div>
+    </aside>`;
+
   setApp(`
   <main class="screen game players-${n} ${cur.bot ? 'bot-turn' : ''} ${powered ? 'mode-powers' : ''} ${virtual ? 'mode-virtual' : ''} ${picking !== null ? 'is-picking' : ''}">
     ${tabsBar('play')}
+    ${sides}
 
     <section class="board band" aria-label="Scores">
       <p class="band-round"><span class="band-ribbon">${status}</span><span class="target">Objectif ${fmt(g.target)}</span></p>
@@ -783,7 +816,7 @@ function renderGame() {
         ${powered ? powerChips(g, g.current) : ''}
       </div>
 
-      <div class="tray ${sel.length ? (valid ? 'ok' : 'bad') : 'empty'} ${aside.length ? 'has-aside' : ''}">${tray}</div>
+      <div class="tray ${sel.length ? (valid ? 'ok' : 'bad') : 'empty'} ${aside.length ? 'has-aside' : ''}"><span class="pouch" aria-hidden="true"></span>${tray}</div>
 
       <div class="slots" aria-label="${plural(keptDice.length, 'dé')} mis de côté">${slots}</div>
 

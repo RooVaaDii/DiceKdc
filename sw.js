@@ -1,5 +1,5 @@
 // Service worker : tout est mis en cache pour jouer hors ligne.
-const CACHE = 'des-de-taverne-v27';
+const CACHE = 'des-de-taverne-v28';
 const ASSETS = [
   './',
   'index.html',
@@ -38,6 +38,26 @@ const ASSETS = [
   'img/tex/marble.jpg',
   'img/tex/vellum.jpg',
   'img/tex/boiserie.jpg',
+  'img/cab/arcade.webp',
+  'img/cab/band.webp',
+  'img/cab/bourse.webp',
+  'img/cab/cuir-brun.jpg',
+  'img/cab/embleme.webp',
+  'img/cab/lettrine.webp',
+  'img/cab/miniature.webp',
+  'img/cab/parchemin.jpg',
+  'img/cab/plaque-crimson.webp',
+  'img/cab/plaque-navy.webp',
+  'img/cab/plaque-slate.webp',
+  'img/cab/ribbon.webp',
+  'img/cab/rinc-h.webp',
+  'img/cab/rinc-parch.webp',
+  'img/cab/rinc-v.webp',
+  'img/cab/shield-az.webp',
+  'img/cab/shield-gu.webp',
+  'img/cab/tab-on.webp',
+  'img/cab/tab.webp',
+  'img/cab/walnut.jpg',
   'img/ui/banner-gold.svg',
   'img/ui/banner-verm.svg',
   'img/ui/btn-azur.svg',
