@@ -313,6 +313,16 @@ export const icons = {
   full: `<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9 V4 H9 M15 4 H20 V9 M20 15 V20 H15 M9 20 H4 V15" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>`,
 };
 
+/** Joueur de l'app (bot) : un automate de foire, tête de heaume. */
+export function botIcon(cls = '') {
+  return `<svg class="ico bot-ico ${cls}" viewBox="0 0 24 24" aria-hidden="true">
+    <path d="M6 10.5 C6 6 8.6 3.5 12 3.5 S18 6 18 10.5 V15 H6 Z" fill="currentColor" opacity=".18"/>
+    <path d="M6 10.5 C6 6 8.6 3.5 12 3.5 S18 6 18 10.5 V15 H6 Z M12 3.5 V1.8 M6 15 H18 L16.5 20 H7.5 Z" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round" stroke-linecap="round"/>
+    <path d="M8 9.8 H16 M8 12 H16" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/>
+    <circle cx="10" cy="17.5" r=".9" fill="currentColor"/><circle cx="14" cy="17.5" r=".9" fill="currentColor"/>
+  </svg>`;
+}
+
 /* ---------- Mode « Pouvoirs » ---------- */
 
 /** Dé de couleur, sans points (le vrai dé de la table), avec un motif au centre. */

@@ -19,13 +19,14 @@ function freshTurn(diceCount) {
 /**
  * @param {{names:string[], starter:number, target:number, diceCount:number}} cfg
  */
-export function newGame({ names, starter = 0, target = 2000, diceCount = 6, mode = 'classic', virtual = false, rng = Math.random }) {
+export function newGame({ names, starter = 0, target = 2000, diceCount = 6, mode = 'classic', virtual = false, bots = [], rng = Math.random }) {
   if (names.length < MIN_PLAYERS || names.length > MAX_PLAYERS) throw new RangeError('Il faut de 2 à 6 joueurs.');
   if (!TARGETS.includes(target)) throw new RangeError('Objectif invalide.');
   if (!DICE_COUNTS.includes(diceCount)) throw new RangeError('Nombre de dés invalide.');
   if (starter < 0 || starter >= names.length) throw new RangeError('Premier joueur invalide.');
   if (!MODES.includes(mode)) throw new RangeError('Mode de jeu invalide.');
   const powers = mode === 'powers';
+  if (bots.some(Boolean)) virtual = true; // les bots lancent les dés de l'app
   return {
     v: 1,
     id: newId(),
@@ -45,6 +46,7 @@ export function newGame({ names, starter = 0, target = 2000, diceCount = 6, mode
       farkles: 0,
       bestTurn: 0,
       ...(powers ? { powers: [] } : {}),
+      ...(bots[i] ? { bot: bots[i] } : {}), // joueur de l'app : son tempérament
     })),
     starter,
     current: starter,
@@ -290,6 +292,7 @@ export function rematch(state, rng = Math.random) {
     diceCount: state.diceCount,
     mode: state.mode ?? 'classic',
     virtual: !!state.virtual,
+    bots: state.players.map((p) => p.bot ?? null),
     rng,
   });
 }

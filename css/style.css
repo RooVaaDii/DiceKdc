@@ -1803,7 +1803,25 @@ body {
   .roll-opt h3 { font-size: 1.05rem; }
 }
 
-.mode-virtual .pad { align-items: center; }
+/* le tapis est la table : les dés lancés y restent éparpillés là où ils se sont arrêtés */
+.mode-virtual .tray { flex-direction: column; align-items: stretch; gap: 0; }
+.roll-zone { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; }
+.roll-zone .roll-btn { width: auto; max-width: 100%; min-height: min(13dvh, 92px); }
+.tray-table { position: relative; flex: 1 1 auto; min-height: 0; }
+.tray-table .pad-die { position: absolute; left: 0; top: 0; width: 60px; }
+.tray-line { position: relative; flex: none; display: flex; align-items: center; justify-content: center; min-height: 40px; padding: 0 44px; text-align: center; }
+.tray-line .clear { position: absolute; right: 0; top: 50%; transform: translateY(-50%); }
+.tray-tip { font-size: 1.05rem; line-height: 1.15; color: #f6e6c8; }
+.tray-tip span { font-style: italic; opacity: 0.88; }
+.tray-tip .sel-pts { font-size: 1.35rem; font-weight: 700; margin-right: 4px; }
+.tray-tip.bad, .tray-tip.bad .sel-pts { color: #ff9b80; }
+.tray-tip.bad b { font-family: var(--fraktur); font-weight: 400; font-size: 1.3rem; }
+@media (orientation: landscape) and (max-height: 430px) {
+  .tray-line { min-height: 30px; }
+  .tray-tip, .tray-tip .sel-pts { font-size: 0.95rem; }
+  .roll-zone { flex-direction: row; gap: 16px; }
+  .roll-zone .roll-btn { min-height: 0; padding-block: 6px; }
+}
 .roll-btn {
   grid-column: 1 / -1;
   width: 100%;

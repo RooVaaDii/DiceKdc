@@ -7,6 +7,8 @@ import { Live, newCode, normaliseCode, CODE_RE, inviteUrl } from './live.js';
 import qrcode from './vendor/qrcode.mjs';
 import { comboFx, bankFx, farkleFx, clearFx, drawFx, burstAt, clearBursts } from './fx.js';
 import * as UI from './anim.js';
+import * as D3 from './dice3d.js';
+import * as BOT from './bot.js';
 import { POWERS, COLOR_NAMES, KEEP, RARITIES, RARITY_ORDER, STEAL } from './powers.js';
 
 const $app = document.getElementById('app');
@@ -50,24 +52,27 @@ const plural = (n, word) => `${n} ${word}${n > 1 ? 's' : ''}`;
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 
 /** Noms proposés (texte indicatif) pour les lignes laissées vides. */
-function placeholders(names) {
-  // Chaque ligne garde « son » nom (Aldric, Bertille…) sauf s'il est déjà pris.
+function placeholders(names, bots = []) {
+  // Chaque ligne garde « son » nom (Aldric, Bertille…) sauf s'il est déjà pris ; les bots ont des noms de taverne.
   const taken = new Set(names.map((n) => n.trim().toLowerCase()).filter(Boolean));
   return names.map((n, i) => {
     if (n.trim()) return n.trim();
-    const pick = [DEFAULT_NAMES[i], ...DEFAULT_NAMES].find((d) => d && !taken.has(d.toLowerCase())) ?? `Joueur ${i + 1}`;
+    const pool = bots[i] ? BOT.BOT_NAMES : [DEFAULT_NAMES[i], ...DEFAULT_NAMES];
+    const pick = pool.find((d) => d && !taken.has(d.toLowerCase())) ?? `Joueur ${i + 1}`;
     taken.add(pick.toLowerCase());
     return pick;
   });
 }
 
 function normaliseSetup(s) {
-  const base = { names: ['', ''], starter: 0, target: 2000, diceCount: 6, mode: 'classic', roll: 'real' };
+  const base = { names: ['', ''], bots: [null, null], starter: 0, target: 2000, diceCount: 6, mode: 'classic', roll: 'real' };
   if (!s || !Array.isArray(s.names)) return base;
   const names = s.names.slice(0, G.MAX_PLAYERS).map(String);
   while (names.length < G.MIN_PLAYERS) names.push('');
+  const bots = names.map((_, i) => (BOT.BOT_LEVELS[s.bots?.[i]] ? s.bots[i] : null));
   return {
     names,
+    bots,
     starter: Math.min(Math.max(0, s.starter | 0), names.length - 1),
     target: G.TARGETS.includes(s.target) ? s.target : base.target,
     diceCount: G.DICE_COUNTS.includes(s.diceCount) ? s.diceCount : base.diceCount,
@@ -85,7 +90,7 @@ function commit() {
   S.saveGame(game, history);
   if (game?.phase === 'over') {
     S.upsertPast(game);
-    S.rememberPlayers(game.players.map((p) => p.name));
+    S.rememberPlayers(game.players.filter((p) => !p.bot).map((p) => p.name));
   } else if (game?.id) {
     S.removePast(game.id);
   }
@@ -110,8 +115,11 @@ function canUndo() {
 
 function undo() {
   if (!canUndo()) return;
-  if (history.length) game = history.pop();
-  live.send({ type: 'undo' });
+  // On remonte jusqu'au dernier geste d'un humain (sinon le bot rejouerait aussitôt).
+  do {
+    if (history.length) game = history.pop();
+    live.send({ type: 'undo' });
+  } while (history.length && BOT.botToPlay(game));
   hideToast();
   clearFx();
   commit();
@@ -120,6 +128,7 @@ function undo() {
 
 /** Remplace la partie pour toute la table (nouvelle partie, revanche, abandon). */
 function resetGame(next) {
+  if (next?.players.some((p) => p.bot)) next = { ...next, host: live.clientId };
   game = next;
   history = [];
   if (game && !live.active) live.join(newCode());
@@ -128,15 +137,17 @@ function resetGame(next) {
 }
 
 function startGame() {
-  const names = placeholders(setup.names).map((n, i) => G.cleanName(n, i));
+  const names = placeholders(setup.names, setup.bots).map((n, i) => G.cleanName(n, i));
   S.saveSetup(setup);
-  S.rememberPlayers(names);
-  resetGame(G.newGame({ names, starter: setup.starter, target: setup.target, diceCount: setup.diceCount, mode: setup.mode, virtual: setup.roll === 'app' }));
+  S.rememberPlayers(names.filter((_, i) => !setup.bots[i]));
+  resetGame(
+    G.newGame({ names, bots: setup.bots, starter: setup.starter, target: setup.target, diceCount: setup.diceCount, mode: setup.mode, virtual: setup.roll === 'app' })
+  );
 }
 
 /** Reprend les joueurs et réglages d'une partie pour préparer la suivante. */
 function keepSetupFrom(g) {
-  setup = normaliseSetup({ ...setup, names: g.players.map((p) => p.name), target: g.target, diceCount: g.diceCount, starter: g.starter, mode: g.mode ?? 'classic', roll: g.virtual ? 'app' : 'real' });
+  setup = normaliseSetup({ ...setup, names: g.players.map((p) => p.name), bots: g.players.map((p) => p.bot ?? null), target: g.target, diceCount: g.diceCount, starter: g.starter, mode: g.mode ?? 'classic', roll: g.virtual ? 'app' : 'real' });
   S.saveSetup(setup);
 }
 
@@ -397,9 +408,12 @@ function openHistory(tab) {
 }
 
 function addFromRoster(name) {
-  const empty = setup.names.findIndex((n) => !n.trim());
+  const empty = setup.names.findIndex((n, i) => !n.trim() && !setup.bots[i]);
   if (empty >= 0) setup.names[empty] = name;
-  else if (setup.names.length < G.MAX_PLAYERS) setup.names.push(name);
+  else if (setup.names.length < G.MAX_PLAYERS) {
+    setup.names.push(name);
+    setup.bots.push(null);
+  }
   else return toast(`<p class="t-main">6 joueurs au plus</p>`, 'info', 1400);
   saveAndRenderSetup();
 }
@@ -414,6 +428,52 @@ function render() {
   else if (game.phase === 'draft') renderDraft();
   else renderGame();
   keepAwake(!!game && game.phase !== 'over');
+  scheduleBot();
+}
+
+/* ---------- Bots ---------- */
+
+let botTimer = 0;
+let botFor = null;
+
+/** Temps avant le prochain geste d'un bot : laisser voir les dés rouler et les animations finir. */
+function botDelay(g) {
+  const now = Date.now();
+  const air = Math.max(0, ...flying.values()) - now;
+  if (g.phase === 'draft') return Math.max(1100, revealEnd - now + 900);
+  const type = g.last?.type;
+  const base =
+    type === 'bank' || type === 'farkle' || type === 'steal' || type === 'draft-done' ? 2700
+    : type === 'keep' || type === 'hot' ? (g.last.combos?.some((c) => c.dice.length >= 3) ? 2200 : 900)
+    : type === 'roll' || type === 'power' || type === 'rescue' ? 700
+    : 650;
+  return Math.max(base, air + 650);
+}
+
+/** Si c'est à un bot de jouer, il joue son prochain geste après un temps. */
+function scheduleBot() {
+  if (botTimer && botFor === game) return;
+  clearTimeout(botTimer);
+  botTimer = 0;
+  botFor = null;
+  if (!game || !BOT.botToPlay(game)) return;
+  // Un seul appareil fait jouer les bots (celui qui a lancé la partie) ; les autres prennent le relais s'il se tait.
+  const host = !game.host || game.host === live.clientId || !live.active;
+  botFor = game;
+  botTimer = setTimeout(() => {
+    botTimer = 0;
+    if (game !== botFor) return scheduleBot();
+    botFor = null;
+    // une fenêtre ouverte (règles, menu…) : le bot attend qu'on la ferme
+    if (!$modal.hidden) {
+      botTimer = setTimeout(scheduleBot, 800);
+      return;
+    }
+    const m = BOT.nextMove(game);
+    if (!m) return;
+    const args = m.fn.startsWith('draft') ? [...m.args, Math.random] : m.args;
+    if (!act(G[m.fn], ...args)) act(G.farkle);
+  }, botDelay(game) + (host ? 0 : 8000));
 }
 
 // Zones qui défilent : on garde leur position d'un rendu à l'autre du même écran (sinon un clic ramène en haut).
@@ -436,19 +496,22 @@ function setApp(html) {
 /* ---------- Préparation ---------- */
 
 function renderSetup() {
+  D3.stopDice();
   const n = setup.names.length;
-  const ph = placeholders(setup.names);
+  const ph = placeholders(setup.names, setup.bots);
+  const hasBots = setup.bots.some(Boolean);
   const rows = setup.names
     .map(
       (value, i) => [value, ph[i]]
     )
     .map(
       ([value, name], i) => `
-      <li class="p-row ${setup.starter === i ? 'is-starter' : ''}">
+      <li class="p-row ${setup.starter === i ? 'is-starter' : ''} ${setup.bots[i] ? 'is-bot' : ''}">
         <button class="crown-btn" data-act="starter" data-i="${i}" aria-pressed="${setup.starter === i}"
           aria-label="${esc(name)} commence">${A.crown()}</button>
         <input class="name" data-i="${i}" value="${esc(value)}" placeholder="${esc(name)}" maxlength="18" enterkeyhint="done"
           autocomplete="off" autocapitalize="words" spellcheck="false" aria-label="Nom du joueur ${i + 1}">
+        ${setup.bots[i] ? `<button class="bot-lvl" data-act="bot-level" data-i="${i}" aria-label="Tempérament du bot : ${BOT.BOT_LEVELS[setup.bots[i]].label} (toucher pour changer)">${A.botIcon()}<span>${BOT.BOT_LEVELS[setup.bots[i]].label}</span></button>` : ''}
         <button class="icon-btn danger" data-act="remove" data-i="${i}" ${n <= G.MIN_PLAYERS ? 'disabled' : ''}
           aria-label="Retirer ${esc(name)}">${A.icons.trash}</button>
       </li>`
@@ -458,7 +521,11 @@ function renderSetup() {
   const seg = (key, values, label, names = null) => `
     <div class="seg" role="radiogroup" aria-label="${label}">
       ${values
-        .map((v, k) => `<button role="radio" data-act="opt" data-key="${key}" data-v="${v}" aria-checked="${setup[key] === v}">${names ? names[k] : key === 'target' ? fmt(v) : v}</button>`)
+        .map((v, k) => {
+          const forced = key === 'roll' && hasBots; // les bots lancent les dés de l'app
+          const on = (forced ? 'app' : setup[key]) === v;
+          return `<button role="radio" data-act="opt" data-key="${key}" data-v="${v}" aria-checked="${on}" ${forced && !on ? 'disabled' : ''}>${names ? names[k] : key === 'target' ? fmt(v) : v}</button>`;
+        })
         .join('')}
     </div>`;
 
@@ -473,7 +540,14 @@ function renderSetup() {
       <h2 id="h-players">Les joueurs</h2>
       <p class="hint">${A.crown('inline')} touchez la couronne : ce joueur commence.</p>
       <ol class="p-list">${rows}</ol>
-      ${n < G.MAX_PLAYERS ? `<button class="btn ghost add" data-act="add">${A.icons.plus}<span>Ajouter un joueur</span></button>` : ''}
+      ${
+        n < G.MAX_PLAYERS
+          ? `<div class="add-row">
+        <button class="btn ghost add" data-act="add">${A.icons.plus}<span>Un joueur</span></button>
+        <button class="btn ghost add add-bot" data-act="add-bot">${A.botIcon()}<span>Un bot</span></button>
+      </div>`
+          : ''
+      }
       ${rosterChips()}
     </section>
     <section class="card parchment options" aria-label="Réglages">
@@ -481,6 +555,7 @@ function renderSetup() {
       <div class="opt mode-opt">
         <h2>Jeu</h2>${seg('mode', G.MODES, 'Mode de jeu', ['Classique', `${A.powerIcon('fou', 'seg-ico')}Pouvoirs`])}
         <div class="roll-opt"><h3>Les dés</h3>${seg('roll', ['real', 'app'], 'Qui lance les dés', [`Mes vrais dés`, `${A.die(5, 'seg-die')}Dans l'app`])}</div>
+        ${hasBots ? `<p class="hint mode-hint">Les bots jouent avec les dés de l'app : toute la table aussi.</p>` : ''}
         ${setup.mode === 'powers' ? `<p class="hint mode-hint">Chacun tire 5 pouvoirs et en garde 3, attachés à des dés de couleur. <button class="link-btn" data-act="powers-rules">Les pouvoirs</button></p>` : ''}
       </div>
       <div class="opt-row">
@@ -578,7 +653,7 @@ function renderGame() {
       return `
       <li class="pl ${isCur ? 'current' : ''} ${reached ? 'reached' : ''}" ${isCur ? 'aria-current="true"' : ''}>
         <span class="pl-mark">${isCur ? A.flames('mini') : i === g.starter ? A.crown('mini') : ''}</span>
-        <span class="pl-name">${esc(p.name)}${badge}</span>
+        <span class="pl-name">${p.bot ? A.botIcon('pl-bot') : ''}${esc(p.name)}${badge}</span>
         <span class="pl-score">${fmt(p.score)}</span>
         <span class="pl-bar"><i style="width:${pct}%"></i></span>
       </li>`;
@@ -596,26 +671,8 @@ function renderGame() {
   const roll = virtual ? t.roll : null;
   const dead = virtual && roll && !G.rollScores(g);
   let tray;
-  if (virtual && !sel.length) {
-    const what = !roll
-      ? t.rolls === 0
-        ? `À vous de lancer !`
-        : 'Lancez les dés'
-      : dead
-        ? 'Rien ne marque !'
-        : 'Touchez les dés à garder';
-    const how = !roll
-      ? `${plural(t.diceLeft, 'dé')} dans le cornet.`
-      : dead
-        ? powered && hasPlayablePower(g)
-          ? 'Un pouvoir peut encore vous sauver (touchez-le), sinon le tour est perdu.'
-          : t.points
-            ? `${fmt(t.points)} points s'envolent.`
-            : 'Le tour est perdu.'
-        : t.rolls === 0
-          ? 'un 1, un 5, ou une combinaison.'
-          : 'au moins un dé qui marque, puis relancez ou encaissez.';
-    tray = `<div class="tray-empty"><p class="tray-what ${dead ? 'bad' : ''}">${what}</p><p class="tray-how">${how}</p></div>`;
+  if (virtual) {
+    tray = virtualTray(g, roll, dead, info, sel, valid, powered);
   } else if (!sel.length) {
     const what =
       t.rolls === 0
@@ -664,11 +721,11 @@ function renderGame() {
       </div>
       <button class="icon-btn clear" data-act="pick-cancel" aria-label="Choisir un autre dé">${A.icons.close}</button>`;
   }
-  tray = `${asideHtml}<div class="tray-main">${tray}</div>`;
+  tray = virtual ? `${asideHtml}${tray}` : `${asideHtml}<div class="tray-main">${tray}</div>`;
 
-  let pad;
+  let pad = '';
   if (virtual) {
-    pad = rollPad(g, roll, dead);
+    D3.prepareDice();
   } else if (!powered) {
     pad = [1, 2, 3, 4, 5, 6]
       .map((v) => `<button class="pad-die" data-act="keep" data-v="${v}" ${full ? 'disabled' : ''} aria-label="Garder un ${v}">${A.die(v)}</button>`)
@@ -694,7 +751,7 @@ function renderGame() {
     : `<span class="b-main">Relancer</span><span class="b-sub">${valid ? plural(after, 'dé') : '—'}</span>`;
 
   setApp(`
-  <main class="screen game players-${n} ${powered ? 'mode-powers' : ''} ${virtual ? 'mode-virtual' : ''} ${picking !== null ? 'is-picking' : ''}">
+  <main class="screen game players-${n} ${cur.bot ? 'bot-turn' : ''} ${powered ? 'mode-powers' : ''} ${virtual ? 'mode-virtual' : ''} ${picking !== null ? 'is-picking' : ''}">
     <header class="topbar">
       <button class="icon-btn" data-act="history" aria-label="Historique">${A.icons.scroll}</button>
       <p class="topinfo">${status}<span class="target">Objectif ${fmt(g.target)}</span></p>
@@ -710,7 +767,7 @@ function renderGame() {
     <section class="turn" aria-label="Tour de ${esc(cur.name)}">
       <div class="turn-head">
         <div class="who">
-          <span class="who-label">Au tour de</span>
+          <span class="who-label">${cur.bot ? `Le bot ${BOT.BOT_LEVELS[cur.bot]?.label.toLowerCase() ?? ''} joue` : 'Au tour de'}</span>
           <h1 class="who-name">${esc(cur.name)}</h1>
         </div>
         <div class="turn-pts" aria-label="Points du tour">
@@ -726,7 +783,7 @@ function renderGame() {
 
       <div class="tray ${sel.length ? (valid ? 'ok' : 'bad') : 'empty'} ${aside.length ? 'has-aside' : ''}">${tray}</div>
 
-      <div class="pad" role="group" aria-label="Dés à garder">${pad}</div>
+      ${virtual ? '' : `<div class="pad" role="group" aria-label="Dés à garder">${pad}</div>`}
 
       <div class="actions">
         <button class="btn ink undo" data-act="undo" ${canUndo() ? '' : 'disabled'} aria-label="Annuler la dernière action">
@@ -749,25 +806,33 @@ function renderGame() {
 /* ---------- Dés de l'app ---------- */
 
 let shownRoll = null; // dernier lancer affiché : un nouveau lancer (ou un dé changé) roule à l'écran
-let toThrow = []; // dés à lancer en 3D après le rendu
+let toThrow = []; // dés à lancer après le rendu
 const flying = new Map(); // dé en l'air (couleur → fin du vol) : reste caché si l'écran se redessine
+// Dés éparpillés sur la table : place de chaque dé (px dans la table), taille, dimensions de la table.
+let spread = { key: '', W: 0, H: 0, s: 0, pos: new Map() };
 
-function rollPad(g, roll, dead) {
+function rollPad(g, roll, dead, bad = new Set()) {
   if (!roll) {
-    return `<button class="btn gold roll-btn" data-act="roll">${A.die(5, 'roll-ico', A.DIE_STYLES[2])}${A.die(3, 'roll-ico', A.DIE_STYLES[0])}<span class="b-main">Lancer les dés</span><span class="b-sub">${plural(g.turn.diceLeft, 'dé')}</span></button>`;
+    return `<button class="btn gold roll-btn" data-act="roll">
+      <span class="rb-dice">${A.die(5, 'roll-ico', A.DIE_STYLES[2])}${A.die(3, 'roll-ico', A.DIE_STYLES[0])}</span>
+      <span class="rb-text"><span class="b-main">Lancer les dés</span><span class="b-sub">${plural(g.turn.diceLeft, 'dé')} dans le cornet</span></span>
+    </button>`;
   }
   const key = `${g.id}:${g.current}:${g.round}:${g.turn.rolls}:${g.turn.hotDice}`;
   const prev = shownRoll && shownRoll.key === key ? shownRoll.dice : null;
   shownRoll = { key, dice: roll.map((d) => `${d.c}:${d.v}`) };
   // Lancer neuf : tous les dés roulent. Même lancer retouché (pouvoir) : seulement les dés changés.
   toThrow = roll.filter((d) => !prev || !prev.includes(`${d.c}:${d.v}`)).map((d) => d.c);
+  if (spread.key !== key) spread = { key, W: 0, H: 0, s: 0, pos: new Map() };
+  toThrow.forEach((c) => spread.pos.delete(c));
   const chosen = new Set(G.selectionColors(g));
   const powered = G.isPowers(g);
   return roll
     .map((d) => {
       const pw = powered ? G.powerOf(g, g.current, d.c) : null;
-      const thrown = toThrow.includes(d.c) || (flying.get(d.c) ?? 0) > Date.now();
-      return `<button class="pad-die rolled ${chosen.has(d.c) ? 'chosen' : ''} ${thrown ? 'throwing' : ''} ${dead ? 'dead' : ''}" data-act="toggle-roll" data-c="${d.c}" data-v="${d.v}"
+      const at = spread.pos.get(d.c);
+      const hidden = !at || toThrow.includes(d.c) || (flying.get(d.c) ?? 0) > Date.now();
+      return `<button class="pad-die rolled ${chosen.has(d.c) ? 'chosen' : ''} ${bad.has(d.c) ? 'bad' : ''} ${hidden ? 'throwing' : ''} ${dead ? 'dead' : ''}" data-act="toggle-roll" data-c="${d.c}" data-v="${d.v}"${at ? ` style="${dieSpot(at)}"` : ''}
         aria-pressed="${chosen.has(d.c)}" aria-label="${d.v} ${COLOR_NAMES[d.c]}${pw ? ` (${POWERS[pw.id].short})` : ''}">${A.die(d.v, pw ? 'powered' : '', A.DIE_STYLES[d.c])}${
           pw ? `<span class="pad-pw r-${rarityOf(pw.id)}">${POWERS[pw.id].short}</span>` : ''
         }</button>`;
@@ -775,24 +840,104 @@ function rollPad(g, roll, dead) {
     .join('');
 }
 
-/** Les dés neufs du pavé : lancés en 3D, ils roulent sur le cuir et s'arrêtent sur leur face. */
+/** Dés de l'app : le tapis est la table. Les dés y roulent et y restent ; on touche ceux qu'on garde. */
+function virtualTray(g, roll, dead, info, sel, valid, powered) {
+  const t = g.turn;
+  const bot = g.players[g.current].bot ? esc(g.players[g.current].name) : null;
+  if (!roll) {
+    return `<div class="tray-main tray-empty roll-zone">
+      <p class="tray-what">${bot ? `${bot} prend le cornet…` : t.rolls === 0 ? 'À vous de lancer !' : 'Lancez les dés'}</p>
+      ${rollPad(g, null, false)}
+    </div>`;
+  }
+  let line;
+  if (!sel.length) {
+    line = dead
+      ? `<p class="tray-tip bad"><b>Rien ne marque !</b> ${
+          powered && hasPlayablePower(g) ? 'Un pouvoir peut encore vous sauver.' : t.points ? `${fmt(t.points)} points s'envolent.` : 'Le tour est perdu.'
+        }</p>`
+      : bot
+        ? `<p class="tray-tip"><b>${bot}</b> <span>réfléchit…</span></p>`
+        : `<p class="tray-tip">Touchez les dés à garder <span>· ${t.rolls === 0 ? 'un 1, un 5, ou une combinaison' : 'puis relancez ou encaissez'}</span></p>`;
+  } else {
+    line = valid
+      ? `<p class="tray-tip"><b class="sel-pts">+${fmt(info.points)}</b> <span class="sel-combos">${info.combos.map((c) => esc(c.label)).join(' · ')}${
+          info.tags?.length ? ` · ✦ ${info.tags.map(esc).join(' · ')}` : ''
+        }</span></p>`
+      : `<p class="tray-tip bad"><b class="sel-pts">${info.points ? '+' + fmt(info.points) : '0'}</b> <span>${deadMessage(info.dead)}</span></p>`;
+    line += `<button class="icon-btn clear" data-act="clear" aria-label="Vider la sélection">${A.icons.close}</button>`;
+  }
+  // dés choisis qui ne marquent pas : cerclés de rouge
+  const deadVals = valid ? [] : info.dead.slice();
+  const bad = new Set();
+  for (const d of sel) {
+    const k = deadVals.indexOf(d.v);
+    if (k >= 0) {
+      deadVals.splice(k, 1);
+      bad.add(d.c);
+    }
+  }
+  return `<div class="tray-table" role="group" aria-label="Dés lancés">${rollPad(g, roll, dead, bad)}</div><div class="tray-line">${line}</div>`;
+}
+
+/** Place d'un dé sur la table (le dessin du dé a une marge de 6 % : la boîte est un peu plus grande). */
+function dieSpot({ x, y, psi }) {
+  const b = spread.s / 0.88;
+  return `left:${(x - b / 2).toFixed(1)}px;top:${(y - b / 2).toFixed(1)}px;width:${b.toFixed(1)}px;rotate:${psi}deg`;
+}
+
+/** Après le rendu : lance les dés neufs (physique + canevas), et place les dés sans place. */
 function throwFresh() {
   const list = toThrow;
   toThrow = [];
-  if (!list.length) return;
-  const dice = list
-    .map((c) => $app.querySelector(`.pad-die.throwing[data-c="${c}"]`))
-    .filter(Boolean)
-    .map((el) => {
-      const st = A.DIE_STYLES[+el.dataset.c];
-      return { el, c: +el.dataset.c, v: +el.dataset.v, faces: [1, 2, 3, 4, 5, 6].map((f) => A.dieFace(f, st)), core: st.glass ? 'rgba(38, 130, 82, 0.7)' : st.flat };
-    });
-  const land = (d) => {
-    flying.delete(d.c);
-    $app.querySelector(`.pad-die[data-c="${d.c}"]`)?.classList.remove('throwing');
-  };
-  const ms = UI.throwDice(dice, land);
-  dice.forEach((d) => (ms ? flying.set(d.c, Date.now() + ms) : land(d)));
+  const table = $app.querySelector('.tray-table');
+  if (!table) return;
+  const W = table.clientWidth;
+  const H = table.clientHeight;
+  if (!W || !H) return;
+  // la table a changé de taille (rotation de l'écran) : on garde l'éparpillement, à l'échelle
+  if (spread.W && (Math.abs(spread.W - W) > 2 || Math.abs(spread.H - H) > 2)) {
+    for (const p of spread.pos.values()) {
+      p.x *= W / spread.W;
+      p.y *= H / spread.H;
+    }
+  }
+  spread.W = W;
+  spread.H = H;
+  spread.s = D3.dieSize(W, H);
+  const els = [...table.querySelectorAll('.pad-die.rolled')];
+  const dice = els.map((el) => {
+    const c = +el.dataset.c;
+    const at = spread.pos.get(c);
+    return at ? { c, v: +el.dataset.v, ...at, fixed: true } : { c, v: +el.dataset.v };
+  });
+  if (dice.every((d) => d.fixed)) {
+    els.forEach((el) => el.setAttribute('style', dieSpot(spread.pos.get(+el.dataset.c))));
+    return;
+  }
+  const sim = D3.simulate({ W, H, s: spread.s, dice });
+  sim.dice.forEach((d) => spread.pos.set(d.c, { x: d.x, y: d.y, psi: d.psi }));
+  els.forEach((el) => el.setAttribute('style', dieSpot(spread.pos.get(+el.dataset.c))));
+  const shown = (c) => $app.querySelector(`.pad-die[data-c="${c}"]`)?.classList.remove('throwing');
+  const thrown = sim.dice.filter((d) => list.includes(d.c));
+  sim.dice.filter((d) => !list.includes(d.c)).forEach((d) => shown(d.c));
+  if (!thrown.length || !D3.diceReady() || matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    D3.prepareDice();
+    return thrown.forEach((d) => shown(d.c));
+  }
+  const r = table.getBoundingClientRect();
+  const ms = D3.play({
+    sim: { ...sim, dice: thrown },
+    s: spread.s,
+    ox: r.left,
+    oy: r.top,
+    onImpact: (x, y, f) => f > 0.35 && UI.puff(x, y + spread.s * 0.3),
+    onDone: () => thrown.forEach((d) => {
+      flying.delete(d.c);
+      shown(d.c);
+    }),
+  });
+  thrown.forEach((d) => flying.set(d.c, Date.now() + ms));
 }
 
 /* ---------- Tirage des pouvoirs ---------- */
@@ -843,7 +988,7 @@ function renderDraft() {
   const left = KEEP - d.marks.length;
   const canReroll = G.canDraftReroll(g);
   setApp(`
-  <main class="screen draft">
+  <main class="screen draft ${p.bot ? 'bot-turn' : ''}">
     <header class="topbar">
       <button class="icon-btn" data-act="undo" ${canUndo() ? '' : 'disabled'} aria-label="Annuler">${A.icons.undo}</button>
       <p class="topinfo"><span class="status">Tirage des pouvoirs</span><span class="target">joueur ${k + 1} sur ${g.players.length}</span></p>
@@ -1308,6 +1453,7 @@ document.addEventListener('click', (e) => {
     case 'remove':
       if (setup.names.length > G.MIN_PLAYERS) {
         setup.names.splice(i, 1);
+        setup.bots.splice(i, 1);
         if (setup.starter >= i && setup.starter > 0) setup.starter--;
         saveAndRenderSetup();
       }
@@ -1315,6 +1461,7 @@ document.addEventListener('click', (e) => {
     case 'add':
       if (setup.names.length < G.MAX_PLAYERS) {
         setup.names.push('');
+        setup.bots.push(null);
         saveAndRenderSetup();
         const inputs = $app.querySelectorAll('input.name');
         const last = inputs[inputs.length - 1];
@@ -1322,6 +1469,19 @@ document.addEventListener('click', (e) => {
         last?.select();
       }
       break;
+    case 'add-bot':
+      if (setup.names.length < G.MAX_PLAYERS) {
+        setup.names.push('');
+        setup.bots.push('ruse');
+        saveAndRenderSetup();
+      }
+      break;
+    case 'bot-level': {
+      const ids = BOT.BOT_LEVEL_IDS;
+      setup.bots[i] = ids[(ids.indexOf(setup.bots[i]) + 1) % ids.length];
+      saveAndRenderSetup();
+      break;
+    }
     case 'opt':
       setup[el.dataset.key] = ['mode', 'roll'].includes(el.dataset.key) ? el.dataset.v : Number(el.dataset.v);
       saveAndRenderSetup();

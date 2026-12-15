@@ -19,9 +19,15 @@ L'app suit la partie et calcule les points ; c'est une PWA installable et jouabl
   - **Encaisser** : ajoute les points du tour au score.
   - **Rien ne marque** : les points du tour sont perdus.
 - **Dés dans l'app** (« Les dés : Dans l'app » à la préparation) : sans dés physiques, l'app lance les dés ;
-  on touche ceux qu'on garde, « Rien ne marque » n'est possible que si c'est vrai, et les pouvoirs (Tricheur,
+  ils roulent sur le tapis de cuir (simulation physique : rebonds, chocs entre dés et contre les bords) et y
+  restent éparpillés ; on touche ceux qu'on garde, « Rien ne marque » n'est possible que si c'est vrai, et les pouvoirs (Tricheur,
   Héraut, Plombé, Dame Fortune) agissent directement sur le lancer. Le hasard est gardé dans la partie :
   « Annuler » ne permet pas de relancer autrement.
+- **Bots** (« Un bot » à la préparation) : des joueurs de l'app, au tempérament Prudent, Rusé ou Téméraire
+  (toucher l'étiquette pour changer). Ils jouent avec les dés de l'app (imposés à toute la table), tirent leurs
+  pouvoirs et s'en servent, et jouent leur tour seuls, à un rythme qui laisse tout voir. Au dernier tour, ils
+  visent le meneur. « Annuler » revient au dernier geste d'un humain. À une table en direct, c'est l'appareil qui a
+  lancé la partie qui les fait jouer (un autre prend le relais s'il se tait).
 - **Mode Pouvoirs** (« Jeu : Pouvoirs » à la préparation) : chaque joueur tire 5 pouvoirs et en
   garde 3 ; deux fois, il peut en verrouiller 1 ou 2 et relancer les autres. Chaque pouvoir gardé est
   attaché à un vrai dé de couleur (son dé pipé). En jeu, on touche le dé de la bonne couleur puis
@@ -32,8 +38,8 @@ L'app suit la partie et calcule les points ; c'est une PWA installable et jouabl
   joueur sans pouvoir) : un commun gagne environ 53–56 % des parties, un peu commun 58–63 %, un rare
   64–69 %, un légendaire 74–80 %.
 - **Annuler** : 4ᵉ bouton de la barre du bas, revient d'une action en arrière (même après la fin de partie).
-- **Animations** : avec les dés de l'app, le lancer est en 3D (les dés jetés d'un coin roulent, rebondissent sur
-  le plateau et s'arrêtent sur leur face) ; chaque combinaison mise de côté frappe son médaillon d'or (épées croisées pour un
+- **Animations** : avec les dés de l'app, le lancer est en 3D (les dés jetés de côté roulent, rebondissent sur
+  le tapis et s'arrêtent sur leur face) ; chaque combinaison mise de côté frappe son médaillon d'or (épées croisées pour un
   brelan, heaume pour un carré, couronne pour cinq ou six identiques, roue de Fortune pour une suite,
   calice en flammes pour la main chaude) ; l'encaissement a 5 paliers, du calice (moins de 300) à la
   couronne aux épées « Légendaire » (3 000 et plus) ; « Rien ne marque » brise l'épée. Les dés gardés
@@ -104,6 +110,8 @@ img/ui/               formes peintes des boutons et des cadres (générées par 
 js/rules.js           calcul des points (module pur)
 js/game.js            déroulé de la partie : tours, dernier tour, vainqueurs (module pur)
 js/app.js             interface, sauvegarde, annulation, clavier, écran allumé
+js/bot.js             joueurs de l'app : quels dés garder, quand encaisser, pouvoirs (module pur)
+js/dice3d.js          lancer des dés de l'app : simulation physique et rendu 3D sur un canevas
 js/art.js             illustrations SVG originales (enseigne, dés, médaillons, gonfanons, épées…)
 js/fx.js              grandes animations (combinaisons, encaissement, rien ne marque)
 js/anim.js            petites animations (éclats au toucher, vol des dés, chiffres, feuilles d'or)
