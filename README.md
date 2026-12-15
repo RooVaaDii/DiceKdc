@@ -32,7 +32,8 @@ L'app suit la partie et calcule les points ; c'est une PWA installable et jouabl
   joueur sans pouvoir) : un commun gagne environ 53–56 % des parties, un peu commun 58–63 %, un rare
   64–69 %, un légendaire 74–80 %.
 - **Annuler** : 4ᵉ bouton de la barre du bas, revient d'une action en arrière (même après la fin de partie).
-- **Animations** : chaque combinaison mise de côté frappe son médaillon d'or (épées croisées pour un
+- **Animations** : avec les dés de l'app, le lancer est en 3D (les dés jetés d'un coin roulent, rebondissent sur
+  le plateau et s'arrêtent sur leur face) ; chaque combinaison mise de côté frappe son médaillon d'or (épées croisées pour un
   brelan, heaume pour un carré, couronne pour cinq ou six identiques, roue de Fortune pour une suite,
   calice en flammes pour la main chaude) ; l'encaissement a 5 paliers, du calice (moins de 300) à la
   couronne aux épées « Légendaire » (3 000 et plus) ; « Rien ne marque » brise l'épée. Les dés gardés

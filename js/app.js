@@ -743,38 +743,56 @@ function renderGame() {
     </section>
   </main>`);
   animateChanges(g);
+  throwFresh();
 }
 
 /* ---------- Dés de l'app ---------- */
 
-let shownRoll = ''; // dernier lancer affiché : un nouveau lancer roule à l'écran
-
-/** Pouvoir manuel encore jouable sur le lancer en cours (dés de l'app). */
-function hasPlayablePower(g) {
-  return (g.players[g.current].powers ?? []).some(
-    (p) => ['tricheur', 'heraut', 'plombe', 'fortune'].includes(p.id) && !G.powerSpent(g, g.current, p.id) && (p.id === 'fortune' || G.rolledDieOf(g, p.id))
-  );
-}
+let shownRoll = null; // dernier lancer affiché : un nouveau lancer (ou un dé changé) roule à l'écran
+let toThrow = []; // dés à lancer en 3D après le rendu
+const flying = new Map(); // dé en l'air (couleur → fin du vol) : reste caché si l'écran se redessine
 
 function rollPad(g, roll, dead) {
   if (!roll) {
     return `<button class="btn gold roll-btn" data-act="roll">${A.die(5, 'roll-ico', A.DIE_STYLES[2])}${A.die(3, 'roll-ico', A.DIE_STYLES[0])}<span class="b-main">Lancer les dés</span><span class="b-sub">${plural(g.turn.diceLeft, 'dé')}</span></button>`;
   }
-  const key = `${g.id}:${g.current}:${g.round}:${g.turn.rolls}:${g.turn.hotDice}:${JSON.stringify(roll)}`;
-  const fresh = key !== shownRoll;
-  shownRoll = key;
+  const key = `${g.id}:${g.current}:${g.round}:${g.turn.rolls}:${g.turn.hotDice}`;
+  const prev = shownRoll && shownRoll.key === key ? shownRoll.dice : null;
+  shownRoll = { key, dice: roll.map((d) => `${d.c}:${d.v}`) };
+  // Lancer neuf : tous les dés roulent. Même lancer retouché (pouvoir) : seulement les dés changés.
+  toThrow = roll.filter((d) => !prev || !prev.includes(`${d.c}:${d.v}`)).map((d) => d.c);
   const chosen = new Set(G.selectionColors(g));
   const powered = G.isPowers(g);
   return roll
-    .map((d, k) => {
+    .map((d) => {
       const pw = powered ? G.powerOf(g, g.current, d.c) : null;
-      const style = fresh ? ` style="--k:${k};--rx:${(k * 137) % 360}deg"` : '';
-      return `<button class="pad-die rolled ${chosen.has(d.c) ? 'chosen' : ''} ${fresh ? 'tumble' : ''} ${dead ? 'dead' : ''}" data-act="toggle-roll" data-c="${d.c}"${style}
+      const thrown = toThrow.includes(d.c) || (flying.get(d.c) ?? 0) > Date.now();
+      return `<button class="pad-die rolled ${chosen.has(d.c) ? 'chosen' : ''} ${thrown ? 'throwing' : ''} ${dead ? 'dead' : ''}" data-act="toggle-roll" data-c="${d.c}" data-v="${d.v}"
         aria-pressed="${chosen.has(d.c)}" aria-label="${d.v} ${COLOR_NAMES[d.c]}${pw ? ` (${POWERS[pw.id].short})` : ''}">${A.die(d.v, pw ? 'powered' : '', A.DIE_STYLES[d.c])}${
           pw ? `<span class="pad-pw r-${rarityOf(pw.id)}">${POWERS[pw.id].short}</span>` : ''
         }</button>`;
     })
     .join('');
+}
+
+/** Les dés neufs du pavé : lancés en 3D, ils roulent sur le cuir et s'arrêtent sur leur face. */
+function throwFresh() {
+  const list = toThrow;
+  toThrow = [];
+  if (!list.length) return;
+  const dice = list
+    .map((c) => $app.querySelector(`.pad-die.throwing[data-c="${c}"]`))
+    .filter(Boolean)
+    .map((el) => {
+      const st = A.DIE_STYLES[+el.dataset.c];
+      return { el, c: +el.dataset.c, v: +el.dataset.v, faces: [1, 2, 3, 4, 5, 6].map((f) => A.dieFace(f, st)), core: st.glass ? 'rgba(38, 130, 82, 0.7)' : st.flat };
+    });
+  const land = (d) => {
+    flying.delete(d.c);
+    $app.querySelector(`.pad-die[data-c="${d.c}"]`)?.classList.remove('throwing');
+  };
+  const ms = UI.throwDice(dice, land);
+  dice.forEach((d) => (ms ? flying.set(d.c, Date.now() + ms) : land(d)));
 }
 
 /* ---------- Tirage des pouvoirs ---------- */

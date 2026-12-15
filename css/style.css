@@ -1836,14 +1836,6 @@ body {
   pointer-events: none;
 }
 .pad-die.rolled.dead { filter: grayscale(0.55) brightness(0.7) drop-shadow(0 2px 2px rgba(0, 0, 0, 0.4)); }
-.pad-die.tumble { animation: tumble 0.62s cubic-bezier(0.2, 0.8, 0.3, 1.15) both; animation-delay: calc(var(--k, 0) * 55ms); }
-@keyframes tumble {
-  0% { transform: translate(calc(-40vw + var(--k, 0) * 9vw), -55vh) rotate(var(--rx, 0deg)) scale(0.6); opacity: 0; }
-  35% { opacity: 1; }
-  62% { transform: translate(0, 6%) rotate(calc(var(--rx, 0deg) * -0.12)) scale(1.05); }
-  80% { transform: translate(0, -5%) rotate(4deg) scale(0.98); }
-  100% { transform: none; }
-}
 .tray-what.bad { color: #ff8b6e; }
 .farkle.urge:not(:disabled) { animation: urge 0.9s ease-in-out infinite; }
 @keyframes urge {
@@ -1853,5 +1845,5 @@ body {
 .pw-faces { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 6px; margin-top: 6px; }
 .pw-faces .pad-die { width: 100%; }
 @media (prefers-reduced-motion: reduce) {
-  .pad-die.tumble, .roll-btn, .farkle.urge { animation: none; }
+  .roll-btn, .farkle.urge { animation: none; }
 }

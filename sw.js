@@ -1,5 +1,5 @@
 // Service worker : tout est mis en cache pour jouer hors ligne.
-const CACHE = 'des-de-taverne-v19';
+const CACHE = 'des-de-taverne-v20';
 const ASSETS = [
   './',
   'index.html',

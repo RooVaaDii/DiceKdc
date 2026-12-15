@@ -75,6 +75,11 @@ export function die(value, cls = '', st = styleFor(value)) {
   return `<svg class="die die-${st.kind} ${cls}" viewBox="0 0 100 100" aria-hidden="true">${dieBody(st, PIPS[value])}${diePips(st, value)}</svg>`;
 }
 
+/** Une face de dé pleine (sans marge), pour habiller les cubes 3D du lancer. */
+export function dieFace(value, st) {
+  return `<svg class="die die-${st.kind}" viewBox="6 6 88 88" aria-hidden="true">${dieBody(st)}${diePips(st, value)}</svg>`;
+}
+
 /** Petit dé vu en icône, pour compter les dés restants (un par vrai dé de la table). */
 export function miniDie(on = true, index = 0) {
   const st = DIE_STYLES[index % DIE_STYLES.length];
