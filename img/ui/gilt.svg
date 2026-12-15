@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="96" height="96" viewBox="0 0 96 96">
+<defs>
+<linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fbe7a6"/><stop offset=".35" stop-color="#d9a945"/><stop offset=".7" stop-color="#a8741f"/><stop offset="1" stop-color="#6e4710"/></linearGradient>
+<linearGradient id="h" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#fbe7a6"/><stop offset=".35" stop-color="#d9a945"/><stop offset=".7" stop-color="#a8741f"/><stop offset="1" stop-color="#6e4710"/></linearGradient>
+</defs>
+<path d="M1,1 H95 V95 H1Z M14,14 V82 H82 V14Z" fill="#120a04" fill-rule="evenodd"/>
+<path d="M2.5,2.5 H93.5 V93.5 H2.5Z M12.5,12.5 V83.5 H83.5 V12.5Z" fill="url(#g)" fill-rule="evenodd"/>
+<path d="M2.5,2.5 H93.5 L83.5,12.5 H12.5Z" fill="#fff1c0" opacity=".35"/>
+<path d="M2.5,93.5 H93.5 L83.5,83.5 H12.5Z" fill="#3a2406" opacity=".35"/>
+<path d="M7.5,7.5 H88.5 V88.5 H7.5Z" fill="none" stroke="#6e4710" stroke-width="1.2"/>
+<path d="M8.6,8.6 H87.4 V87.4 H8.6Z" fill="none" stroke="#fff1c0" stroke-width=".7" opacity=".6"/>
+<path d="M12.5,12.5 H83.5 V83.5 H12.5Z" fill="none" stroke="#120a04" stroke-width="2"/>
+<g fill="#fbe7a6" stroke="#5a3a0c" stroke-width=".8"><path d="M7.5,3.5 L11.5,7.5 L7.5,11.5 L3.5,7.5Z"/><path d="M88.5,3.5 L92.5,7.5 L88.5,11.5 L84.5,7.5Z"/><path d="M7.5,84.5 L11.5,88.5 L7.5,92.5 L3.5,88.5Z"/><path d="M88.5,84.5 L92.5,88.5 L88.5,92.5 L84.5,88.5Z"/></g>
+</svg>

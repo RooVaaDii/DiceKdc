@@ -619,7 +619,14 @@ function animateChanges(g) {
       UI.countUp(main.querySelector('.tp-val'), prev.points, g.turn.points, 600);
     }
     const aside = g.turn.aside?.length ?? 0;
-    if (aside > prev.aside && prev.turnKey === turnKey) main.querySelector('.aside-grp:last-child')?.classList.add('aside-new');
+    if (aside > prev.aside && prev.turnKey === turnKey) {
+      const full = [...main.querySelectorAll('.slot.full')];
+      const added = (g.turn.aside?.at(-1)?.dice.length ?? 0);
+      full.slice(-added).forEach((el, k) => {
+        el.classList.add('slot-new');
+        el.style.animationDelay = `${k * 70}ms`;
+      });
+    }
   }
   seen = { id: g.id, turnKey, scores: g.players.map((p) => p.score), points: g.turn.points, aside: g.turn.aside?.length ?? 0 };
 }
@@ -666,8 +673,6 @@ function renderGame() {
     ? `<span class="status final">Dernier tour !</span>`
     : `<span class="status">Manche ${g.round}</span>`;
 
-  const hand = G.tracked(g) ? G.handColors(g) : null;
-  const miniDice = Array.from({ length: g.diceCount }, (_, i) => A.miniDie(hand ? hand.includes(i) : i < t.diceLeft, i)).join('');
 
   const virtual = !!g.virtual;
   const roll = virtual ? t.roll : null;
@@ -708,12 +713,16 @@ function renderGame() {
       <button class="icon-btn clear" data-act="clear" aria-label="Vider la sélection">${A.icons.close}</button>`;
   }
 
+  // dés mis de côté ce tour : rangés dans les cases sous le tapis (une case par dé)
   const aside = t.aside ?? [];
-  const asideHtml = aside.length
-    ? `<div class="tray-aside" aria-label="Dés mis de côté">${aside
-        .map((grp) => `<span class="aside-grp">${grp.dice.map((v, k) => (grp.colors ? A.die(v, '', A.DIE_STYLES[grp.colors[k]]) : A.die(v))).join('')}<b>+${fmt(grp.pts)}</b></span>`)
-        .join('')}</div>`
-    : '';
+  let keptDice = aside.flatMap((grp) => grp.dice.map((v, k) => ({ v, c: grp.colors ? grp.colors[k] : null })));
+  if (keptDice.length > g.diceCount) keptDice = keptDice.slice(keptDice.length - (keptDice.length % g.diceCount || g.diceCount));
+  const slots = Array.from({ length: g.diceCount }, (_, i) => {
+    const d = keptDice[i];
+    return d
+      ? `<span class="slot full">${d.c == null ? A.die(d.v) : A.die(d.v, '', A.DIE_STYLES[d.c])}</span>`
+      : `<span class="slot"></span>`;
+  }).join('');
   if (picking !== null) {
     const pw = G.powerOf(g, g.current, picking);
     const keptHtml = sel.length ? `<div class="tray-dice">${sel.map((d) => `<span class="kept">${dieOf(d)}</span>`).join('')}</div>` : '';
@@ -723,7 +732,7 @@ function renderGame() {
       </div>
       <button class="icon-btn clear" data-act="pick-cancel" aria-label="Choisir un autre dé">${A.icons.close}</button>`;
   }
-  tray = virtual ? `${asideHtml}${tray}` : `${asideHtml}<div class="tray-main">${tray}</div>`;
+  tray = virtual ? tray : `<div class="tray-main">${tray}</div>`;
 
   let pad = '';
   if (virtual) {
@@ -754,15 +763,10 @@ function renderGame() {
 
   setApp(`
   <main class="screen game players-${n} ${cur.bot ? 'bot-turn' : ''} ${powered ? 'mode-powers' : ''} ${virtual ? 'mode-virtual' : ''} ${picking !== null ? 'is-picking' : ''}">
-    <header class="topbar">
-      <button class="icon-btn" data-act="history" aria-label="Historique">${A.icons.scroll}</button>
-      <p class="topinfo">${status}<span class="target">Objectif ${fmt(g.target)}</span></p>
-      ${liveButton()}
-      <button class="icon-btn" data-act="menu" aria-label="Menu">${A.icons.menu}</button>
-    </header>
+    ${tabsBar('play')}
 
-    <section class="board ledger" aria-label="Scores">
-      <p class="board-head">${status}<span class="target">Objectif ${fmt(g.target)}</span></p>
+    <section class="board band" aria-label="Scores">
+      <p class="band-round"><span class="band-ribbon">${status}</span><span class="target">Objectif ${fmt(g.target)}</span></p>
       <ol class="pl-list">${board}</ol>
     </section>
 
@@ -776,20 +780,18 @@ function renderGame() {
           <span class="tp-label">Ce tour</span>
           <span class="tp-val">${fmt(t.points)}</span>
         </div>
-        <div class="dice-left" aria-label="${plural(t.diceLeft, 'dé')} à lancer">
-          <span class="dl-icons">${miniDice}</span>
-          <span class="dl-label">${plural(t.diceLeft, 'dé')} en main</span>
-        </div>
         ${powered ? powerChips(g, g.current) : ''}
       </div>
 
       <div class="tray ${sel.length ? (valid ? 'ok' : 'bad') : 'empty'} ${aside.length ? 'has-aside' : ''}">${tray}</div>
 
+      <div class="slots" aria-label="${plural(keptDice.length, 'dé')} mis de côté">${slots}</div>
+
       ${virtual ? '' : `<div class="pad" role="group" aria-label="Dés à garder">${pad}</div>`}
 
-      <div class="actions">
+      <div class="actions ${virtual ? (dead ? 'is-dead' : 'is-live') : 'is-real'}">
         <button class="btn ink undo" data-act="undo" ${canUndo() ? '' : 'disabled'} aria-label="Annuler la dernière action">
-          ${A.icons.undo}<span class="b-main">Annuler</span>
+          ${A.icons.undo}<span class="b-main">Reprendre</span>
         </button>
         <button class="btn red farkle ${dead ? 'urge' : ''}" data-act="farkle" ${virtual && !dead ? 'disabled' : ''}>
           <span class="b-main">Rien ne marque</span><span class="b-sub">${t.points ? `perd ${fmt(t.points)}` : 'tour perdu'}</span>
@@ -1065,6 +1067,19 @@ function skipReveal() {
   stopReveal();
   clearFx();
   render();
+}
+
+/** Onglets du haut, en arches gothiques : la partie (et son menu), l'historique, la table, les règles. */
+function tabsBar(on = 'play') {
+  const n = live.active ? (live.status === 'online' ? Math.max(1, live.peers) : '!') : '';
+  return `<nav class="tabs-bar" aria-label="Navigation">
+      <button class="tab ${on === 'play' ? 'on' : ''}" data-act="menu" aria-label="Menu de la partie">${A.tabIcons.dice}<span>Partie</span></button>
+      <button class="tab" data-act="history">${A.tabIcons.scroll}<span>Historique</span></button>
+      <button class="tab live-tab ${live.active ? `s-${live.status}` : ''}" data-act="invite" aria-label="${live.active ? `Table ${live.code} : ${liveLabel()}` : "Inviter d'autres appareils"}">${A.tabIcons.helm}<span>Table</span>${
+        live.active ? `<b class="tab-count">${n}</b><i class="dot"></i>` : ''
+      }</button>
+      <button class="tab" data-act="rules">${A.tabIcons.book}<span>Règles</span></button>
+    </nav>`;
 }
 
 function liveButton() {

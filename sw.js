@@ -1,5 +1,5 @@
 // Service worker : tout est mis en cache pour jouer hors ligne.
-const CACHE = 'des-de-taverne-v26';
+const CACHE = 'des-de-taverne-v27';
 const ASSETS = [
   './',
   'index.html',
@@ -25,6 +25,7 @@ const ASSETS = [
   'icons/apple-touch-icon-v3.png',
   'css/livre.css',
   'css/anim.css',
+  'css/cabinet.css',
   'js/anim.js',
   'js/dice3d.js',
   'js/bot.js',
@@ -62,6 +63,16 @@ const ASSETS = [
   'img/ui/underline.svg',
   'img/ui/velin-edge.svg',
   'img/ui/velin-mask.svg',
+  'img/ui/gilt.svg',
+  'img/ui/plaque-navy.svg',
+  'img/ui/plaque-crimson.svg',
+  'img/ui/plaque-slate.svg',
+  'img/ui/plaque-gilt.svg',
+  'img/ui/tab-wood.svg',
+  'img/ui/tab-navy.svg',
+  'img/ui/fleur.svg',
+  'img/ui/ribbon-velin.svg',
+  'img/ui/frame-wood.svg',
 ];
 
 self.addEventListener('install', (e) => {

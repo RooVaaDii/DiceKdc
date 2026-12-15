@@ -344,6 +344,20 @@ export const icons = {
 };
 
 
+// Icônes d'onglet : figures d'or cernées d'encre (comme les ors de la boiserie).
+const gold = (body) => `<svg class="ico tab-ico" viewBox="0 0 32 32" aria-hidden="true"><g fill="url(#gold-tex)" stroke="#140b05" stroke-width="1.4" stroke-linejoin="round">${body}</g></svg>`;
+export const tabIcons = {
+  dice: gold(`<rect x="3" y="10" width="14" height="14" rx="3" transform="rotate(-12 10 17)"/><rect x="15" y="7" width="14" height="14" rx="3" transform="rotate(10 22 14)"/>
+    <g fill="#140b05" stroke="none"><circle cx="7.6" cy="14.8" r="1.4"/><circle cx="10.2" cy="17.4" r="1.4"/><circle cx="12.8" cy="20" r="1.4"/>
+    <circle cx="19.2" cy="10.6" r="1.4"/><circle cx="24.6" cy="11.6" r="1.4"/><circle cx="18.4" cy="16" r="1.4"/><circle cx="23.8" cy="17" r="1.4"/></g>`),
+  scroll: gold(`<path d="M8,6 H26 V24 H8Z"/><path d="M8,4 C4,4 4,10 8,10 H10 V4Z M24,22 C28,22 28,28 24,28 H6 C2,28 2,22 6,22Z"/>
+    <path d="M12,11 H22 M12,15 H22 M12,19 H19" stroke="#140b05" stroke-width="1.6" fill="none"/>`),
+  helm: gold(`<path d="M6,28 V15 C6,8 10.5,4 16,4 S26,8 26,15 V28 C22,30 10,30 6,28Z"/><path d="M9,16 H14.5 V18 H9Z M17.5,16 H23 V18 H17.5Z" fill="#140b05" stroke="none"/>
+    <path d="M16,5 V28" stroke="#140b05" stroke-width="1.2" fill="none"/>`),
+  book: gold(`<path d="M16,9 C12,6 7,5.6 3,7 V25 C7,23.6 12,24 16,27 C20,24 25,23.6 29,25 V7 C25,5.6 20,6 16,9Z"/>
+    <path d="M16,9 V27 M6.5,12 H13 M6.5,15.5 H13 M19,12 H25.5 M19,15.5 H25.5 M19,19 H24" stroke="#140b05" stroke-width="1.3" fill="none"/>`),
+};
+
 /** Joueur de l'app (bot) : un automate de foire, tête de heaume. */
 export function botIcon(cls = '') {
   return `<svg class="ico bot-ico ${cls}" viewBox="0 0 24 24" aria-hidden="true">

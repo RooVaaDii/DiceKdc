@@ -1,0 +1,358 @@
+/* ========================================================== */
+/* Dés de Taverne — « le cabinet » : boiserie sombre, ors       */
+/* sculptés, émaux bleu nuit, parchemins encadrés d'or.        */
+/* Chargé en dernier : reprend l'habillage de tout le reste.   */
+/* ========================================================== */
+
+:root {
+  --navy: #1b2c55;
+  --navy-hi: #2d4a86;
+  --navy-lo: #101a36;
+  --gilt: #d9a945;
+  --gilt-hi: #fbe7a6;
+  --gilt-lo: #7a5014;
+  --ivory: #f3e6c4;
+  --wood: #2a1a0e;
+}
+
+/* ---------- cadre d'or : panneaux, bandeaux, cases ---------- */
+.gilt, .card, .modal-box, #toast .toast-box, .fx-card, .parchment {
+  border: 10px solid transparent;
+  border-image: url('../img/ui/gilt.svg') 14 / 10px stretch;
+  background-origin: border-box;
+  -webkit-mask-box-image: none;
+  mask-border: none;
+  border-radius: 0;
+}
+.card, .modal-box, #toast .toast-box, .fx-card, .parchment {
+  color: var(--ink);
+  background: #efe3c6 url('../img/tex/vellum.jpg') 0 0 / 256px 256px;
+  box-shadow: inset 0 0 30px rgba(120, 80, 30, 0.35);
+  filter: drop-shadow(0 6px 8px rgba(0, 0, 0, 0.6));
+}
+/* plus de frise de losanges : une lettrine enluminée ouvre les titres */
+.setup .card::before, .ranking::before, .modal-box::before { display: none; }
+.card h2::first-letter, .modal-box h2::first-letter {
+  font-family: var(--fraktur);
+  color: var(--gilt-hi);
+  background: linear-gradient(180deg, var(--navy-hi), var(--navy-lo));
+  border: 2px solid var(--gilt);
+  outline: 1.5px solid #120a04;
+  padding: 0 0.12em;
+  margin-right: 0.08em;
+  text-shadow: 0 1px 0 #000;
+}
+
+/* ---------- boutons : plaques d'ardoise, émaux bleu nuit et gueules, cerclés d'or ---------- */
+.btn,
+.btn.gold, .btn.green, .btn.red, .btn.ink, .btn.ghost,
+.actions .btn, .actions .undo, .actions .farkle, .actions .reroll, .actions .bank,
+.roll-btn, .btn.start {
+  background: none !important;
+  border: 9px solid transparent;
+  border-radius: 0;
+  box-shadow: none;
+  border-image: url('../img/ui/plaque-slate.svg') 16 fill / 9px stretch;
+  color: var(--ivory);
+  text-shadow: 0 1px 1px rgba(0, 0, 0, 0.8);
+  filter: drop-shadow(0 3px 2px rgba(0, 0, 0, 0.6));
+  font-family: var(--serif);
+  font-weight: 600;
+  padding: 2px 10px !important;
+}
+.btn .b-sub { color: #d9c9a2; font-weight: 500; }
+.btn.green, .actions .reroll, .roll-btn, .btn.start, .btn.gold {
+  border-width: 12px 26px;
+  border-image: url('../img/ui/plaque-navy.svg') 16 32 fill / 12px 26px stretch;
+  color: var(--gilt-hi);
+  font-weight: 700;
+}
+.actions .bank {
+  border-width: 9px;
+  border-image: url('../img/ui/plaque-slate.svg') 16 fill / 9px stretch;
+}
+.btn.red, .actions .farkle {
+  border-width: 12px 26px;
+  border-image: url('../img/ui/plaque-crimson.svg') 16 32 fill / 12px 26px stretch;
+  color: #fff0d8;
+}
+.btn.ghost { border-image-source: url('../img/ui/plaque-slate.svg'); }
+.btn:active:not(:disabled) { translate: 0 2px; scale: 0.98; filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.6)); }
+.btn:disabled { opacity: 0.55; filter: grayscale(0.5) drop-shadow(0 2px 1px rgba(0, 0, 0, 0.5)); }
+.btn.hot { filter: drop-shadow(0 0 7px rgba(255, 205, 100, 0.95)) drop-shadow(0 3px 2px rgba(0, 0, 0, 0.6)); }
+.btn.start { font-size: 1.7rem; min-height: 64px; }
+.btn .ico { width: 22px; height: 22px; }
+/* les petits boutons ronds (fermer, vider…) restent des médaillons */
+
+/* choix segmentés (réglages) : plaques d'ardoise, le choix en émail bleu */
+.seg button {
+  border: 7px solid transparent;
+  border-radius: 0;
+  border-image: url('../img/ui/plaque-slate.svg') 16 fill / 7px stretch;
+  background: none !important;
+  color: var(--ivory);
+  box-shadow: none;
+  filter: drop-shadow(0 2px 1px rgba(0, 0, 0, 0.45));
+}
+.seg button[aria-checked='true'] {
+  border-image: url('../img/ui/plaque-navy.svg') 16 32 fill / 7px 14px stretch;
+  border-width: 7px 14px;
+  color: var(--gilt-hi);
+  background: none !important;
+  box-shadow: none;
+}
+
+/* ---------- onglets du haut : arches gothiques sur une frise d'or ---------- */
+.tabs-bar {
+  grid-area: top;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 3px;
+  padding: 0 2px 6px;
+  background: linear-gradient(180deg, transparent 0 calc(100% - 7px), #120a04 calc(100% - 7px) calc(100% - 6px), var(--gilt) calc(100% - 6px) calc(100% - 3px), var(--gilt-lo) calc(100% - 3px) calc(100% - 1px), #120a04 calc(100% - 1px));
+}
+.tab {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 1px;
+  min-height: 60px;
+  padding: 12px 2px 7px;
+  border: 0;
+  background: url('../img/ui/tab-wood.svg') center bottom / 100% 100% no-repeat;
+  color: #e8d6ae;
+  font-family: var(--serif);
+  font-size: 0.86rem;
+  font-weight: 600;
+  line-height: 1;
+  text-shadow: 0 1px 1px #000;
+  filter: drop-shadow(0 2px 1px rgba(0, 0, 0, 0.5));
+}
+.tab.on { background-image: url('../img/ui/tab-navy.svg'); color: var(--gilt-hi); }
+.tab:active { translate: 0 1px; }
+.tab-ico { width: 26px; height: 26px; filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.6)); }
+.tab span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+.tab-count {
+  position: absolute;
+  right: 12%;
+  top: 30%;
+  min-width: 17px;
+  height: 17px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--ivory);
+  color: var(--ink);
+  font: 700 0.72rem var(--serif);
+  border: 1.5px solid #120a04;
+}
+.live-tab .dot { position: absolute; left: 14%; top: 30%; width: 9px; height: 9px; border-radius: 50%; background: #888; box-shadow: 0 0 0 1.5px #120a04; }
+.live-tab.s-online .dot { background: #4fbf7a; }
+.live-tab.s-connecting .dot { background: #f0b545; }
+.live-tab.s-offline .dot { background: #e0553c; }
+
+/* ---------- bandeau des scores : émail bleu nuit cerclé d'or ---------- */
+.board.band {
+  position: relative;
+  overflow: visible;
+  border: 9px solid transparent;
+  border-image: url('../img/ui/gilt.svg') 14 / 9px stretch;
+  background-origin: border-box;
+  background:
+    radial-gradient(ellipse 70% 90% at 50% 0%, rgba(80, 120, 200, 0.28), transparent 70%),
+    linear-gradient(180deg, #22386b, #142249 60%, #0e1834);
+  color: var(--ivory);
+  padding: 16px 4px 4px;
+  filter: drop-shadow(0 5px 6px rgba(0, 0, 0, 0.6));
+  margin-top: 4px;
+}
+.band-round {
+  position: absolute;
+  left: 50%;
+  top: -19px;
+  translate: -50% 0;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  pointer-events: none;
+}
+.band-ribbon {
+  display: grid;
+  place-items: center;
+  min-width: 150px;
+  height: 34px;
+  padding: 0 34px 4px;
+  background: url('../img/ui/ribbon-velin.svg') center / 100% 100% no-repeat;
+  filter: drop-shadow(0 2px 2px rgba(0, 0, 0, 0.55));
+}
+.band-ribbon .status { font-family: var(--serif); font-weight: 700; font-size: 1.05rem; color: var(--ink); text-shadow: none; white-space: nowrap; }
+.band-ribbon .status.final { color: var(--verm); }
+.band-round .target { display: none; }
+
+.band .pl-list { display: grid; gap: 0; grid-template-columns: repeat(var(--cols, 3), minmax(0, 1fr)); height: auto; }
+.band .pl {
+  position: relative;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  grid-template-areas: 'mark name' 'mark score' 'bar bar';
+  align-items: center;
+  column-gap: 8px;
+  padding: 4px 8px 5px;
+  background: none;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  color: var(--ivory);
+  filter: none;
+  max-height: none;
+}
+.band .pl + .pl { background: linear-gradient(180deg, transparent 8%, rgba(217, 169, 69, 0.7) 30%, rgba(217, 169, 69, 0.7) 70%, transparent 92%) left / 1px 100% no-repeat; }
+.band .pl.current { background-image: radial-gradient(ellipse 55% 75% at 24px 42%, rgba(255, 200, 100, 0.45), transparent 75%); }
+.band .pl + .pl.current {
+  background-image: linear-gradient(180deg, transparent 8%, rgba(217, 169, 69, 0.7) 30%, rgba(217, 169, 69, 0.7) 70%, transparent 92%), radial-gradient(ellipse 55% 75% at 30px 42%, rgba(255, 200, 100, 0.45), transparent 75%);
+  background-size: 1px 100%, 100% 100%;
+  background-position: left, center;
+  background-repeat: no-repeat;
+}
+.band .pl-mark { position: relative; grid-area: mark; width: auto; display: block; }
+.band .pl-shield { display: block; width: 36px; height: 40px; filter: drop-shadow(0 2px 2px rgba(0, 0, 0, 0.6)); }
+.band .pl:not(.current) .pl-shield { filter: drop-shadow(0 2px 2px rgba(0, 0, 0, 0.6)) saturate(0.7) brightness(0.85); }
+.band .pl-crown { position: absolute; left: 50%; top: -10px; width: 18px; height: 13px; translate: -50% 0; }
+.band .pl-flame { position: absolute; right: -9px; top: -11px; width: 16px; height: 21px; filter: drop-shadow(0 0 4px rgba(255, 170, 60, 0.9)); }
+.band .pl-name { grid-area: name; align-self: end; font-family: var(--serif); font-weight: 600; font-size: 1rem; color: #d9c9a2; }
+.band .pl.current .pl-name { color: var(--gilt-hi); font-weight: 700; }
+.band .pl-score { grid-area: score; align-self: start; font-family: var(--serif); font-weight: 700; font-size: 1.55rem; line-height: 1.05; color: var(--ivory); text-align: left; }
+.band .pl.current .pl-score { color: #fff4d6; }
+.band .pl-bar { grid-area: bar; position: relative; margin: 5px 5px 1px; height: 11px; background: none; border: 0; border-radius: 0; overflow: visible; }
+.band .pl-bar > i:not([class]) { display: none; }
+.band .badge { font-size: 0.7rem; }
+/* la gorge des jauges, sur l'émail bleu */
+.band .ga-cracks { stroke: #0b1226; }
+
+/* deux joueurs : face à face, le ruban entre eux, comme à la table */
+.players-2 .band .pl:nth-child(2) { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: 'name mark' 'score mark' 'bar bar'; text-align: right; }
+.players-2 .band .pl:nth-child(2) .pl-name, .players-2 .band .pl:nth-child(2) .pl-score { text-align: right; }
+.players-2 .band .pl:nth-child(2) .pl-flame { right: auto; left: -9px; }
+.players-2 .band .pl:nth-child(2).current { background-image: linear-gradient(180deg, transparent 8%, rgba(217, 169, 69, 0.7) 30%, rgba(217, 169, 69, 0.7) 70%, transparent 92%), radial-gradient(ellipse 55% 75% at calc(100% - 24px) 42%, rgba(255, 200, 100, 0.45), transparent 75%); }
+/* trois colonnes et plus : le nom au-dessus */
+.players-3 .band .pl, .players-5 .band .pl, .players-6 .band .pl { grid-template-areas: 'name name' 'mark score' 'bar bar'; }
+.players-3 .band .pl-name, .players-5 .band .pl-name, .players-6 .band .pl-name { text-align: center; }
+.players-5 .band .pl-shield, .players-6 .band .pl-shield { width: 28px; height: 32px; }
+.players-5 .band .pl-score, .players-6 .band .pl-score { font-size: 1.3rem; }
+.players-4 .band .pl:nth-child(2n + 1), .players-5 .band .pl:nth-child(3n + 1), .players-6 .band .pl:nth-child(3n + 1) { background-size: 0 0, 100% 100%; }
+.players-4 .band .pl:nth-child(n + 3), .players-5 .band .pl:nth-child(n + 4), .players-6 .band .pl:nth-child(n + 4) { border-top: 1px solid rgba(217, 169, 69, 0.5); }
+
+/* ---------- le tour ---------- */
+.turn-head { align-items: end; }
+.who-label { color: #d9c9a2; }
+.who-name { font-family: var(--fraktur); font-weight: 400; color: var(--gilt-hi); text-shadow: 0 2px 2px #000, 0 0 16px rgba(255, 170, 60, 0.35); }
+.turn-pts {
+  background: linear-gradient(180deg, #22386b, #101a36) !important;
+  border: 7px solid transparent !important;
+  border-image: url('../img/ui/gilt.svg') 14 / 7px stretch !important;
+  background-origin: border-box !important;
+  border-radius: 0 !important;
+  padding: 0 12px 2px !important;
+  min-width: 5.2em;
+  filter: drop-shadow(0 3px 3px rgba(0, 0, 0, 0.6));
+}
+.turn-pts .tp-label { color: #d9c9a2; font-size: 0.85rem; }
+.turn-pts .tp-val { color: var(--gilt-hi); font-size: 1.7rem; }
+
+/* tapis de cuir : la fleur de lys dorée au fer, au centre */
+.tray { isolation: isolate; }
+.tray::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: url('../img/ui/fleur.svg') center / auto min(46%, 170px) no-repeat;
+  opacity: 0.2;
+  mix-blend-mode: screen;
+  pointer-events: none;
+}
+
+/* cases des dés mis de côté : niches de bois cerclées d'or, fleur de lys quand elles sont vides */
+.slots { display: flex; justify-content: center; gap: 6px; flex: none; }
+.slot {
+  position: relative;
+  width: var(--slot, clamp(38px, 12vw, 56px));
+  aspect-ratio: 1;
+  border: 4px solid transparent;
+  border-image: url('../img/ui/gilt.svg') 14 / 4px stretch;
+  background-origin: border-box;
+  background:
+    url('../img/ui/fleur.svg') center / 46% auto no-repeat,
+    radial-gradient(ellipse at 50% 35%, #3b2414, #1a0e06);
+  box-shadow: inset 0 3px 6px rgba(0, 0, 0, 0.8);
+  display: grid;
+  place-items: center;
+  filter: drop-shadow(0 2px 2px rgba(0, 0, 0, 0.5));
+}
+.slot:not(.full) { background-blend-mode: soft-light, normal; }
+.slot:not(.full)::before { content: ''; position: absolute; inset: 0; background: rgba(26, 14, 6, 0.7); }
+.slot.full { background: radial-gradient(ellipse at 50% 35%, #6a4a1c, #2a1a0a); box-shadow: inset 0 0 8px rgba(255, 210, 120, 0.5); }
+.slot .die { width: 86%; height: 86%; filter: drop-shadow(0 2px 1px rgba(0, 0, 0, 0.6)); }
+.slot-new { animation: slot-in 0.45s cubic-bezier(0.3, 1.5, 0.5, 1) both; }
+@keyframes slot-in { from { scale: 0.4; opacity: 0; } }
+
+/* ---------- boutons d'action : ardoise | émail | ardoise ---------- */
+.actions { display: grid; gap: 6px; align-items: stretch; }
+.actions.is-live { grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.5fr) minmax(0, 1fr); grid-template-areas: 'undo reroll bank'; }
+.actions.is-dead { grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.5fr) minmax(0, 1fr); grid-template-areas: 'undo farkle bank'; }
+.actions.is-real { grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.5fr) minmax(0, 1fr); grid-template-areas: 'farkle farkle farkle' 'undo reroll bank'; }
+.actions.is-live .farkle, .actions.is-dead .reroll { display: none; }
+.actions .undo { grid-area: undo; flex-direction: column; gap: 0; }
+.actions .farkle { grid-area: farkle; }
+.actions .reroll { grid-area: reroll; }
+.actions .bank { grid-area: bank; }
+.actions .btn { min-height: 64px; font-size: 1.12rem; }
+.actions .reroll, .actions.is-dead .farkle { font-size: 1.35rem; }
+.actions.is-real .farkle { min-height: 50px; flex-direction: row; gap: 10px; }
+.actions .undo .b-main { font-size: 0.92rem; }
+.actions .undo .ico { width: 24px; height: 24px; }
+.actions .bank .b-main { color: var(--gilt-hi); }
+.actions .b-sub { font-size: 0.85rem; }
+
+/* bouton « Lancer les dés » dans le tapis */
+.roll-zone .roll-btn { padding: 4px 18px !important; }
+.roll-btn .b-main { color: var(--gilt-hi); font-size: 1.4rem; }
+.roll-btn .b-sub { color: #d9c9a2; }
+
+/* ---------- paysage : onglets et bandeau à gauche, en colonne ---------- */
+@media (orientation: landscape) {
+  .tab { min-height: 50px; padding-top: 10px; font-size: 0.78rem; }
+  .tab-ico { width: 22px; height: 22px; }
+  .band .pl-list { display: flex; flex-direction: column; }
+  .board.band { padding-top: 18px; }
+  .band .pl, .players-2 .band .pl:nth-child(2), .players-3 .band .pl, .players-5 .band .pl, .players-6 .band .pl {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    grid-template-areas: 'mark name score' 'bar bar bar';
+    text-align: left;
+    flex: 1 1 0;
+    background-image: none;
+    border-top: 0;
+  }
+  .players-2 .band .pl:nth-child(2) .pl-name { text-align: left; }
+  .band .pl-name, .players-3 .band .pl-name, .players-5 .band .pl-name, .players-6 .band .pl-name { align-self: center; text-align: left; }
+  .band .pl-score, .players-2 .band .pl:nth-child(2) .pl-score { align-self: center; text-align: right; }
+  .players-2 .band .pl:nth-child(2) .pl-flame { left: auto; right: -9px; }
+  .band .pl + .pl { background: linear-gradient(90deg, transparent 6%, rgba(217, 169, 69, 0.7) 30%, rgba(217, 169, 69, 0.7) 70%, transparent 94%) top / 100% 1px no-repeat; }
+  .band .pl.current, .band .pl + .pl.current, .players-2 .band .pl:nth-child(2).current {
+    background-image: radial-gradient(ellipse 40% 80% at 22px 45%, rgba(255, 200, 100, 0.45), transparent 75%);
+    background-size: auto;
+    background-position: 0 0;
+  }
+  .actions .btn { min-height: 54px; }
+}
+@media (orientation: landscape) and (max-height: 430px) {
+  .tab span { display: none; }
+  .tab { min-height: 42px; justify-content: center; padding: 8px 0 4px; }
+  .slot { --slot: clamp(30px, 9vh, 40px); }
+  .actions .btn { min-height: 48px; font-size: 1rem; }
+  .band .pl-shield { width: 28px; height: 32px; }
+  .band .pl-score { font-size: 1.3rem; }
+}
