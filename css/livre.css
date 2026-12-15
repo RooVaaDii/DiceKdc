@@ -69,8 +69,8 @@ body {
   border-radius: 0;
   box-shadow: none;
   border-image: url('../img/ui/velin-edge.svg') 30 / var(--edge) round;
-  -webkit-mask-box-image: url('../img/ui/velin-mask.svg') 30 / var(--edge) round;
-  mask-border: url('../img/ui/velin-mask.svg') 30 / var(--edge) round;
+  -webkit-mask-box-image: url('../img/ui/velin-mask.svg') 30 fill / var(--edge) round;
+  mask-border: url('../img/ui/velin-mask.svg') 30 fill / var(--edge) round;
 }
 .card h2, .modal-box h2 {
   font-family: var(--fraktur);
@@ -304,8 +304,8 @@ body {
   border-radius: 0;
   box-shadow: none;
   border-image: url('../img/ui/cuir-edge.svg') 30 / var(--edge-t) round;
-  -webkit-mask-box-image: url('../img/ui/cuir-mask.svg') 30 / var(--edge-t) round;
-  mask-border: url('../img/ui/cuir-mask.svg') 30 / var(--edge-t) round;
+  -webkit-mask-box-image: url('../img/ui/cuir-mask.svg') 30 fill / var(--edge-t) round;
+  mask-border: url('../img/ui/cuir-mask.svg') 30 fill / var(--edge-t) round;
   padding: 12px 16px;
 }
 .tray.ok { box-shadow: none; background-image: radial-gradient(ellipse at 50% 40%, rgba(243, 217, 138, 0.2), transparent 70%), url('../img/tex/leather.jpg'); }
