@@ -47,7 +47,7 @@ function stopReveal() {
 const rarityTag = (id) => `<em class="pw-rarity r-${rarityOf(id)}">${RARITIES[rarityOf(id)].label}</em>`;
 const live = new Live({ onState: onTableState, onChange: onLiveChange });
 
-const fmt = (n) => n.toLocaleString('fr-FR').replace(/ | /g, ' ');
+const fmt = (n) => n.toLocaleString('fr-FR').replace(/ | /g, ' ');
 const plural = (n, word) => `${n} ${word}${n > 1 ? 's' : ''}`;
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 
@@ -122,6 +122,7 @@ function undo() {
   } while (history.length && BOT.botToPlay(game));
   hideToast();
   clearFx();
+  settleDice();
   commit();
   toast(`<p class="t-main">Action annulée</p>`, 'info', 1100);
 }
@@ -176,6 +177,7 @@ function onTableState(msg, { mine, dropped }) {
   if (!mine) history = [];
   if (game?.current !== prev?.current || game?.phase !== prev?.phase) picking = null;
   if (!game && prev) keepSetupFrom(prev);
+  if (msg.op === 'undo') settleDice();
   commit();
   if (joinToast) return announceJoin();
   if (dropped) {
@@ -655,7 +657,7 @@ function renderGame() {
         <span class="pl-mark">${isCur ? A.flames('mini') : i === g.starter ? A.crown('mini') : ''}</span>
         <span class="pl-name">${p.bot ? A.botIcon('pl-bot') : ''}${esc(p.name)}${badge}</span>
         <span class="pl-score">${fmt(p.score)}</span>
-        <span class="pl-bar"><i style="width:${pct}%"></i></span>
+        <span class="pl-bar">${isCur ? '' : A.rowGauge(pct)}</span>${isCur ? A.bannerTrail(pct, (g.turn.points / g.target) * 100) : ''}
       </li>`;
     })
     .join('');
@@ -810,6 +812,17 @@ let toThrow = []; // dés à lancer après le rendu
 const flying = new Map(); // dé en l'air (couleur → fin du vol) : reste caché si l'écran se redessine
 // Dés éparpillés sur la table : place de chaque dé (px dans la table), taille, dimensions de la table.
 let spread = { key: '', W: 0, H: 0, s: 0, pos: new Map() };
+const spreads = new Map(); // lancers déjà vus (clé + dés) → leur éparpillement, pour les retrouver après « Annuler »
+let restoring = false; // le prochain rendu vient d'une annulation : on repose les dés sans les relancer
+
+/** Annulation : on coupe le lancer en cours et la poussière ; le lancer rendu sera reposé tel quel. */
+function settleDice() {
+  D3.stopDice();
+  flying.clear();
+  toThrow = [];
+  UI.clearLayer();
+  restoring = true;
+}
 
 function rollPad(g, roll, dead, bad = new Set()) {
   if (!roll) {
@@ -819,12 +832,27 @@ function rollPad(g, roll, dead, bad = new Set()) {
     </button>`;
   }
   const key = `${g.id}:${g.current}:${g.round}:${g.turn.rolls}:${g.turn.hotDice}`;
-  const prev = shownRoll && shownRoll.key === key ? shownRoll.dice : null;
-  shownRoll = { key, dice: roll.map((d) => `${d.c}:${d.v}`) };
-  // Lancer neuf : tous les dés roulent. Même lancer retouché (pouvoir) : seulement les dés changés.
-  toThrow = roll.filter((d) => !prev || !prev.includes(`${d.c}:${d.v}`)).map((d) => d.c);
-  if (spread.key !== key) spread = { key, W: 0, H: 0, s: 0, pos: new Map() };
-  toThrow.forEach((c) => spread.pos.delete(c));
+  const sig = roll.map((d) => `${d.c}:${d.v}`);
+  const full = `${key}|${sig.join(',')}`;
+  const back = restoring && spreads.get(full);
+  restoring = false;
+  if (back) {
+    // retour arrière : les dés reprennent leur place, sans rouler
+    spread = back;
+    toThrow = [];
+  } else {
+    const prev = shownRoll && shownRoll.key === key ? shownRoll.dice : null;
+    // Lancer neuf : tous les dés roulent. Même lancer retouché (pouvoir) : seulement les dés changés.
+    toThrow = roll.filter((d) => !prev || !prev.includes(`${d.c}:${d.v}`)).map((d) => d.c);
+    const keep = spread.key === key ? spread.pos : new Map();
+    if (spread.full !== full) {
+      spread = { key, full, W: spread.key === key ? spread.W : 0, H: spread.key === key ? spread.H : 0, s: 0, pos: new Map(keep) };
+      spreads.set(full, spread);
+      if (spreads.size > 40) spreads.delete(spreads.keys().next().value);
+    }
+    toThrow.forEach((c) => spread.pos.delete(c));
+  }
+  shownRoll = { key, dice: sig };
   const chosen = new Set(G.selectionColors(g));
   const powered = G.isPowers(g);
   return roll
@@ -845,6 +873,8 @@ function virtualTray(g, roll, dead, info, sel, valid, powered) {
   const t = g.turn;
   const bot = g.players[g.current].bot ? esc(g.players[g.current].name) : null;
   if (!roll) {
+    shownRoll = null;
+    restoring = false;
     return `<div class="tray-main tray-empty roll-zone">
       <p class="tray-what">${bot ? `${bot} prend le cornet…` : t.rolls === 0 ? 'À vous de lancer !' : 'Lancez les dés'}</p>
       ${rollPad(g, null, false)}

@@ -49,9 +49,12 @@ L'app suit la partie et calcule les points ; c'est une PWA installable et jouabl
 - **Style « Livre d'heures »** : mur de pierre grise sous une tenture vermillon à losanges écaillée,
   pages de vélin aux bords irréguliers avec bandeau de treillis d'or, plateau de cuir vieilli cousu,
   boutons peints en forme de bannière, d'arche, d'écu, de sceau de cire et de phylactère.
-  Polices UnifrakturMaguntia, EB Garamond et Grenze Gotisch (licence SIL OFL, incluses).
+  Deux polices seulement : UnifrakturMaguntia pour les titres, EB Garamond (toutes graisses) pour le reste
+  (licence SIL OFL, incluses). Icônes en blasons peints (écu d'or, champ émaillé, meuble d'or ou d'argent).
+  Progression vers l'objectif : jauge encadrée de bois et d'or (vermillon gagné, or du tour en cours,
+  broche d'or), qui suit le bord ondulé de la bannière du joueur du tour.
 - **En direct à plusieurs appareils** : chaque partie ouvre une « table » (code de 5 caractères).
-  Le bouton 👥 affiche le QR code et le lien d'invitation ; « Rejoindre une table » permet aussi de
+  Le blason au heaume affiche le QR code et le lien d'invitation ; « Rejoindre une table » permet aussi de
   taper le code. Tous les appareils voient les coups, les animations et les annulations en direct, et
   chacun peut jouer. Sans réseau, la partie continue sur l'appareil et se resynchronise ensuite
   (si un autre appareil a joué entre-temps, c'est sa version qui est gardée, avec un avertissement).
@@ -121,7 +124,7 @@ js/vendor/qrcode.mjs  générateur de QR code (qrcode-generator, licence MIT)
 scripts/worker.js     Worker Cloudflare : fichiers de l'app + tables en direct (Durable Object)
 sw.js                 service worker (hors ligne)
 manifest.webmanifest  PWA
-fonts/                Grenze Gotisch, UnifrakturMaguntia, EB Garamond, Alegreya (licence SIL OFL, fichiers inclus)
+fonts/                UnifrakturMaguntia, EB Garamond (licence SIL OFL, fichiers inclus)
 tests/                tests node:test
 ```
 

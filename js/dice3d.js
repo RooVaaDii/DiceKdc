@@ -371,15 +371,17 @@ function drawDie(ctx, dpr, ox, oy, s, st, faces, f) {
   const k = 1 / Math.max(0.35, 1 - zc / (5.2 * s));
   const cx = ox + x;
   const cy = oy + y;
-  // corps : silhouette du cube, un peu en retrait (comble les coins arrondis des faces)
+  // corps : cube aux arêtes arrondies (même rayon que les coins des faces : 17/88 du côté), vu de haut.
+  // Silhouette = cube intérieur projeté, élargi du rayon : posé, c'est exactement le carré arrondi du dé.
+  const R = s * (17 / 88);
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-  const pts = hull(CORNERS.map((v) => app(M, v.map((a) => a * h * 0.93))).map((p) => [cx + p[0] * k, cy + p[1] * k]));
+  const pts = hull(CORNERS.map((v) => app(M, v.map((a) => a * (h - R)))).map((p) => [cx + p[0] * k, cy + p[1] * k]));
   ctx.beginPath();
   pts.forEach((p, i) => (i ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1])));
   ctx.closePath();
-  ctx.fillStyle = st.glass ? 'rgba(30, 110, 70, 0.85)' : shade(st.flat, 0.72);
+  ctx.fillStyle = st.glass ? 'rgba(34, 118, 76, 0.9)' : shade(st.flat, 0.7);
   ctx.lineJoin = 'round';
-  ctx.lineWidth = s * 0.1 * k;
+  ctx.lineWidth = 2 * R * k;
   ctx.strokeStyle = ctx.fillStyle;
   ctx.fill();
   ctx.stroke();
@@ -387,7 +389,7 @@ function drawDie(ctx, dpr, ox, oy, s, st, faces, f) {
   for (let v = 1; v <= 6; v++) {
     const [u, w, n] = FACES[v];
     const N = app(M, n);
-    if (N[2] <= 0.01) continue;
+    if (N[2] <= 0.06) continue;
     const U = app(M, u);
     const W = app(M, w);
     const ax = (U[0] * 2 * h * k) / SPRITE;
@@ -469,6 +471,7 @@ export function play({ sim, s, ox, oy, onImpact, onDone }) {
     else {
       ctx.setTransform(1, 0, 0, 1, 0, 0);
       ctx.clearRect(0, 0, canvas.width, canvas.height);
+      canvas.remove();
       onDone();
     }
   };
@@ -479,5 +482,7 @@ export function play({ sim, s, ox, oy, onImpact, onDone }) {
 /** Arrête un lancer en cours (changement d'écran). */
 export function stopDice() {
   cancelAnimationFrame(raf);
-  if (canvas) canvas.getContext('2d').clearRect(0, 0, canvas.width, canvas.height);
+  if (!canvas) return;
+  canvas.getContext('2d').clearRect(0, 0, canvas.width, canvas.height);
+  canvas.remove();
 }

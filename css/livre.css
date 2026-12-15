@@ -9,13 +9,14 @@
 
 @font-face {
   font-family: 'EB Garamond';
-  src: url('../fonts/ebgaramond-400.woff2') format('woff2');
+  src: url('../fonts/ebgaramond-var.woff2') format('woff2-variations'), url('../fonts/ebgaramond-var.woff2') format('woff2');
   font-weight: 400 800;
   font-display: swap;
 }
 @font-face {
   font-family: 'EB Garamond';
-  src: url('../fonts/ebgaramond-400i.woff2') format('woff2');
+  src: url('../fonts/ebgaramond-var-italic.woff2') format('woff2-variations'), url('../fonts/ebgaramond-var-italic.woff2') format('woff2');
+  font-weight: 400 800;
   font-style: italic;
   font-display: swap;
 }
@@ -36,9 +37,10 @@
   --red-dark: var(--verm-dark);
   --lapis: var(--azur);
   --cream: #f6ead0;
-  --serif: 'EB Garamond', 'Alegreya', Garamond, Georgia, serif;
-  --fraktur: 'UnifrakturMaguntia', 'Grenze Gotisch', serif;
-  --gothic: 'Grenze Gotisch', 'UnifrakturMaguntia', serif;
+  /* deux familles : la fraktur pour les titres, le Garamond (toutes graisses) pour le reste */
+  --serif: 'EB Garamond', Garamond, Georgia, serif;
+  --fraktur: 'UnifrakturMaguntia', 'EB Garamond', serif;
+  --gothic: var(--serif);
   --shadow: drop-shadow(0 3px 0 rgba(12, 8, 5, 0.55)) drop-shadow(0 6px 8px rgba(0, 0, 0, 0.3));
   --shadow-sm: drop-shadow(0 2px 0 rgba(12, 8, 5, 0.5));
   --edge: 15px; /* largeur des bords de vélin (9 parts) */
@@ -404,3 +406,53 @@ body {
   .roll-opt .seg button, .mode-opt .seg button { font-size: 0.95rem; padding: 0 4px; }
   .seg-die, .seg-ico { margin-right: 3px; }
 }
+.topbar .icon-btn .ico { width: 27px; height: 27px; }
+
+/* jauges encadrées : cadre de bois et d'or, gorge de vélin, vermillon gagné, or du tour en cours */
+.pl-bar {
+  position: relative;
+  height: 12px;
+  margin: 4px 6px 0 4px;
+  background: none !important;
+  border: 0 !important;
+  overflow: visible;
+}
+.pl.current { position: relative; padding-right: 15%; }
+.pl.current .pl-bar { visibility: hidden; }
+.pl-trail { position: absolute; inset: 0; pointer-events: none; }
+.gauge { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.gauge polyline { fill: none; stroke-linejoin: round; stroke-linecap: butt; }
+.ga-ink { stroke: #140b05; stroke-width: 11px; }
+.ga-wood { stroke: #6b4221; stroke-width: 9px; }
+.ga-gold { stroke: #d9aa4c; stroke-width: 6.6px; }
+.ga-well { stroke: #2a170b; stroke-width: 5.2px; }
+.ga-cracks { stroke: #3d2516; stroke-width: 3.6px; }
+.ga-done { stroke: #c0331b; stroke-width: 3.6px; }
+.ga-shine { stroke: #ff8a5c; stroke-width: 1px; opacity: 0.7; translate: 0 -0.8px; }
+.ga-more { stroke: #f2c94c; stroke-width: 3.6px; }
+.gauge ~ i { position: absolute; translate: -50% -50%; pointer-events: none; }
+.ga-cap { width: 7px; height: 13px; background: url('../img/tex/gold.jpg') center / 40px; border: 1.2px solid #140b05; border-radius: 1px; }
+.ga-pin { width: 7px; height: 21px; }
+.ga-pin svg { display: block; width: 100%; height: 100%; filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.6)); }
+/* la jauge du rang est plus fine */
+.pl:not(.current) .ga-ink { stroke-width: 9px; }
+.pl:not(.current) .ga-wood { stroke-width: 7.4px; }
+.pl:not(.current) .ga-gold { stroke-width: 5.4px; }
+.pl:not(.current) .ga-well { stroke-width: 4.2px; }
+.pl:not(.current) .ga-cracks, .pl:not(.current) .ga-done { stroke-width: 2.8px; }
+.pl:not(.current) .ga-cap { width: 6px; height: 11px; }
+.pl:not(.current) .ga-pin { width: 6px; height: 17px; }
+.pl.reached .ga-done { stroke: #e0a92e; }
+.pl-mark { overflow: visible; }
+.pl-mark .flames.mini { width: 22px; height: 28px; margin: -4px 0 -2px; }
+body { font-variant-numeric: lining-nums; }
+
+/* boutons à blason : l'écu peint est le bouton */
+.icon-btn:has(.ico-shield) { background: none; filter: drop-shadow(0 3px 2px rgba(0, 0, 0, 0.55)); }
+.icon-btn .ico-shield, .topbar .icon-btn .ico-shield { width: auto; height: 46px; filter: none; }
+.live-btn:has(.ico-shield) span { position: absolute; right: -2px; bottom: -2px; min-width: 18px; height: 18px; display: grid; place-items: center; border-radius: 50%; background: var(--parch-hi); color: var(--ink); font-size: 0.75rem; border: 1.5px solid var(--ink); }
+.btn .ico-shield, .link-btn .ico-shield { width: auto; height: 1.6em; flex: none; filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.45)); }
+.pl-bar .ga-cap, .pl-trail .ga-cap { display: block; background: url('../img/tex/gold.jpg') center / 40px; border-radius: 1px; }
+.pl-bar .ga-pin, .pl-trail .ga-pin { display: block; background: none; }
+.pl:not(.current) .pl-bar .ga-cap { height: 11px; }
+.pl:not(.current) .pl-bar .ga-pin { height: 17px; }

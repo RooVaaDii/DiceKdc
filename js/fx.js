@@ -4,7 +4,7 @@ import * as A from './art.js';
 
 const $fx = document.getElementById('fx');
 const $app = document.getElementById('app');
-const fmt = (n) => n.toLocaleString('fr-FR').replace(/ | /g, ' ');
+const fmt = (n) => n.toLocaleString('fr-FR').replace(/ | /g, ' ');
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const rnd = (a, b) => a + Math.random() * (b - a);
 const reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches;

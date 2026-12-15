@@ -1,33 +1,8 @@
 /* Dés de Taverne — feuille de style (mobile d'abord, optimisée en paysage) */
 
 @font-face {
-  font-family: 'Grenze Gotisch';
-  src: url('../fonts/grenze-gotisch.woff2') format('woff2-variations'), url('../fonts/grenze-gotisch.woff2') format('woff2');
-  font-weight: 100 900;
-  font-display: swap;
-}
-@font-face {
   font-family: 'UnifrakturMaguntia';
   src: url('../fonts/unifraktur.woff2') format('woff2');
-  font-display: swap;
-}
-@font-face {
-  font-family: 'Alegreya';
-  src: url('../fonts/alegreya-400.woff2') format('woff2');
-  font-weight: 400;
-  font-display: swap;
-}
-@font-face {
-  font-family: 'Alegreya';
-  src: url('../fonts/alegreya-400-italic.woff2') format('woff2');
-  font-weight: 400;
-  font-style: italic;
-  font-display: swap;
-}
-@font-face {
-  font-family: 'Alegreya';
-  src: url('../fonts/alegreya-700.woff2') format('woff2');
-  font-weight: 700;
   font-display: swap;
 }
 
@@ -44,8 +19,8 @@
   --green: #2f5a34;
   --green-dark: #16301a;
   --cream: #f6e7c1;
-  --gothic: 'Grenze Gotisch', 'UnifrakturMaguntia', 'Old English Text MT', Georgia, serif;
-  --serif: 'Alegreya', 'Palatino Linotype', Palatino, Georgia, serif;
+  --gothic: 'EB Garamond', Garamond, Georgia, serif;
+  --serif: 'EB Garamond', Garamond, Georgia, serif;
   --gap: clamp(6px, 1.4vmin, 14px);
   --radius: 12px;
   --tap: 52px;
@@ -170,7 +145,7 @@ html { background-color: #1b110a; }
   font-size: 1rem;
   margin-top: 3px;
   opacity: 0.92;
-  font-variant-numeric: tabular-nums;
+  font-variant-numeric: lining-nums proportional-nums;
 }
 .btn .ico { width: 1.3em; height: 1.3em; }
 
@@ -327,7 +302,7 @@ html { background-color: #1b110a; }
   font-family: var(--serif);
   font-weight: 700;
   font-size: 1.25rem;
-  font-variant-numeric: tabular-nums;
+  font-variant-numeric: lining-nums proportional-nums;
 }
 .seg button[aria-checked='true'] {
   color: #fff4dc;
@@ -361,7 +336,7 @@ html { background-color: #1b110a; }
 .status { font-family: var(--gothic); font-weight: 700; font-size: 1.35rem; color: var(--gold); text-shadow: 0 2px 4px #000; }
 .status.final { color: #ff9b5a; animation: pulse 1.6s infinite ease-in-out; }
 @keyframes pulse { 50% { opacity: 0.65; } }
-.target { font-size: 1rem; color: var(--cream); opacity: 0.85; font-variant-numeric: tabular-nums; }
+.target { font-size: 1rem; color: var(--cream); opacity: 0.85; font-variant-numeric: lining-nums proportional-nums; }
 
 /* Tableau des scores */
 .board { grid-area: board; padding: 8px; min-height: 0; overflow: hidden; }
@@ -403,7 +378,7 @@ html { background-color: #1b110a; }
   font-weight: 700;
   font-size: 1.45rem;
   line-height: 1.05;
-  font-variant-numeric: tabular-nums lining-nums;
+  font-variant-numeric: lining-nums proportional-nums;
   color: var(--ink);
 }
 .pl.current .pl-score { color: var(--red-dark); }
@@ -459,7 +434,7 @@ html { background-color: #1b110a; }
   border: 2px solid rgba(227, 180, 79, 0.5);
 }
 .tp-label { font-size: 0.95rem; font-style: italic; opacity: 0.85; }
-.tp-val { font-weight: 700; font-size: 1.9rem; line-height: 1; color: #fff1c8; font-variant-numeric: tabular-nums lining-nums; }
+.tp-val { font-weight: 700; font-size: 1.9rem; line-height: 1; color: #fff1c8; font-variant-numeric: lining-nums proportional-nums; }
 .dice-left { grid-area: left; display: flex; align-items: center; gap: 8px; margin-top: 4px; }
 .dl-icons { display: flex; gap: 3px; }
 .mini-die { width: 18px; height: 18px; }
@@ -500,7 +475,7 @@ html { background-color: #1b110a; }
   border-radius: 22%;
 }
 .tray-detail { flex: 1; min-width: 0; text-align: right; padding-right: 44px; }
-.sel-pts { font-weight: 700; font-size: 2rem; line-height: 1; color: #ffe49a; font-variant-numeric: tabular-nums lining-nums; text-shadow: 0 2px 3px #000; }
+.sel-pts { font-weight: 700; font-size: 2rem; line-height: 1; color: #ffe49a; font-variant-numeric: lining-nums proportional-nums; text-shadow: 0 2px 3px #000; }
 .sel-combos { font-size: 1rem; margin-top: 3px; color: var(--cream); }
 .sel-pts.bad { color: #ff8b6e; }
 .sel-combos.bad { color: #ffc2b0; font-weight: 700; }
@@ -668,7 +643,7 @@ html { background-color: #1b110a; }
 .rk-pos { grid-area: pos; font-weight: 700; font-size: 1.25rem; text-align: center; }
 .rk-pos .mini { width: 30px; height: 24px; margin: auto; }
 .rk-name { grid-area: name; font-weight: 700; font-size: 1.2rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.rk-score { grid-area: score; font-weight: 700; font-size: 1.4rem; font-variant-numeric: tabular-nums lining-nums; }
+.rk-score { grid-area: score; font-weight: 700; font-size: 1.4rem; font-variant-numeric: lining-nums proportional-nums; }
 .rk-stats { grid-area: stats; font-size: 0.95rem; font-style: italic; color: var(--ink-soft); }
 .over-actions { display: grid; grid-template-columns: 1fr 1fr; gap: var(--gap); }
 .over-actions .btn { min-height: 64px; }
@@ -895,10 +870,10 @@ html { background-color: #1b110a; }
 }
 .lg-name { font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .lg-what { font-style: italic; color: var(--ink-soft); }
-.lg-pts { font-weight: 700; text-align: right; font-variant-numeric: tabular-nums lining-nums; }
+.lg-pts { font-weight: 700; text-align: right; font-variant-numeric: lining-nums proportional-nums; }
 .lg-pts.up { color: #2f6a36; }
 .lg-pts.down { color: var(--red); }
-.lg-total { text-align: right; font-variant-numeric: tabular-nums lining-nums; }
+.lg-total { text-align: right; font-variant-numeric: lining-nums proportional-nums; }
 .past-game { padding: 8px 4px; border-bottom: 1px solid rgba(90, 50, 15, 0.25); }
 .pg-head { display: flex; justify-content: space-between; gap: 10px; flex-wrap: wrap; font-size: 0.95rem; color: var(--ink-soft); font-style: italic; }
 .pg-players { display: flex; flex-wrap: wrap; gap: 4px 14px; margin-top: 3px; font-size: 1.05rem; }

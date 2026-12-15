@@ -217,7 +217,7 @@ export function spilled(cls = '') {
 
 /** Flammes enluminées : « main chaude ». */
 export function flames(cls = '') {
-  return `<svg class="art flames ${cls}" viewBox="0 0 60 70" aria-hidden="true">
+  return `<svg class="art flames ${cls}" viewBox="0 2 60 78" overflow="visible" aria-hidden="true">
     <g class="fl">${flameShape(30, 62, 1.6)}</g>
   </svg>`;
 }
@@ -301,17 +301,48 @@ export function bigCrown(cls = '') {
   </svg>`;
 }
 
+// Icônes enluminées : formes pleines (couleur du texte), cernées d'encre, rehauts d'or et de vermillon.
+const IK = '#1c140e';
+const IG = '#e9c46a';
+const IR = '#a9341f';
+const ico = (body) => `<svg class="ico" viewBox="0 0 24 24" aria-hidden="true">${body}</svg>`;
+/** Trait cerné : un trait d'encre plus large sous le trait de couleur. */
+const inked = (d, w = 2.2) =>
+  `<path d="${d}" fill="none" stroke="${IK}" stroke-width="${w + 2}" stroke-linecap="round" stroke-linejoin="round"/><path d="${d}" fill="none" stroke="currentColor" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round"/>`;
+const PATTEE = 'M9 3.5 H15 L13.2 10.8 L20.5 9 V15 L13.2 13.2 L15 20.5 H9 L10.8 13.2 L3.5 15 V9 L10.8 10.8 Z';
 export const icons = {
-  undo: `<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5 L3 10.5 L9 16" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M4 10.5 H14.5 A5.5 5.5 0 0 1 14.5 21.5 H10" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/></svg>`,
-  book: `<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5 Q7 3 12 6 Q17 3 21 5 V19 Q17 17 12 20 Q7 17 3 19 Z" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"/><path d="M12 6 V20" stroke="currentColor" stroke-width="2"/></svg>`,
-  menu: `<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6 H20 M4 12 H20 M4 18 H20" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/></svg>`,
-  close: `<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6 L18 18 M18 6 L6 18" stroke="currentColor" stroke-width="2.8" stroke-linecap="round"/></svg>`,
-  plus: `<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5 V19 M5 12 H19" stroke="currentColor" stroke-width="2.8" stroke-linecap="round"/></svg>`,
-  trash: `<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 7 H18 L17 20 H7 Z M9 7 V4 H15 V7 M4 7 H20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/></svg>`,
-  people: `<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.4" fill="none" stroke="currentColor" stroke-width="2.2"/><path d="M2.5 20 C3 15.5 6 13.5 9 13.5 S15 15.5 15.5 20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/><circle cx="17" cy="9" r="2.6" fill="none" stroke="currentColor" stroke-width="2"/><path d="M17.5 13.6 C20 14 21.4 16 21.6 19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>`,
-  scroll: `<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4 H18 Q20 4 20 6 V7 H16 M6 4 Q4 4 4 6 Q4 8 6 8 M6 4 Q8 4 8 6 V18 Q8 20 10 20 H18 Q20 20 20 18 V7" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M11 10 H17 M11 13 H17 M11 16 H15" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>`,
-  full: `<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9 V4 H9 M15 4 H20 V9 M20 15 V20 H15 M9 20 H4 V15" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>`,
+  // flèche d'or qui revient en arrière
+  undo: ico(`<path d="M19.5 20 C19.5 12.4 15.6 8.8 9 8.8" fill="none" stroke="${IK}" stroke-width="4.6" stroke-linecap="round"/>
+    <path d="M19.5 20 C19.5 12.4 15.6 8.8 9 8.8" fill="none" stroke="url(#gold-tex)" stroke-width="2.4" stroke-linecap="round"/>
+    <path d="M2.6 8.8 L10 3.8 L8.6 8.8 L10 13.8 Z" fill="url(#gold-tex)" stroke="${IK}" stroke-width="1.3" stroke-linejoin="round"/>`),
+  // livre ouvert d'argent sur sinople
+  get book() {
+    return shield('livre', 'vert');
+  },
+  // trois fasces d'or sur gueules
+  get menu() {
+    return shield('fasces', 'gueules');
+  },
+  // sautoir pattée (fermer)
+  close: ico(`<path d="${PATTEE}" transform="rotate(45 12 12) translate(12 12) scale(.86) translate(-12 -12)" fill="currentColor" stroke="${IK}" stroke-width="1.3" stroke-linejoin="round"/>`),
+  // croix pattée (ajouter)
+  plus: ico(`<path d="${PATTEE}" transform="translate(12 12) scale(.92) translate(-12 -12)" fill="url(#gold-tex)" stroke="${IK}" stroke-width="1.3" stroke-linejoin="round"/><circle cx="12" cy="12" r="1.3" fill="${IG}"/>`),
+  // retirer : sautoir pattée
+  trash: ico(`<path d="${PATTEE}" transform="rotate(45 12 12) translate(12 12) scale(.8) translate(-12 -12)" fill="currentColor" stroke="${IK}" stroke-width="1.3" stroke-linejoin="round"/>`),
+  // deux heaumes d'argent sur azur (la table : les autres joueurs)
+  get people() {
+    return shield('heaume', 'azur');
+  },
+  // rouleau scellé, parti d'azur et de gueules
+  get scroll() {
+    return shield('rouleau', 'pale-az-gu');
+  },
+  // quatre équerres d'or sur sable (plein écran)
+  get full() {
+    return shield('coins', 'sable');
+  },
 };
+
 
 /** Joueur de l'app (bot) : un automate de foire, tête de heaume. */
 export function botIcon(cls = '') {
@@ -524,5 +555,127 @@ export function gonfanon(color = 'verm', emblem = 'tour', cls = '') {
     <rect x="2" y="8" width="56" height="7" rx="3.5" fill="url(#gold-tex)" stroke="${INK}" stroke-width="1.6"/>
     <circle cx="3" cy="11.5" r="4.5" fill="url(#gold-tex)" stroke="${INK}" stroke-width="1.4"/><circle cx="57" cy="11.5" r="4.5" fill="url(#gold-tex)" stroke="${INK}" stroke-width="1.4"/>
     <path d="M30,8 L30,1" stroke="${INK}" stroke-width="1.6"/>
+  </svg>`;
+}
+
+// Bord bas de la bannière (img/ui/banner-verm.svg), un peu au-dessus du filet d'or, jusqu'avant la queue d'aronde.
+const TRAIL = '14.4,65.1 17.5,65.0 20.6,64.7 23.7,64.4 26.8,64.4 29.8,64.3 33.6,63.7 36.6,63.4 39.7,63.5 42.7,63.6 46.4,63.8 50.0,63.5 53.0,62.9 56.5,63.0 59.6,63.2 62.6,63.3 66.0,63.4 69.3,63.5 72.5,63.5 75.7,63.5 78.9,63.5 82.0,63.4 85.1,63.5 88.2,63.8 91.4,64.1 94.4,64.6 97.4,65.1 100.4,65.5 103.4,65.8 106.5,65.8 109.5,65.9 112.5,66.0 116.4,66.2 120.3,66.7 124.1,67.5 127.9,67.9 131.7,68.1 135.4,68.4 139.2,68.8 142.8,69.2 146.4,69.5 150.1,69.6 153.7,69.6 157.3,69.8 160.7,70.1 164.2,70.1 167.7,69.8 171.2,69.5 174.5,69.2 177.9,69.2 181.2,69.4 183.7,69.4';
+const TRAIL_PTS = TRAIL.split(' ').map((p) => p.split(',').map(Number));
+
+/** Morceau d'une ligne brisée, de la fraction f0 à f1 de sa longueur ; et le point à la fraction f1. */
+function cut(pts, f0, f1) {
+  const seg = [];
+  let total = 0;
+  for (let i = 1; i < pts.length; i++) {
+    const l = Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]);
+    seg.push(l);
+    total += l;
+  }
+  const at = (d) => {
+    for (let i = 0; i < seg.length; i++) {
+      if (d <= seg[i] || i === seg.length - 1) {
+        const k = seg[i] ? Math.min(1, d / seg[i]) : 0;
+        return { i, p: [pts[i][0] + (pts[i + 1][0] - pts[i][0]) * k, pts[i][1] + (pts[i + 1][1] - pts[i][1]) * k] };
+      }
+      d -= seg[i];
+    }
+    return { i: 0, p: pts[0] };
+  };
+  const a = at(f0 * total);
+  const b = at(f1 * total);
+  const line = [a.p, ...pts.slice(a.i + 1, b.i + 1), b.p];
+  return { line, end: b.p };
+}
+
+const ptsAttr = (pts) => pts.map((p) => p.map((v) => v.toFixed(1)).join(',')).join(' ');
+
+/**
+ * Jauge encadrée : cadre de bois et d'or, gorge de vélin craquelé, part gagnée au vermillon,
+ * points du tour en cours à l'or, et une broche d'or qui marque où l'on en est.
+ * pts : ligne suivie (unités du viewBox vb = [x, y, w, h]), pct et extra en %.
+ */
+function gauge(pts, vb, pct, extra = 0) {
+  const f = Math.max(0, Math.min(1, pct / 100));
+  const g = Math.max(f, Math.min(1, (pct + extra) / 100));
+  const all = ptsAttr(pts);
+  const done = f > 0.002 ? cut(pts, 0, f) : null;
+  const more = g - f > 0.002 ? cut(pts, f, g) : null;
+  const pin = cut(pts, 0, Math.max(f, 0.0001)).end;
+  const pos = ([x, y]) => `left:${(((x - vb[0]) / vb[2]) * 100).toFixed(2)}%;top:${(((y - vb[1]) / vb[3]) * 100).toFixed(2)}%`;
+  const line = (cls, attr) => `<polyline class="${cls}" points="${attr}" vector-effect="non-scaling-stroke"/>`;
+  return `<svg class="gauge" viewBox="${vb.join(' ')}" preserveAspectRatio="none">
+      ${line('ga-ink', all)}${line('ga-wood', all)}${line('ga-gold', all)}${line('ga-well', all)}${line('ga-cracks', all)}
+      ${more ? line('ga-more', ptsAttr(more.line)) : ''}${done ? line('ga-done', ptsAttr(done.line)) + line('ga-shine', ptsAttr(done.line)) : ''}
+    </svg>
+    <i class="ga-cap" style="${pos(pts[0])}"></i><i class="ga-cap end" style="${pos(pts[pts.length - 1])}"></i>
+    <i class="ga-pin" style="${pos(pin)}"><svg viewBox="0 0 10 30"><path d="M5 0.8 L7.6 4.4 L5 8 L2.4 4.4 Z M3.6 8 H6.4 V22 H3.6 Z M5 21.4 L7 25 L5 29 L3 25 Z" fill="url(#gold-tex)" stroke="${INK}" stroke-width="1" stroke-linejoin="round"/></svg></i>`;
+}
+
+/** Progression du joueur du tour, le long du bord ondulé de sa bannière (pct, et points du tour en extra). */
+export function bannerTrail(pct, extra = 0) {
+  return `<span class="pl-trail" aria-hidden="true">${gauge(TRAIL_PTS, [-2, -2, 204, 84], pct, extra)}</span>`;
+}
+
+/** Progression d'un joueur : jauge droite. */
+export function rowGauge(pct) {
+  return gauge([[2, 5], [98, 5]], [0, 0, 100, 10], pct);
+}
+
+/* ---------- Blasons (icônes) ---------- */
+
+const ARGENT = '#efe7d6';
+const SHIELD = 'M8,11 Q50,3 92,11 V50 C92,78 74,96 50,108 C26,96 8,78 8,50 Z';
+const FIELDS = {
+  gueules: `<rect width="100" height="112" fill="#a9341f"/>`,
+  azur: `<rect width="100" height="112" fill="${LAPIS}"/>`,
+  sable: `<rect width="100" height="112" fill="#2b2420"/>`,
+  vert: `<rect width="100" height="112" fill="#2f6a3a"/>`,
+  'pale-az-gu': `<rect width="50" height="112" fill="${LAPIS}"/><rect x="50" width="50" height="112" fill="#a9341f"/>`,
+  'bend-gu-or': `<rect width="100" height="112" fill="url(#gold-tex)"/><path d="M0,0 H100 L0,100Z" fill="#a9341f"/>`,
+};
+const BLAZONS = {
+  // rouleau de parchemin scellé (historique)
+  rouleau: (id) => `<g transform="translate(18 20) scale(.64)">
+      <path d="M18,14 H82 V80 H18Z" fill="${ARGENT}" stroke="${INK}" stroke-width="3" stroke-linejoin="round"/>
+      <path d="M18,8 C8,8 8,22 18,22 H82 C92,22 92,8 82,8Z M18,74 C8,74 8,88 18,88 H82 C92,88 92,74 82,74Z" fill="url(#gold-tex)" stroke="${INK}" stroke-width="3" stroke-linejoin="round"/>
+      <path d="M30,34 H70 M30,44 H70 M30,54 H62" stroke="${INK}" stroke-width="3.2" stroke-linecap="round" opacity=".8"/>
+      <path d="M58,66 L54,96 L62,90 L70,96 L68,66Z" fill="#8e1f17" stroke="${INK}" stroke-width="2.4" stroke-linejoin="round"/>
+      <circle cx="63" cy="64" r="10" fill="#b8382c" stroke="${INK}" stroke-width="2.6"/><circle cx="63" cy="64" r="4.4" fill="url(#gold-tex)" stroke="${INK}" stroke-width="1.2"/>
+    </g>`,
+  // trois fasces d'or (menu)
+  fasces: (id) => `<g stroke="${INK}" stroke-width="2.4" stroke-linejoin="round" fill="url(#gold-tex)">
+      <path d="M8,28 H92 V40 H8Z"/><path d="M8,50 H92 V62 H8Z"/><path d="M10,72 H90 L86,84 H14Z"/>
+    </g><g fill="#a9341f" stroke="${INK}" stroke-width="1.4"><path d="M50,30 L54,34 L50,38 L46,34Z"/><path d="M50,52 L54,56 L50,60 L46,56Z"/><path d="M50,74 L54,78 L50,82 L46,78Z"/></g>`,
+  // deux heaumes d'argent (la table)
+  heaume: (id) => `<g transform="translate(19 18) scale(.64)">${figure('heaume', id)}</g>`,
+  // quatre équerres d'or (plein écran)
+  coins: (id) => `<g fill="url(#gold-tex)" stroke="${INK}" stroke-width="2.4" stroke-linejoin="round">
+      <path d="M18,22 H42 V31 H27 V46 H18Z"/><path d="M82,22 H58 V31 H73 V46 H82Z"/>
+      <path d="M18,86 H42 V77 H27 V62 H18Z"/><path d="M82,86 H58 V77 H73 V62 H82Z"/></g>
+      <path d="M50,44 L60,54 L50,64 L40,54Z" fill="#a9341f" stroke="${INK}" stroke-width="2"/>`,
+  // livre ouvert d'argent, signet de gueules (règles)
+  livre: (id) => `<g transform="translate(14 24) scale(.72)">
+      <path d="M50,24 C38,14 22,12 8,17 V78 C22,73 38,75 50,85 C62,75 78,73 92,78 V17 C78,12 62,14 50,24Z" fill="${ARGENT}" stroke="${INK}" stroke-width="3.2" stroke-linejoin="round"/>
+      <path d="M50,24 V85" stroke="${INK}" stroke-width="2.6"/>
+      <path d="M16,32 H42 M16,42 H42 M16,52 H40 M58,32 H84 M58,42 H84 M58,52 H80 M58,62 H82" stroke="${INK}" stroke-width="2.6" stroke-linecap="round" opacity=".75"/>
+      <rect x="16" y="58" width="12" height="12" fill="#b8382c" stroke="${INK}" stroke-width="1.8"/>
+      <path d="M70,12 V36 L75,31 L80,36 V11" fill="#b8382c" stroke="${INK}" stroke-width="2" stroke-linejoin="round"/>
+    </g>`,
+};
+
+let bid = 0;
+/** Écu peint : bordure d'or, champ émaillé semé de filigranes, meuble d'or ou d'argent, vernis. */
+export function shield(blazon, field = 'gueules', cls = '') {
+  const id = `bz${bid++}`;
+  return `<svg class="ico ico-shield ${cls}" viewBox="0 0 100 112" aria-hidden="true">
+    <defs><clipPath id="${id}c"><path d="${SHIELD}" transform="translate(50 54) scale(.8) translate(-50 -54)"/></clipPath>
+      <radialGradient id="${id}v" cx=".42" cy=".34" r=".75"><stop offset=".45" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".55"/></radialGradient>
+      <linearGradient id="${id}s" x1="0" y1="0" x2=".7" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".5"/><stop offset=".35" stop-color="#fff" stop-opacity=".08"/><stop offset=".36" stop-color="#fff" stop-opacity="0"/></linearGradient></defs>
+    <path d="${SHIELD}" fill="url(#gold-tex)" stroke="${INK}" stroke-width="5" stroke-linejoin="round"/>
+    <path d="${SHIELD}" transform="translate(50 54) scale(.9) translate(-50 -54)" fill="none" stroke="#fff3c4" stroke-width="1.6" opacity=".55"/>
+    <path d="${SHIELD}" transform="translate(50 54) scale(.8) translate(-50 -54)" fill="${INK}" stroke="${INK}" stroke-width="5"/>
+    <g clip-path="url(#${id}c)">${FIELDS[field]}<rect width="100" height="112" fill="url(#filigree)" opacity=".35"/>
+      ${BLAZONS[blazon](id)}
+      <rect width="100" height="112" fill="url(#${id}v)"/><rect width="100" height="112" fill="url(#${id}s)"/></g>
   </svg>`;
 }

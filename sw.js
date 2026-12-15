@@ -1,5 +1,5 @@
 // Service worker : tout est mis en cache pour jouer hors ligne.
-const CACHE = 'des-de-taverne-v22';
+const CACHE = 'des-de-taverne-v23';
 const ASSETS = [
   './',
   'index.html',
@@ -18,10 +18,6 @@ const ASSETS = [
   'js/vendor/qrcode.mjs',
   'img/wood.svg',
   'img/parchment.svg',
-  'fonts/grenze-gotisch.woff2',
-  'fonts/alegreya-400.woff2',
-  'fonts/alegreya-400-italic.woff2',
-  'fonts/alegreya-700.woff2',
   'icons/icon-v3.svg',
   'icons/icon-192-v3.png',
   'icons/icon-512-v3.png',
@@ -34,8 +30,8 @@ const ASSETS = [
   'js/bot.js',
   'img/ui/phyl-ink.svg',
   'img/ui/phyl-azur.svg',
-  'fonts/ebgaramond-400.woff2',
-  'fonts/ebgaramond-400i.woff2',
+  'fonts/ebgaramond-var.woff2',
+  'fonts/ebgaramond-var-italic.woff2',
   'img/tex/gold.jpg',
   'img/tex/leather.jpg',
   'img/tex/marble.jpg',

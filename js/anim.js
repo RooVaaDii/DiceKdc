@@ -2,7 +2,7 @@
 // chiffres qui défilent, pluie de feuilles d'or. Calque #fx-ui, qui ne bloque jamais les touches.
 
 const reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
-const fmt = (n) => Math.round(n).toLocaleString('fr-FR').replace(/ | /g, ' ');
+const fmt = (n) => Math.round(n).toLocaleString('fr-FR').replace(/ | /g, ' ');
 
 let layer = null;
 function getLayer() {
@@ -13,6 +13,11 @@ function getLayer() {
   }
   if (!layer.isConnected) document.body.append(layer);
   return layer;
+}
+
+/** Vide le calque (annulation, changement d'écran). */
+export function clearLayer() {
+  if (layer) layer.replaceChildren();
 }
 
 function later(el, ms) {
