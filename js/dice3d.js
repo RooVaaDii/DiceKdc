@@ -1,7 +1,7 @@
 // Lancer des dés de l'app : petite simulation physique (gravité, rebonds, frottement, chocs entre dés
 // et contre les bords), puis rendu des cubes sur un canevas. Le canevas évite les défauts de la 3D CSS
 // de Safari (faces rognées). Les faces sont les mêmes dessins que les dés de l'interface, pixellisés une fois.
-import { DIE_STYLES, dieFace } from './art.js';
+import { DIE_STYLES, dieFace, BONE, boneOn } from './art.js';
 
 /* ---------- Petite algèbre 3×3 (matrices en ligne : m[ligne * 3 + colonne]) ---------- */
 
@@ -310,6 +310,20 @@ export function prepareDice() {
         out[c][v] = cv;
       }
     }
+    out.bone = [];
+    for (let v = 1; v <= 6; v++) {
+      const img = new Image();
+      img.src = `img/ref/os-${v}.webp`;
+      await img.decode();
+      const cv = document.createElement('canvas');
+      cv.width = cv.height = SPRITE;
+      const c2 = cv.getContext('2d');
+      c2.fillStyle = BONE.flat;
+      roundRect(c2, 0, 0, SPRITE, SPRITE, SPRITE * 0.19);
+      c2.fill();
+      c2.drawImage(img, -SPRITE * 0.02, -SPRITE * 0.02, SPRITE * 1.04, SPRITE * 1.04);
+      out.bone[v] = cv;
+    }
     sprites = out;
   })().catch(() => {
     preparing = null;
@@ -460,7 +474,7 @@ export function play({ sim, s, ox, oy, onImpact, onDone }) {
   const ctx = canvas.getContext('2d');
   const t0 = performance.now();
   const impacts = sim.impacts.slice();
-  const dice = sim.dice.map((d) => ({ ...d, st: DIE_STYLES[d.c], faces: sprites[d.c] }));
+  const dice = sim.dice.map((d) => (boneOn() ? { ...d, st: BONE, faces: sprites.bone } : { ...d, st: DIE_STYLES[d.c], faces: sprites[d.c] }));
   const last = sim.frames - 1;
   const frame = (now) => {
     const t = (now - t0) / 1000;

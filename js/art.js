@@ -70,8 +70,15 @@ function diePips(st, value) {
     .join('');
 }
 
+/** Dés d'os (d'après la maquette) : utilisés hors mode pouvoirs, où la couleur ne compte pas. */
+export const BONE = { kind: 'os', bone: true, flat: '#d8c39c', rim: '#5a4630' };
+let bone = false;
+export const setBone = (on) => { bone = !!on; };
+export const boneOn = () => bone;
+
 /** Dé vu de dessus. */
 export function die(value, cls = '', st = styleFor(value)) {
+  if (bone || st.bone) return `<svg class="die die-os ${cls}" viewBox="0 0 100 100" aria-hidden="true"><image href="img/ref/os-${value}.webp" x="4" y="4" width="92" height="92"/></svg>`;
   return `<svg class="die die-${st.kind} ${cls}" viewBox="0 0 100 100" aria-hidden="true">${dieBody(st, PIPS[value])}${diePips(st, value)}</svg>`;
 }
 
@@ -628,7 +635,9 @@ export function rowGauge(pct, extra = 0) {
 
 /** Écu d'un joueur : une couleur par place à la table, son initiale d'or (ou d'encre sur l'or). */
 const PLAYER_FIELDS = ['gueules', 'azur', 'vert', 'pourpre', 'sable', 'or'];
+const REF_SHIELDS = ['shield-az', 'shield-gu'];
 export function playerShield(index, name, cls = '') {
+  if (index < REF_SHIELDS.length) return `<img class="ico ico-shield ref-shield ${cls}" src="img/ref/${REF_SHIELDS[index]}.webp" alt="">`;
   const field = PLAYER_FIELDS[index % PLAYER_FIELDS.length];
   const letter = (name.trim()[0] ?? '?').toUpperCase().replace(/[&<>"]/g, '');
   return shield('lettre', field, cls, letter);

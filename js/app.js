@@ -659,6 +659,7 @@ function renderGame() {
   const queue = G.lastTurnQueue(g);
   const n = g.players.length;
   const powered = G.isPowers(g);
+  A.setBone(!powered);
   if (picking !== null && !G.colorFree(g, picking)) picking = null;
   const dieOf = (d) => (typeof d === 'number' ? A.die(d) : A.die(d.v, G.powerOf(g, g.current, d.c) ? 'powered' : '', A.DIE_STYLES[d.c]));
 
