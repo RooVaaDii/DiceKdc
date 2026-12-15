@@ -1,5 +1,5 @@
 // Service worker : tout est mis en cache pour jouer hors ligne.
-const CACHE = 'des-de-taverne-v24';
+const CACHE = 'des-de-taverne-v26';
 const ASSETS = [
   './',
   'index.html',
@@ -36,7 +36,7 @@ const ASSETS = [
   'img/tex/leather.jpg',
   'img/tex/marble.jpg',
   'img/tex/vellum.jpg',
-  'img/tex/wall.jpg',
+  'img/tex/boiserie.jpg',
   'img/ui/banner-gold.svg',
   'img/ui/banner-verm.svg',
   'img/ui/btn-azur.svg',

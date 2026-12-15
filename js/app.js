@@ -654,10 +654,10 @@ function renderGame() {
             : '';
       return `
       <li class="pl ${isCur ? 'current' : ''} ${reached ? 'reached' : ''}" ${isCur ? 'aria-current="true"' : ''}>
-        <span class="pl-mark">${isCur ? A.flames('mini') : i === g.starter ? A.crown('mini') : ''}</span>
+        <span class="pl-mark">${A.playerShield(i, p.name, 'pl-shield')}${i === g.starter ? A.crown('mini pl-crown') : ''}${isCur ? A.flames('mini pl-flame') : ''}</span>
         <span class="pl-name">${p.bot ? A.botIcon('pl-bot') : ''}${esc(p.name)}${badge}</span>
         <span class="pl-score">${fmt(p.score)}</span>
-        <span class="pl-bar">${isCur ? '' : A.rowGauge(pct)}</span>${isCur ? A.bannerTrail(pct, (g.turn.points / g.target) * 100) : ''}
+        <span class="pl-bar">${A.rowGauge(pct, isCur ? (g.turn.points / g.target) * 100 : 0)}</span>
       </li>`;
     })
     .join('');
@@ -761,7 +761,7 @@ function renderGame() {
       <button class="icon-btn" data-act="menu" aria-label="Menu">${A.icons.menu}</button>
     </header>
 
-    <section class="board parchment" aria-label="Scores">
+    <section class="board ledger" aria-label="Scores">
       <p class="board-head">${status}<span class="target">Objectif ${fmt(g.target)}</span></p>
       <ol class="pl-list">${board}</ol>
     </section>

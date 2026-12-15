@@ -46,13 +46,14 @@ L'app suit la partie et calcule les points ; c'est une PWA installable et jouabl
   volent jusqu'au plateau, les boutons jettent un éclat d'or au toucher, les scores défilent, la
   bannière passe au joueur suivant, et la victoire fait tomber des feuilles d'or sous les gonfanons.
   Tout est réduit si le système demande moins d'animations.
-- **Style « Livre d'heures »** : mur de pierre grise sous une tenture vermillon à losanges écaillée,
+- **Style « Livre d'heures »** : vieille boiserie sombre à panneaux en ogive filetés d'or, éclairée à la chandelle,
   pages de vélin aux bords irréguliers avec bandeau de treillis d'or, plateau de cuir vieilli cousu,
   boutons peints en forme de bannière, d'arche, d'écu, de sceau de cire et de phylactère.
   Deux polices seulement : UnifrakturMaguntia pour les titres, EB Garamond (toutes graisses) pour le reste
   (licence SIL OFL, incluses). Icônes en blasons peints (écu d'or, champ émaillé, meuble d'or ou d'argent).
-  Progression vers l'objectif : jauge encadrée de bois et d'or (vermillon gagné, or du tour en cours,
-  broche d'or), qui suit le bord ondulé de la bannière du joueur du tour.
+  En-tête des joueurs : registre encadré de bois sculpté et d'or ; chaque joueur a son écu à initiale,
+  le joueur du tour est éclairé et porte la flamme. Progression : la même jauge encadrée pour tous
+  (vermillon gagné, or du tour en cours, broche d'or).
 - **En direct à plusieurs appareils** : chaque partie ouvre une « table » (code de 5 caractères).
   Le blason au heaume affiche le QR code et le lien d'invitation ; « Rejoindre une table » permet aussi de
   taper le code. Tous les appareils voient les coups, les animations et les annulations en direct, et

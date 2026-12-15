@@ -362,6 +362,12 @@ function roundRect(ctx, x, y, w, h, r) {
   ctx.closePath();
 }
 
+let glassCv = null;
+
+/**
+ * Un dé à l'écran. Le verre est d'abord peint opaque à part, puis posé en transparence d'un seul tenant :
+ * on ne voit pas les faces les unes à travers les autres, et il garde l'air qu'il a une fois posé.
+ */
 function drawDie(ctx, dpr, ox, oy, s, st, faces, f) {
   const [x, y, z] = f.pos;
   const M = f.M;
@@ -371,6 +377,26 @@ function drawDie(ctx, dpr, ox, oy, s, st, faces, f) {
   const k = 1 / Math.max(0.35, 1 - zc / (5.2 * s));
   const cx = ox + x;
   const cy = oy + y;
+  if (!st.glass) {
+    paintDie(ctx, dpr, cx, cy, h, k, M, st.flat, faces);
+    return zc;
+  }
+  const size = Math.ceil(s * 1.9 * k * dpr);
+  if (!glassCv) glassCv = document.createElement('canvas');
+  if (glassCv.width < size) glassCv.width = glassCv.height = size;
+  const g = glassCv.getContext('2d');
+  g.setTransform(1, 0, 0, 1, 0, 0);
+  g.clearRect(0, 0, glassCv.width, glassCv.height);
+  paintDie(g, dpr, size / 2 / dpr, size / 2 / dpr, h, k, M, '#2b8a57', faces);
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.globalAlpha = 0.86;
+  ctx.drawImage(glassCv, 0, 0, size, size, Math.round(cx * dpr - size / 2), Math.round(cy * dpr - size / 2), size, size);
+  ctx.globalAlpha = 1;
+  return zc;
+}
+
+function paintDie(ctx, dpr, cx, cy, h, k, M, body, faces) {
+  const s = h * 2;
   // corps : cube aux arêtes arrondies (même rayon que les coins des faces : 17/88 du côté), vu de haut.
   // Silhouette = cube intérieur projeté, élargi du rayon : posé, c'est exactement le carré arrondi du dé.
   const R = s * (17 / 88);
@@ -379,13 +405,13 @@ function drawDie(ctx, dpr, ox, oy, s, st, faces, f) {
   ctx.beginPath();
   pts.forEach((p, i) => (i ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1])));
   ctx.closePath();
-  ctx.fillStyle = st.glass ? 'rgba(34, 118, 76, 0.9)' : shade(st.flat, 0.7);
+  ctx.fillStyle = body;
   ctx.lineJoin = 'round';
   ctx.lineWidth = 2 * R * k;
-  ctx.strokeStyle = ctx.fillStyle;
+  ctx.strokeStyle = body;
   ctx.fill();
   ctx.stroke();
-  // faces tournées vers nous, éclairées d'en haut à gauche
+  // faces tournées vers nous ; un léger modelé seulement (sinon on croit voir une ombre)
   for (let v = 1; v <= 6; v++) {
     const [u, w, n] = FACES[v];
     const N = app(M, n);
@@ -401,14 +427,13 @@ function drawDie(ctx, dpr, ox, oy, s, st, faces, f) {
     ctx.setTransform(dpr * ax, dpr * ay, dpr * bx, dpr * by, dpr * ex, dpr * ey);
     ctx.drawImage(faces[v], 0, 0);
     const lit = L[0] * N[0] + L[1] * N[1] + L[2] * N[2];
-    const dark = (L[2] - lit) * 0.75;
+    const dark = (L[2] - lit) * 0.4;
     if (Math.abs(dark) > 0.02) {
       roundRect(ctx, 0, 0, SPRITE, SPRITE, SPRITE * 0.19);
-      ctx.fillStyle = dark > 0 ? `rgba(18, 10, 2, ${Math.min(0.62, dark)})` : `rgba(255, 246, 225, ${Math.min(0.22, -dark * 0.6)})`;
+      ctx.fillStyle = dark > 0 ? `rgba(18, 10, 2, ${Math.min(0.26, dark)})` : `rgba(255, 246, 225, ${Math.min(0.12, -dark * 0.6)})`;
       ctx.fill();
     }
   }
-  return zc;
 }
 
 let canvas = null;

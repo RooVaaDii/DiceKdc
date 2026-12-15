@@ -1,6 +1,6 @@
 /* ================================================================== */
 /* Dés de Taverne — direction artistique « Le Livre d'heures »          */
-/* Pierre grise et tenture vermillon écaillée, pages de vélin aux bords */
+/* Vieille boiserie à panneaux gothiques, pages de vélin aux bords */
 /* irréguliers, plateau de cuir vieilli, boutons peints en bannière,    */
 /* arche, écu et sceau. Chargée après style.css : elle en remplace      */
 /* l'habillage (la mise en page reste celle de style.css).              */
@@ -46,16 +46,16 @@
   --edge: 15px; /* largeur des bords de vélin (9 parts) */
 }
 
-/* ---------- Le mur : pierre et tenture écaillée ---------- */
-html { background: #2a2622; }
+/* ---------- Le mur : vieille boiserie à panneaux gothiques, éclairée à la chandelle ---------- */
+html { background: #1c110a; }
 body {
   font-family: var(--serif);
   color: var(--cream);
-  background-color: #4a4440;
+  background-color: #3a2415;
   background-image:
-    radial-gradient(130% 70% at 30% 0%, rgba(255, 240, 210, 0.14), transparent 60%),
-    radial-gradient(ellipse at center, transparent 45%, rgba(10, 6, 4, 0.6) 100%),
-    url('../img/tex/wall.jpg');
+    radial-gradient(120% 65% at 40% 0%, rgba(255, 196, 110, 0.22), transparent 62%),
+    radial-gradient(ellipse at center, transparent 40%, rgba(8, 4, 2, 0.7) 100%),
+    url('../img/tex/boiserie.jpg');
   background-size: 100% 100%, 100% 100%, 288px 288px;
   background-attachment: fixed;
 }
@@ -244,31 +244,6 @@ body {
 .board-head .status { color: var(--verm); text-shadow: none; }
 .board-head .target { color: var(--ink-soft); }
 
-/* registre des scores : lignes réglées ; le joueur du tour porte la bannière */
-.board { --edge: 13px; }
-.pl {
-  background: none;
-  border: 0;
-  border-bottom: 1px solid rgba(169, 52, 31, 0.28);
-  border-radius: 0;
-}
-.pl-name { font-family: var(--serif); font-weight: 700; }
-.pl-score { font-family: var(--serif); font-weight: 700; color: var(--ink); }
-.pl.current {
-  background: url('../img/ui/banner-verm.svg') center / 100% 100% no-repeat;
-  border: 0;
-  box-shadow: none;
-  color: var(--parch-hi);
-  padding-left: 14px;
-  padding-right: 12%;
-  filter: var(--shadow-sm);
-}
-.pl.current .pl-score { color: var(--gold-hi); }
-.pl.current .pl-bar { background: rgba(0, 0, 0, 0.3); border-color: rgba(243, 217, 138, 0.6); }
-.pl.current .pl-bar i { background: var(--gold-hi); }
-.pl-bar { border: 1px solid rgba(28, 20, 14, 0.45); background: rgba(28, 20, 14, 0.1); border-radius: 0; }
-.pl-bar i { background: var(--verm); border-radius: 0; }
-.pl.reached .pl-bar i { background: var(--gold); }
 .badge { font-family: var(--serif); border: 1px solid var(--ink); border-radius: 2px 6px 2px 6px; background: var(--verm); color: var(--parch-hi); }
 .badge.gold { background: var(--gold); color: var(--ink); }
 
@@ -379,7 +354,7 @@ body {
 .pw-card.on { background-color: #f3d98d; background-blend-mode: multiply; }
 .pw-name { font-family: var(--fraktur); font-weight: 400; color: var(--verm); }
 .pw-desc { font-family: var(--serif); }
-.pw-back { background: #4a4440 url('../img/tex/wall.jpg') 0 0 / 160px; }
+.pw-back { background: #4a4440 url('../img/tex/boiserie.jpg') 0 0 / 160px; }
 .pw-color { background: url('../img/ui/plaque-azur.svg') center / 100% 100% no-repeat; border: 0; border-radius: 0; box-shadow: none; filter: var(--shadow-sm); }
 .pw-take { border-radius: 10px 3px 8px 3px / 3px 8px 3px 10px; font-family: var(--serif); }
 .pw-rarity { font-family: var(--serif); border-radius: 2px 7px 2px 7px; }
@@ -408,43 +383,6 @@ body {
 }
 .topbar .icon-btn .ico { width: 27px; height: 27px; }
 
-/* jauges encadrées : cadre de bois et d'or, gorge de vélin, vermillon gagné, or du tour en cours */
-.pl-bar {
-  position: relative;
-  height: 12px;
-  margin: 4px 6px 0 4px;
-  background: none !important;
-  border: 0 !important;
-  overflow: visible;
-}
-.pl.current { position: relative; padding-right: 15%; }
-.pl.current .pl-bar { visibility: hidden; }
-.pl-trail { position: absolute; inset: 0; pointer-events: none; }
-.gauge { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
-.gauge polyline { fill: none; stroke-linejoin: round; stroke-linecap: butt; }
-.ga-ink { stroke: #140b05; stroke-width: 11px; }
-.ga-wood { stroke: #6b4221; stroke-width: 9px; }
-.ga-gold { stroke: #d9aa4c; stroke-width: 6.6px; }
-.ga-well { stroke: #2a170b; stroke-width: 5.2px; }
-.ga-cracks { stroke: #3d2516; stroke-width: 3.6px; }
-.ga-done { stroke: #c0331b; stroke-width: 3.6px; }
-.ga-shine { stroke: #ff8a5c; stroke-width: 1px; opacity: 0.7; translate: 0 -0.8px; }
-.ga-more { stroke: #f2c94c; stroke-width: 3.6px; }
-.gauge ~ i { position: absolute; translate: -50% -50%; pointer-events: none; }
-.ga-cap { width: 7px; height: 13px; background: url('../img/tex/gold.jpg') center / 40px; border: 1.2px solid #140b05; border-radius: 1px; }
-.ga-pin { width: 7px; height: 21px; }
-.ga-pin svg { display: block; width: 100%; height: 100%; filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.6)); }
-/* la jauge du rang est plus fine */
-.pl:not(.current) .ga-ink { stroke-width: 9px; }
-.pl:not(.current) .ga-wood { stroke-width: 7.4px; }
-.pl:not(.current) .ga-gold { stroke-width: 5.4px; }
-.pl:not(.current) .ga-well { stroke-width: 4.2px; }
-.pl:not(.current) .ga-cracks, .pl:not(.current) .ga-done { stroke-width: 2.8px; }
-.pl:not(.current) .ga-cap { width: 6px; height: 11px; }
-.pl:not(.current) .ga-pin { width: 6px; height: 17px; }
-.pl.reached .ga-done { stroke: #e0a92e; }
-.pl-mark { overflow: visible; }
-.pl-mark .flames.mini { width: 22px; height: 28px; margin: -4px 0 -2px; }
 body { font-variant-numeric: lining-nums; }
 
 /* boutons à blason : l'écu peint est le bouton */
@@ -452,13 +390,112 @@ body { font-variant-numeric: lining-nums; }
 .icon-btn .ico-shield, .topbar .icon-btn .ico-shield { width: auto; height: 46px; filter: none; }
 .live-btn:has(.ico-shield) span { position: absolute; right: -2px; bottom: -2px; min-width: 18px; height: 18px; display: grid; place-items: center; border-radius: 50%; background: var(--parch-hi); color: var(--ink); font-size: 0.75rem; border: 1.5px solid var(--ink); }
 .btn .ico-shield, .link-btn .ico-shield { width: auto; height: 1.6em; flex: none; filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.45)); }
-.pl-bar .ga-cap, .pl-trail .ga-cap { display: block; background: url('../img/tex/gold.jpg') center / 40px; border-radius: 1px; }
-.pl-bar .ga-pin, .pl-trail .ga-pin { display: block; background: none; }
-.pl:not(.current) .pl-bar .ga-cap { height: 11px; }
-.pl:not(.current) .pl-bar .ga-pin { height: 17px; }
 
 /* Safari garde les coins du bord de vélin d'une bulle transparente : on la cache vraiment une fois effacée */
 #toast .toast-box { transition: transform 0.18s ease, opacity 0.18s ease, visibility 0s linear 0.18s; }
 #toast:not(.show) .toast-box { visibility: hidden; }
 #toast.show .toast-box { visibility: visible; transition: transform 0.18s ease, opacity 0.18s ease, visibility 0s; }
 #toast:empty { display: none; }
+
+/* ---------- En-tête des joueurs : registre encadré de bois sculpté et d'or ---------- */
+.board.ledger {
+  color: var(--ink);
+  background: var(--velin) url('../img/tex/vellum.jpg') 0 0 / 256px 256px;
+  border: 14px solid transparent;
+  border-image: url('../img/ui/frame-wood.svg') 34 / 14px stretch;
+  border-radius: 0;
+  box-shadow: none;
+  filter: drop-shadow(0 5px 6px rgba(0, 0, 0, 0.55));
+  padding: 4px;
+}
+.ledger .pl-list { gap: 0; }
+.ledger .pl {
+  background: none;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  padding: 4px 8px 6px;
+  column-gap: 8px;
+  grid-template-columns: auto minmax(0, 1fr);
+  grid-template-areas: 'mark name' 'mark score' 'bar bar';
+  color: var(--ink);
+  filter: none;
+}
+/* colonnes séparées par un montant de bois filé d'or */
+.ledger .pl + .pl { background: linear-gradient(90deg, #140b05 0 1px, #6b4221 1px 3px, #d9aa4c 3px 4px, #140b05 4px 5px, transparent 5px) left / 5px 100% no-repeat; padding-left: 12px; }
+.ledger .pl.current {
+  background-image: radial-gradient(ellipse 60% 70% at 26px 45%, rgba(255, 208, 110, 0.75), rgba(255, 190, 80, 0.25) 55%, transparent 80%);
+  background-repeat: no-repeat;
+}
+.ledger .pl + .pl.current {
+  background-image: linear-gradient(90deg, #140b05 0 1px, #6b4221 1px 3px, #d9aa4c 3px 4px, #140b05 4px 5px, transparent 5px),
+    radial-gradient(ellipse 60% 70% at 34px 45%, rgba(255, 208, 110, 0.75), rgba(255, 190, 80, 0.25) 55%, transparent 80%);
+  background-size: 5px 100%, 100% 100%;
+  background-position: left, center;
+}
+.ledger .pl-mark { position: relative; width: auto; display: block; align-self: center; }
+.ledger .pl-shield { display: block; width: 34px; height: 38px; filter: drop-shadow(0 2px 1.5px rgba(0, 0, 0, 0.5)); }
+.ledger .pl:not(.current) .pl-shield { filter: drop-shadow(0 2px 1.5px rgba(0, 0, 0, 0.4)) saturate(0.75) brightness(0.92); }
+.ledger .pl-crown { position: absolute; left: 50%; top: -9px; width: 18px; height: 13px; translate: -50% 0; }
+.ledger .pl-flame { position: absolute; right: -9px; top: -10px; width: 16px; height: 21px; filter: drop-shadow(0 0 4px rgba(255, 170, 60, 0.9)); }
+.ledger .pl-name { font-family: var(--serif); font-weight: 700; color: var(--ink); align-self: end; }
+.ledger .pl.current .pl-name { color: var(--verm); }
+.ledger .pl-score { font-family: var(--serif); font-weight: 700; color: var(--ink); align-self: start; }
+.ledger .pl.current .pl-score { color: var(--ink); }
+
+/* jauge encadrée, la même pour tous */
+.ledger .pl-bar {
+  position: relative;
+  height: 12px;
+  margin: 5px 5px 1px;
+  background: none;
+  border: 0;
+  border-radius: 0;
+  overflow: visible;
+}
+.gauge { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.gauge polyline { fill: none; stroke-linejoin: round; stroke-linecap: butt; }
+.ga-ink { stroke: #140b05; stroke-width: 10px; }
+.ga-wood { stroke: #6b4221; stroke-width: 8.2px; }
+.ga-gold { stroke: #d9aa4c; stroke-width: 6px; }
+.ga-well { stroke: #2a170b; stroke-width: 4.6px; }
+.ga-cracks { stroke: #3d2516; stroke-width: 3.2px; }
+.ga-done { stroke: #c0331b; stroke-width: 3.2px; }
+.ga-shine { stroke: #ff8a5c; stroke-width: 1px; opacity: 0.7; translate: 0 -0.8px; }
+.ga-more { stroke: #f2c94c; stroke-width: 3.2px; }
+.pl.reached .ga-done { stroke: #e0a92e; }
+.pl-bar .ga-cap, .pl-bar .ga-pin { position: absolute; display: block; translate: -50% -50%; pointer-events: none; }
+.pl-bar .ga-cap { width: 7px; height: 13px; background: url('../img/tex/gold.jpg') center / 40px; border: 1.2px solid #140b05; border-radius: 1px; }
+.pl-bar .ga-pin { width: 7px; height: 20px; background: none; }
+.ga-pin svg { display: block; width: 100%; height: 100%; filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.6)); }
+
+.turn-new .ledger .pl.current { animation: glow-in 0.6s ease-out both; }
+@keyframes glow-in { from { background-size: 5px 100%, 0 0; } }
+.turn-new .ledger .pl-shield { animation: none; }
+.turn-new .ledger .pl.current .pl-shield { animation: bounce-in 0.5s cubic-bezier(0.3, 1.7, 0.5, 1) both; }
+
+/* trois colonnes : le nom en haut, sur toute la largeur */
+.players-3 .ledger .pl, .players-5 .ledger .pl, .players-6 .ledger .pl { grid-template-areas: 'name name' 'mark score' 'bar bar'; }
+.players-3 .ledger .pl-name, .players-5 .ledger .pl-name, .players-6 .ledger .pl-name { text-align: center; margin-bottom: 2px; }
+.players-5 .ledger .pl-shield, .players-6 .ledger .pl-shield { width: 28px; height: 32px; }
+
+@media (orientation: landscape) and (max-height: 560px) {
+  .players-3 .ledger .pl, .players-5 .ledger .pl, .players-6 .ledger .pl,
+  .ledger .pl { grid-template-columns: auto minmax(0, 1fr) auto; grid-template-areas: 'mark name score' 'bar bar bar'; padding: 3px 8px 4px; }
+  .ledger .pl + .pl { background: linear-gradient(180deg, #140b05 0 1px, #6b4221 1px 3px, #d9aa4c 3px 4px, #140b05 4px 5px, transparent 5px) top / 100% 5px no-repeat; padding-left: 8px; padding-top: 8px; }
+  .ledger .pl.current { background-image: radial-gradient(ellipse 40% 80% at 24px 40%, rgba(255, 208, 110, 0.75), rgba(255, 190, 80, 0.25) 55%, transparent 80%); background-size: auto; background-position: 0 0; }
+  .ledger .pl + .pl.current {
+    background-image: linear-gradient(180deg, #140b05 0 1px, #6b4221 1px 3px, #d9aa4c 3px 4px, #140b05 4px 5px, transparent 5px),
+      radial-gradient(ellipse 40% 80% at 24px 50%, rgba(255, 208, 110, 0.75), rgba(255, 190, 80, 0.25) 55%, transparent 80%);
+    background-size: 100% 5px, 100% 100%;
+    background-position: top, center;
+  }
+  .ledger .pl-name, .ledger .pl-score, .players-3 .ledger .pl-name, .players-5 .ledger .pl-name, .players-6 .ledger .pl-name { align-self: center; text-align: left; margin: 0; }
+  .ledger .pl-score { text-align: right; }
+}
+/* plusieurs rangées : pas de montant devant le premier de chaque rangée, un filet entre les rangées */
+@media not ((orientation: landscape) and (max-height: 560px)) {
+  .players-4 .ledger .pl:nth-child(2n + 1):not(.current), .players-5 .ledger .pl:nth-child(3n + 1):not(.current), .players-6 .ledger .pl:nth-child(3n + 1):not(.current) { background: none; padding-left: 8px; }
+  .players-4 .ledger .pl:nth-child(2n + 1).current, .players-5 .ledger .pl:nth-child(3n + 1).current, .players-6 .ledger .pl:nth-child(3n + 1).current { background-size: 0 0, 100% 100%; padding-left: 8px; }
+  .players-4 .ledger .pl:nth-child(n + 3), .players-5 .ledger .pl:nth-child(n + 4), .players-6 .ledger .pl:nth-child(n + 4) { border-top: 3px double #8a5a2c; }
+}

@@ -558,10 +558,6 @@ export function gonfanon(color = 'verm', emblem = 'tour', cls = '') {
   </svg>`;
 }
 
-// Bord bas de la bannière (img/ui/banner-verm.svg), un peu au-dessus du filet d'or, jusqu'avant la queue d'aronde.
-const TRAIL = '14.4,65.1 17.5,65.0 20.6,64.7 23.7,64.4 26.8,64.4 29.8,64.3 33.6,63.7 36.6,63.4 39.7,63.5 42.7,63.6 46.4,63.8 50.0,63.5 53.0,62.9 56.5,63.0 59.6,63.2 62.6,63.3 66.0,63.4 69.3,63.5 72.5,63.5 75.7,63.5 78.9,63.5 82.0,63.4 85.1,63.5 88.2,63.8 91.4,64.1 94.4,64.6 97.4,65.1 100.4,65.5 103.4,65.8 106.5,65.8 109.5,65.9 112.5,66.0 116.4,66.2 120.3,66.7 124.1,67.5 127.9,67.9 131.7,68.1 135.4,68.4 139.2,68.8 142.8,69.2 146.4,69.5 150.1,69.6 153.7,69.6 157.3,69.8 160.7,70.1 164.2,70.1 167.7,69.8 171.2,69.5 174.5,69.2 177.9,69.2 181.2,69.4 183.7,69.4';
-const TRAIL_PTS = TRAIL.split(' ').map((p) => p.split(',').map(Number));
-
 /** Morceau d'une ligne brisée, de la fraction f0 à f1 de sa longueur ; et le point à la fraction f1. */
 function cut(pts, f0, f1) {
   const seg = [];
@@ -611,14 +607,17 @@ function gauge(pts, vb, pct, extra = 0) {
     <i class="ga-pin" style="${pos(pin)}"><svg viewBox="0 0 10 30"><path d="M5 0.8 L7.6 4.4 L5 8 L2.4 4.4 Z M3.6 8 H6.4 V22 H3.6 Z M5 21.4 L7 25 L5 29 L3 25 Z" fill="url(#gold-tex)" stroke="${INK}" stroke-width="1" stroke-linejoin="round"/></svg></i>`;
 }
 
-/** Progression du joueur du tour, le long du bord ondulé de sa bannière (pct, et points du tour en extra). */
-export function bannerTrail(pct, extra = 0) {
-  return `<span class="pl-trail" aria-hidden="true">${gauge(TRAIL_PTS, [-2, -2, 204, 84], pct, extra)}</span>`;
+/** Progression d'un joueur : jauge droite. */
+export function rowGauge(pct, extra = 0) {
+  return gauge([[2, 5], [98, 5]], [0, 0, 100, 10], pct, extra);
 }
 
-/** Progression d'un joueur : jauge droite. */
-export function rowGauge(pct) {
-  return gauge([[2, 5], [98, 5]], [0, 0, 100, 10], pct);
+/** Écu d'un joueur : une couleur par place à la table, son initiale d'or (ou d'encre sur l'or). */
+const PLAYER_FIELDS = ['gueules', 'azur', 'vert', 'pourpre', 'sable', 'or'];
+export function playerShield(index, name, cls = '') {
+  const field = PLAYER_FIELDS[index % PLAYER_FIELDS.length];
+  const letter = (name.trim()[0] ?? '?').toUpperCase().replace(/[&<>"]/g, '');
+  return shield('lettre', field, cls, letter);
 }
 
 /* ---------- Blasons (icônes) ---------- */
@@ -630,10 +629,15 @@ const FIELDS = {
   azur: `<rect width="100" height="112" fill="${LAPIS}"/>`,
   sable: `<rect width="100" height="112" fill="#2b2420"/>`,
   vert: `<rect width="100" height="112" fill="#2f6a3a"/>`,
+  pourpre: `<rect width="100" height="112" fill="#5b2d86"/>`,
+  or: `<rect width="100" height="112" fill="url(#gold-tex)"/>`,
   'pale-az-gu': `<rect width="50" height="112" fill="${LAPIS}"/><rect x="50" width="50" height="112" fill="#a9341f"/>`,
   'bend-gu-or': `<rect width="100" height="112" fill="url(#gold-tex)"/><path d="M0,0 H100 L0,100Z" fill="#a9341f"/>`,
 };
 const BLAZONS = {
+  // initiale du joueur
+  lettre: (id, field, letter) => `<text x="50" y="76" text-anchor="middle" font-family="EB Garamond, Garamond, serif" font-weight="800" font-size="62"
+      fill="${field === 'or' ? INK : 'url(#gold-tex)'}" stroke="${field === 'or' ? 'none' : INK}" stroke-width="2.4" paint-order="stroke">${letter}</text>`,
   // rouleau de parchemin scellé (historique)
   rouleau: (id) => `<g transform="translate(18 20) scale(.64)">
       <path d="M18,14 H82 V80 H18Z" fill="${ARGENT}" stroke="${INK}" stroke-width="3" stroke-linejoin="round"/>
@@ -665,7 +669,7 @@ const BLAZONS = {
 
 let bid = 0;
 /** Écu peint : bordure d'or, champ émaillé semé de filigranes, meuble d'or ou d'argent, vernis. */
-export function shield(blazon, field = 'gueules', cls = '') {
+export function shield(blazon, field = 'gueules', cls = '', extra = '') {
   const id = `bz${bid++}`;
   return `<svg class="ico ico-shield ${cls}" viewBox="0 0 100 112" aria-hidden="true">
     <defs><clipPath id="${id}c"><path d="${SHIELD}" transform="translate(50 54) scale(.8) translate(-50 -54)"/></clipPath>
@@ -675,7 +679,7 @@ export function shield(blazon, field = 'gueules', cls = '') {
     <path d="${SHIELD}" transform="translate(50 54) scale(.9) translate(-50 -54)" fill="none" stroke="#fff3c4" stroke-width="1.6" opacity=".55"/>
     <path d="${SHIELD}" transform="translate(50 54) scale(.8) translate(-50 -54)" fill="${INK}" stroke="${INK}" stroke-width="5"/>
     <g clip-path="url(#${id}c)">${FIELDS[field]}<rect width="100" height="112" fill="url(#filigree)" opacity=".35"/>
-      ${BLAZONS[blazon](id)}
+      ${BLAZONS[blazon](id, field, extra)}
       <rect width="100" height="112" fill="url(#${id}v)"/><rect width="100" height="112" fill="url(#${id}s)"/></g>
   </svg>`;
 }
