@@ -1,0 +1,133 @@
+# DiceKdc: minimal branch (coordinator's spec, shared by all agents)
+
+Repo `/Users/vadillo_r/Documents/Perso/Dev/DiceKdc`, branch **`minimal`** (cut from preprod ca55fd3, tagged `da-medievale`). Never touch `main`/`preprod`, never deploy, never push (the coordinator pushes the branch).
+
+## Romain's request (verbatim, French)
+« Oublie toute la DA médiévale, pars sur un truc beaucoup plus minimaliste […] Je veux mettre de côté l'aspect DA pour me concentrer sur le côté gameplay. Oublie les sprites, fais tout le plus simple possible. Je veux surtout que l'expérience et l'UX soient fluides. Et qu'on puisse itérer sur les fonctionnalités plus vite. »
+
+## Goals, in priority order
+1. **Every gameplay feature still works.** Same engine, untouched:
+   - `js/game.js`, `powers.js`, `bot.js`, `core.js`, `live.js`, `profiles.js`, `elo.js`, `rules.js`, `store.js`, `scripts/worker.js`;
+   - all modes: classic, powers, real dice, app dice;
+   - bots, live tables, shared profiles with trophies, history, undo, revanche, migration of old saves, offline PWA.
+2. **Fluid UX.**
+   - Every tap answers within one frame.
+   - Motion is short: 120–250 ms for UI, about 600 ms for a roll.
+   - No flash, no layout jump, no blocking overlay.
+   - The bot's turn is visible and paced.
+   - One-handed play on a phone: actions in the thumb zone.
+3. **Fast iteration.** Little code, no sprites, no image assets, one design-token file, plain DOM and CSS. A new feature should mean editing one view and one CSS block.
+
+## What goes away on this branch
+- All sprites and images: `img/v2`, `img/ref`.
+- `js/sprites.js`, `js/art.js` (SVG defs and glyphs), `js/ui/panel.js` (bays).
+- The 3D dice: `js/vendor/dice3d.bundle.js`, `js/dice-view.js`, `js/dice2d.js`.
+- The medieval effects: `js/fx.js`, `js/anim.js`, `js/notify.js`, plus `css/anim.css`, `notify.css`, `dice.css`.
+- The three layouts: `css/game-wide.css`, `game-portrait.css`, `game-low.css`, plus `base.css` and `screens.css`.
+- The fonts EB Garamond and Grenze Gotisch.
+- The SVG `<defs>` in `index.html`.
+- Checks tied to the old look: `scale-report`, `game-fit`, `home-fit`, `notes-fit`, `layout`, `dice.cjs`.
+- Keep `js/power-events.js` (texts of power notes) and `js/dice-styles.js` (marksFor/stylesFor data); reinterpret `stylesFor` as colours if useful.
+
+## Design system
+- **Palette** (dealt by taste-skill for a game; the plum-black ground stays tinted, never neutral grey):
+  - `--bg` #0d060b
+  - `--surface` #1b0e17
+  - `--surface-2`: slightly lighter, for raised rows
+  - `--ink` #ffffff
+  - `--muted`: ink at about 62 %
+  - `--line`: ink at about 10 %
+  - `--accent` #ff488b, only for the ONE primary action on screen and for points at stake
+  - `--good` (banked, valid): a calm green
+  - `--bad` (farkle, invalid): a desaturated red
+  - **Player and die colours** (`COLOR_NAMES` in powers.js: noir, gris, …): flat swatches, used for power dice and player identity.
+- **Type**: the system stack (`-apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, sans-serif`). Numbers use `font-variant-numeric: tabular-nums`.
+  - Scale: 13 / 15 / 17 / 22 / 32 / 48.
+  - Weights 400, 600; 700 only for scores.
+  - Sentence case. No all-caps labels, no letter-spaced eyebrows.
+- **Radius**: round. 12 px for cards and sheets, 999 px for pills and buttons, 18 % of the die size for dice.
+- **Dice are the memorable element**: large ivory dice (#f4efe6) with near-black pips, flat with one soft shadow, sized from the tray. A power die is tinted in its die colour, with pips in contrast, and a small dot mark in a corner. Everything else stays quiet.
+- **No** gradients as decoration, glows, glass, textures, emojis as icons, middle-dot meta strings, or "→" in buttons. Icons, where needed, are a handful of inline 1.75-stroke SVG paths in one small module.
+- **Motion**: transform and opacity only.
+  - Tap feedback: scale 0.97 on press.
+  - Kept dice move with FLIP (180 ms).
+  - Roll: the dice tumble with a rotation plus jitter, faces cycle, then settle (≈600 ms).
+  - Toasts slide 8 px and fade.
+  - `prefers-reduced-motion` gives instant states.
+- **Feedback**: one small toast line at the top of the dice area. Examples: "Brelan de 5 · +500" (use a colon, not a dot), "Rien ne marque", "Le Dragon : mise doublée +500", "Gaspard encaisse 450".
+  - Toasts never cover the dice or the buttons, and never block input.
+  - They queue, with about 1.4 s each.
+
+## Screens
+- **Shell, outside a game**: a bottom tab bar with Jouer, Table, Classement, Règles (native mobile pattern, safe-area aware), content above it. On wide screens the same content sits in a centred column (max about 560 px). The tab bar becomes a left rail or stays at the bottom: keep it simple.
+- **Game, portrait**:
+  ```
+  [≡]  Romain 1 250   Gaspard 900        → 4 000
+  ┌──────────────────────────────────────────┐
+  │  toast line                              │
+  │                                          │
+  │        6 big dice, tap to keep           │  ~55–60 % of the height
+  │                                          │
+  │  kept: ▢▢▢               this turn +350  │
+  └──────────────────────────────────────────┘
+  [● Tricheur] [● Héraut] [● Ménestrel]          (powers mode only, tap = details)
+  [  Encaisser +350  ]  [   Relancer 3 dés   ]   (thumb zone, ≥ 52 px, primary = accent)
+  ```
+  - The scoreboard is one compact row, with the current player highlighted; 3+ players scroll or condense.
+  - No tab bar in a game: the ≡ button opens a sheet (resume, rules, scores, undo, quit…).
+  - Hint text only when it adds something ("Choisissez au moins un dé qui marque").
+  - **Hold-to-roll stays, simplified**: holding Relancer/Lancer makes the dice in hand shake (with vibration where available), and releasing rolls them. No 3D hand and no direction.
+  - **Bot turn**: the same tray, its dice roll visibly, actions are disabled, and the line reads "Gaspard réfléchit…". It waits until the dice have settled.
+  - **Real-dice mode**: the keypad of faces in the tray, same structure.
+- **Game, landscape and wide**: the same components. The tray on the left, the scoreboard plus actions on the right. One media query, not three layouts.
+- **Sheets** (power detail, menu, barème, rescue choices): a bottom sheet on phones, a centred dialog on wide. Swipe or tap the backdrop to close; Escape closes.
+- **Setup** (Jouer tab, no game): a plain list.
+  - Players: name inputs, add player, add bot.
+  - The table invite.
+  - Mode (Classique / Pouvoirs), dice (App / Vrais dés), objective, number of dice. Use segmented controls.
+  - One accent "Jouer" button, sticky at the bottom.
+- **Draft**: a simple list of power cards (name, rarity as text, full description, die colour swatch). Tap to keep or lock; "Relancer" and "Valider" in a sticky bar.
+- **End screen**: winner, scores, trophy deltas, Revanche / Nouvelle partie.
+- **Panes**: Table (live table code / join), Classement (profiles with trophies, history), Règles (rules plus the 21 powers by rarity).
+
+## Engineering rules
+- **No full re-render flash**: `setApp` morphs the DOM (move `panel.morph`/`morphHtml` from G's work into `js/ui/morph.js` and use it for every screen).
+- **Keep contracts**: keep the `data-act` names and `window.__dk` (`?test=1`), so that `tools/check/flows.cjs` keeps working. Adapt flows.cjs selectors where the DOM changed; never weaken what a scenario asserts. S10 becomes "hold to roll: hold → dice in hand shake → release → roll = state; Escape cancels".
+- **The iOS PWA bottom-gap fix in `css/base.css` and `js/app.js` must survive into the new CSS**: `html, body { height: 100%; height: 100dvh }`, and `@media (display-mode: standalone), (display-mode: fullscreen) { html, body { height: 100vh; height: 100lvh } }`, plus the same for the full-height variable. Never pin a height from innerHeight in installed mode. Apply each safe-area inset exactly once.
+- **Service worker**: bump CACHE to `des-de-taverne-v40-min`, regenerate the precache (`tools/assets/gen-precache.cjs` may need its sprite checks loosened since sprites are gone), `--check` green. HTML is never cached under asset names.
+- `localStorage` keys are unchanged.
+- **Romain's global rules**: headless only, no screenshots to judge looks (Romain judges by eye), never `open`, never a visible window. Serve with `python3 -m http.server <port> --bind 127.0.0.1` (record the PID, kill it, confirm the port is free). No `npm run build`, no wrangler (the coordinator runs the API flows at the end). playwright-core via `NODE_PATH=<dossier node_modules contenant playwright-core>`, Chromium `<chrome-headless-shell>`. No git commit: the coordinator commits.
+- **Checks**:
+  - `node --test tests/*.test.js` stays green (engine tests). Delete tests only for deleted modules.
+  - One new generic `tools/check/ui.cjs` (by the foundation agent; other agents add their states to it) at 393×852, 375×667, 430×932, 844×390, 1440×900. It checks:
+    - no horizontal scroll and no element off-screen;
+    - no text overflow or clipping;
+    - tap targets ≥ 44 px with ≥ 8 px gaps;
+    - nothing under the safe areas or the tab bar;
+    - node survival across actions (no re-created nodes on dice selection);
+    - time from tap to DOM update < 16 ms median.
+- **Viewports**: the five above, mobile emulation with DPR 3 for the phones.
+
+## Status (end of the first session, 2026-12-16)
+Done (foundation):
+- Sprites, images, fonts, Dice3D and medieval effects are removed.
+- `css/app.css` holds the tokens and shared components; its header comment indexes them.
+- Added `js/ui/morph.js` (every screen is morphed: no flash), `die.js` (CSS dice), `icons.js` and `feedback.js` (toasts).
+- Every view renders on the new base and every `data-act` is kept.
+- CACHE is `des-de-taverne-v40-min`; the precache is regenerated.
+- The iOS PWA bottom-gap fix is kept.
+- Checks: `node --test` 128/128; flows S1–S5 pass on a static server; a headless smoke test reported 0 console errors.
+
+Contracts:
+- `dieHtml(value, {color, mark, size, cls, attrs, tag, key})`, `setFace(el, v)`, `PIPS`, `DIE_COLORS` (js/ui/die.js).
+- `toast(text, {tone, sub, ms, now})` and `clearToasts()` (js/ui/feedback.js).
+- Game screen: `[data-dice-zone]` (gets `.is-rolling` and `.is-shaking`), `.die.in-hand`, `#btn-roll`, `#btn-bank`, `#btn-undo`, `#btn-farkle`, `#game-burger`.
+
+Left to do:
+- Game: FLIP when keeping dice; faces cycling during a roll; score count-up; finer bot pacing; fitting 3 or more players.
+- Setup, draft and end screens are plain; the draft's card reveal has no CSS.
+- Panes: the close button shows in tab mode; the QR code takes the full width.
+- `flows.cjs`: rewrite S10 (hold to roll: `.is-shaking` / `.in-hand`), and point S4's power-note check at `#toast`.
+- Not run in this session: `refs.cjs`, `api.cjs`, and flows S6–S9 (they need the API).
+- The PWA icons (`icons/*-v3`) are still medieval.
+- Stale comments: `js/powers.js:9` and `js/dice-styles.js:8`.

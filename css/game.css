@@ -1,0 +1,42 @@
+/* Écran de jeu (agent « partie ») : bandeau des scores, zone des dés, dés gardés, pouvoirs, actions,
+   relance tenue, portrait et paysage (une seule requête média).
+   Jetons et composants communs : css/app.css (lire son en-tête avant d'ajouter une classe). */
+
+/* Mise en page minimale (base de la branche) : colonne en portrait, dés à gauche en paysage. */
+.screen.game { display: flex; flex-direction: column; max-width: 720px; overflow: hidden; padding-bottom: 12px; }
+.game-top { min-height: 44px; }
+.game-top .scores { flex: 1 1 auto; }
+.game-top .goal { flex: none; white-space: nowrap; }
+.game .tray { flex: 1 1 auto; min-height: 0; justify-content: center; }
+.game .dice-zone { --die: clamp(44px, min(15vw, 11vh), 84px); justify-content: center; align-content: center; gap: 14px; flex: 1 1 auto; }
+.game .dice-zone.real { flex-direction: column; flex-wrap: nowrap; gap: 16px; }
+.game .real-tray, .game .pad { justify-content: center; gap: 10px; }
+.game .real-tray { min-height: 52px; --die: 44px; }
+.game .pad { --die: clamp(44px, 13vw, 64px); }
+.game .kept-row { min-height: 32px; gap: 6px; flex-wrap: nowrap; }
+.game .sel-text.invalid { color: var(--bad); }
+.game .sel-text.combo { color: var(--ink); }
+.game .powers { gap: 8px; }
+.game .pw-chip.spent { opacity: 0.45; }
+.game .pw-chip.ready { border-color: var(--accent); }
+.game .actions { flex-wrap: nowrap; gap: 8px; }
+.game .actions .btn { flex: 1 1 0; min-width: 0; padding: 4px 12px; }
+.game .actions .icon-btn { background: var(--surface); }
+.game .die.is-selected { transform: translateY(-6%); }
+
+@media (orientation: landscape) and (min-aspect-ratio: 5/4) {
+  .screen.game {
+    max-width: none;
+    display: grid;
+    grid-template-columns: minmax(0, 1.4fr) minmax(280px, 1fr);
+    grid-template-rows: auto auto 1fr auto auto;
+    column-gap: 16px;
+  }
+  .game .tray { grid-column: 1; grid-row: 1 / -1; margin-top: 0 !important; }
+  .game .game-top, .game .sel-text, .game .powers, .game .actions { grid-column: 2; }
+  .game .game-top { grid-row: 1; }
+  .game .sel-text { grid-row: 2; }
+  .game .powers { grid-row: 4; }
+  .game .actions { grid-row: 5; flex-wrap: wrap; }
+  .game .dice-zone { --die: clamp(44px, min(9vw, 16vh), 84px); }
+}

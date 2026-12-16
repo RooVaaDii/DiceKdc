@@ -11,7 +11,7 @@ function qrSvg(text) {
   const n = qr.getModuleCount();
   let d = '';
   for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) if (qr.isDark(r, c)) d += `M${c} ${r}h1v1h-1z`;
-  return `<svg class="qr" viewBox="-2 -2 ${n + 4} ${n + 4}" role="img" aria-label="QR code du lien d'invitation"><rect x="-2" y="-2" width="${n + 4}" height="${n + 4}" fill="#fffaf0"/><path d="${d}" fill="#2b1a0e"/></svg>`;
+  return `<svg class="qr" viewBox="-2 -2 ${n + 4} ${n + 4}" role="img" aria-label="QR code du lien d'invitation"><rect x="-2" y="-2" width="${n + 4}" height="${n + 4}" fill="#ffffff"/><path d="${d}" fill="#0d060b"/></svg>`;
 }
 
 export function statusHtml(core) {
@@ -21,10 +21,10 @@ export function statusHtml(core) {
 function joinForm() {
   return `<form class="join-form" data-form="table-join">
       <label class="join-label" for="join-code">Rejoindre avec un code</label>
-      <div class="join-row">
-        <input id="join-code" class="code-input" name="code" maxlength="5" autocomplete="off" autocapitalize="characters" spellcheck="false"
-          enterkeyhint="go" placeholder="ABCDE" aria-label="Code de la table">
-        <button class="plate blue table-join" type="submit"><span class="ink">Rejoindre</span></button>
+      <div class="cluster join-row" style="flex-wrap:nowrap">
+        <input id="join-code" class="input code-input" name="code" maxlength="5" autocomplete="off" autocapitalize="characters" spellcheck="false"
+          enterkeyhint="go" placeholder="ABCDE" aria-label="Code de la table" style="flex:1;min-width:0">
+        <button class="btn btn-primary table-join" type="submit">Rejoindre</button>
       </div>
       <p class="join-err" role="alert"></p>
     </form>`;
@@ -38,7 +38,7 @@ export function render(_game, core) {
     ${joinForm()}
     <div class="table-open-wrap">
       <p class="pane-text">Ou lancez une table depuis cet appareil :</p>
-      <button class="plate brown long table-open" data-act="table-open"><span class="ink">Ouvrir une table</span></button>
+      <button class="btn btn-secondary btn-block table-open" type="button" data-act="table-open">Ouvrir une table</button>
     </div>`;
   }
   const url = inviteUrl(live.code);
@@ -50,10 +50,10 @@ export function render(_game, core) {
         <p class="invite-code" aria-label="Code de la table">${live.code}</p>
         ${statusHtml(core)}
         <div class="table-share">
-          ${navigator.share ? `<button class="plate blue table-share-btn" data-act="table-share"><span class="ink">Partager</span></button>` : ''}
-          <button class="plate brown table-copy" data-act="table-copy"><span class="ink">Copier le lien</span></button>
+          ${navigator.share ? `<button class="btn btn-primary table-share-btn" type="button" data-act="table-share">Partager</button>` : ''}
+          <button class="btn btn-secondary table-copy" type="button" data-act="table-copy">Copier le lien</button>
         </div>
-        <button class="link-btn table-leave" data-act="table-leave">Quitter la table (jouer seul ici)</button>
+        <button class="btn btn-ghost table-leave" type="button" data-act="table-leave">Quitter la table (jouer seul ici)</button>
       </div>
     </div>`;
 }
@@ -92,8 +92,8 @@ export const actions = {
   'table-copy': (_el, core) => {
     const url = inviteUrl(core.live.code);
     navigator.clipboard?.writeText(url).then(
-      () => core.toast(`<p class="t-main">Lien copié</p>`, 'info', 1200),
-      () => core.toast(`<p class="t-main">${core.esc(url)}</p>`, 'info', 4000)
+      () => core.toast('Lien copié', { now: true }),
+      () => core.toast(url, { ms: 4000, now: true })
     );
   },
 };

@@ -1,9 +1,6 @@
 // Fin de partie : vainqueur(s), classement, écarts de trophées, revanche / nouvelle partie / annuler.
+// Rendu simple sur les composants de css/app.css ; la mise en page propre à l'écran va dans css/setup.css.
 import * as G from '../game.js';
-import * as A from '../art.js';
-import * as UI from '../anim.js';
-
-let celebrated = ''; // partie déjà fêtée (les feuilles d'or ne tombent qu'une fois)
 
 /** Écarts de trophées connus pour cette partie : pid ou nom -> delta ; et l'état de l'envoi. */
 export function deltasOf(g, core) {
@@ -32,48 +29,30 @@ export function render(g, core) {
   const list = ranks
     .map((p) => {
       const d = trophies.of(p);
-      const delta = d && Number.isFinite(d.delta) ? `<span class="rk-delta ${d.delta > 0 ? 'up' : d.delta < 0 ? 'down' : ''}" aria-label="trophées ${core.signed(d.delta)}">${core.ico('trophy', 'troph-ico')}${core.signed(d.delta)}</span>` : '';
-      return `<li class="rk ${p.rank === 1 ? 'first' : ''}">
-        <span class="rk-pos">${p.rank === 1 ? A.crown('mini') : p.rank + '<sup>e</sup>'}</span>
-        <span class="rk-name">${p.bot ? A.botIcon('rk-bot') : ''}${esc(p.name)}</span>
-        <span class="rk-score">${fmt(p.score)}</span>
-        ${delta}
-        <span class="rk-stats"><span class="rk-avg">moyenne ${fmt(G.average(p))} par tour</span><span class="rk-more"> · meilleur ${fmt(p.bestTurn)} · ${plural(p.farkles, 'tour')} à vide</span></span>
+      const delta = d && Number.isFinite(d.delta) ? `<span class="pill rk-delta ${d.delta > 0 ? 'up' : d.delta < 0 ? 'down' : ''}" aria-label="trophées ${core.signed(d.delta)}">${core.signed(d.delta)}</span>` : '';
+      return `<li class="row rk ${p.rank === 1 ? 'first' : ''}">
+        <span class="rk-pos num">${p.rank}</span>
+        <span class="row-main"><span class="rk-name">${p.bot ? `${core.ico('bot', 'rk-bot')} ` : ''}${esc(p.name)}</span>
+          <span class="row-sub rk-stats">Moyenne ${fmt(G.average(p))} par tour, meilleur tour ${fmt(p.bestTurn)}, ${plural(p.farkles, 'tour')} à vide</span></span>
+        <span class="row-end"><span class="rk-score score-pts">${fmt(p.score)}</span>${delta}</span>
       </li>`;
     })
     .join('');
 
   return `
   <main class="screen over players-${g.players.length}">
-    <section class="over-pane pane parch-card">
-      <header class="over-head">
-        <div class="victory" aria-hidden="true">
-          ${A.gonfanon('azur', 'tour', 'gf-left')}
-          ${A.swords('v-swords')}
-          ${A.medal('couronne', 'v-medal', 'gueules')}
-          ${A.gonfanon('verm', 'heaume', 'gf-right')}
-        </div>
-        <h1 class="over-title">${tie ? 'Égalité !' : 'Victoire !'}</h1>
-        <p class="over-who">${tie ? winners.join(' &amp; ') : winners[0]}</p>
-        <p class="over-sub">${tie ? 'se partagent la coupe' : 'remporte la coupe'} · objectif ${fmt(g.target)}</p>
-      </header>
-      <h2 class="over-h">Classement</h2>
-      <ol class="rk-list">${list}</ol>
-      ${trophies.note ? `<p class="over-note">${trophies.note}</p>` : ''}
-      <div class="over-actions">
-        <button class="plate blue long over-rematch" data-act="over-rematch"><span class="ink">Revanche</span><small>mêmes joueurs</small></button>
-        <button class="plate brown long over-new" data-act="over-new"><span class="ink">Nouvelle partie</span><small>changer les réglages</small></button>
-      </div>
-      <button class="link-btn over-undo" data-act="undo" ${core.canUndo() ? '' : 'disabled'}>${core.ico('undo')}<span>Annuler le dernier coup</span></button>
-    </section>
+    <header class="stack over-head" style="--gap:4px">
+      <h1 class="t-32 over-title">${tie ? 'Égalité' : `${winners[0]} gagne`}</h1>
+      <p class="muted over-sub">${tie ? `${winners.join(' et ')} se partagent la victoire` : 'Victoire'}, objectif ${fmt(g.target)}</p>
+    </header>
+    <ol class="list rk-list" style="margin-top:16px">${list}</ol>
+    ${trophies.note ? `<p class="hint over-note" style="margin-top:8px">${trophies.note}</p>` : ''}
+    <button class="btn btn-ghost over-undo" type="button" data-act="undo" ${core.canUndo() ? '' : 'disabled'} style="margin-top:8px">${core.ico('undo')}Annuler le dernier coup</button>
+    <div class="action-bar over-actions">
+      <button class="btn btn-secondary over-new" type="button" data-act="over-new">Nouvelle partie</button>
+      <button class="btn btn-primary over-rematch" type="button" data-act="over-rematch">Revanche</button>
+    </div>
   </main>`;
-}
-
-export function after(g) {
-  if (celebrated === g.id) return;
-  celebrated = g.id;
-  document.querySelector('#app .over')?.classList.add('celebrate');
-  UI.confetti();
 }
 
 export const actions = {

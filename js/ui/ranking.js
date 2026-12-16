@@ -1,7 +1,6 @@
 // Onglet Classement : trophées (profils partagés), parties passées, cette partie, habitués de l'appareil.
 import * as G from '../game.js';
 import * as S from '../store.js';
-import * as A from '../art.js';
 import { POWERS } from '../powers.js';
 
 export const title = 'Classement';
@@ -44,7 +43,7 @@ function trophies(core) {
   const pending = core.profiles.pending() | 0;
   const synced = core.profiles.syncInfo()?.at || null;
   const foot = `<p class="rank-sync">${synced ? `Mis à jour ${ago(synced)}` : ''}${pending ? `${synced ? ' · ' : ''}${plural(pending, 'envoi')} en attente` : ''}
-      <button class="link-btn" data-act="rank-refresh">Actualiser</button></p>`;
+      <button class="btn btn-ghost" type="button" data-act="rank-refresh">Actualiser</button></p>`;
   if (!list.length) return `<p class="empty">Aucun profil pour l'instant : terminez une partie à deux joueurs nommés pour entrer au classement.</p>${foot}`;
   let rank = 0;
   let prev = null;
@@ -81,14 +80,14 @@ function parties(core) {
         <p class="pg-players">${ranked
           .map((p) => {
             const d = deltaFor(g, p);
-            return `<span class="${p.win ? 'win' : ''}">${p.win ? A.crown('mini') : ''}${esc(p.name)} <b>${fmt(p.score)}</b>${
+            return `<span class="${p.win ? 'win' : ''}">${p.win ? core.ico('star', 'win-ico') : ''}${esc(p.name)} <b>${fmt(p.score)}</b>${
               d === null ? '' : ` <small class="pg-delta ${d > 0 ? 'up' : d < 0 ? 'down' : ''}">${core.signed(d)}</small>`
             }</span>`;
           })
           .join('')}</p>
       </li>`;
     })
-    .join('')}</ol><button class="link-btn" data-act="rank-clear-past">Effacer l'historique des parties</button>`;
+    .join('')}</ol><button class="btn btn-ghost" type="button" data-act="rank-clear-past">Effacer l'historique des parties</button>`;
 }
 
 function partie(core) {
@@ -151,7 +150,7 @@ function habitues(core) {
       return `<li class="rs-row">
         <span class="rs-name">${esc(name)}${prof && Number.isFinite(prof.trophies) ? ` <small class="rs-troph">${core.ico('trophy', 'troph-ico')}${fmt(prof.trophies)}</small>` : ''}</span>
         <span class="rs-stats">${plural(played, 'partie')} · ${plural(wins, 'victoire')}${best ? ` · meilleur tour ${fmt(best)}` : ''}${avg.length ? `<br>moyenne : ${avg.join(' · ')}` : ''}</span>
-        <button class="rs-forget" data-act="rank-forget" data-name="${esc(name)}" aria-label="Oublier ${esc(name)}">${core.ico('trash')}</button>
+        <button class="icon-btn rs-forget" type="button" data-act="rank-forget" data-name="${esc(name)}" aria-label="Oublier ${esc(name)}">${core.ico('trash')}</button>
       </li>`;
     })
     .join('')}</ol>`;
@@ -168,7 +167,7 @@ export function render(_game, core, arg) {
   const body = { trophees: trophies, parties, partie, habitues }[on](core);
   return `<h2 class="pane-title">Classement</h2>
     <div class="seg rank-tabs" role="tablist">${tabs
-      .map(([k, label]) => `<button role="tab" data-act="rank-tab" data-tab="${k}" aria-selected="${k === on}">${label}</button>`)
+      .map(([k, label]) => `<button type="button" role="tab" data-act="rank-tab" data-tab="${k}" aria-selected="${k === on}">${label}</button>`)
       .join('')}</div>
     <div class="rank-body hist-body" data-tab="${on}">${body}</div>`;
 }

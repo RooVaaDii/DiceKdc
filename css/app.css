@@ -1,0 +1,498 @@
+/* =============================================================================
+   Dés de Taverne : jetons et composants partagés (le seul endroit où ils vivent).
+   Les styles propres à un écran vont dans game.css (partie), setup.css (préparation, tirage, fin),
+   panes.css (Table, Classement, Règles). Réutiliser ces classes avant d'en créer.
+
+   JETONS (:root)
+     Couleurs    --bg --surface --surface-2 --ink --muted --line --accent --on-accent --good --bad
+                 --ivory (face des dés) --pip ; --die-0 … --die-5 (COLOR_NAMES : noir, gris, blanc,
+                 violet, jaune, vert)
+     Texte       --font ; tailles --fs-13 --fs-15 --fs-17 --fs-22 --fs-32 --fs-48 ; graisses 400, 600,
+                 700 (scores seulement)
+     Formes      --radius (12 px : cartes, feuilles) ; pilules et boutons : 999px ; dés : 18 % de --die
+     Mouvement   --fast (120 ms) --ui (200 ms) --roll (600 ms) --ease
+     Zones sûres --safe-t --safe-r --safe-b --safe-l ; hauteur utile --app-h ; --tabs-h
+   UTILITAIRES   .t-13 .t-15 .t-17 .t-22 .t-32 .t-48 .muted .num .sr-only .stack .cluster .hint .empty
+   COMPOSANTS
+     Coquille    #shell #app #pane (.pane .pane-x .pane-title) #tabs (.tab .tab-label .tab-badge)
+                 .screen (racine d'un écran : colonne centrée qui défile) .action-bar (collée en bas)
+     Boutons     .btn + .btn-primary | .btn-secondary | .btn-ghost | .btn-danger ; .btn-lg (52 px)
+                 .btn-block ; <small> dans un .btn = seconde ligne ; .icon-btn (44 × 44, rond)
+     Pilules     .pill (étiquette) ; .chip (bouton pilule) ; .swatch (pastille de couleur, avec .c-N)
+     Choix       .seg (contrôle segmenté : boutons aria-checked | aria-selected | aria-pressed)
+     Saisie      .input
+     Listes      .list > .row (.row-main .row-sub .row-end)
+     Cartes      .card
+     Feuille     #sheet > .sheet-back + .sheet (.sheet-grab .sheet-x .sheet-title .sheet-text
+                 .sheet-actions) — feuille du bas sur téléphone, boîte centrée sur grand écran
+     Toast       #toast > .toast (.toast-main .toast-sub ; .t-good .t-bad .t-accent)
+     Scores      .scores > .score (.is-current ; .score-name .score-pts)
+     Dé          .die (.pips > i) ; teintes .c-0 … .c-5 ; .has-mark ; états .is-selected .is-bad ;
+                 taille par --die (js/ui/die.js : dieHtml) ; parent .is-rolling (lancer) / .is-shaking
+                 (dés en main, relance tenue)
+     Icônes      .icon (js/ui/icons.js : icon(name))
+   ============================================================================= */
+
+:root {
+  --bg: #0d060b;
+  --surface: #1b0e17;
+  --surface-2: #2a1824;
+  --ink: #ffffff;
+  --muted: rgba(255, 255, 255, 0.62);
+  --line: rgba(255, 255, 255, 0.1);
+  --accent: #ff488b;
+  --on-accent: #1a0711;
+  --good: #5cc497;
+  --bad: #d96a6a;
+  --ivory: #f4efe6;
+  --pip: #1c1418;
+  --die-0: #2b2328;
+  --die-1: #9d9ba1;
+  --die-2: #fbfaf6;
+  --die-3: #7d4fc0;
+  --die-4: #f2c41b;
+  --die-5: #35a56e;
+
+  --font: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, sans-serif;
+  --fs-13: 13px;
+  --fs-15: 15px;
+  --fs-17: 17px;
+  --fs-22: 22px;
+  --fs-32: 32px;
+  --fs-48: 48px;
+
+  --radius: 12px;
+  --fast: 120ms;
+  --ui: 200ms;
+  --roll: 600ms;
+  --ease: cubic-bezier(0.2, 0.7, 0.2, 1);
+
+  --safe-t: env(safe-area-inset-top, 0px);
+  --safe-r: env(safe-area-inset-right, 0px);
+  --safe-b: env(safe-area-inset-bottom, 0px);
+  --safe-l: env(safe-area-inset-left, 0px);
+  --app-w: 100vw;
+  --app-h: 100dvh;
+  --tabs-h: 56px;
+  color-scheme: dark;
+}
+
+/* ---------- Socle ---------- */
+
+*, *::before, *::after { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; height: 100dvh; }
+/*
+ * App installée sur iPhone (barre d'état superposée, viewport-fit=cover) : au lancement, iOS rend
+ * 100dvh, 100svh, 100% et innerHeight trop courts de la hauteur de la barre d'état, et peint une bande
+ * vide en bas. Seuls 100vh / 100lvh valent la hauteur réelle de l'écran ; la racine doit les utiliser
+ * pour que la fenêtre s'agrandisse. Ne jamais figer une hauteur sur innerHeight dans ce mode.
+ * Réf. github.com/LivingSparks10/ios-pwa-status-bar-gap (MIT).
+ */
+@media (display-mode: standalone), (display-mode: fullscreen) {
+  html, body { height: 100vh; height: 100lvh; }
+  :root { --app-h: 100vh; --app-h: 100lvh; }
+}
+body {
+  background: var(--bg);
+  color: var(--ink);
+  font: 400 var(--fs-15)/1.4 var(--font);
+  -webkit-font-smoothing: antialiased;
+  -webkit-text-size-adjust: 100%;
+  -webkit-tap-highlight-color: transparent;
+  overflow: hidden;
+  overscroll-behavior: none;
+}
+button, input, select, textarea { font: inherit; color: inherit; }
+button { cursor: pointer; -webkit-user-select: none; user-select: none; touch-action: manipulation; }
+button:disabled { cursor: default; }
+h1, h2, h3, h4, p, ol, ul { margin: 0; }
+ol, ul { padding: 0; list-style: none; }
+img, svg { display: block; }
+[hidden] { display: none !important; }
+:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+
+/* ---------- Utilitaires ---------- */
+
+.t-13 { font-size: var(--fs-13); }
+.t-15 { font-size: var(--fs-15); }
+.t-17 { font-size: var(--fs-17); font-weight: 600; }
+.t-22 { font-size: var(--fs-22); font-weight: 600; line-height: 1.2; }
+.t-32 { font-size: var(--fs-32); font-weight: 600; line-height: 1.15; }
+.t-48 { font-size: var(--fs-48); font-weight: 700; line-height: 1; font-variant-numeric: tabular-nums; }
+.muted { color: var(--muted); }
+.num { font-variant-numeric: tabular-nums; }
+.hint { font-size: var(--fs-13); color: var(--muted); }
+.empty { color: var(--muted); padding: 16px 0; }
+.stack { display: flex; flex-direction: column; gap: var(--gap, 12px); }
+.cluster { display: flex; flex-wrap: wrap; align-items: center; gap: var(--gap, 8px); }
+.sr-only {
+  position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
+  overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0;
+}
+.icon { width: 24px; height: 24px; flex: none; }
+
+/* ---------- Coquille ---------- */
+
+/* Zones sûres, chacune posée une fois : haut, gauche, droite sur #shell ; bas sur #tabs (ou sur #shell
+   quand la barre est masquée, en partie). Les couches fixes (#sheet, #toast) posent les leurs. */
+#shell {
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto;
+  grid-template-columns: minmax(0, 1fr);
+  height: var(--app-h);
+  padding: var(--safe-t) var(--safe-r) 0 var(--safe-l);
+}
+#app, #pane { grid-area: 1 / 1; min-height: 0; min-width: 0; }
+#app { position: relative; overflow: hidden; }
+#pane { position: relative; z-index: 2; overflow-y: auto; overscroll-behavior: contain; background: var(--bg); }
+body:not([data-tab="jouer"]) #app { visibility: hidden; }
+body[data-screen="game"] #tabs { display: none; }
+body[data-screen="game"] #shell { padding-bottom: var(--safe-b); }
+
+.screen {
+  height: 100%;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  width: 100%;
+  max-width: 560px;
+  margin: 0 auto;
+  padding: 16px 16px 24px;
+}
+.screen-in { animation: fade-in var(--ui) var(--ease); }
+.action-bar {
+  position: sticky;
+  bottom: -24px;
+  margin: 16px -16px -24px;
+  padding: 12px 16px 16px;
+  background: var(--bg);
+  border-top: 1px solid var(--line);
+  display: flex;
+  gap: 8px;
+}
+.action-bar > .btn { flex: 1 1 0; }
+
+.pane { max-width: 560px; margin: 0 auto; padding: 16px 16px 32px; position: relative; }
+.pane-x { position: absolute; top: 8px; right: 8px; }
+.pane-title { font-size: var(--fs-22); font-weight: 600; line-height: 1.2; margin: 6px 52px 16px 0; }
+
+#tabs {
+  display: flex;
+  justify-content: center;
+  background: var(--bg);
+  border-top: 1px solid var(--line);
+  padding: 0 8px var(--safe-b);
+}
+.tab {
+  position: relative;
+  flex: 1 1 0;
+  max-width: 132px;
+  min-height: var(--tabs-h);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  background: none;
+  border: 0;
+  color: var(--muted);
+  font-size: var(--fs-13);
+  transition: color var(--fast);
+}
+.tab.is-active { color: var(--ink); }
+.tab-badge {
+  position: absolute; top: 6px; left: calc(50% + 8px);
+  min-width: 18px; height: 18px; padding: 0 5px; border-radius: 999px;
+  background: var(--good); color: var(--bg); font-size: 11px; font-weight: 600; line-height: 18px; text-align: center;
+}
+.tab-badge.s-connecting { background: var(--muted); }
+.tab-badge.s-offline { background: var(--bad); }
+
+/* ---------- Boutons ---------- */
+
+.btn {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0;
+  min-height: 48px;
+  padding: 6px 20px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--surface-2);
+  color: var(--ink);
+  font-size: var(--fs-17);
+  font-weight: 600;
+  line-height: 1.2;
+  text-align: center;
+  transition: transform var(--fast) var(--ease), opacity var(--fast), background-color var(--fast);
+}
+.btn > .icon { width: 20px; height: 20px; }
+.btn:has(> .icon) { flex-direction: row; gap: 8px; }
+.btn small { display: block; font-size: var(--fs-13); font-weight: 400; opacity: 0.8; }
+.btn-primary { background: var(--accent); color: var(--on-accent); }
+.btn-secondary { background: var(--surface-2); }
+.btn-ghost { background: transparent; color: var(--ink); }
+.btn-danger { background: transparent; color: var(--bad); box-shadow: inset 0 0 0 1px currentColor; }
+.btn-lg { min-height: 52px; }
+.btn-block { display: flex; width: 100%; }
+.btn:disabled { opacity: 0.38; }
+
+.icon-btn {
+  display: inline-grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--ink);
+  flex: none;
+  transition: transform var(--fast) var(--ease), background-color var(--fast), opacity var(--fast);
+}
+.icon-btn:disabled { opacity: 0.38; }
+
+/* appui : un léger enfoncement, rien d'autre */
+.btn:active:not(:disabled), .icon-btn:active:not(:disabled), .chip:active:not(:disabled),
+.tab:active, .seg > button:active:not(:disabled), button.die:active:not(:disabled) { transform: scale(0.97); }
+
+/* ---------- Pilules, puces, pastilles ---------- */
+
+.pill {
+  display: inline-flex; align-items: center; gap: 6px;
+  min-height: 26px; padding: 0 10px; border-radius: 999px;
+  background: var(--surface-2); color: var(--ink); font-size: var(--fs-13); white-space: nowrap;
+}
+.chip {
+  display: inline-flex; align-items: center; gap: 6px;
+  min-height: 44px; padding: 0 16px; border: 1px solid var(--line); border-radius: 999px;
+  background: var(--surface); color: var(--ink); font-size: var(--fs-15);
+  transition: transform var(--fast) var(--ease), background-color var(--fast);
+}
+.chip > .icon { width: 18px; height: 18px; }
+.chip[aria-pressed="true"] { background: var(--surface-2); border-color: transparent; }
+
+/* Couleurs des dés (COLOR_NAMES) : --tint pour un aplat, --tint-ink pour ce qui est posé dessus. */
+.c-0 { --tint: var(--die-0); --tint-ink: #ffffff; }
+.c-1 { --tint: var(--die-1); --tint-ink: #17121a; }
+.c-2 { --tint: var(--die-2); --tint-ink: #17121a; }
+.c-3 { --tint: var(--die-3); --tint-ink: #ffffff; }
+.c-4 { --tint: var(--die-4); --tint-ink: #17121a; }
+.c-5 { --tint: var(--die-5); --tint-ink: #ffffff; }
+.swatch {
+  display: inline-block; flex: none; width: 12px; height: 12px; border-radius: 999px;
+  background: var(--tint, var(--muted)); box-shadow: inset 0 0 0 1px var(--line);
+}
+
+/* ---------- Contrôle segmenté ---------- */
+
+.seg { display: flex; gap: 4px; padding: 4px; border-radius: 999px; background: var(--surface); }
+.seg > button {
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: 44px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--muted);
+  font-size: var(--fs-15);
+  font-weight: 600;
+  white-space: nowrap;
+  transition: background-color var(--fast), color var(--fast), transform var(--fast) var(--ease);
+}
+.seg > [aria-checked="true"], .seg > [aria-selected="true"], .seg > [aria-pressed="true"] { background: var(--surface-2); color: var(--ink); }
+.seg > button:disabled { opacity: 0.38; }
+
+/* ---------- Saisie ---------- */
+
+.input {
+  width: 100%;
+  min-height: 48px;
+  padding: 0 14px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--ink);
+  font-size: var(--fs-17);
+}
+.input::placeholder { color: var(--muted); }
+.input:focus { outline: none; border-color: var(--ink); }
+.row > .input { flex: 1 1 auto; width: auto; min-width: 0; }
+
+/* ---------- Listes, cartes ---------- */
+
+.list { background: var(--surface); border-radius: var(--radius); overflow: hidden; }
+.row { display: flex; align-items: center; gap: 12px; min-height: 56px; padding: 6px 8px 6px 16px; }
+.row + .row { border-top: 1px solid var(--line); }
+.row-main { flex: 1 1 auto; min-width: 0; }
+.row-sub { display: block; color: var(--muted); font-size: var(--fs-13); }
+.row-end { flex: none; display: flex; align-items: center; gap: 4px; }
+.card { background: var(--surface); border-radius: var(--radius); padding: 16px; }
+
+/* ---------- Feuille (bas de l'écran ; boîte centrée sur grand écran) ---------- */
+
+#sheet { position: fixed; inset: 0; z-index: 50; }
+.sheet-back { position: absolute; inset: 0; background: rgba(5, 2, 4, 0.6); animation: fade-in var(--ui) var(--ease); }
+.sheet {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  max-height: calc(var(--app-h) - var(--safe-t) - 24px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 8px calc(16px + var(--safe-r)) calc(16px + var(--safe-b)) calc(16px + var(--safe-l));
+  background: var(--surface);
+  border-radius: var(--radius) var(--radius) 0 0;
+  animation: sheet-up var(--ui) var(--ease);
+  transition: transform var(--fast);
+}
+.sheet-grab { display: block; width: 36px; height: 4px; margin: 0 auto 8px; border-radius: 999px; background: var(--line); }
+.sheet-x { position: absolute; top: 6px; right: calc(6px + var(--safe-r)); }
+.sheet-title { font-size: var(--fs-22); font-weight: 600; line-height: 1.2; margin: 8px 48px 8px 0; }
+.sheet-text { color: var(--muted); margin-bottom: 16px; }
+.sheet-actions { display: flex; flex-direction: column; gap: 8px; margin-top: 16px; }
+.sheet-actions.row-2 { flex-direction: row; }
+.sheet-actions.row-2 > .btn { flex: 1 1 0; }
+@media (min-width: 700px) and (min-height: 520px) {
+  .sheet {
+    left: 50%;
+    right: auto;
+    bottom: auto;
+    top: 50%;
+    width: min(480px, calc(100vw - 48px));
+    max-height: calc(var(--app-h) - 64px);
+    padding: 16px 20px 20px;
+    border-radius: var(--radius);
+    transform: translate(-50%, -50%);
+    animation: dialog-in var(--ui) var(--ease);
+  }
+  .sheet-grab { display: none; }
+  .sheet-x { top: 8px; right: 8px; }
+}
+
+/* ---------- Toast ---------- */
+
+#toast {
+  position: fixed;
+  z-index: 60;
+  top: calc(var(--safe-t) + 8px);
+  left: 0;
+  width: 100%;
+  display: flex;
+  justify-content: center;
+  padding: 0 16px;
+  pointer-events: none;
+}
+.toast {
+  max-width: 520px;
+  padding: 8px 14px;
+  border-radius: 999px;
+  background: var(--surface-2);
+  color: var(--ink);
+  font-size: var(--fs-15);
+  line-height: 1.3;
+  text-align: center;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.35);
+  animation: toast-in var(--ui) var(--ease);
+}
+.toast.is-out { animation: toast-out 160ms var(--ease) forwards; }
+.toast-main { font-weight: 600; }
+.toast-sub { color: var(--muted); }
+.toast.t-good .toast-main { color: var(--good); }
+.toast.t-bad .toast-main { color: var(--bad); }
+.toast.t-accent .toast-main { color: var(--accent); }
+
+/* ---------- Scores (rangée compacte) ---------- */
+
+.scores { display: flex; gap: 8px; min-width: 0; overflow-x: auto; scrollbar-width: none; }
+.scores::-webkit-scrollbar { display: none; }
+.score {
+  flex: 0 0 auto;
+  display: flex;
+  gap: 6px;
+  min-height: 44px;
+  padding: 0 12px;
+  align-items: center;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--muted);
+  white-space: nowrap;
+}
+.score .icon { width: 16px; height: 16px; align-self: center; }
+.score.is-current { background: var(--surface-2); color: var(--ink); }
+.score-name { font-size: var(--fs-15); }
+.score-pts { font-weight: 700; font-variant-numeric: tabular-nums; color: var(--ink); }
+
+/* ---------- Dé ---------- */
+
+.die {
+  --die: 48px;
+  --face: var(--ivory);
+  --dot: var(--pip);
+  position: relative;
+  display: inline-block;
+  flex: none;
+  width: var(--die);
+  height: var(--die);
+  padding: calc(var(--die) * 0.16);
+  border: 0;
+  border-radius: calc(var(--die) * 0.18);
+  background: var(--face);
+  color: var(--dot);
+  box-shadow: 0 calc(var(--die) * 0.06) calc(var(--die) * 0.16) rgba(0, 0, 0, 0.45);
+  transition: transform var(--ui) var(--ease), opacity var(--fast);
+}
+.die:is(.c-0, .c-1, .c-2, .c-3, .c-4, .c-5) { --face: var(--tint); --dot: var(--tint-ink); }
+.die.c-0 { box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.16), 0 calc(var(--die) * 0.06) calc(var(--die) * 0.16) rgba(0, 0, 0, 0.45); }
+.die .pips { display: grid; grid-template: repeat(3, 1fr) / repeat(3, 1fr); width: 100%; height: 100%; pointer-events: none; }
+.die .pips i { place-self: center; width: 76%; aspect-ratio: 1; border-radius: 50%; background: currentColor; }
+/* dé à pouvoir : un petit anneau dans le coin */
+.die.has-mark::after {
+  content: "";
+  position: absolute;
+  top: 5%;
+  right: 5%;
+  width: 11%;
+  height: 11%;
+  border-radius: 50%;
+  border: max(1.5px, calc(var(--die) * 0.03)) solid currentColor;
+  pointer-events: none;
+}
+.die.is-selected { outline: 3px solid var(--accent); outline-offset: 3px; }
+.die.is-bad { outline: 3px solid var(--bad); outline-offset: 3px; }
+button.die:disabled { cursor: default; }
+/* conteneur de dés : .is-rolling = lancer (rotation, secousse, ≈ --roll) ; .is-shaking = dés en main */
+.is-rolling > .die { animation: die-tumble var(--roll) var(--ease); }
+.is-rolling > .die:nth-child(2n) { animation-name: die-tumble-b; }
+.is-shaking > .die { animation: die-shake 260ms ease-in-out infinite alternate; }
+.is-shaking > .die:nth-child(2n) { animation-delay: -130ms; }
+
+/* ---------- Mouvement ---------- */
+
+@keyframes fade-in { from { opacity: 0; } }
+@keyframes sheet-up { from { transform: translateY(24px); opacity: 0; } }
+@keyframes dialog-in { from { transform: translate(-50%, calc(-50% + 12px)); opacity: 0; } }
+@keyframes toast-in { from { transform: translateY(-8px); opacity: 0; } }
+@keyframes toast-out { to { transform: translateY(-8px); opacity: 0; } }
+@keyframes die-tumble {
+  0% { transform: translate(-6%, -30%) rotate(-140deg) scale(0.9); opacity: 0.4; }
+  55% { transform: translate(5%, 6%) rotate(18deg); opacity: 1; }
+  80% { transform: translate(-2%, -2%) rotate(-5deg); }
+}
+@keyframes die-tumble-b {
+  0% { transform: translate(8%, -36%) rotate(160deg) scale(0.9); opacity: 0.4; }
+  55% { transform: translate(-5%, 5%) rotate(-16deg); opacity: 1; }
+  80% { transform: translate(2%, -2%) rotate(4deg); }
+}
+@keyframes die-shake {
+  from { transform: translate(-3%, 2%) rotate(-7deg); }
+  to { transform: translate(3%, -2%) rotate(7deg); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 1ms !important; animation-delay: 0ms !important; transition-duration: 1ms !important; }
+}

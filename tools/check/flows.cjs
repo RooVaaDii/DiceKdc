@@ -143,7 +143,7 @@ const shell = (page) => has(page, '#shell');
 async function facesMatch(page) {
   // Dice3D : faces lues sur les maillages affichés -> attendre la fin du lancer (sinon faces en vol)
   await page
-    .waitForFunction(() => !window.Dice3D?._test?.state || !window.Dice3D._test.state().rolling, null, { timeout: 6000, polling: 50 })
+    .waitForFunction(() => (!window.Dice3D?._test?.state || !window.Dice3D._test.state().rolling) && !document.querySelector('[data-dice-zone].is-rolling'), null, { timeout: 6000, polling: 50 })
     .catch(() => {});
   return page.evaluate(() => {
     const roll = window.__dk.game.turn.roll ?? [];
@@ -153,7 +153,7 @@ async function facesMatch(page) {
       const got = (Array.isArray(f) ? f : []).map((x) => (typeof x === 'number' ? x : x.v ?? x.value)).sort().join(',');
       return { ok: got === want, got, want, via: 'Dice3D' };
     }
-    const els = [...document.querySelectorAll('[data-act="toggle-roll"][data-v], .die2d[data-v]')];
+    const els = [...document.querySelectorAll('[data-act="game-toggle"][data-v]')];
     const got = els.map((e) => +e.dataset.v).sort().join(',');
     return { ok: got === want, got, want, via: '2D' };
   });
@@ -188,9 +188,9 @@ def(1, 'Chargement à froid ; quatre onglets ; ouvrir et fermer chaque panneau',
     notes.push('onglets de la coquille V2 (#tabs) : PENDING agent D ; panneaux vérifiés dans la feuille de repli');
     for (const [act, name] of [['setup-join', 'table'], ['setup-history', 'classement'], ['setup-rules', 'regles']]) {
       await tap(page, `[data-act="${act}"]`);
-      assert(await has(page, `#modal:not([hidden]) .pane-${name}`), `panneau ${name} absent`);
+      assert(await has(page, `#sheet:not([hidden]) .pane-${name}`), `panneau ${name} absent`);
       await page.keyboard.press('Escape');
-      assert(await page.evaluate(() => document.getElementById('modal').hidden), `panneau ${name} pas fermé (Échap)`);
+      assert(await page.evaluate(() => document.getElementById('sheet').hidden), `panneau ${name} pas fermé (Échap)`);
     }
   }
   // contenus : règles (barème + pouvoirs), classement (onglets), table (formulaire)
@@ -243,7 +243,7 @@ def(2, 'Partie classique, dés de l’app, 2 joueurs : lancer, faces = état, ga
       continue;
     }
     const cur = g.current;
-    const sel = `[data-act="toggle-roll"][data-c="${one.c}"]`;
+    const sel = `[data-act="game-toggle"][data-c="${one.c}"]`;
     if (await has(page, sel)) await tap(page, sel);
     else await act(page, 'toggleRolled', one.c); // dés 3D : clic sur la toile non simulé ici
     g = await game(page);
@@ -387,27 +387,22 @@ async function fortuneCheck() {
   const { ctx, page, errors } = await open();
   await setOpt(page, 'roll', 'app');
   await tap(page, '[data-act="setup-start"]');
-  await until(page, () => !!window.Dice3D, null, 10000, 'Dice3D chargé');
   // pouvoir donné au joueur 0 (état seul : dé noir, Dame Fortune)
   await page.evaluate(() => window.__dk.act((s) => ({ ...s, players: s.players.map((p, i) => (i === 0 ? { ...p, powers: [{ id: 'fortune', c: 0 }] } : p)) })));
   await act(page, 'rollDice');
   let f = await facesMatch(page);
   assert(f.ok, `Fortune : premier lancer ${f.got} ≠ ${f.want}`);
-  const before = await page.evaluate(() => JSON.stringify(window.Dice3D._test.state().lastRoll));
+  const before = await page.evaluate(() => window.__dk.rollsShown);
   const played = await act(page, 'playPower', 'fortune');
   assert(played, 'Dame Fortune jouée');
-  const rolled = await page
-    .waitForFunction((b) => window.Dice3D._test.state().rolling || JSON.stringify(window.Dice3D._test.state().lastRoll) !== b, before, { timeout: 3000, polling: 30 })
-    .then(() => true)
-    .catch(() => false);
+  const rolled = await page.evaluate((b) => window.__dk.rollsShown > b, before);
   assert(rolled, 'Dame Fortune : pas de nouveau lancer à l’écran');
   f = await facesMatch(page);
   assert(f.ok, `Fortune : faces ${f.got} ≠ état ${f.want}`);
-  const after = await page.evaluate(() => JSON.stringify(window.Dice3D._test.state().lastRoll));
+  const after = await page.evaluate(() => window.__dk.rollsShown);
   await page.setViewportSize({ width: 431, height: 932 });
   await sleep(600);
-  const again = await page.evaluate(() => ({ rolling: window.Dice3D._test.state().rolling, last: JSON.stringify(window.Dice3D._test.state().lastRoll) }));
-  assert(!again.rolling && again.last === after, 'Dame Fortune : un redessin a relancé les dés');
+  assert((await page.evaluate(() => window.__dk.rollsShown)) === after, 'Dame Fortune : un redessin a relancé les dés');
   await clean(ctx, errors, 'S4 Fortune');
   return 'Dame Fortune : nouveau lancer forcé, faces = état, pas de relance au redimensionnement';
 }
@@ -441,9 +436,9 @@ def(5, 'Vrais dés : pas de toile, pavé ; garder / relancer / rien ne marque ; 
   assert(g.current === 1 && g.log.at(-1).t === 'farkle', 'rien ne marque');
   // Pouvoirs, vrais dés : tirage (changer la couleur), puis couleur -> face
   await tap(page, '[data-act="menu-open"], [data-act="menu"]');
-  for (const m of ['menu-resume', 'menu-table', 'menu-history', 'menu-rules', 'menu-quit']) assert(await has(page, `#modal [data-act="${m}"]`), `menu : ${m}`);
+  for (const m of ['menu-resume', 'menu-table', 'menu-history', 'menu-rules', 'menu-quit']) assert(await has(page, `#sheet [data-act="${m}"]`), `menu : ${m}`);
   await tap(page, '[data-act="menu-quit"]');
-  assert(await has(page, '#modal [data-act="menu-quit-yes"]'), 'abandon : confirmation');
+  assert(await has(page, '#sheet [data-act="menu-quit-yes"]'), 'abandon : confirmation');
   await tap(page, '[data-act="menu-quit-yes"]');
   await setOpt(page, 'mode', 'powers');
   await tap(page, '[data-act="setup-start"]');
@@ -472,7 +467,7 @@ def(5, 'Vrais dés : pas de toile, pavé ; garder / relancer / rien ne marque ; 
   // détail d'un pouvoir (F15) et sauvetage proposé si l'on en a (F17)
   const pw = g.players[cur].powers[0].id;
   await tap(page, `[data-act="power"][data-id="${pw}"], [data-act="game-power"][data-id="${pw}"]`);
-  assert(await has(page, '#modal:not([hidden]) .pw-detail'), 'détail du pouvoir');
+  assert(await has(page, '#sheet:not([hidden]) .pw-detail'), 'détail du pouvoir');
   await tap(page, '[data-act="close"]');
   await clean(ctx, errors, 'S5');
   return [];

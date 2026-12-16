@@ -187,7 +187,7 @@ async function main() {
     ['/sw.js', /javascript/],
     ['/js/elo.js', /javascript/],
     ['/manifest.webmanifest', /manifest\+json|application\/json/],
-    ['/fonts/ebgaramond-var.woff2', /font\/woff2/],
+    ['/css/app.css', /text\/css/],
     ['/icons/icon-192-v3.png', /image\/png/],
   ];
   for (const [p, re] of types) {
@@ -208,7 +208,7 @@ async function main() {
 
   // --- en-têtes de cache
   const long = /max-age=2592000/;
-  for (const p of ['/fonts/ebgaramond-var.woff2', '/icons/icon-192-v3.png', '/js/vendor/qrcode.mjs']) {
+  for (const p of ['/icons/icon-192-v3.png', '/js/vendor/qrcode.mjs']) {
     r = await req('GET', p);
     ok(long.test(r.headers.get('cache-control') || ''), `${p} : cache long`, r.headers.get('cache-control'));
   }

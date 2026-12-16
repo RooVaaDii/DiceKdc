@@ -79,9 +79,6 @@ async function collectStatic() {
     // chemins d'images, polices, icônes dans des chaînes (relatifs à la page) ; les gabarits ${…} sont vus à l'exécution
     for (const m of src.matchAll(/['"`]((?:img|fonts|icons)\/[A-Za-z0-9_\-./]+\.(?:webp|png|jpe?g|svg|woff2))['"`]/g)) add(m[1], f);
   }
-  // sprites.js : tous les sprites livrés
-  const sprites = await import(pathToFileURL(path.join(ROOT, 'js/sprites.js')).href);
-  for (const s of Object.values(sprites.SPRITES ?? {})) if (s?.src) add(s.src, 'js/sprites.js');
   // manifeste
   const man = JSON.parse(fs.readFileSync(path.join(ROOT, 'manifest.webmanifest'), 'utf8'));
   for (const i of man.icons ?? []) add(i.src.replace(/^\.?\//, ''), 'manifest.webmanifest');

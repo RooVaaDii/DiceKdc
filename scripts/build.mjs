@@ -5,12 +5,12 @@
 import { cpSync, rmSync, mkdirSync, readdirSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-const FILES = ['index.html', 'manifest.webmanifest', 'sw.js', 'css', 'js', 'img', 'fonts', 'icons'];
+const FILES = ['index.html', 'manifest.webmanifest', 'sw.js', 'css', 'js', 'icons'];
 rmSync('dist', { recursive: true, force: true });
 mkdirSync('dist');
 for (const f of FILES) cpSync(f, `dist/${f}`, { recursive: true });
 
-// Cache long pour les images, polices, icônes et bibliothèques ; le reste (code, sw.js, index.html)
+// Cache long pour les icônes et bibliothèques ; le reste (code, sw.js, index.html)
 // garde le cache par défaut de Cloudflare (revalidation à chaque chargement).
 const LONG = 'public, max-age=2592000';
 writeFileSync(
@@ -19,7 +19,7 @@ writeFileSync(
     '# Généré par scripts/build.mjs — ne pas modifier.',
     '/*',
     '  X-Content-Type-Options: nosniff',
-    ...['/img/*', '/fonts/*', '/icons/*', '/js/vendor/*'].flatMap((p) => [p, `  Cache-Control: ${LONG}`]),
+    ...['/icons/*', '/js/vendor/*'].flatMap((p) => [p, `  Cache-Control: ${LONG}`]),
     '',
   ].join('\n'),
 );

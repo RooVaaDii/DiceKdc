@@ -1,17 +1,15 @@
 // Application : branche les vues sur le cœur (core.js), le rendu de #app, les bots, les annonces,
 // les évènements du document, l'écran allumé, la taille de l'écran et le démarrage.
 //
-// Vues (contrat de la section 7) : render(game, core) -> html, after(game, core) facultatif,
-// actions { 'prefixe-nom'(el, core) } fusionnées dans un seul gestionnaire de clics.
-// L'écran de jeu vient de ./ui/game.js, la coquille (onglets, travées) de ./ui/shell.js.
+// Vues : render(game, core) -> html, after(game, core) facultatif, actions { 'prefixe-nom'(el, core) }
+// fusionnées dans un seul gestionnaire de clics (data-act). #app est mis à jour sur place (morph.js) :
+// d'un rendu à l'autre du même écran, les nœuds inchangés restent les mêmes.
+// L'écran de jeu vient de ./ui/game.js, la barre d'onglets de ./ui/shell.js, les toasts de ./ui/feedback.js.
 import * as G from './game.js';
-import * as A from './art.js';
 import * as S from './store.js';
-import { comboFx, bankFx, farkleFx, clearFx } from './fx.js';
-import * as UI from './anim.js';
 import * as BOT from './bot.js';
 import { POWERS } from './powers.js';
-import core, { configure, restore, joinInvite, loadProfiles, getGame, testMode, esc, fmt } from './core.js';
+import core, { configure, restore, joinInvite, loadProfiles, getGame, testMode, fmt } from './core.js';
 import * as setupView from './ui/setup.js';
 import * as draftView from './ui/draft.js';
 import * as overView from './ui/over.js';
@@ -21,9 +19,8 @@ import * as rulesView from './ui/rules.js';
 import * as modals from './ui/modals.js';
 import * as gameScreen from './ui/game.js';
 import * as shell from './ui/shell.js';
-import { showPowerNotes } from './notify.js';
+import { morphHtml } from './ui/morph.js';
 import { powerEventsOf } from './power-events.js';
-import { stylesFor } from './dice-styles.js';
 
 const $app = document.getElementById('app');
 
@@ -32,7 +29,6 @@ const $app = document.getElementById('app');
 /* ------------------------------------------------------------------ */
 
 const gameView = gameScreen;
-const notes = { showPowerNotes, powerEventsOf };
 
 const PANES = { table: tableView, classement: rankingView, regles: rulesView };
 const ACTIONS = {};
@@ -48,19 +44,23 @@ function mergeActions() {
 const screenOf = (g) => (!g ? 'setup' : g.phase === 'over' ? 'over' : g.phase === 'draft' ? 'draft' : 'game');
 const viewOf = (screen) => ({ setup: setupView, over: overView, draft: draftView, game: gameView })[screen];
 
-// Zones qui défilent : on garde leur position d'un rendu à l'autre du même écran (sinon un clic ramène en haut).
-const SCROLLERS = ['.setup-scroll', '.p-list', '.pw-cards', '.rk-list', '.hist-body', '.setup'];
+// Zones qui défilent : la racine .screen et tout élément [data-scroll]. Les nœuds gardés par morph gardent
+// leur défilement d'eux-mêmes ; s'il a fallu en recréer un, sa position est remise.
+const SCROLLERS = '.screen, [data-scroll]';
 let shownScreen = null;
 function setApp(html, screen) {
-  const kept = SCROLLERS.map((sel) => $app.querySelector(sel)?.scrollTop ?? 0);
-  $app.innerHTML = html;
   if (screen !== shownScreen) {
+    // nouvel écran : contenu neuf, fondu court
+    $app.innerHTML = html;
     $app.firstElementChild?.classList.add('screen-in');
     return;
   }
-  SCROLLERS.forEach((sel, i) => {
-    const el = kept[i] && $app.querySelector(sel);
-    if (el) el.scrollTop = kept[i];
+  const kept = [...$app.querySelectorAll(SCROLLERS)].map((el) => [el, el.scrollTop]);
+  // même écran : mise à jour sur place
+  morphHtml($app, html);
+  const now = [...$app.querySelectorAll(SCROLLERS)];
+  kept.forEach(([el, top], i) => {
+    if (top && !el.isConnected && now[i]) now[i].scrollTop = top;
   });
 }
 
@@ -135,62 +135,60 @@ function scheduleBot() {
   }, botDelay(game) + (host ? 0 : 8000));
 }
 
-/* ---------- Annonces (effets, bulles) ---------- */
+/* ---------- Annonces (toasts) ---------- */
 
+/** « Brelan de 5 : +500 », « Un 1 + Un 5 : +150 ». */
+function comboLine(ev) {
+  const labels = (ev.combos ?? []).map((c) => c.label).filter(Boolean);
+  return `${labels.length ? labels.join(' + ') : 'Gardé'} : +${fmt(ev.points ?? 0)}`;
+}
+
+/**
+ * Chaque coup annoncé (local, bot ou reçu de la table) : une ligne de toast pour le coup lui-même, puis
+ * une par pouvoir déclenché (power-events.js). Textes bruts : feedback.js échappe.
+ */
 function announce(ev) {
   const game = getGame();
   if (!ev || !game) return;
-  const name = esc(game.players[ev.player].name);
-  let noted = false;
-  if (notes) {
-    try {
-      const list = notes.powerEventsOf(ev, game);
-      if (list?.length) notes.showPowerNotes(list);
-      noted = true;
-    } catch (e) {
-      console.warn('[notes]', e);
-    }
+  const name = game.players[ev.player]?.name ?? '';
+  let notes = [];
+  try {
+    notes = powerEventsOf(ev, game) ?? [];
+  } catch (e) {
+    console.warn('[notes]', e);
   }
+  const say = (text, opts) => core.toast(text, opts);
   if (ev.type === 'farkle') {
-    core.hideToast();
     core.vibrate([60, 40, 120]);
-    farkleFx({ name: game.players[ev.player].name, points: ev.points });
+    say('Rien ne marque', { tone: 'bad', sub: ev.points ? `${name} perd ${fmt(ev.points)}` : `${name} passe son tour` });
   } else if (ev.type === 'hot' || ev.type === 'keep') {
-    core.hideToast();
     if (ev.type === 'hot') core.vibrate(40);
-    comboFx(ev, null, stylesFor(game, ev.player));
+    say(comboLine(ev), { tone: 'accent', sub: ev.type === 'hot' ? 'Main chaude : relancez tous les dés' : '' });
   } else if (ev.type === 'draft-next') {
-    core.toast(`<p class="t-main">À ${name} de tirer</p><p class="t-sub">Passez-lui l'appareil : 5 pouvoirs, gardez-en 3.</p>`, 'info', 2600);
+    say(`À ${name} de tirer`, { sub: "Passez-lui l'appareil : 5 pouvoirs, gardez-en 3.", ms: 2600, now: true });
   } else if (ev.type === 'draft-done') {
-    core.toast(`<p class="t-main">Que la partie commence !</p><p class="t-sub">${name} lance les dés.</p>`, 'info', 2200);
+    say('Que la partie commence', { sub: `${name} lance les dés.`, ms: 2000, now: true });
   } else if (ev.type === 'draft-reroll') {
-    core.toast(`<p class="t-main">Tirage relancé</p>`, 'info', 1100);
-  } else if (ev.type === 'power') {
-    if (noted) return;
+    say('Tirage relancé', { now: true });
+  } else if (ev.type === 'power' && !notes.length) {
     const P = POWERS[ev.id];
-    core.toast(`<p class="t-main">${esc(P.name)}</p><p class="t-sub">${ev.on ? (P.kind === 'turn' ? 'utilisé pour ce tour' : 'utilisé pour la partie') : 'de nouveau disponible'}</p>`, 'info', 1500);
+    say(P.name, { sub: ev.on ? (P.kind === 'turn' ? 'utilisé pour ce tour' : 'utilisé pour la partie') : 'de nouveau disponible' });
   } else if (ev.type === 'steal') {
     core.vibrate([20, 40, 20]);
-    if (noted) return;
-    const victim = esc(game.players[ev.from].name);
-    const extra = ev.reached ? ` ${name} atteint ${fmt(game.target)} !` : '';
-    core.toast(`${A.powerIcon('voleur', 'toast-ico')}<p class="t-main">Au voleur !</p><p class="t-sub">${name} prend ${fmt(ev.points)} points à ${victim}.${extra}</p>`, 'info', 2600);
+    if (ev.reached) say(`${name} atteint ${fmt(game.target)}`, { tone: 'good' });
   } else if (ev.type === 'rescue') {
     core.vibrate([30, 30, 60]);
-    if (noted) return;
-    core.toast(`${A.powerIcon(ev.id, 'toast-ico')}<p class="t-main">${esc(POWERS[ev.id].name)} !</p><p class="t-sub">Relancez tous les dés : ${fmt(ev.points)} points toujours en jeu.</p>`, 'info', 2600);
   } else if (ev.type === 'bank') {
-    core.hideToast();
     core.vibrate(ev.points >= 1500 ? [40, 30, 40, 30, 80] : 30);
-    const p = game.players[ev.player];
-    let reached = null;
+    let sub = '';
     if (ev.reached) {
-      const others = G.lastTurnQueue(game).map((i) => esc(game.players[i].name));
-      reached = `${name} atteint ${fmt(game.target)} !${others.length ? ` Dernier tour pour ${others.join(', ')}.` : ''}`;
+      const others = G.lastTurnQueue(game).map((i) => game.players[i].name);
+      sub = `atteint ${fmt(game.target)}${others.length ? `. Dernier tour pour ${others.join(', ')}` : ''}`;
     }
-    const note = ev.rescue ? `sauvé par ${POWERS[ev.rescue].name}` : ev.bonus ? `dont +${fmt(ev.bonus)} de l'Usurier` : null;
-    bankFx(ev, { name: p.name, total: p.score, reached, note });
+    say(`${name} encaisse ${fmt(ev.points)}`, { tone: 'good', sub, ms: ev.reached ? 2400 : 1400 });
   }
+  // pouvoirs : « Le Dragon » + « Gaspard : mise doublée : +500 »
+  for (const n of notes) say(n.title, { sub: `${n.player} ${n.text}`, ms: n.rarity === 'legend' ? 2200 : 1600 });
 }
 
 /* ---------- Table en direct, profils, panneaux ---------- */
@@ -227,7 +225,7 @@ function onProfiles() {
     if (r?.deltas) S.setPastDeltas(g.id, r.deltas);
     if (r?.duplicate && !dupToasted.has(g.id)) {
       dupToasted.add(g.id);
-      core.toast(`<p class="t-main">Trophées déjà comptés</p><p class="t-sub">Le premier résultat de cette partie reste valable.</p>`, 'info', 2400);
+      core.toast('Trophées déjà comptés', { sub: 'Le premier résultat de cette partie reste valable.', ms: 2400 });
     }
     render();
   } else if (!g && !document.activeElement?.matches?.('#app input.name')) {
@@ -301,9 +299,6 @@ document.addEventListener('keydown', (e) => {
 document.addEventListener('pointerdown', (e) => {
   const active = document.activeElement;
   if (active && active.matches('input') && !e.target.closest('input')) active.blur();
-  // éclat d'or au toucher des boutons
-  const b = e.target.closest('.btn, .icon-btn, .plate, .seg button, .tabs button, .chip, .crown-btn, .p-crown, .pad-die, .kept, .pw-color');
-  if (b && !b.disabled) UI.tapBurst(e.clientX, e.clientY, b.matches('.red, .farkle, .crimson') ? 'red' : b.matches('.green, .live-btn, .blue') ? 'blue' : 'gold');
 });
 
 document.addEventListener('focusin', (e) => {
@@ -313,7 +308,6 @@ document.addEventListener('focusin', (e) => {
 
 document.addEventListener('focusout', (e) => setupView.onFocusOut(e, core));
 
-document.getElementById('toast')?.addEventListener('click', () => core.hideToast());
 
 /* ------------------------------------------------------------------ */
 /* Écran allumé pendant la partie                                      */
@@ -344,14 +338,14 @@ document.addEventListener('visibilitychange', () => {
 
 /*
  * Hauteur utile. Onglet de navigateur : innerHeight (suit le clavier et les barres). App installée :
- * rien en JS, le CSS donne 100vh / 100lvh (voir base.css, bande vide iOS).
+ * rien en JS, le CSS donne 100vh / 100lvh (voir css/app.css, bande vide iOS).
  */
 const installed = () =>
   navigator.standalone === true || matchMedia('(display-mode: standalone), (display-mode: fullscreen)').matches;
 function fitViewport() {
   const root = document.documentElement;
   root.style.setProperty('--app-w', `${window.innerWidth}px`);
-  // App installée : la hauteur vient du CSS (100vh / 100lvh, voir base.css). innerHeight y est trop
+  // App installée : la hauteur vient du CSS (100vh / 100lvh, voir css/app.css). innerHeight y est trop
   // court de la barre d'état au lancement : le figer ici recréait la bande vide en bas.
   if (installed()) {
     root.style.removeProperty('--app-h');
@@ -368,7 +362,7 @@ visualViewport?.addEventListener('resize', () => requestAnimationFrame(fitViewpo
 /* Démarrage                                                           */
 /* ------------------------------------------------------------------ */
 
-/** Coquille : onglets (Jouer, Table, Classement, Règles) et travées. */
+/** Coquille : onglets (Jouer, Table, Classement, Règles). */
 function initShell() {
   try {
     shell.initShell?.({ onTab });
@@ -382,10 +376,7 @@ configure({
   render,
   announce,
   onAct: () => gameView.onAct?.(),
-  onUndo: () => {
-    clearFx();
-    gameView.settle?.();
-  },
+  onUndo: () => gameView.settle?.(),
   onLive,
   onPane,
   panes: PANES,
@@ -398,6 +389,10 @@ if (testMode) {
       return getGame();
     },
     act: (fn, ...args) => core.act(fn, ...args),
+    /** Lancers animés par l'écran de jeu (nombre) : un nouveau lancer à l'écran l'augmente de 1. */
+    get rollsShown() {
+      return gameView.rollsShown?.() ?? 0;
+    },
     get fast() {
       return fast;
     },
@@ -423,7 +418,6 @@ async function boot() {
   document.body.dataset.tab = 'jouer';
   render();
   onLive();
-  document.fonts?.ready.then(() => document.body.classList.add('fonts-ok'));
   // Profils partagés (trophées) : l'app joue sans eux s'ils manquent.
   if (await loadProfiles(onProfiles)) {
     core.profiles.migrateRoster();
@@ -441,7 +435,6 @@ if ('serviceWorker' in navigator && location.protocol !== 'file:') {
     reloading = true;
     location.reload();
   });
-  // ui/game.js attend ses modules (await de premier niveau) : « load » peut être déjà passé ici.
   const registerSW = () => navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then((r) => r.update()).catch(() => {});
   if (document.readyState === 'complete') registerSW();
   else window.addEventListener('load', registerSW);

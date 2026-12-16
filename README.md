@@ -124,53 +124,40 @@ récupèrent la nouvelle version.
 ## Organisation
 
 ```
-index.html              coquille unique (onglets, travées, scène, calque des dés) + dégradés SVG partagés
-css/base.css            jetons (couleurs, polices) et composants communs (plaques, feuilles, puces, écus)
-css/game-wide.css       disposition « wide » : scène 1672 × 941 du prototype bureau (paysage, hauteur ≥ 600 px)
-css/game-portrait.css   disposition « portrait » : colonne du prototype mobile
-css/game-low.css        disposition « low » : paysage bas (iPhone couché), trois colonnes
-css/screens.css         préparation, tirage, fin, panneaux (Table, Classement, Règles), fenêtres
-css/dice.css            dés 2D (faces peintes, pastilles) et calque Dice3D
-css/anim.css            animations (combinaisons, encaissement, victoire…)
-css/notify.css          notes de pouvoir (phylactère)
-img/v2/                 sprites WebP du prototype V2 (générés par tools/assets/optimize.cjs, manifest.json)
-img/tex/                matières des illustrations SVG (or, marbre…)
-img/ref/                dés d'os et écus de repli des illustrations SVG (js/art.js)
-js/app.js               démarrage, rendu de #app, bots, annonces, évènements, écran allumé
+index.html              coquille minimale : #app (écran), #pane (panneaux), #tabs, #sheet (feuille), #toast
+css/app.css             jetons (couleurs, texte, formes, mouvement) et composants partagés (en-tête = index)
+css/game.css            écran de jeu
+css/setup.css           préparation, tirage des pouvoirs, fin de partie
+css/panes.css           panneaux Table, Classement, Règles
+js/app.js               démarrage, rendu de #app (mis à jour sur place), bots, annonces, évènements, écran allumé
 js/core.js              cœur partagé par les vues : état, coups, annulation, table en direct, fenêtres, profils
-js/ui/shell.js          coquille : onglets, disposition (portrait / wide / low), badge de la table
-js/ui/game.js           écran de jeu : bandeau des scores, tapis, emplacements, plaques, relance tenue
-js/ui/panel.js          travée du joueur, barème, fiche du joueur
+js/ui/morph.js          mise à jour du DOM sur place (nœuds inchangés gardés)
+js/ui/die.js            dé dessiné en CSS (dieHtml, setFace, PIPS)
+js/ui/icons.js          icônes SVG en ligne
+js/ui/feedback.js       toasts en file d'attente (toast, clearToasts)
+js/ui/shell.js          barre d'onglets, pastille de la table, glisser pour fermer la feuille
+js/ui/game.js           écran de jeu : scores, dés, dés gardés, pouvoirs, actions, relance tenue
 js/ui/setup.js, draft.js, over.js       préparation, tirage des pouvoirs, fin de partie
 js/ui/table.js, ranking.js, rules.js    panneaux Table, Classement, Règles
 js/ui/modals.js         menu, pouvoirs, sauvetages, pouvoirs de la table
 js/rules.js             calcul des points (module pur)
 js/game.js              déroulé de la partie : tours, dernier tour, vainqueurs, pouvoirs (module pur)
 js/powers.js            les 21 pouvoirs, raretés, tirage (module pur)
-js/bot.js               joueurs de l'app : quels dés garder, quand encaisser, pouvoirs (module pur)
+js/bot.js               joueurs de l'app (module pur)
 js/elo.js               trophées (Elo, module pur partagé avec le Worker)
 js/profiles.js          profils partagés et trophées : cache, file d'envoi hors ligne, synchronisation
-js/dice-view.js         dés de l'app sur le tapis : Dice3D (WebGL 2) ou repli 2D
-js/dice2d.js            dés 2D (faces peintes) et table 2D de repli
-js/dice-styles.js       matière de chaque dé (os, marbre, obsidienne, ambre) selon les pouvoirs (module pur)
-js/power-events.js      notes de pouvoir tirées du dernier coup (module pur)
-js/notify.js            affichage des notes de pouvoir
-js/sprites.js           géométrie des sprites (tailles, 9-slices, cartouches des gains)
-js/art.js               illustrations SVG originales (dés, médaillons, gonfanons, épées, icônes…)
-js/fx.js                grandes animations (combinaisons, encaissement, rien ne marque)
-js/anim.js              petites animations (éclats au toucher, vol des dés, chiffres, feuilles d'or)
+js/dice-styles.js       dés à pouvoir de chaque joueur (marksFor) (module pur)
+js/power-events.js      textes des pouvoirs déclenchés par le dernier coup (module pur)
 js/store.js             sauvegarde locale (partie, historique, joueurs, réglages, table)
 js/live.js              connexion en direct à une table (WebSocket, file d'attente hors ligne)
-js/vendor/dice3d.bundle.js   dés 3D (bundle du prototype V2, copié tel quel)
 js/vendor/qrcode.mjs    générateur de QR code (qrcode-generator, licence MIT)
 scripts/worker.js       Worker Cloudflare : API (tables en direct, profils et trophées : Durable Objects)
 scripts/build.mjs       prépare dist/ (fichiers servis par Workers Static Assets, _headers) et worker/
 sw.js                   service worker (hors ligne ; précache généré par tools/assets/gen-precache.cjs)
 manifest.webmanifest    PWA
-fonts/                  EB Garamond (licence SIL OFL, fichiers inclus)
 tests/                  tests node:test
-tools/assets/           optimize.cjs (sprites), gen-precache.cjs (liste de précache, --check)
-tools/check/            contrôles sans fenêtre : api, layout, dice, flows, scale-report, refs
+tools/assets/           gen-precache.cjs (liste de précache, --check)
+tools/check/            contrôles sans fenêtre : api, flows, refs
 ```
 
 Les illustrations sont dessinées pour ce projet en SVG ; aucun visuel n'est repris d'un jeu existant.

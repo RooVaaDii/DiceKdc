@@ -4,15 +4,15 @@
 import * as G from './game.js';
 import * as S from './store.js';
 import * as BOT from './bot.js';
-import * as A from './art.js';
 import { Live, newCode, normaliseCode, CODE_RE } from './live.js';
-import { DIR, SHIELDS, ICONS } from './sprites.js';
+import { icon } from './ui/icons.js';
+import { toast as showToast, clearToasts } from './ui/feedback.js';
 
 const params = new URLSearchParams(location.search);
 /** `?test=1` : crochet de test (window.__dk) et rythme rapide des bots possible. */
 export const testMode = params.get('test') === '1';
 
-/** Nouvelle coquille (index.html de la V2 : #shell, #pane, #dice-layer) : sprites img/v2 disponibles. */
+/** Coquille à onglets (index.html : #shell, #tabs, #pane) : les panneaux s'ouvrent dans #pane. */
 export const hasShell = () => !!document.getElementById('shell');
 
 export const DEFAULT_NAMES = ['Aldric', 'Bertille', 'Gauvain', 'Mahaut', 'Perceval', 'Ysolde'];
@@ -35,20 +35,13 @@ export function vibrate(p) {
   }
 }
 
-// Icônes : sprites de la V2 (sprites.js) quand la coquille est là, sinon les dessins SVG actuels.
-// Sans sprite (plus, corbeille, appareils, menu, plein écran) : toujours le dessin SVG.
-export function ico(name, cls = '') {
-  const sprite = Object.values(ICONS).find((n) => n === `ico-${name}`);
-  if (hasShell() && sprite) return `<img class="ico ${cls}" src="${DIR}${sprite}.webp" alt="" draggable="false">`;
-  const svg = A.icons[name];
-  return svg ? svg.replace('<svg', `<svg data-ico="${name}"`) : '';
-}
+/** Icône en ligne (js/ui/icons.js). */
+export const ico = (name, cls = '') => icon(name, cls);
 
-// Écus des joueurs (profil partagé : crest 0–5 ; sinon la place à table).
-export function crest(index, name = '', cls = '') {
-  const i = ((index | 0) % SHIELDS.length + SHIELDS.length) % SHIELDS.length;
-  if (hasShell()) return `<span class="crest ${cls}"><img src="${DIR}${SHIELDS[i]}.webp" alt="" draggable="false"></span>`;
-  return `<span class="crest ${cls}">${A.playerShield(i, name || '?')}</span>`;
+/** Couleur d'un joueur (profil partagé : crest 0–5 ; sinon sa place à table) : pastille .swatch .c-N. */
+export function crest(index, _name = '', cls = '') {
+  const i = ((index | 0) % 6 + 6) % 6;
+  return `<span class="swatch crest c-${i}${cls ? ` ${cls}` : ''}" aria-hidden="true"></span>`;
 }
 
 /* ------------------------------------------------------------------ */
@@ -249,7 +242,7 @@ export function undo() {
   hideToast();
   hooks.onUndo();
   commit();
-  toast(`<p class="t-main">Action annulée</p>`, 'info', 1100);
+  toast('Action annulée', { now: true });
 }
 
 /** Remplace la partie pour toute la table (nouvelle partie, revanche, abandon). */
@@ -314,21 +307,17 @@ function onTableState(msg, { mine, dropped }) {
   if (joinToast) return announceJoin();
   if (dropped) {
     quietUntil = Date.now() + 2600;
-    toast(`<p class="t-main">Partie mise à jour</p><p class="t-sub">Un autre appareil a joué pendant la coupure.</p>`, 'info', 2800);
+    toast('Partie mise à jour', { sub: 'Un autre appareil a joué pendant la coupure.', ms: 2800, now: true });
   } else if (!mine && Date.now() > quietUntil) {
-    if (msg.op === 'undo') toast(`<p class="t-main">Action annulée</p>`, 'info', 1100);
+    if (msg.op === 'undo') toast('Action annulée', { now: true });
     else if (msg.op === 'act' && game?.last) hooks.announce(game.last);
-    else if (msg.op === 'reset') toast(`<p class="t-main">${game ? 'Nouvelle partie !' : 'Partie abandonnée'}</p>`, 'info', 1800);
+    else if (msg.op === 'reset') toast(game ? 'Nouvelle partie' : 'Partie abandonnée', { ms: 1800, now: true });
   }
 }
 
 function announceJoin() {
   joinToast = false;
-  toast(
-    `<p class="t-main">Table ${live.code}</p><p class="t-sub">${game ? 'Vous suivez la partie en direct.' : 'En attente du lancement de la partie.'}</p>`,
-    'info',
-    2200
-  );
+  toast(`Table ${live.code}`, { sub: game ? 'Vous suivez la partie en direct.' : 'En attente du lancement de la partie.', ms: 2200, now: true });
 }
 
 export const live = new Live({ onState: onTableState, onChange: () => hooks.onLive() });
@@ -337,7 +326,7 @@ export function liveLabel() {
   if (!live.active) return '';
   if (live.status === 'online') return plural(Math.max(1, live.peers), 'appareil') + ' connecté' + (live.peers > 1 ? 's' : '');
   if (live.status === 'connecting') return 'Connexion…';
-  return 'Hors ligne — la partie continue ici';
+  return 'Hors ligne : la partie continue ici';
 }
 
 /** Ouvre une table pour cette partie (code neuf) ; la partie en cours y est envoyée. */
@@ -377,52 +366,36 @@ export function leaveTable() {
   closeModal();
   closePane();
   render();
-  toast(`<p class="t-main">Table ${code} quittée</p><p class="t-sub">La partie continue sur cet appareil seulement.</p>`, 'info', 2400);
+  toast(`Table ${code} quittée`, { sub: 'La partie continue sur cet appareil seulement.', ms: 2400, now: true });
 }
 
 /* ------------------------------------------------------------------ */
 /* Notifications                                                       */
 /* ------------------------------------------------------------------ */
 
-const $toast = () => document.getElementById('toast');
-let toastTimer = 0;
-
-export function toast(html, kind = 'info', ms = 2200) {
-  const el = $toast();
-  if (!el) return;
-  clearTimeout(toastTimer);
-  el.className = `show ${kind}`;
-  el.innerHTML = `<div class="toast-box">${html}</div>`;
-  toastTimer = setTimeout(hideToast, ms);
-}
-
-export function hideToast() {
-  const el = $toast();
-  clearTimeout(toastTimer);
-  if (!el || !el.className) return;
-  el.className = '';
-  // une fois effacée, la bulle quitte la page (Safari en gardait les coins du bord de vélin)
-  toastTimer = setTimeout(() => el.replaceChildren(), 250);
-}
+/** toast(text, { tone, sub, ms, now }) et hideToast() : voir js/ui/feedback.js. */
+export const toast = showToast;
+export const hideToast = clearToasts;
 
 /* ------------------------------------------------------------------ */
-/* Fenêtres : feuille (#modal) et panneau (#pane)                      */
+/* Fenêtres : feuille (#sheet) et panneau (#pane)                      */
 /* ------------------------------------------------------------------ */
 
-const $modal = () => document.getElementById('modal');
+const $modal = () => document.getElementById('sheet');
 const $pane = () => document.getElementById('pane');
 
 export function openModal(html, cls = '') {
   const m = $modal();
   // sans coquille V2, un panneau vit dans la feuille : une autre feuille le remplace
   if (pane && !$pane() && !String(cls).split(' ').includes('pane')) dropPane();
-  m.innerHTML = `<div class="sheet-back modal-back" data-act="close"></div>
-    <div class="sheet modal-box parchment ${cls}" role="dialog" aria-modal="true">
-      <button class="close modal-x icon-btn" data-act="close" aria-label="Fermer">${ico('close')}</button>
+  m.innerHTML = `<div class="sheet-back" data-act="close"></div>
+    <div class="sheet ${cls}" role="dialog" aria-modal="true">
+      <span class="sheet-grab" aria-hidden="true"></span>
+      <button class="sheet-x icon-btn" type="button" data-act="close" aria-label="Fermer">${ico('close')}</button>
       ${html}
     </div>`;
   m.hidden = false;
-  m.querySelector('.modal-x').focus({ preventScroll: true });
+  m.querySelector('.sheet-x').focus({ preventScroll: true });
 }
 
 export function closeModal() {
@@ -444,7 +417,7 @@ let pane = null; // { name, arg } du panneau ouvert
 export const paneName = () => pane?.name ?? null;
 export const paneOpen = () => !!pane;
 
-/** Ouvre un panneau (table, classement, regles). Sans coquille V2 : dans la feuille (#modal). */
+/** Ouvre un panneau (table, classement, regles) dans #pane (à défaut, dans la feuille #sheet). */
 export function openPane(name, arg) {
   const view = hooks.panes[name];
   if (!view) return;
@@ -458,20 +431,19 @@ function drawPane(keepScroll = false) {
   const inner = view.render(game, core, pane.arg);
   const el = $pane();
   if (el) {
-    const body = el.querySelector('.pane-body');
-    const top = keepScroll ? body?.scrollTop ?? 0 : 0;
+    const top = keepScroll ? el.scrollTop : 0;
     el.innerHTML = `<section class="pane pane-${pane.name}" role="dialog" aria-modal="false" aria-label="${esc(view.title ?? pane.name)}">
-        <button class="close pane-x" data-act="close" aria-label="Fermer">${ico('close')}</button>
+        <button class="pane-x icon-btn" type="button" data-act="close" aria-label="Fermer">${ico('close')}</button>
         <div class="pane-body">${inner}</div>
       </section>`;
     el.hidden = false;
-    if (top) el.querySelector('.pane-body').scrollTop = top;
+    el.scrollTop = top;
     view.after?.(el, core, pane.arg);
   } else {
-    const box = $modal().querySelector('.modal-box');
+    const box = $modal().querySelector('.sheet');
     const top = keepScroll ? box?.scrollTop ?? 0 : 0;
     openModal(`<div class="pane-body">${inner}</div>`, `pane pane-${pane.name}`);
-    if (top) $modal().querySelector('.modal-box').scrollTop = top;
+    if (top) $modal().querySelector('.sheet').scrollTop = top;
     view.after?.($modal(), core, pane.arg);
   }
 }
@@ -480,7 +452,7 @@ function drawPane(keepScroll = false) {
 export function refreshPane(name = null, arg) {
   if (!pane || (name && pane.name !== name)) return;
   if (arg !== undefined) pane.arg = arg;
-  if (!$pane() && !$modal().querySelector(`.modal-box.pane-${pane.name}`)) {
+  if (!$pane() && !$modal().querySelector(`.sheet.pane-${pane.name}`)) {
     dropPane();
     return;
   }

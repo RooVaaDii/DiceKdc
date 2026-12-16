@@ -1,34 +1,12 @@
-// Coquille persistante (agent D) : disposition (portrait / wide / low), onglets, pastille de la table,
-// travées de la scène (panel.js) rafraîchies à chaque rendu de #app.
+// Coquille : barre d'onglets (Jouer, Table, Classement, Règles), pastille de la table en direct,
+// glissé vers le bas pour fermer la feuille (#sheet).
 //
-// Contrat (PLAN section 7) : initShell({ onTab }), setTab(name), setLiveBadge({ active, status, peers }),
-// layout() -> 'portrait' | 'wide' | 'low' ; évènement `dk:layout` sur window (detail : { layout }).
+// La barre est dans index.html (#tabs) ; elle est masquée en partie par le CSS (body[data-screen="game"]),
+// le menu ≡ de l'écran de jeu la remplace. Pendant le tirage et sur l'écran de fin, « Jouer » ouvre le
+// menu de la partie (data-act="menu-open", traité par app.js).
+//
+// Contrat : initShell({ onTab }), setTab(name), setLiveBadge({ active, status, peers }).
 import { getGame, paneOpen, core } from '../core.js';
-import * as panel from './panel.js';
-
-// Mêmes requêtes que les feuilles de style (game-*.css) et que le script en tête d'index.html.
-const Q = {
-  portrait: '(max-aspect-ratio: 5/4)',
-  low: '(min-aspect-ratio: 1001/800) and (max-height: 599.98px)',
-};
-const mq = { portrait: matchMedia(Q.portrait), low: matchMedia(Q.low) };
-
-export function layout() {
-  if (mq.portrait.matches) return 'portrait';
-  if (mq.low.matches) return 'low';
-  return 'wide';
-}
-
-let current = null;
-function applyLayout() {
-  const l = layout();
-  document.documentElement.dataset.layout = l;
-  document.body.dataset.layout = l;
-  if (l === current) return;
-  const first = current === null;
-  current = l;
-  if (!first) window.dispatchEvent(new CustomEvent('dk:layout', { detail: { layout: l } }));
-}
 
 const $ = (id) => document.getElementById(id);
 const tabs = () => [...document.querySelectorAll('#tabs .tab[data-tab]')];
@@ -36,15 +14,14 @@ const tabs = () => [...document.querySelectorAll('#tabs .tab[data-tab]')];
 let onTabCb = null;
 let started = false;
 
-/** Pendant une partie (aucun panneau ouvert), « Jouer » ouvre le menu : l'onglet porte alors l'action menu-open. */
+/** Partie en cours, aucun panneau ouvert : « Jouer » porte l'action menu-open. */
 function syncJouer() {
   const t = document.querySelector('#tabs .tab[data-tab="jouer"]');
   if (!t) return;
-  const menu = !!getGame() && !paneOpen();
-  if (menu) {
+  if (getGame() && !paneOpen()) {
     t.dataset.act = 'menu-open';
     t.setAttribute('aria-haspopup', 'dialog');
-    t.setAttribute('aria-label', 'Jouer — menu de la partie');
+    t.setAttribute('aria-label', 'Jouer : menu de la partie');
   } else {
     delete t.dataset.act;
     t.removeAttribute('aria-haspopup');
@@ -52,22 +29,34 @@ function syncJouer() {
   }
 }
 
-function refresh() {
-  syncJouer();
-  try {
-    panel.updateBays(core);
-  } catch (e) {
-    console.warn('[panel]', e);
-  }
+/* ---------- Feuille : glisser vers le bas pour fermer ---------- */
+
+let drag = null; // { id, y0, el }
+function onSheetDown(e) {
+  const el = e.target.closest?.('#sheet .sheet');
+  if (!el || e.button !== 0) return;
+  // depuis la poignée, ou n'importe où si la feuille n'a pas défilé (hors contrôles)
+  const grab = e.target.closest('.sheet-grab') || (el.scrollTop <= 0 && !e.target.closest('button, input, a, [data-act], .no-drag'));
+  if (!grab) return;
+  drag = { id: e.pointerId, y0: e.clientY, el, dy: 0 };
+}
+function onSheetMove(e) {
+  if (!drag || e.pointerId !== drag.id) return;
+  drag.dy = Math.max(0, e.clientY - drag.y0);
+  if (drag.dy > 4) drag.el.style.transform = `translateY(${drag.dy}px)`;
+}
+function onSheetUp(e) {
+  if (!drag || e.pointerId !== drag.id) return;
+  const { el, dy } = drag;
+  drag = null;
+  if (dy > 80) core.closeModal();
+  else el.style.transform = '';
 }
 
 export function initShell({ onTab } = {}) {
   onTabCb = onTab ?? null;
-  applyLayout();
   if (started) return;
   started = true;
-  for (const q of Object.values(mq)) q.addEventListener('change', applyLayout);
-  addEventListener('resize', applyLayout);
 
   $('tabs')?.addEventListener('click', (e) => {
     const t = e.target.closest('.tab[data-tab]');
@@ -77,20 +66,14 @@ export function initShell({ onTab } = {}) {
     onTabCb?.(t.dataset.tab);
   });
 
-  // Chaque rendu de #app (écran, partie) et chaque ouverture de panneau : travées et onglet Jouer à jour.
-  const app = $('app');
-  let queued = false;
-  const later = () => {
-    if (queued) return;
-    queued = true;
-    queueMicrotask(() => {
-      queued = false;
-      refresh();
-    });
-  };
-  if (app) new MutationObserver(later).observe(app, { childList: true });
-  new MutationObserver(later).observe(document.body, { attributes: true, attributeFilter: ['data-tab', 'data-screen'] });
-  later();
+  document.addEventListener('pointerdown', onSheetDown);
+  addEventListener('pointermove', onSheetMove, true);
+  addEventListener('pointerup', onSheetUp, true);
+  addEventListener('pointercancel', onSheetUp, true);
+
+  // Écran ou panneau changé : l'onglet Jouer suit (menu de la partie ou préparation).
+  new MutationObserver(() => syncJouer()).observe(document.body, { attributes: true, attributeFilter: ['data-tab', 'data-screen'] });
+  syncJouer();
 }
 
 export function setTab(name) {
@@ -107,11 +90,7 @@ export function setLiveBadge({ active, status, peers } = {}) {
   const b = t?.querySelector('.tab-badge');
   if (!b) return;
   b.hidden = !active;
-  b.className = `tab-badge ${active ? `s-${status}` : ''}`;
-  const n = status === 'online' ? Math.max(1, peers | 0) : status === 'connecting' ? '…' : '!';
-  b.querySelector('.tab-count').textContent = active ? String(n) : '';
+  b.className = `tab-badge${active ? ` s-${status}` : ''}`;
+  b.textContent = active ? String(status === 'online' ? Math.max(1, peers | 0) : status === 'connecting' ? '…' : '!') : '';
   t.setAttribute('aria-label', active ? `Table : ${core.liveLabel()}` : 'Table');
 }
-
-// Disposition posée dès le chargement du module (avant le premier rendu de app.js).
-applyLayout();

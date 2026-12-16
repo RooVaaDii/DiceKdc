@@ -1,42 +1,16 @@
-// Feuilles (#modal) : menu de la partie, abandon, détail d'un pouvoir, sauvetage, pouvoirs de la table.
+// Feuilles (#sheet) : menu de la partie, abandon, détail d'un pouvoir, sauvetage, pouvoirs de la table.
 // La vue de jeu les ouvre par ces fonctions (openPower, farkleOrRescue…) ; leurs boutons sont des actions menu-*.
+// Rendu simple sur les composants de css/app.css (.sheet-title, .sheet-text, .sheet-actions, .btn…).
 import * as G from '../game.js';
-import * as A from '../art.js';
 import { POWERS, COLOR_NAMES, RARITIES, STEAL } from '../powers.js';
-import * as SP from '../sprites.js';
-import { stylesFor } from '../dice-styles.js';
+import { dieHtml } from './die.js';
 
 const rarityOf = (id) => POWERS[id].rarity;
-const rarityTag = (id) => `<em class="pw-rarity r-${rarityOf(id)}">${RARITIES[rarityOf(id)].label}</em>`;
+const rarityTag = (id) => `<span class="pill pw-rarity r-${rarityOf(id)}">${RARITIES[rarityOf(id)].label}</span>`;
 
-/* ---------- Visuel d'un pouvoir : icône (agent C) posée sur la face du dé de sa matière ---------- */
-
-const MATERIALS = new Set(['bone', 'marble', 'obsidian', 'amber']);
-/** URL de l'icône d'un pouvoir (img/v2/pw-<id>.webp, sprites.js). */
-export const powerIconSrc = (id) => (typeof SP.powerIcon === 'function' ? SP.powerIcon(id) : `${SP.DIR}pw-${id}.webp`);
-function iconSize(id) {
-  const z = typeof SP.powerIconSize === 'function' ? SP.powerIconSize(id) : SP.powerIconSize;
-  const v = typeof z === 'number' ? z : z?.[id] ?? z?.w ?? z;
-  const w = Number(typeof v === 'object' ? v?.w : v) || 128;
-  return { w, h: Number(typeof v === 'object' ? v?.h : v) || w };
-}
-export function powerIconHtml(id, cls = '') {
-  const { w, h } = iconSize(id);
-  return `<img class="pw-ico ${cls}" src="${powerIconSrc(id)}" alt="" width="${w}" height="${h}" draggable="false" decoding="async">`;
-}
-/** Matière du dé d'un pouvoir (obsidienne, marbre, ambre ; os par défaut). */
-export function materialOf(g, player, c) {
-  try {
-    const m = stylesFor(g, player)[c];
-    return MATERIALS.has(m) ? m : 'bone';
-  } catch {
-    return 'bone';
-  }
-}
-/** Dé vierge de la matière (face peinte, 192 px natifs, posée à <= 96 px) et l'icône du pouvoir dessus. */
-export function powerDie(material, id, cls = '') {
-  const m = MATERIALS.has(material) ? material : 'bone';
-  return `<span class="pw-die m-${m} ${cls}" aria-hidden="true"><img class="pw-face" src="${SP.DIR}die-face-${m}.webp" alt="" width="192" height="192" draggable="false" decoding="async">${powerIconHtml(id)}</span>`;
+/** Dé d'un pouvoir : teinté de la couleur de son dé (c), marqué, face 1. */
+export function powerDie(c, cls = '', size = '32px') {
+  return dieHtml(1, { color: Number.isInteger(c) ? c : null, mark: true, size, cls: `pw-die${cls ? ` ${cls}` : ''}` });
 }
 
 /* ---------- Menu (F27) ---------- */
@@ -45,16 +19,17 @@ export function openMenu(core) {
   const game = core.getGame();
   const { live } = core;
   const canFull = document.fullscreenEnabled && !document.fullscreenElement;
+  const item = (act, ico, label) => `<button class="btn btn-secondary btn-block menu-item" type="button" data-act="${act}">${core.ico(ico)}${label}</button>`;
   core.openModal(
-    `<h2 class="sheet-title">La taverne</h2>
-    <div class="menu-list">
-      <button class="plate blue long" data-act="menu-resume"><span class="ink">Reprendre la partie</span></button>
-      <button class="plate parch long" data-act="menu-table">${core.ico('people')}<span class="ink">${live.active ? `Table ${live.code}` : 'Inviter des joueurs'}</span></button>
-      <button class="plate parch long" data-act="menu-history">${core.ico('scroll')}<span class="ink">Classement et historique</span></button>
-      ${game && G.isPowers(game) && game.phase === 'playing' ? `<button class="plate parch long" data-act="menu-powers">${powerIconHtml('seigneur', 'ico')}<span class="ink">Pouvoirs de la table</span></button>` : ''}
-      <button class="plate parch long" data-act="menu-rules">${core.ico('book')}<span class="ink">Règles et barème</span></button>
-      ${canFull ? `<button class="plate parch long" data-act="menu-fullscreen">${core.ico('full')}<span class="ink">Plein écran</span></button>` : ''}
-      ${game ? `<button class="plate crimson long" data-act="menu-quit"><span class="ink">Abandonner la partie</span></button>` : ''}
+    `<h2 class="sheet-title">Menu</h2>
+    <div class="sheet-actions menu-list">
+      <button class="btn btn-primary btn-block" type="button" data-act="menu-resume">Reprendre la partie</button>
+      ${item('menu-table', 'table', live.active ? `Table ${live.code}` : 'Inviter des joueurs')}
+      ${item('menu-history', 'trophy', 'Classement et historique')}
+      ${game && G.isPowers(game) && game.phase === 'playing' ? item('menu-powers', 'dice', 'Pouvoirs de la table') : ''}
+      ${item('menu-rules', 'book', 'Règles et barème')}
+      ${canFull ? item('menu-fullscreen', 'full', 'Plein écran') : ''}
+      ${game ? `<button class="btn btn-danger btn-block" type="button" data-act="menu-quit">Abandonner la partie</button>` : ''}
     </div>`,
     'menu'
   );
@@ -64,9 +39,9 @@ export function askQuit(core) {
   core.openModal(
     `<h2 class="sheet-title">Abandonner la partie ?</h2>
     <p class="sheet-text">Les scores seront effacés${core.live.active ? ', pour tous les appareils de la table' : ''}. Les noms et réglages sont gardés pour la prochaine partie.</p>
-    <div class="menu-list row">
-      <button class="plate brown" data-act="close"><span class="ink">Non, continuer</span></button>
-      <button class="plate crimson" data-act="menu-quit-yes"><span class="ink">Oui, abandonner</span></button>
+    <div class="sheet-actions row-2">
+      <button class="btn btn-secondary" type="button" data-act="close">Continuer</button>
+      <button class="btn btn-danger" type="button" data-act="menu-quit-yes">Abandonner</button>
     </div>`,
     'confirm'
   );
@@ -87,9 +62,9 @@ function powerKindNote(kind) {
 function stealButton(core, g, spent) {
   if (spent) return '';
   const v = G.stealTarget(g);
-  if (v < 0) return `<button class="plate gray" disabled><span class="ink">Personne à voler</span></button>`;
+  if (v < 0) return `<button class="btn btn-secondary" type="button" disabled>Personne à voler</button>`;
   const pts = Math.min(STEAL, g.players[v].score);
-  return `<button class="plate crimson" data-act="menu-power-use" data-id="voleur"><span class="ink">Voler ${core.fmt(pts)}</span><small>à ${core.esc(g.players[v].name)}</small></button>`;
+  return `<button class="btn btn-primary" type="button" data-act="menu-power-use" data-id="voleur">Voler ${core.fmt(pts)}<small>à ${core.esc(g.players[v].name)}</small></button>`;
 }
 
 /** Un pouvoir du joueur courant peut encore agir sur un lancer perdu (dés de l'app). */
@@ -113,7 +88,7 @@ export function openPower(core, id) {
   const manual = P.kind === 'turn' || P.kind === 'game';
   const playable = g.virtual && manual && !spent;
   let useBtn = manual
-    ? `<button class="plate ${spent ? 'brown' : 'blue'}" data-act="menu-power-use" data-id="${id}"><span class="ink">${spent ? 'Rendre disponible' : 'Utiliser'}</span></button>`
+    ? `<button class="btn ${spent ? 'btn-secondary' : 'btn-primary'}" type="button" data-act="menu-power-use" data-id="${id}">${spent ? 'Rendre disponible' : 'Utiliser'}</button>`
     : '';
   let faces = '';
   if (g.virtual && manual) {
@@ -122,28 +97,25 @@ export function openPower(core, id) {
     const ready = playable && g.turn.roll && (id === 'fortune' || die);
     const why = spent ? '' : !g.turn.roll ? 'Lancez d’abord les dés.' : !ready ? `Le dé ${COLOR_NAMES[pw.c]} doit être dans le lancer (pas gardé).` : '';
     if (id === 'plombe' && ready) {
-      faces = `<p class="pw-note">Posez le dé ${COLOR_NAMES[pw.c]} sur :</p><div class="pw-faces">${[1, 2, 3, 4, 5, 6]
-        .map((v) => `<button class="pad-die" data-act="menu-power-play" data-id="${id}" data-v="${v}" aria-label="Face ${v}">${A.die(v, '', A.DIE_STYLES[pw.c])}</button>`)
+      faces = `<p class="pw-note hint">Posez le dé ${COLOR_NAMES[pw.c]} sur :</p><div class="cluster pw-faces">${[1, 2, 3, 4, 5, 6]
+        .map((v) => dieHtml(v, { color: pw.c, size: '44px', tag: 'button', attrs: `data-act="menu-power-play" data-id="${id}" data-v="${v}" aria-label="Face ${v}"` }))
         .join('')}</div>`;
       useBtn = '';
     } else {
       const label = { tricheur: 'Relancer son dé', heraut: 'Retourner son dé', fortune: 'Relancer tout le lancer' }[id] ?? 'Utiliser';
-      useBtn = spent ? '' : `<button class="plate blue" data-act="menu-power-play" data-id="${id}" ${ready ? '' : 'disabled'}><span class="ink">${label}</span>${why ? `<small>${why}</small>` : ''}</button>`;
+      useBtn = spent ? '' : `<button class="btn btn-primary" type="button" data-act="menu-power-play" data-id="${id}" ${ready ? '' : 'disabled'}>${label}${why ? `<small>${why}</small>` : ''}</button>`;
     }
   }
   core.openModal(
-    `<div class="pw-detail">
-      ${powerDie(materialOf(g, g.current, pw.c), id, 'pw-big')}
-      <div>
-        <h2 class="sheet-title pw-title">${core.esc(P.name)}</h2>${rarityTag(id)}
-        <p class="pw-of">Dé ${COLOR_NAMES[pw.c]} de ${core.esc(g.players[g.current].name)}</p>
-        <p class="sheet-text">${core.esc(P.desc)}</p>
-        <p class="pw-note">${g.virtual && manual ? '' : powerKindNote(P.kind)}${spent ? ' <b>Déjà utilisé.</b>' : ''}</p>
-        ${faces}
-      </div>
+    `<div class="stack pw-detail" style="--gap:8px">
+      <h2 class="sheet-title pw-title">${core.esc(P.name)}</h2>
+      <p class="cluster pw-of">${powerDie(pw.c, 'pw-big')}${rarityTag(id)}<span class="muted">Dé ${COLOR_NAMES[pw.c]} de ${core.esc(g.players[g.current].name)}</span></p>
+      <p>${core.esc(P.desc)}</p>
+      <p class="pw-note hint">${g.virtual && manual ? '' : powerKindNote(P.kind)}${spent ? ' <b>Déjà utilisé.</b>' : ''}</p>
+      ${faces}
     </div>
-    <div class="menu-list row">
-      <button class="plate brown" data-act="close"><span class="ink">Fermer</span></button>
+    <div class="sheet-actions row-2">
+      <button class="btn btn-secondary" type="button" data-act="close">Fermer</button>
       ${useBtn}
       ${P.kind === 'steal' ? stealButton(core, g, spent) : ''}
     </div>`,
@@ -157,16 +129,15 @@ export function openRescue(core) {
   const list = G.rescues(g);
   const t = g.turn;
   core.openModal(
-    `<h2 class="sheet-title">Rien ne marque…</h2>
+    `<h2 class="sheet-title">Rien ne marque</h2>
     <p class="sheet-text">${t.points ? `${core.fmt(t.points)} points sont en jeu.` : 'Le tour est perdu.'} Un pouvoir peut vous sauver :</p>
-    <div class="menu-list">
+    <div class="sheet-actions">
       ${list
         .map(
-          (r) => `<button class="plate ${r.save ? 'blue' : 'parch'} long rescue-btn" data-act="menu-rescue" data-id="${r.id}">${powerDie(materialOf(g, g.current, r.c), r.id, 'chip-die')}
-            <span class="rescue-txt"><span class="ink pw-name">${core.esc(POWERS[r.id].name)}</span><small>${r.save ? `encaisser ${core.fmt(r.save)}` : 'relancer tous les dés'}</small></span></button>`
+          (r) => `<button class="btn ${r.save ? 'btn-primary' : 'btn-secondary'} btn-block rescue-btn" type="button" data-act="menu-rescue" data-id="${r.id}">${core.esc(POWERS[r.id].name)}<small>${r.save ? `encaisser ${core.fmt(r.save)}` : 'relancer tous les dés'}</small></button>`
         )
         .join('')}
-      <button class="plate crimson long" data-act="menu-farkle"><span class="ink">Perdre le tour</span></button>
+      <button class="btn btn-danger btn-block" type="button" data-act="menu-farkle">Perdre le tour</button>
     </div>`,
     'confirm rescue'
   );
@@ -186,12 +157,12 @@ export function openAllPowers(core) {
   if (!g) return;
   core.openModal(
     `<h2 class="sheet-title">Pouvoirs de la table</h2>
-    <ul class="pw-table">${g.players
+    <ul class="stack pw-table">${g.players
       .map(
-        (p, i) => `<li><span class="pw-who">${core.esc(p.name)}</span><span class="pw-list">${(p.powers ?? [])
+        (p, i) => `<li class="stack" style="--gap:6px"><span class="t-17 pw-who">${core.esc(p.name)}</span><span class="cluster pw-list">${(p.powers ?? [])
           .map(
             (pw) =>
-              `<span class="pw-item m-${materialOf(g, i, pw.c)} r-${rarityOf(pw.id)} ${G.powerSpent(g, i, pw.id) ? 'spent' : ''}">${powerDie(materialOf(g, i, pw.c), pw.id, 'chip-die')}<span class="pw-item-txt"><span class="pw-name">${core.esc(POWERS[pw.id].short)}</span><small>${COLOR_NAMES[pw.c]}</small></span></span>`
+              `<span class="pill pw-item r-${rarityOf(pw.id)} ${G.powerSpent(g, i, pw.id) ? 'spent' : ''}"><span class="swatch c-${pw.c}"></span><span class="pw-name">${core.esc(POWERS[pw.id].short)}</span></span>`
           )
           .join('')}</span></li>`
       )
