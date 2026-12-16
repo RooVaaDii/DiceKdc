@@ -15,7 +15,7 @@ import * as G from '../game.js';
 import { POWERS, COLOR_NAMES } from '../powers.js';
 import { SCORE_TABLE } from '../rules.js';
 import * as BOT from '../bot.js';
-import { marksFor } from '../dice-styles.js';
+import { marksFor, dieLook, dieWord } from '../dice-styles.js';
 import { dieHtml, showFace } from './die.js';
 import * as modals from './modals.js';
 import { powerBadge } from './power-icons.js';
@@ -42,8 +42,8 @@ let coreRef = null;
 
 /** Pouvoir porté par chaque dé du joueur courant (mode Pouvoirs), sinon null. */
 const marksOf = (g) => marksFor(g, g.current);
-/** Couleur affichée d'un dé : teinté s'il porte un pouvoir, ivoire sinon. */
-const tintOf = (g, c) => (c != null && marksOf(g)[c] ? c : null);
+/** Aspect affiché d'un dé : matière (dés de l'app) ou teinte (vrais dés) s'il porte un pouvoir, ivoire sinon. */
+const tintOf = (g, c) => (c != null && marksOf(g)[c] ? dieLook(g, c, g.current) : null);
 
 /** Dés de l'app mis de côté pendant le tour. */
 function keptDiceOf(g) {
@@ -93,7 +93,7 @@ function appDice(core, g, interactive) {
         tag: 'button',
         key: `d${d.c}`,
         cls,
-        attrs: `data-act="game-toggle" data-c="${d.c}" aria-pressed="${on}" aria-label="${d.v} ${COLOR_NAMES[d.c]}"${interactive ? '' : ' disabled'}`,
+        attrs: `data-act="game-toggle" data-c="${d.c}" aria-pressed="${on}" aria-label="${d.v}${marks[d.c] ? ` (dé ${dieWord(g, d.c)})` : ''}"${interactive ? '' : ' disabled'}`,
       });
     })
     .join('');
@@ -184,7 +184,7 @@ function powerChips(core, g) {
     .map((pw) => {
       const spent = G.powerSpent(g, g.current, pw.id);
       const ready = !spent && g.virtual && core.isLocalTurn() && g.turn.roll && (pw.id === 'fortune' || (['tricheur', 'heraut', 'plombe'].includes(pw.id) && !!G.rolledDieOf(g, pw.id)));
-      return `<button class="chip pw-chip ${spent ? 'spent' : ''} ${ready ? 'ready' : ''}" type="button" data-key="${pw.id}" data-act="game-power" data-id="${pw.id}" aria-label="${core.esc(POWERS[pw.id].name)}, dé ${COLOR_NAMES[pw.c]}${spent ? ', utilisé' : ''}">${powerBadge(pw.id, pw.c, '22px')}${core.esc(POWERS[pw.id].short)}</button>`;
+      return `<button class="chip pw-chip ${spent ? 'spent' : ''} ${ready ? 'ready' : ''}" type="button" data-key="${pw.id}" data-act="game-power" data-id="${pw.id}" aria-label="${core.esc(POWERS[pw.id].name)}, dé ${dieWord(g, pw.c)}${spent ? ', utilisé' : ''}">${powerBadge(pw.id, dieLook(g, pw.c), '22px')}${core.esc(POWERS[pw.id].short)}</button>`;
     })
     .join('')}</section>`;
 }

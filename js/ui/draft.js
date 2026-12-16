@@ -3,11 +3,13 @@
 import * as G from '../game.js';
 import { POWERS, COLOR_NAMES, KEEP, RARITIES } from '../powers.js';
 import { powerBadge } from './power-icons.js';
+import { dieLook, dieWord } from '../dice-styles.js';
+import { lookClass } from './die.js';
 
 const rarityOf = (id) => POWERS[id].rarity;
 
 /** L'emblème de la carte, sur un dé : gardé, teinté de la couleur de son dé ; pas encore gardé, ivoire. */
-const cardArt = (id, c) => powerBadge(id, Number.isInteger(c) ? c : null, '44px', 'card-die');
+const cardArt = (g, id, c) => powerBadge(id, Number.isInteger(c) ? dieLook(g, c, g.draft?.player) : null, '44px', 'card-die');
 const rarityTag = (id) => `<span class="pill pw-rarity r-${rarityOf(id)}">${RARITIES[rarityOf(id)].label}</span>`;
 
 // Apparition des cartes, l'une après l'autre : durée de l'animation, instant où la carte se retourne,
@@ -83,14 +85,14 @@ export function render(g, core) {
       const full = !on && d.marks.length >= KEEP;
       // Dés de l'app : la matière du dé pipé découle de la couleur, on ne la change pas ici.
       const state = on
-        ? `<span class="cluster pw-state is-kept"><span class="pw-kept hint"><span class="swatch c-${c}"></span> Gardé, dé ${COLOR_NAMES[c]}</span>${
+        ? `<span class="cluster pw-state is-kept"><span class="pw-kept hint"><span class="swatch${lookClass(dieLook(g, c, d.player))}"></span> Gardé, dé ${dieWord(g, c, d.player)}</span>${
             g.virtual ? '' : `<button class="chip pw-color" type="button" data-act="draft-color" data-id="${id}" aria-label="Changer de dé (dé ${COLOR_NAMES[c]})">Changer de dé</button>`
           }</span>`
         : full
           ? `<span class="pw-state hint">Rendez-en une pour prendre celle-ci</span>`
           : '';
       return `<div class="card row pw-card r-${P.rarity} ${on ? 'on' : ''} ${full ? 'full' : ''} ${anim ? 'flip' : ''}" ${flip} data-key="${id}" data-act="draft-mark" data-id="${id}" role="button" tabindex="0" aria-pressed="${on}"${full ? ' aria-disabled="true"' : ''}>
-        <span class="pw-art">${cardArt(id, on ? c : null)}</span>
+        <span class="pw-art">${cardArt(g, id, on ? c : null)}</span>
         <span class="row-main stack pw-body" style="--gap:4px">
           <span class="cluster pw-top"><span class="t-17 pw-name">${core.esc(P.name)}</span>${rarityTag(id)}</span>
           <span class="pw-desc muted">${core.esc(P.desc)}</span>

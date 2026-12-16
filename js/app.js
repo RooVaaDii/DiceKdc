@@ -21,6 +21,7 @@ import * as gameScreen from './ui/game.js';
 import * as shell from './ui/shell.js';
 import { morphHtml } from './ui/morph.js';
 import { powerEventsOf } from './power-events.js';
+import { bankFx, bankBusyUntil } from './ui/bank-fx.js';
 
 const $app = document.getElementById('app');
 
@@ -89,7 +90,7 @@ let fast = false; // ?test=1 : bots sans attente (window.__dk.fast)
 function botDelay(g) {
   if (fast) return 30;
   const now = Date.now();
-  const air = Math.max(0, gameView.busyUntil?.() ?? 0) - now;
+  const air = Math.max(0, gameView.busyUntil?.() ?? 0, bankBusyUntil()) - now;
   if (g.phase === 'draft') return Math.max(1100, draftView.busyUntil() - now + 900);
   const type = g.last?.type;
   const base =
@@ -186,7 +187,7 @@ function announce(ev) {
       const others = G.lastTurnQueue(game).map((i) => game.players[i].name);
       sub = `atteint ${fmt(game.target)}${others.length ? `. Dernier tour pour ${others.join(', ')}` : ''}`;
     }
-    say(`${name} encaisse ${fmt(ev.points)}`, { tone: 'good', sub, ms: ev.reached ? 2400 : 1400 });
+    bankFx({ points: ev.points, name, total: game.players[ev.player]?.score ?? null, sub });
   }
   // pouvoirs : « Le Dragon » + « Gaspard : mise doublée : +500 »
   for (const n of notes) say(n.title, { sub: `${n.player} ${n.text}`, ms: n.rarity === 'legend' ? 2200 : 1600 });

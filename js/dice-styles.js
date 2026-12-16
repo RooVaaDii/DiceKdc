@@ -20,6 +20,8 @@ export const SPECIAL_ORDER = ['marble', 'obsidian', 'amber'];
  */
 export const TINTS = ['#1b1714', '#9a9b97', '#efe6d0', '#5b2d86', '#e2b52c', '#2f9a63'];
 
+import { COLOR_NAMES } from './powers.js';
+
 const isPowers = (g) => g?.mode === 'powers';
 
 /** Couleurs pipées du joueur : pouvoirs gardés, ou pendant son tirage les dés attachés aux cartes gardées. */
@@ -90,4 +92,27 @@ export function marksFor(game, player = game?.current ?? 0) {
   if (!list.length && game.phase === 'draft' && d && d.player === player) list = (d.marks ?? []).map((id) => [id, d.colors?.[id]]);
   for (const [id, c] of list) if (Number.isInteger(c) && c >= 0 && c < n && typeof id === 'string') out[c] = id;
   return out;
+}
+
+/** Nom de matière après « dé » : « d’obsidienne », « de marbre »… */
+export const STYLE_WORD = { bone: 'd’os', marble: 'de marbre', obsidian: 'd’obsidienne', amber: 'd’ambre' };
+
+/**
+ * Aspect d'un dé à pouvoir à l'écran. Dés de l'app, mode Pouvoirs : sa matière (« obsidian » noir à points
+ * dorés, « marble » gris marbré, « amber » jaune à points noirs ; null pour l'os). Vrais dés : l'indice de
+ * couleur (teinte du vrai dé). À passer en `color` à dieHtml ou powerBadge.
+ */
+export function dieLook(game, c, player = game?.current ?? 0) {
+  if (!Number.isInteger(c)) return null;
+  if (isPowers(game) && game.virtual) {
+    const s = stylesFor(game, player)[c];
+    return s && s !== 'bone' ? s : null;
+  }
+  return c;
+}
+
+/** Nom d'un dé après « dé » : sa matière (dés de l'app, mode Pouvoirs) ou sa couleur (« noir »…). */
+export function dieWord(game, c, player = game?.current ?? 0) {
+  if (isPowers(game) && game.virtual && Number.isInteger(c)) return STYLE_WORD[stylesFor(game, player)[c]] ?? '';
+  return COLOR_NAMES[c] ?? '';
 }

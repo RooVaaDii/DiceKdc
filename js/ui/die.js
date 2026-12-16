@@ -3,6 +3,7 @@
 //   dieHtml(value, { color, mark, size, cls, attrs, tag, key })
 //     value  1–6 ; 0 ou null : face vierge
 //     color  index de COLOR_NAMES (0 noir, 1 gris, 2 blanc, 3 violet, 4 jaune, 5 vert) : dé teinté
+//            ou matière ('obsidian', 'marble', 'amber' : dés à pouvoir de l'app, dice-styles.js dieLook)
 //            (dé à pouvoir, couleur d'un vrai dé) ; absent / null : dé ivoire
 //     mark   vrai (ou id de pouvoir) : petit anneau dans le coin haut droit (dé à pouvoir)
 //     size   taille CSS (« 56px », « 12vmin »…) posée en --die ; sinon héritée du parent (css : --die)
@@ -33,11 +34,19 @@ export const PIPS = {
 /** Couleurs des dés (COLOR_NAMES) : aplats, identité des joueurs et des dés à pouvoir. */
 export const DIE_COLORS = ['#2b2328', '#9d9ba1', '#fbfaf6', '#7d4fc0', '#f2c41b', '#35a56e'];
 
+/** Matières des dés à pouvoir (dés de l'app) : classes .m-obsidian, .m-marble, .m-amber (css/app.css). */
+export const MATERIALS = ['obsidian', 'marble', 'amber'];
+/** Classe d'aspect : indice de couleur -> « c-N », matière -> « m-… », sinon rien (ivoire). */
+export function lookClass(look) {
+  if (Number.isInteger(look) && look >= 0 && look < DIE_COLORS.length) return ` c-${look}`;
+  return MATERIALS.includes(look) ? ` m-${look}` : '';
+}
+
 const pipsHtml = (v) => (PIPS[v] ?? []).map((k) => `<i style="grid-area:${1 + ((k / 3) | 0)}/${1 + (k % 3)}"></i>`).join('');
 
 export function dieHtml(value, { color = null, mark = null, size = null, cls = '', attrs = '', tag = 'span', key = null } = {}) {
   const v = Number(value) || 0;
-  const tint = Number.isInteger(color) && color >= 0 && color < DIE_COLORS.length ? ` c-${color}` : '';
+  const tint = lookClass(color);
   const style = size ? ` style="--die:${size}"` : '';
   const k = key == null ? '' : ` data-key="${key}"`;
   const t = tag === 'button' ? 'button' : 'span';

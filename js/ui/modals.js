@@ -5,6 +5,7 @@ import * as G from '../game.js';
 import { POWERS, COLOR_NAMES, RARITIES, STEAL } from '../powers.js';
 import { dieHtml } from './die.js';
 import { powerBadge } from './power-icons.js';
+import { dieLook, dieWord } from '../dice-styles.js';
 
 const rarityOf = (id) => POWERS[id].rarity;
 const rarityTag = (id) => `<span class="pill pw-rarity r-${rarityOf(id)}">${RARITIES[rarityOf(id)].label}</span>`;
@@ -94,10 +95,10 @@ export function openPower(core, id) {
     // dés de l'app : le pouvoir agit pour de vrai sur le lancer
     const die = G.rolledDieOf(g, id);
     const ready = playable && g.turn.roll && (id === 'fortune' || die);
-    const why = spent ? '' : !g.turn.roll ? 'Lancez d’abord les dés.' : !ready ? `Le dé ${COLOR_NAMES[pw.c]} doit être dans le lancer (pas gardé).` : '';
+    const why = spent ? '' : !g.turn.roll ? 'Lancez d’abord les dés.' : !ready ? `Le dé ${dieWord(g, pw.c)} doit être dans le lancer (pas gardé).` : '';
     if (id === 'plombe' && ready) {
-      faces = `<p class="pw-note hint">Posez le dé ${COLOR_NAMES[pw.c]} sur :</p><div class="cluster pw-faces">${[1, 2, 3, 4, 5, 6]
-        .map((v) => dieHtml(v, { color: pw.c, size: '44px', tag: 'button', attrs: `data-act="menu-power-play" data-id="${id}" data-v="${v}" aria-label="Face ${v}"` }))
+      faces = `<p class="pw-note hint">Posez le dé ${dieWord(g, pw.c)} sur :</p><div class="cluster pw-faces">${[1, 2, 3, 4, 5, 6]
+        .map((v) => dieHtml(v, { color: dieLook(g, pw.c), size: '44px', tag: 'button', attrs: `data-act="menu-power-play" data-id="${id}" data-v="${v}" aria-label="Face ${v}"` }))
         .join('')}</div>`;
       useBtn = '';
     } else {
@@ -108,7 +109,7 @@ export function openPower(core, id) {
   core.openModal(
     `<div class="stack pw-detail" style="--gap:8px">
       <h2 class="sheet-title pw-title">${core.esc(P.name)}</h2>
-      <p class="cluster pw-of">${powerDie(id, pw.c, 'pw-big', '44px')}${rarityTag(id)}<span class="muted">Dé ${COLOR_NAMES[pw.c]} de ${core.esc(g.players[g.current].name)}</span></p>
+      <p class="cluster pw-of">${powerDie(id, dieLook(g, pw.c), 'pw-big', '44px')}${rarityTag(id)}<span class="muted">Dé ${dieWord(g, pw.c)} de ${core.esc(g.players[g.current].name)}</span></p>
       <p>${core.esc(P.desc)}</p>
       <p class="pw-note hint">${g.virtual && manual ? '' : powerKindNote(P.kind)}${spent ? ' <b>Déjà utilisé.</b>' : ''}</p>
       ${faces}
@@ -161,7 +162,7 @@ export function openAllPowers(core) {
         (p, i) => `<li class="stack" style="--gap:6px"><span class="t-17 pw-who">${core.esc(p.name)}</span><span class="cluster pw-list">${(p.powers ?? [])
           .map(
             (pw) =>
-              `<span class="pill pw-item r-${rarityOf(pw.id)} ${G.powerSpent(g, i, pw.id) ? 'spent' : ''}">${powerBadge(pw.id, pw.c, '20px')}<span class="pw-name">${core.esc(POWERS[pw.id].short)}</span></span>`
+              `<span class="pill pw-item r-${rarityOf(pw.id)} ${G.powerSpent(g, i, pw.id) ? 'spent' : ''}">${powerBadge(pw.id, dieLook(g, pw.c, i), '20px')}<span class="pw-name">${core.esc(POWERS[pw.id].short)}</span></span>`
           )
           .join('')}</span></li>`
       )

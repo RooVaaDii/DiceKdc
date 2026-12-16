@@ -8,6 +8,8 @@
 // Chaque icône est une liste de tracés ; dans un tracé, la règle evenodd creuse les jours (fenêtres,
 // fentes, trous). Les parties pleines qui se chevauchent sont dans des tracés séparés.
 
+import { lookClass } from './die.js';
+
 const f = (n) => Math.round(n * 100) / 100;
 const circ = (cx, cy, r) => `M${f(cx - r)} ${f(cy)}a${f(r)} ${f(r)} 0 1 0 ${f(2 * r)} 0a${f(r)} ${f(r)} 0 1 0 ${f(-2 * r)} 0Z`;
 const ell = (cx, cy, rx, ry) => `M${f(cx - rx)} ${f(cy)}a${f(rx)} ${f(ry)} 0 1 0 ${f(2 * rx)} 0a${f(rx)} ${f(ry)} 0 1 0 ${f(-2 * rx)} 0Z`;
@@ -167,7 +169,7 @@ export function powerIcon(id, cls = '') {
 
 /** Pastille façon dé : teinte du dé (c), icône du pouvoir couleur des points. */
 export function powerBadge(id, c = null, size = null, cls = '') {
-  const tint = Number.isInteger(c) && c >= 0 && c <= 5 ? ` c-${c}` : '';
+  const tint = lookClass(c);
   const style = size ? ` style="--die:${size}"` : '';
   return `<span class="pw-badge${tint}${cls ? ` ${cls}` : ''}"${style}>${powerIcon(id)}</span>`;
 }
