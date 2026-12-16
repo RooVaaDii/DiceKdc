@@ -3,6 +3,7 @@ import * as G from '../game.js';
 import * as S from '../store.js';
 import * as A from '../art.js';
 import * as BOT from '../bot.js';
+import * as SP from '../sprites.js';
 
 /** Trophées d'un nom saisi (profil partagé du même nom), ou null. */
 function trophiesOf(core, name) {
@@ -18,6 +19,12 @@ function crownIcon(core, cls = '') {
   return core.hasShell() ? core.ico('star', `crown-ico ${cls}`) : A.crown(cls);
 }
 
+// Icône d'un pouvoir : sprite d'agent C (img/v2/pw-<id>.webp) quand il est livré, sinon le dessin SVG.
+function pwIcon(id, cls = '') {
+  if (typeof SP.powerIcon === 'function') return `<img class="pw-ico ${cls}" src="${SP.powerIcon(id)}" alt="" draggable="false">`;
+  return A.powerIcon(id, cls);
+}
+
 function row(core, setup, i, value, name) {
   const n = setup.names.length;
   const bot = setup.bots[i];
@@ -29,13 +36,13 @@ function row(core, setup, i, value, name) {
       <input class="name" data-i="${i}" value="${core.esc(value)}" placeholder="${core.esc(name)}" maxlength="18" enterkeyhint="done"
         autocomplete="off" autocapitalize="words" spellcheck="false" aria-label="Nom du joueur ${i + 1}">
       <span class="p-troph" aria-label="${prof ? `${core.fmt(prof.trophies)} trophées` : ''}">${trophyHtml(core, prof)}</span>
+      <button class="p-remove" data-act="setup-remove" data-i="${i}" ${n <= G.MIN_PLAYERS ? 'disabled' : ''}
+        aria-label="Retirer ${core.esc(name)}">${core.ico(core.hasShell() ? 'close' : 'trash')}</button>
       ${
         bot
-          ? `<button class="chip p-bot" data-act="setup-bot-level" data-i="${i}" aria-label="Tempérament du bot : ${BOT.BOT_LEVELS[bot].label} (toucher pour changer)">${A.botIcon()}<span>${BOT.BOT_LEVELS[bot].label}</span></button>`
+          ? `<button class="p-bot iron" data-act="setup-bot-level" data-i="${i}" aria-label="Tempérament du bot : ${BOT.BOT_LEVELS[bot].label} (toucher pour changer)">${A.botIcon()}<span>${BOT.BOT_LEVELS[bot].label}</span></button>`
           : ''
       }
-      <button class="p-remove" data-act="setup-remove" data-i="${i}" ${n <= G.MIN_PLAYERS ? 'disabled' : ''}
-        aria-label="Retirer ${core.esc(name)}">${core.ico('trash')}</button>
     </li>`;
 }
 
@@ -55,7 +62,7 @@ function chips(core, setup) {
     ${list
       .map((n, k) => {
         const p = trophiesOf(core, n);
-        return `<button class="chip ${k < Math.min(roster.length, 8) ? 'is-regular' : 'is-shared'}" data-act="setup-roster" data-name="${core.esc(n)}">${core.ico('plus')}<span>${core.esc(n)}</span>${
+        return `<button class="chip iron ${k < Math.min(roster.length, 8) ? 'is-regular' : 'is-shared'}" data-act="setup-roster" data-name="${core.esc(n)}">${core.ico('plus')}<span>${core.esc(n)}</span>${
           p ? `<span class="chip-troph">${trophyHtml(core, p)}</span>` : ''
         }</button>`;
       })
@@ -63,31 +70,35 @@ function chips(core, setup) {
   </div>`;
 }
 
+/* Choix (radios) : une rangée de plaques séparées. Celle qu'on a choisie est la plaque de bois doré,
+   marquée d'une étoile ; les autres restent en fer terne. */
 function seg(core, setup, key, values, label, names = null) {
   const hasBots = setup.bots.some(Boolean);
   return `
-    <div class="seg" role="radiogroup" aria-label="${label}">
+    <div class="seg toggles toggles-${values.length}" role="radiogroup" aria-label="${label}">
       ${values
         .map((v, k) => {
           const forced = key === 'roll' && hasBots; // les bots lancent les dés de l'app
           const on = (forced ? 'app' : setup[key]) === v;
-          return `<button role="radio" data-act="setup-opt" data-key="${key}" data-v="${v}" aria-checked="${on}" ${forced && !on ? 'disabled' : ''}>${
+          return `<button role="radio" data-act="setup-opt" data-key="${key}" data-v="${v}" aria-checked="${on}" ${forced && !on ? 'disabled' : ''}><span class="tg-label">${
             names ? names[k] : key === 'target' ? core.fmt(v) : v
-          }</button>`;
+          }</span></button>`;
         })
         .join('')}
     </div>`;
 }
 
-/** Bandeau « Table ABCDE · en attente » (table ouverte, pas encore de partie). */
+/** Bandeau « Table ABCDE, en attente » (table ouverte, pas encore de partie). */
 export function bannerHtml(core) {
   const { live } = core;
   if (!live.active || core.getGame()) return '<div class="table-banner" hidden></div>';
   return `<div class="table-banner">
-    <p><b>Table ${live.code}</b> · ${live.status === 'online' ? 'en attente du lancement' : core.liveLabel()}</p>
-    <button class="link-btn" data-act="table-leave">Quitter</button>
+    <p><b>Table ${live.code}</b> <span>${live.status === 'online' ? 'en attente du lancement' : core.liveLabel()}</span></p>
+    <button class="plate gray tb-leave" data-act="table-leave"><span class="ink">Quitter</span></button>
   </div>`;
 }
+
+const head = (id, text) => `<h2 id="${id}" class="setup-ribbon"><span>${text}</span></h2>`;
 
 export function render(_game, core) {
   const setup = core.getSetup();
@@ -98,42 +109,51 @@ export function render(_game, core) {
   const shell = core.hasShell();
   return `
   <main class="screen setup">
-    <section class="parch-card setup-card" aria-labelledby="h-players">
-      <div class="setup-scroll">
-        <h2 id="h-players" class="setup-h">Les joueurs</h2>
-        <p class="setup-hint">${crownIcon(core, 'inline')} touchez ${shell ? "l'étoile" : 'la couronne'} : ce joueur commence.</p>
-        <ol class="p-list">${rows}</ol>
-        ${
-          n < G.MAX_PLAYERS
-            ? `<div class="setup-add">
-          <button class="plate parch" data-act="setup-add">${core.ico('plus')}<span class="ink">Un joueur</span></button>
-          <button class="plate parch" data-act="setup-add-bot">${A.botIcon()}<span class="ink">Un bot</span></button>
-        </div>`
-            : ''
-        }
-        ${chips(core, setup)}
-        ${bannerHtml(core)}
-        <div class="setup-opts" aria-label="Réglages">
-          <div class="opt opt-mode"><h3>Jeu</h3>${seg(core, setup, 'mode', G.MODES, 'Mode de jeu', ['Classique', `${A.powerIcon('fou', 'seg-ico')}Pouvoirs`])}</div>
-          <div class="opt opt-roll"><h3>Les dés</h3>${seg(core, setup, 'roll', ['real', 'app'], 'Qui lance les dés', ['Mes vrais dés', "Dans l'app"])}</div>
-          ${hasBots ? `<p class="setup-note">Les bots jouent avec les dés de l'app : toute la table aussi.</p>` : ''}
+    <div class="setup-scroll">
+      <div class="setup-grid">
+        <section class="setup-sec sec-players" aria-labelledby="h-players">
+          ${head('h-players', 'Les joueurs')}
+          <p class="setup-hint">${crownIcon(core, 'inline')} Touchez ${shell ? "l'étoile" : 'la couronne'} du joueur qui commence.</p>
+          <ol class="p-list">${rows}</ol>
           ${
-            setup.mode === 'powers'
-              ? `<p class="setup-note">Chacun tire 5 pouvoirs et en garde 3, attachés à des dés de couleur. <button class="link-btn" data-act="setup-powers-rules">Les pouvoirs</button></p>`
+            n < G.MAX_PLAYERS
+              ? `<div class="setup-add">
+            <button class="plate brown" data-act="setup-add">${core.ico('plus')}<span class="ink">Un joueur</span></button>
+            <button class="plate brown" data-act="setup-add-bot">${A.botIcon()}<span class="ink">Un bot</span></button>
+          </div>`
               : ''
           }
+          ${chips(core, setup)}
+          ${bannerHtml(core)}
+          ${
+            core.live.active
+              ? ''
+              : `<button class="plate gray setup-join" data-act="setup-join">${core.ico('people')}<span class="ink">Rejoindre une table</span></button>`
+          }
+        </section>
+        <section class="setup-sec sec-game" aria-labelledby="h-game">
+          ${head('h-game', 'La partie')}
+          <div class="opt opt-mode"><h3>Jeu</h3>${seg(core, setup, 'mode', G.MODES, 'Mode de jeu', ['Classique', `${pwIcon('fou', 'seg-ico')}Pouvoirs`])}</div>
+          ${
+            setup.mode === 'powers'
+              ? `<div class="setup-note note-powers"><p>Chacun tire 5 pouvoirs et en garde 3, attachés à des dés de couleur.</p><button class="plate gray small" data-act="setup-powers-rules">${core.ico('book')}<span class="ink">Les pouvoirs</span></button></div>`
+              : ''
+          }
+          <div class="opt opt-roll"><h3>Les dés</h3>${seg(core, setup, 'roll', ['real', 'app'], 'Qui lance les dés', ['Mes vrais dés', "Dans l'app"])}</div>
+          ${hasBots ? `<p class="setup-note">Les bots jouent avec les dés de l'app : toute la table aussi.</p>` : ''}
           <div class="opt opt-target"><h3>Objectif</h3>${seg(core, setup, 'target', G.TARGETS, 'Objectif de points')}</div>
-          <div class="opt opt-dice"><h3>Dés</h3>${seg(core, setup, 'diceCount', G.DICE_COUNTS, 'Nombre de dés')}</div>
-        </div>
+          <div class="opt opt-dice"><h3>Nombre de dés</h3>${seg(core, setup, 'diceCount', G.DICE_COUNTS, 'Nombre de dés')}</div>
+        </section>
       </div>
-      <div class="setup-foot">
-        <button class="plate blue long setup-start" data-act="setup-start"><span class="ink">À vos dés !</span></button>
-        <p class="setup-links">
-          ${core.live.active ? '' : `<button class="link-btn" data-act="setup-join">${core.ico('people')}<span>Rejoindre une table</span></button>`}
-          ${shell ? '' : `<button class="link-btn" data-act="setup-history">${core.ico('scroll')}<span>Classement</span></button><button class="link-btn" data-act="setup-rules">${core.ico('book')}<span>Règles</span></button>`}
-        </p>
-      </div>
-    </section>
+    </div>
+    <div class="setup-foot">
+      <button class="plate blue long setup-start" data-act="setup-start"><span class="ink">À vos dés !</span></button>
+      ${
+        shell
+          ? ''
+          : `<p class="setup-links"><button class="link-btn" data-act="setup-history">${core.ico('scroll')}<span>Classement</span></button><button class="link-btn" data-act="setup-rules">${core.ico('book')}<span>Règles</span></button></p>`
+      }
+    </div>
   </main>`;
 }
 
