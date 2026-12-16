@@ -219,7 +219,7 @@ function nextStep(s) {
 export function enemyHp(c, id, players) {
   const e = D.ENEMIES[id];
   const act = actOf(c);
-  const hp = (e.hp * players) / 2 * (act?.mult ?? 1) * (c.heroic ? 1.4 : 1);
+  const hp = e.hp * (players / 2) ** 1.15 * (act?.mult ?? 1) * (c.heroic ? 1.4 : 1);
   return Math.round(hp / 50) * 50;
 }
 
@@ -242,7 +242,11 @@ function targetsFor(s, intent, rng) {
       if (up.includes(i)) return [i];
     }
   }
-  return [pick(up, rng)];
+  // au hasard : 2 joueurs, une cible ; 3 joueurs, deux ; 4 joueurs, trois (toutes différentes)
+  const pool = up.slice();
+  const out = [];
+  for (let k = Math.max(1, s.players.length - 1); k > 0 && pool.length; k--) out.push(pool.splice(Math.floor(rng() * pool.length), 1)[0]);
+  return out;
 }
 
 /** Annonce la prochaine intention (et ses postures : armure, seuil, sbires). */
@@ -519,7 +523,7 @@ function endRound(s, rng) {
   if (f.poison) damage(s, f.poison, { flat: true, why: 'poison' });
   const it = f.intent;
   if (f.hp > 0 && it) {
-    const extra = f.enrage;
+    const extra = f.enrage + (actOf(c)?.dmg ?? 0);
     const targets = (it.targets ?? []).map((t) => (c.heroes[t]?.down ? null : t));
     // une cible tombée entre-temps : le coup va sur un autre héros debout
     const live = alive(c);
@@ -939,7 +943,7 @@ export function diceSkip(state, rng = Math.random) {
 
 export function chooseRelic(state, id, rng = Math.random) {
   const c = state.campaign;
-  if (state.phase !== 'camp' || !c?.pending) return state;
+  if (state.phase !== 'camp' || !c || (c.screen === 'relic' && !c.pending)) return state;
   const offers = c.screen === 'relic' ? c.pending.offers : c.screen === 'treasure' ? c.node.relics : [];
   if (!offers.includes(id)) return state;
   const s = clone(state);

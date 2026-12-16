@@ -388,3 +388,16 @@ button.node-boss { background: radial-gradient(120% 80% at 30% 0%, rgba(255, 200
 @media (orientation: landscape) and (min-aspect-ratio: 5/4) {
   .camp .class-cards { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); }
 }
+
+/* écrans bas (téléphone en paysage) : illustrations et titres réduits */
+@media (max-height: 520px) {
+  .screen.camp { gap: 10px; }
+  .vic-art { width: 96px; }
+  .act-boss svg { width: 120px; }
+  .act-name { font-size: 34px; }
+  .camp-title { font-size: 26px; }
+  .lvl-burst { width: 56px; height: 56px; }
+  .lvl-burst .num { font-size: 30px; }
+  .legend-crest .seal-ico { width: 60px; height: 60px; }
+  .scroll-card { padding: 14px 16px; gap: 6px; }
+}

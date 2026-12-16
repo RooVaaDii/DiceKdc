@@ -213,3 +213,23 @@ test('boss vaincu : sceaux brisés, acte suivant', () => {
   assert.ok(g.campaign.seals.includes('barde'));
   assert.equal(g.campaign.relics.length, 1);
 });
+
+test('trésor : prendre une relique ou l’or fait avancer la route', () => {
+  let g = party();
+  g = C.choosePlace(g, 0, rng);
+  // forcer un trésor à l'étape suivante
+  const s = structuredClone(g);
+  s.phase = 'camp';
+  s.campaign.fight = null;
+  s.campaign.screen = 'map';
+  s.campaign.step = 2;
+  g = C.choosePlace(s, s.campaign.step === 2 ? D.ACTS[0].route[2].indexOf('treasure') : 0, rng);
+  assert.equal(g.campaign.screen, 'treasure');
+  const id = g.campaign.node.relics[0];
+  const r = C.chooseRelic(g, id, rng);
+  assert.ok(r.campaign.relics.includes(id));
+  assert.equal(r.campaign.screen, 'map');
+  assert.equal(r.campaign.step, 3);
+  const o = C.treasureGold(g);
+  assert.equal(o.campaign.gold, g.campaign.gold + g.campaign.node.gold);
+});

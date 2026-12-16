@@ -683,7 +683,7 @@ export function introHtml() {
     <ul>
       <li>On joue au Farkle comme d’habitude. <b>Chaque point encaissé blesse l’ennemi.</b></li>
       <li>En encaissant, vous pouvez <b>parer</b> : un bouclier (300 points) bloque un cœur, pour vous ou un allié. Ou <b>relever</b> un allié à terre (500).</li>
-      <li>L’ennemi <b>annonce son coup</b> (en haut) et frappe à la fin de la manche. Préparez-vous !</li>
+      <li>L’ennemi <b>annonce son coup</b> (en haut) et frappe à la fin de la manche. Préparez-vous ! Plus la compagnie est nombreuse, plus il frappe de héros, et ses coups durcissent d’acte en acte.</li>
       <li>« Rien ne marque » : il contre-attaque, <b>−1 ♥</b>.</li>
       <li>À 0 ♥, un héros est à terre et passe ses tours. Tous à terre : retraite, une cicatrice chacun.</li>
     </ul>
