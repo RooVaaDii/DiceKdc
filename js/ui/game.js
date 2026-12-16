@@ -19,6 +19,7 @@ import { marksFor, dieLook, dieWord } from '../dice-styles.js';
 import { dieHtml, showFace } from './die.js';
 import * as modals from './modals.js';
 import { powerBadge } from './power-icons.js';
+import * as ADVUI from './adventure.js';
 
 const $app = () => document.getElementById('app');
 const reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -175,7 +176,7 @@ function scoreboard(core, g) {
     .join('');
   return `<header class="game-top">
     <button id="game-burger" class="icon-btn" type="button" data-act="menu-open" aria-haspopup="dialog" aria-label="Menu de la partie">${core.ico('menu')}</button>
-    <p class="goal" aria-label="${g.finalRound ? 'Dernier tour' : `Objectif ${core.fmt(g.target)} points`}">${g.finalRound ? '<span class="goal-last">Dernier tour</span>' : `<span class="goal-k">Objectif</span> <span class="goal-v num">${core.fmt(g.target)}</span>`}</p>
+    ${g.adventure ? `<p class="goal">${ADVUI.goalHtml(g)}</p>` : `<p class="goal" aria-label="${g.finalRound ? 'Dernier tour' : `Objectif ${core.fmt(g.target)} points`}">${g.finalRound ? '<span class="goal-last">Dernier tour</span>' : `<span class="goal-k">Objectif</span> <span class="goal-v num">${core.fmt(g.target)}</span>`}</p>`}
     <button class="icon-btn sel-open" type="button" data-act="game-bareme" aria-haspopup="dialog" aria-label="Barème des points">${core.ico('book')}</button>
     <button id="btn-undo" class="icon-btn" type="button" data-act="undo" ${core.canUndo() ? '' : 'disabled'} aria-label="Annuler la dernière action">${core.ico('undo')}</button>
   </header>
@@ -192,7 +193,7 @@ function powerChips(core, g) {
   if (!list.length) return '';
   const own = me != null;
   const live = who === g.current && core.isLocalTurn();
-  return `<section class="powers${own ? ' is-mine' : ''}${live ? '' : ' is-idle'}" style="--n:${list.length}" aria-label="${own ? 'Vos pouvoirs' : `Pouvoirs de ${core.esc(g.players[who].name)}`}">${list
+  return `<section class="powers${own ? ' is-mine' : ''}${live ? '' : ' is-idle'}" style="--n:${Math.min(list.length, 3)}" aria-label="${own ? 'Vos pouvoirs' : `Pouvoirs de ${core.esc(g.players[who].name)}`}">${list
     .map((pw) => {
       const spent = G.powerSpent(g, who, pw.id);
       const ready = !spent && live && g.virtual && g.turn.roll && (pw.id === 'fortune' || (['tricheur', 'heraut', 'plombe'].includes(pw.id) && !!G.rolledDieOf(g, pw.id)));
@@ -225,6 +226,8 @@ export function render(g, core) {
   const virtual = !!g.virtual;
   const powered = G.isPowers(g);
   const tdbOn = G.canTdb(g) && !hold?.active;
+  // règles orales : « Trou de bite » ou « Fion », le premier qui le dit
+  const oral = hold?.active ? null : tdbOn ? 'tdb' : G.canFion(g) ? 'fion' : null;
   const info = G.selectionInfo(g);
   if (picking !== null && (!powered || virtual || !G.colorFree(g, picking))) picking = null;
   const dead = virtual && t.roll && !G.rollScores(g);
@@ -245,6 +248,9 @@ export function render(g, core) {
     }
   } else if (virtual && tdbOn) {
     selText = '2, 2, 4, 4, 6, 6 : le premier qui le dit !';
+    selCls = 'tdb';
+  } else if (virtual && oral === 'fion') {
+    selText = 'Une paire sur 3 dés : le premier qui le dit !';
     selCls = 'tdb';
   } else if (cur.bot) selText = `${core.esc(cur.name)} ${t.roll ? 'réfléchit…' : 'prend les dés…'}`;
   else if (!local && core.live.active) selText = `${core.esc(cur.name)} joue${virtual ? '…' : ' sur son appareil…'}`;
@@ -269,13 +275,14 @@ export function render(g, core) {
   const cols = [1, 1, 2, 3, 2, 3, 3][nDice] ?? 3;
   const canClear = t.selection.length > 0 && local && !(virtual && dead);
   // « Trou de bite » : bouton en vue quand les dés de l'app font 2-2, 4-4, 6-6 ; discret avec les vrais dés
-  const tdbBtn = tdbOn && virtual ? `<button class="chip tdb-btn is-on" type="button" data-act="game-tdb">Trou de bite !</button>` : '';
-  const tdbAct = tdbOn && !virtual ? `<button id="btn-tdb" class="btn btn-secondary" type="button" data-act="game-tdb">Trou de bite</button>` : '';
+  const tdbBtn = oral && virtual ? `<button class="chip tdb-btn is-on" type="button" data-act="game-oral">${oral === 'tdb' ? 'Trou de bite !' : 'Fion !'}</button>` : '';
+  const tdbAct = oral && !virtual ? `<button id="btn-tdb" class="btn btn-secondary" type="button" data-act="game-oral">Règles orales</button>` : '';
 
   return `
   <main class="screen game n${g.players.length} ${cur.bot ? 'bot-turn' : ''} ${virtual ? 'mode-virtual' : 'mode-real'} ${powered ? 'mode-powers' : ''} ${picking !== null ? 'is-picking' : ''} ${dead ? 'is-dead' : ''}" data-dice="${g.diceCount}">
     <span class="table-bg" aria-hidden="true"></span>
     ${scoreboard(core, g)}
+    ${g.adventure ? ADVUI.bannerHtml(g, core) : ''}
     ${powerChips(core, g)}
     <div class="table-area">
     <section class="card tray" aria-label="Dés" data-key="tray">
@@ -728,7 +735,7 @@ export const actions = {
     core.render();
   },
   'game-power': (el, core) => modals.openPower(core, el.dataset.id, Number(el.dataset.seat)),
-  'game-tdb': (_el, core) => modals.openTdb(core),
+  'game-oral': (_el, core) => modals.openOral(core),
   'game-bareme': (_el, core) => openBareme(core),
   'game-profile': (el, core) => openProfile(core, Number(el.dataset.i)),
 };

@@ -1,5 +1,5 @@
 // Service worker : tout est mis en cache pour jouer hors ligne.
-const CACHE = 'des-de-taverne-v53-min';
+const CACHE = 'des-de-taverne-v54-min';
 // Liste générée depuis le disque par tools/assets/gen-precache.cjs : ne pas éditer à la main.
 // precache:start
 const ASSETS = [
@@ -10,6 +10,7 @@ const ASSETS = [
   'css/game.css',
   'css/panes.css',
   'css/setup.css',
+  'js/adventure.js',
   'js/app.js',
   'js/bot.js',
   'js/core.js',
@@ -22,6 +23,7 @@ const ASSETS = [
   'js/profiles.js',
   'js/rules.js',
   'js/store.js',
+  'js/ui/adventure.js',
   'js/ui/bank-art.js',
   'js/ui/bank-fx.js',
   'js/ui/die.js',

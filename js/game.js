@@ -295,6 +295,63 @@ export function tdb(state, by) {
   return endTurn(s);
 }
 
+/* ------------------------------------------------------------------ */
+/* « Fion » : il reste 3 dés, le lancer fait une paire                 */
+/* ------------------------------------------------------------------ */
+// Règle orale. Le premier qui le crie : le lanceur change le 3e dé pour faire un brelan (main chaude) ;
+// un autre joueur : tout est perdu pour le lanceur (comme « rien ne marque »).
+
+/** Face de la paire d'un lancer de 3 dés (2 dés pareils, le 3e différent), sinon null. */
+function pairOf(roll) {
+  const v = roll.map((d) => d.v).sort((a, b) => a - b);
+  if (v.length !== 3 || (v[0] === v[1] && v[1] === v[2])) return null;
+  return v[0] === v[1] ? v[0] : v[1] === v[2] ? v[1] : null;
+}
+
+/**
+ * La règle peut-elle jouer ? Il reste 3 dés en main (des dés ont déjà été mis de côté), rien de choisi.
+ * Dés de l'app : le lancer fait une paire. Vrais dés : l'app ne voit pas le lancer, on la propose.
+ */
+export function canFion(state) {
+  if (state?.phase !== 'playing') return false;
+  const t = state.turn;
+  if (t.diceLeft !== 3 || state.diceCount <= 3 || t.selection.length) return false;
+  if (!t.rolls && !t.hotDice) return false;
+  if (!state.virtual) return true;
+  return !!t.roll && t.roll.length === 3 && pairOf(t.roll) != null;
+}
+
+/** Face de la paire à compléter (dés de l'app), sinon null. */
+export const fionFace = (state) => (state.virtual && state.turn.roll ? pairOf(state.turn.roll) : null);
+
+/**
+ * Applique la règle : `by` l'a dit en premier. Vrais dés et lanceur : `face` est la face de la paire.
+ */
+export function fion(state, by, face) {
+  if (!canFion(state) || !Number.isInteger(by) || by < 0 || by >= state.players.length) return state;
+  const roller = state.current;
+  if (by === roller) {
+    const v = state.virtual ? pairOf(state.turn.roll) : face;
+    if (!Number.isInteger(v) || v < 1 || v > 6) return state;
+    const s = clone(state);
+    // les 3 dés font un brelan, gardés : main chaude, on relance tout
+    if (s.virtual) s.turn.roll = s.turn.roll.map((d) => ({ ...d, v }));
+    const colors = handColors(s);
+    s.turn.selection = tracked(s) ? colors.map((c) => ({ c, v })) : [v, v, v];
+    const next = keepAndReroll(s);
+    if (next === s) return state;
+    next.last = { ...next.last, type: 'fion', player: roller, by, face: v, hot: next.turn.diceLeft === next.diceCount };
+    return next;
+  }
+  const s = clone(state);
+  const p = s.players[roller];
+  p.turns++;
+  p.farkles++;
+  s.last = { type: 'fion', player: roller, by, points: s.turn.points };
+  (s.log ??= []).push({ r: s.round, p: roller, t: 'farkle', fion: by, pts: s.turn.points, total: p.score });
+  return endTurn(s);
+}
+
 function endTurn(s) {
   const n = s.players.length;
   const next = (s.current + 1) % n;

@@ -20,7 +20,7 @@ export const SPECIAL_ORDER = ['marble', 'obsidian', 'amber'];
  */
 export const TINTS = ['#1b1714', '#9a9b97', '#efe6d0', '#5b2d86', '#e2b52c', '#2f9a63'];
 
-import { COLOR_NAMES } from './powers.js';
+import { COLOR_NAMES, POWER_DIE } from './powers.js';
 
 const isPowers = (g) => g?.mode === 'powers';
 
@@ -48,6 +48,11 @@ export function stylesFor(game, player = game?.current ?? 0) {
   const out = Array.from({ length: n }, () => 'bone');
   if (!isPowers(game)) {
     for (const [c, style] of Object.entries(AFFINITY)) if (+c < n) out[+c] = style;
+    return out;
+  }
+  // Aventure : chaque dé pipé est dans la matière de son pouvoir (plusieurs dés de la même matière possibles)
+  if (game.adventure) {
+    for (const x of game.players?.[player]?.powers ?? []) if (x.c >= 0 && x.c < n) out[x.c] = POWER_DIE[x.id] ?? 'marble';
     return out;
   }
   const powered = poweredColors(game, player);

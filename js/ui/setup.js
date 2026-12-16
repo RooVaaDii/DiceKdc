@@ -117,16 +117,20 @@ export function render(_game, core) {
       </section>
       <section class="stack sec-game" aria-labelledby="h-game">
         ${head('h-game', 'Partie')}
-        <div class="stack opt" style="--gap:6px"><h3 class="hint">Mode</h3>${seg(core, setup, 'mode', G.MODES, 'Mode de jeu', ['Classique', 'Pouvoirs'])}</div>
+        <div class="stack opt" style="--gap:6px"><h3 class="hint">Mode</h3>${core.proto ? seg(core, setup, 'mode', [...G.MODES, 'adventure'], 'Mode de jeu', ['Classique', 'Pouvoirs', 'Aventure']) : seg(core, setup, 'mode', G.MODES, 'Mode de jeu', ['Classique', 'Pouvoirs'])}</div>
         ${
           setup.mode === 'powers'
             ? `<div class="row card setup-note note-powers"><p class="row-main muted">Chacun tire 5 pouvoirs et en garde 3, attachés à des dés de couleur.</p><button class="btn btn-ghost" type="button" data-act="setup-powers-rules">Les pouvoirs</button></div>`
             : ''
         }
-        <div class="stack opt" style="--gap:6px"><h3 class="hint">Dés</h3>${seg(core, setup, 'roll', ['real', 'app'], 'Qui lance les dés', ['Mes vrais dés', "Dans l'app"])}</div>
+        ${
+          setup.mode === 'adventure'
+            ? `<div class="row card setup-note note-adventure"><p class="row-main muted"><b>Aventure (essai)</b> : de 2 à 4, ensemble contre des boss qui s'enchaînent. Chaque boss vaincu rapporte un dé pipé à chacun, à échanger contre l'un de ses dés. Dés de l'app, sans bot.</p></div>`
+            : `<div class="stack opt" style="--gap:6px"><h3 class="hint">Dés</h3>${seg(core, setup, 'roll', ['real', 'app'], 'Qui lance les dés', ['Mes vrais dés', "Dans l'app"])}</div>
         ${hasBots ? `<p class="hint setup-note">Les bots jouent avec les dés de l'app : toute la table aussi.</p>` : ''}
         <div class="stack opt" style="--gap:6px"><h3 class="hint">Objectif</h3>${seg(core, setup, 'target', G.TARGETS, 'Objectif de points')}</div>
-        <div class="stack opt" style="--gap:6px"><h3 class="hint">Nombre de dés</h3>${seg(core, setup, 'diceCount', G.DICE_COUNTS, 'Nombre de dés')}</div>
+        <div class="stack opt" style="--gap:6px"><h3 class="hint">Nombre de dés</h3>${seg(core, setup, 'diceCount', G.DICE_COUNTS, 'Nombre de dés')}</div>`
+        }
       </section>
     </div>
     <div class="action-bar setup-foot">

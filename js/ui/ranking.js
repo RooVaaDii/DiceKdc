@@ -122,7 +122,7 @@ function partie(core) {
     body +=
       e.t === 'bank'
         ? `<li class="log-row"><span class="lg-name">${name}</span><span class="lg-what">${e.save ? `sauvé (${esc(POWERS[e.save]?.short ?? '')})` : 'encaisse'}</span><span class="lg-pts up">+${fmt(e.pts)}</span><span class="lg-total">${fmt(e.total)}</span></li>`
-        : `<li class="log-row"><span class="lg-name">${name}</span><span class="lg-what">rien ne marque</span><span class="lg-pts down">${e.pts ? '−' + fmt(e.pts) : '0'}</span><span class="lg-total">${fmt(e.total)}</span></li>`;
+        : `<li class="log-row"><span class="lg-name">${name}</span><span class="lg-what">${e.fion != null ? `fion (${esc(game.players[e.fion]?.name ?? '?')})` : 'rien ne marque'}</span><span class="lg-pts down">${e.pts ? '−' + fmt(e.pts) : '0'}</span><span class="lg-total">${fmt(e.total)}</span></li>`;
   }
   return body + '</ol>';
 }

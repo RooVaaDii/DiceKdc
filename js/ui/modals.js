@@ -194,6 +194,69 @@ export function openTdb(core) {
   );
 }
 
+/** Règles orales : celle qui joue maintenant (les deux avec les vrais dés : on choisit). */
+export function openOral(core) {
+  const g = core.getGame();
+  if (!g) return;
+  const tdb = G.canTdb(g);
+  const fion = G.canFion(g);
+  if (tdb && fion) {
+    return core.openModal(
+      `<h2 class="sheet-title">Règles orales</h2>
+      <p class="sheet-text">Qu'a-t-on crié ?</p>
+      <div class="sheet-actions">
+        <button class="btn btn-primary btn-block" type="button" data-act="menu-oral" data-r="tdb">Trou de bite<small>2, 2, 4, 4, 6, 6 au premier lancer</small></button>
+        <button class="btn btn-primary btn-block" type="button" data-act="menu-oral" data-r="fion">Fion<small>une paire sur les 3 derniers dés</small></button>
+        <button class="btn btn-ghost btn-block" type="button" data-act="menu-resume">Rien</button>
+      </div>`,
+      'confirm oral'
+    );
+  }
+  if (tdb) return openTdb(core);
+  if (fion) return openFion(core);
+}
+
+/** « Fion » (une paire sur les 3 derniers dés) : qui l'a dit en premier ? */
+export function openFion(core) {
+  const g = core.getGame();
+  if (!g || !G.canFion(g)) return;
+  const me = core.mySeat();
+  if (me != null && g.virtual) return core.act(G.fion, me); // table partagée : le premier qui appuie l'a dit
+  const roller = g.current;
+  const rName = core.esc(g.players[roller].name);
+  const face = G.fionFace(g);
+  const who = g.players
+    .map((p, i) => ({ p, i }))
+    .filter(({ p, i }) => i === roller || !p.bot)
+    .sort((a, b) => (a.i === roller ? -1 : b.i === roller ? 1 : 0));
+  core.openModal(
+    `<h2 class="sheet-title">Fion !</h2>
+    <p class="sheet-text">${face ? `Une paire de ${face} sur les 3 derniers dés. ` : ''}Qui l'a dit en premier ?</p>
+    <div class="sheet-actions">
+      ${who
+        .map(
+          ({ p, i }) =>
+            `<button class="btn ${i === roller ? 'btn-primary' : 'btn-secondary'} btn-block" type="button" data-act="menu-fion" data-i="${i}">${core.esc(p.name)}<small>${i === roller ? `brelan${face ? ` de ${face}` : ''}, main chaude` : `tout est perdu pour ${rName}`}</small></button>`
+        )
+        .join('')}
+      <button class="btn btn-ghost btn-block" type="button" data-act="menu-resume">Personne</button>
+    </div>`,
+    'confirm tdb'
+  );
+}
+
+/** Vrais dés : le lanceur a dit « Fion », quelle est la paire ? */
+function openFionFace(core) {
+  const g = core.getGame();
+  core.openModal(
+    `<h2 class="sheet-title">Fion !</h2>
+    <p class="sheet-text">${core.esc(g.players[g.current].name)} complète sa paire : laquelle ?</p>
+    <div class="fion-faces">${[1, 2, 3, 4, 5, 6].map((v) => `<button class="fion-face" type="button" data-act="menu-fion-face" data-v="${v}" aria-label="Paire de ${v}">${dieHtml(v, { size: '44px' })}</button>`).join('')}</div>
+    <div class="sheet-actions"><button class="btn btn-ghost btn-block" type="button" data-act="menu-resume">Annuler</button></div>`,
+    'confirm tdb'
+  );
+}
+
 /** Table partagée : chaque appareil choisit le joueur qu'il tient. Il ne joue que ses tours, et voit ses pouvoirs. */
 export function openSeat(core) {
   const g = core.getGame();
@@ -291,6 +354,19 @@ export const actions = {
   'menu-tdb': (el, core) => {
     core.closeModal();
     core.act(G.tdb, Number(el.dataset.i));
+  },
+  'menu-oral': (el, core) => (el.dataset.r === 'tdb' ? openTdb(core) : openFion(core)),
+  'menu-fion': (el, core) => {
+    const g = core.getGame();
+    const i = Number(el.dataset.i);
+    if (g && !g.virtual && i === g.current) return openFionFace(core);
+    core.closeModal();
+    core.act(G.fion, i);
+  },
+  'menu-fion-face': (el, core) => {
+    const g = core.getGame();
+    core.closeModal();
+    if (g) core.act(G.fion, g.current, Number(el.dataset.v));
   },
   'menu-farkle': (_el, core) => {
     core.closeModal();
