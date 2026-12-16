@@ -1,2 +1,81 @@
-/* Préparation (onglet Jouer sans partie), tirage des pouvoirs, écran de fin (agent « préparation »).
+/* Préparation (onglet Jouer sans partie), tirage des pouvoirs, écran de fin.
    Jetons et composants communs : css/app.css (lire son en-tête avant d'ajouter une classe). */
+
+/* ---------- Préparation ---------- */
+
+.setup-h { font: 600 26px / 1.1 var(--font-display); }
+.setup-h::before { content: ""; display: inline-block; width: 6px; height: 6px; margin: 0 10px 0 2px; vertical-align: 0.25em; background: var(--gold); transform: rotate(45deg); }
+.p-row { padding-left: 4px; gap: 8px; }
+.p-row .name { flex: 1 1 auto; }
+.p-crown { color: var(--muted); }
+.p-crown[aria-pressed="true"] { color: var(--gold); }
+.p-row.is-starter .name { border-color: var(--gold-line); }
+.p-troph { display: inline-flex; align-items: center; gap: 3px; color: var(--muted); font-size: var(--fs-13); }
+.p-troph:empty { display: none; }
+.troph-ico { width: 14px; height: 14px; color: var(--gold); }
+.p-bot { min-height: 40px; padding: 0 12px; font-size: var(--fs-13); }
+.setup-add > .btn { flex: 1 1 0; }
+.setup-join { align-self: center; }
+.setup-chips { gap: 8px; }
+.chip-troph { display: inline-flex; align-items: center; gap: 2px; font-size: var(--fs-13); }
+.setup-note.card { padding: 6px 8px 6px 16px; }
+.opt > .hint { font: 500 var(--fs-15) / 1.2 var(--font-label); letter-spacing: 0.02em; color: var(--muted); }
+.table-banner { padding: 6px 8px 6px 16px; }
+
+/* ---------- Tirage des pouvoirs ---------- */
+
+.draft-who { font-size: 36px; }
+.pw-card { gap: 14px; padding: 12px 14px; cursor: pointer; box-shadow: inset 0 0 0 1px var(--line); transition: box-shadow var(--ui), transform var(--fast) var(--ease); }
+.pw-card:active { transform: scale(0.99); }
+.pw-card.on { box-shadow: inset 0 0 0 1px var(--gold); background: var(--surface-2); }
+.pw-card.full { opacity: 0.6; }
+.pw-art { flex: none; --die: 40px; }
+.pw-name { font: 600 22px / 1.1 var(--font-display); }
+.pw-desc { font-size: var(--fs-15); line-height: 1.35; }
+.pw-state { margin-top: 4px; gap: 8px; }
+.pw-color { min-height: 40px; }
+
+/* raretés : une pastille, une couleur sobre */
+.pw-rarity { font-size: 12px; min-height: 22px; padding: 0 8px; }
+.r-uncommon.pw-rarity, .pw-item.r-uncommon { color: var(--good); }
+.r-rare.pw-rarity, .pw-item.r-rare { color: #86b3e8; }
+.r-legend.pw-rarity, .pw-item.r-legend { color: var(--gold); box-shadow: inset 0 0 0 1px var(--gold-line); }
+
+/* révélation : chaque carte se retourne à son tour (--delay, --dur : js/ui/draft.js) */
+.pw-card.flip { animation: card-in var(--dur, 420ms) var(--ease) var(--delay, 0ms) both; }
+.pw-card.flip.r-rare { animation-name: card-in-rare; }
+.pw-card.flip.r-legend { animation-name: card-in-legend; }
+@keyframes card-in {
+  from { transform: perspective(600px) rotateX(-70deg) translateY(12px); opacity: 0; }
+  to { transform: none; opacity: 1; }
+}
+@keyframes card-in-rare {
+  0% { transform: perspective(600px) rotateX(-80deg) translateY(16px); opacity: 0; }
+  70% { transform: perspective(600px) rotateX(6deg) scale(1.02); opacity: 1; }
+  100% { transform: none; opacity: 1; }
+}
+@keyframes card-in-legend {
+  0% { transform: perspective(600px) rotateX(-90deg) scale(0.92); opacity: 0; }
+  55% { transform: perspective(600px) rotateX(8deg) scale(1.05); opacity: 1; }
+  80% { transform: scale(0.99); }
+  100% { transform: none; opacity: 1; }
+}
+.draft-actions > .icon-btn { align-self: center; }
+
+/* ---------- Fin de partie ---------- */
+
+.over-head { text-align: center; padding-top: 16px; }
+.over-title { font-size: 40px; }
+.over-head::after { content: ""; display: block; width: 8px; height: 8px; margin: 10px auto 0; background: var(--gold); transform: rotate(45deg); }
+.rk-pos { flex: none; width: 24px; font: 600 22px / 1 var(--font-display); color: var(--muted); text-align: center; }
+.rk.first .rk-pos { color: var(--gold); }
+.rk.first .rk-name { font-weight: 600; }
+.rk-score { font-size: var(--fs-22); }
+.rk-delta.up { color: var(--good); }
+.rk-delta.down { color: var(--bad); }
+.over-undo { align-self: center; margin-inline: auto; display: flex; }
+
+/* objectif : six valeurs, deux rangées de trois sur téléphone */
+@media (max-width: 479px) {
+  .seg-target { display: grid; grid-template-columns: repeat(3, 1fr); border-radius: 26px; }
+}

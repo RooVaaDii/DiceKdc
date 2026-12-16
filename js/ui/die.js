@@ -12,6 +12,7 @@
 //     key    data-key pour morph.js (garder le même nœud d'un rendu à l'autre)
 //
 //   setFace(el, value)   change la face d'un dé déjà affiché (animation des faces pendant un lancer)
+//   showFace(el, value)  ne change que les pastilles dessinées (data-v garde la vraie face)
 //   PIPS                 cases occupées (0–8, lecture de gauche à droite, haut en bas) par face
 //   DIE_COLORS           couleurs des dés (mêmes indices que COLOR_NAMES), aussi en CSS (--die-0…5)
 //
@@ -42,6 +43,12 @@ export function dieHtml(value, { color = null, mark = null, size = null, cls = '
   const t = tag === 'button' ? 'button' : 'span';
   const type = t === 'button' ? ' type="button"' : '';
   return `<${t}${type} class="die${tint}${mark ? ' has-mark' : ''}${cls ? ` ${cls}` : ''}" data-v="${v}"${k}${style}${attrs ? ` ${attrs}` : ''}><span class="pips" aria-hidden="true">${pipsHtml(v)}</span></${t}>`;
+}
+
+/** Dessine une face sans toucher data-v (faces qui défilent pendant un lancer). */
+export function showFace(el, value) {
+  const pips = el?.querySelector('.pips');
+  if (pips) pips.innerHTML = pipsHtml(Number(value) || 0);
 }
 
 /** Change la face d'un dé affiché (sans recréer le nœud). */

@@ -97,6 +97,11 @@ En ligne : **https://dicekdc.romain-vadillo.workers.dev**
 inconnu renvoie `index.html`. Il faut un jeton d'API Cloudflare (modèle « Edit Cloudflare Workers »)
 dans `CLOUDFLARE_API_TOKEN`.
 
+`npm run deploy:embed` publie la même app sans Static Assets : `scripts/embed.mjs` embarque `dist/`
+dans le Worker (`worker/embed.js`, mêmes en-têtes, `index.html` pour un chemin inconnu) et wrangler
+utilise `wrangler.embed.jsonc`. À utiliser quand l'envoi des fichiers statiques échoue (401 sur
+`assets/upload`, par exemple derrière un proxy qui réécrit l'en-tête Authorization).
+
 Pour tester en local : `npm run build && npx --yes wrangler@4 dev --port 8799`, puis
 `node tools/check/api.cjs http://127.0.0.1:8799` (écrit des profils de test : jamais contre la production).
 

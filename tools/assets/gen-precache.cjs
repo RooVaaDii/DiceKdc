@@ -7,8 +7,8 @@
  *       - le code livré cite un fichier img/, fonts/ ou icons/ absent du précache,
  *       - le précache dépasse 4,5 Mo (installation hors ligne complète).
  *
- * Contenu : page, manifeste, css/**.css, js/**.js|mjs (dont js/vendor et js/ui), icons/*.
- * Branche minimale : ni sprites, ni images, ni polices embarquées.
+ * Contenu : page, manifeste, css/**.css, js/**.js|mjs (dont js/vendor et js/ui), icons/*, fonts/*.woff2.
+ * Branche minimale : ni sprites ni images ; deux polices (titres, boutons) en woff2.
  */
 'use strict';
 const fs = require('fs');
@@ -38,6 +38,7 @@ function collect() {
     walk('css', (f) => /\.css$/.test(f)),
     walk('js', (f) => /\.(m?js)$/.test(f) && !/\.test\.m?js$/.test(f)),
     flat('icons', /\.(png|svg|webp|ico)$/),
+    flat('fonts', /\.woff2$/),
   ];
   return ['./', ...groups.flat()];
 }

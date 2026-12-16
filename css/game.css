@@ -1,42 +1,154 @@
-/* Écran de jeu (agent « partie ») : bandeau des scores, zone des dés, dés gardés, pouvoirs, actions,
-   relance tenue, portrait et paysage (une seule requête média).
+/* Écran de jeu : barre du haut, scores, plateau (dés, dés gardés, points du tour), ligne d'aide,
+   pouvoirs, actions. Portrait : une colonne ; paysage : plateau à gauche, le reste à droite.
    Jetons et composants communs : css/app.css (lire son en-tête avant d'ajouter une classe). */
 
-/* Mise en page minimale (base de la branche) : colonne en portrait, dés à gauche en paysage. */
-.screen.game { display: flex; flex-direction: column; max-width: 720px; overflow: hidden; padding-bottom: 12px; }
-.game-top { min-height: 44px; }
-.game-top .scores { flex: 1 1 auto; }
-.game-top .goal { flex: none; white-space: nowrap; }
-.game .tray { flex: 1 1 auto; min-height: 0; justify-content: center; }
-.game .dice-zone { --die: clamp(44px, min(15vw, 11vh), 84px); justify-content: center; align-content: center; gap: 14px; flex: 1 1 auto; }
-.game .dice-zone.real { flex-direction: column; flex-wrap: nowrap; gap: 16px; }
+.screen.game {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-width: 720px;
+  overflow: hidden;
+  padding: 8px 16px 12px;
+}
+
+/* ---------- Barre du haut : menu, objectif, barème, annuler ---------- */
+
+.game-top { display: grid; grid-template-columns: 44px 44px minmax(0, 1fr) 44px 44px; align-items: center; min-height: 44px; margin: 0 -8px; }
+.game-top .goal { grid-column: 3; }
+.game-top .goal {
+  flex: 1 1 auto;
+  min-width: 0;
+  text-align: center;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--muted);
+}
+.goal-k { font: 500 var(--fs-15) / 1 var(--font-label); letter-spacing: 0.02em; }
+.goal-v { font: 600 var(--fs-22) / 1 var(--font-display); color: var(--ink); margin-left: 4px; }
+.goal-last { font: 600 var(--fs-22) / 1 var(--font-display); color: var(--accent); }
+
+/* ---------- Scores : une case par joueur, défilement au-delà de la largeur ---------- */
+
+.game .scores { gap: 6px; flex: none; scroll-snap-type: x proximity; }
+.game .score {
+  flex: 1 0 0;
+  min-width: 76px;
+  max-width: 180px;
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: center;
+  gap: 0;
+  min-height: 52px;
+  padding: 4px 10px;
+  border-radius: var(--radius);
+  background: var(--surface);
+  box-shadow: inset 0 0 0 1px var(--line);
+  scroll-snap-align: start;
+  transition: background-color var(--ui), box-shadow var(--ui);
+}
+.game .score.is-current { background: var(--surface-2); box-shadow: inset 0 0 0 1px var(--gold-line); }
+.game .score.is-last .score-name::after { content: " ·  dernier tour"; color: var(--accent); }
+.game .score-name { display: flex; align-items: center; gap: 4px; min-width: 0; font-size: var(--fs-13); line-height: 1.2; }
+.game .score-n { overflow: hidden; text-overflow: ellipsis; }
+.game .score .icon { width: 14px; height: 14px; }
+.game .score-pts { font: 600 24px / 1.05 var(--font-display); font-variant-numeric: tabular-nums lining-nums; text-align: left; }
+.game .score:not(.is-current) .score-pts { color: var(--muted); }
+
+/* 5 ou 6 joueurs en portrait : deux rangées de trois cases compactes (nom à gauche, points à droite) */
+@media (orientation: portrait), (max-aspect-ratio: 5/4) {
+  .game:is(.n5, .n6) .scores { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); overflow: visible; }
+  .game:is(.n5, .n6) .score { min-width: 0; max-width: none; min-height: 44px; flex-direction: row; align-items: center; justify-content: space-between; gap: 6px; padding: 0 10px; }
+  .game:is(.n5, .n6) .score-pts { font-size: var(--fs-17); }
+}
+
+/* ---------- Plateau ---------- */
+
+.game .tray {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px;
+  position: relative;
+}
+/* filet doré intérieur : la seule « décoration » médiévale du plateau */
+.game .tray::before {
+  content: "";
+  position: absolute;
+  inset: 5px;
+  border: 1px solid var(--gold-line);
+  border-radius: calc(var(--radius) - 4px);
+  pointer-events: none;
+}
+.game .dice-zone { --die: clamp(48px, min(21vw, 10.5vh), 96px); --dgap: clamp(12px, 4vw, 20px); flex: 1 1 auto; min-height: 0; justify-content: center; align-content: center; gap: var(--dgap); }
+.game .dice-zone.virtual { width: calc(var(--cols, 3) * var(--die) + (var(--cols, 3) - 1) * var(--dgap) + 16px); max-width: 100%; align-self: center; }
+.game .dice-zone.real { flex-direction: column; flex-wrap: nowrap; gap: 12px; }
 .game .real-tray, .game .pad { justify-content: center; gap: 10px; }
 .game .real-tray { min-height: 52px; --die: 44px; }
-.game .pad { --die: clamp(44px, 13vw, 64px); }
-.game .kept-row { min-height: 32px; gap: 6px; flex-wrap: nowrap; }
-.game .sel-text.invalid { color: var(--bad); }
-.game .sel-text.combo { color: var(--ink); }
-.game .powers { gap: 8px; }
+.game .real-tray .tray-prompt { text-align: center; max-width: 30ch; }
+.game .pad { --die: clamp(44px, min(16vw, 8vh), 72px); max-width: calc(3 * var(--die) + 2 * 10px + 8px); align-self: center; }
+.game .pad .die.spent { opacity: 0.45; }
+.game .die.is-selected { transform: translateY(-6%); }
+
+.tray-foot { display: flex; align-items: center; gap: 12px; min-height: 36px; padding: 0 4px; }
+.game .kept-row { --die: 28px; display: flex; flex: 1 1 auto; min-width: 0; gap: 6px; overflow: hidden; }
+.turn-pts { flex: none; display: flex; align-items: baseline; gap: 6px; color: var(--muted); white-space: nowrap; }
+.turn-k { font: 500 var(--fs-15) / 1 var(--font-label); }
+.turn-v { font: 600 var(--fs-22) / 1 var(--font-display); color: var(--accent); }
+
+/* ---------- Ligne d'aide (points de la sélection, consigne) ---------- */
+
+.sel-line { display: flex; align-items: center; gap: 4px; min-height: 44px; margin: -4px -8px -4px 0; }
+.sel-text { flex: 1 1 auto; min-width: 0; font-size: var(--fs-15); color: var(--muted); line-height: 1.25; }
+.sel-text.combo { color: var(--ink); font-weight: 600; }
+.sel-text.invalid { color: var(--bad); }
+.sel-clear:disabled { visibility: hidden; }
+
+/* ---------- Pouvoirs ---------- */
+
+.game .powers { gap: 8px; flex: none; }
 .game .pw-chip.spent { opacity: 0.45; }
 .game .pw-chip.ready { border-color: var(--accent); }
-.game .actions { flex-wrap: nowrap; gap: 8px; }
-.game .actions .btn { flex: 1 1 0; min-width: 0; padding: 4px 12px; }
-.game .actions .icon-btn { background: var(--surface); }
-.game .die.is-selected { transform: translateY(-6%); }
+
+/* ---------- Actions : [Rien ne marque] (vrais dés) au-dessus, puis [Encaisser] [Relancer] ---------- */
+
+.game .actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; flex: none; }
+.game .actions .btn { min-width: 0; padding: 4px 12px; }
+.game .actions .btn-lg { min-height: 56px; }
+.game .actions #btn-farkle { grid-column: 1 / -1; flex-direction: row; gap: 8px; min-height: 44px; }
+.game .actions #btn-farkle small { opacity: 0.85; }
+.game .actions .btn small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+
+/* ---------- Paysage et grands écrans : plateau à gauche, le reste à droite ---------- */
 
 @media (orientation: landscape) and (min-aspect-ratio: 5/4) {
   .screen.game {
-    max-width: none;
+    max-width: 1200px;
     display: grid;
-    grid-template-columns: minmax(0, 1.4fr) minmax(280px, 1fr);
-    grid-template-rows: auto auto 1fr auto auto;
-    column-gap: 16px;
+    grid-template-columns: minmax(0, 1.5fr) minmax(300px, 1fr);
+    grid-template-rows: auto auto auto 1fr auto auto;
+    column-gap: 20px;
+    row-gap: 8px;
+    padding-top: 12px;
   }
-  .game .tray { grid-column: 1; grid-row: 1 / -1; margin-top: 0 !important; }
-  .game .game-top, .game .sel-text, .game .powers, .game .actions { grid-column: 2; }
+  .game .tray { grid-column: 1; grid-row: 1 / -1; }
+  .game .game-top, .game .scores, .game .sel-line, .game .powers, .game .actions { grid-column: 2; }
   .game .game-top { grid-row: 1; }
-  .game .sel-text { grid-row: 2; }
-  .game .powers { grid-row: 4; }
-  .game .actions { grid-row: 5; flex-wrap: wrap; }
-  .game .dice-zone { --die: clamp(44px, min(9vw, 16vh), 84px); }
+  .game .scores { grid-row: 2; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); overflow: visible; }
+  .game.n2 .scores, .game.n4 .scores { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .game .score { min-width: 0; max-width: none; }
+  .game .sel-line { grid-row: 3; align-self: start; }
+  .game .powers { grid-row: 5; }
+  .game .actions { grid-row: 6; }
+  .game .dice-zone { --die: clamp(44px, min(10vw, 21vh), 104px); }
+  .game .pad { --die: clamp(44px, min(7vw, 14vh), 72px); max-width: none; }
+}
+/* téléphone couché : peu de hauteur, on serre */
+@media (orientation: landscape) and (max-height: 500px) {
+  .screen.game { padding-top: 4px; padding-bottom: 8px; row-gap: 6px; }
+  .game .score { min-height: 44px; }
+  .game .score-pts { font-size: var(--fs-17); }
+  .game .actions .btn-lg { min-height: 52px; }
 }

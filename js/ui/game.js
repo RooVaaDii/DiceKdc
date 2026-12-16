@@ -16,7 +16,7 @@ import { POWERS, COLOR_NAMES } from '../powers.js';
 import { SCORE_TABLE } from '../rules.js';
 import * as BOT from '../bot.js';
 import { marksFor } from '../dice-styles.js';
-import { dieHtml } from './die.js';
+import { dieHtml, showFace } from './die.js';
 import * as modals from './modals.js';
 
 const $app = () => document.getElementById('app');
@@ -160,17 +160,19 @@ function scoreboard(core, g) {
   const items = g.players
     .map((p, i) => {
       const on = i === g.current;
-      const last = queue.includes(i) && !on ? ', dernier tour' : '';
-      return `<button class="score ${on ? 'is-current' : ''}" type="button" data-key="p${i}" data-act="game-profile" data-i="${i}" ${on ? 'aria-current="true"' : ''} aria-label="${core.esc(p.name)}, ${core.fmt(p.score)} points${last}">
-        <span class="score-name">${p.bot ? `${core.ico('bot', 'score-bot')} ` : ''}${core.esc(p.name)}</span><span class="score-pts">${core.fmt(p.score)}</span>
+      const last = queue.includes(i) && !on;
+      return `<button class="score ${on ? 'is-current' : ''} ${last ? 'is-last' : ''}" type="button" data-key="p${i}" data-act="game-profile" data-i="${i}" ${on ? 'aria-current="true"' : ''} aria-label="${core.esc(p.name)}, ${core.fmt(p.score)} points${last ? ', dernier tour' : ''}">
+        <span class="score-name">${p.bot ? core.ico('bot', 'score-bot') : ''}<span class="score-n">${core.esc(p.name)}</span></span><span class="score-pts" data-pts="${p.score}">${core.fmt(p.score)}</span>
       </button>`;
     })
     .join('');
-  return `<header class="cluster game-top" style="flex-wrap:nowrap">
+  return `<header class="game-top">
     <button id="game-burger" class="icon-btn" type="button" data-act="menu-open" aria-haspopup="dialog" aria-label="Menu de la partie">${core.ico('menu')}</button>
-    <div class="scores" aria-label="Scores">${items}</div>
-    <span class="goal hint num" aria-label="Objectif ${core.fmt(g.target)} points">${g.finalRound ? 'Dernier tour' : `Objectif ${core.fmt(g.target)}`}</span>
-  </header>`;
+    <p class="goal" aria-label="${g.finalRound ? 'Dernier tour' : `Objectif ${core.fmt(g.target)} points`}">${g.finalRound ? '<span class="goal-last">Dernier tour</span>' : `<span class="goal-k">Objectif</span> <span class="goal-v num">${core.fmt(g.target)}</span>`}</p>
+    <button class="icon-btn sel-open" type="button" data-act="game-bareme" aria-haspopup="dialog" aria-label="Barème des points">${core.ico('book')}</button>
+    <button id="btn-undo" class="icon-btn" type="button" data-act="undo" ${core.canUndo() ? '' : 'disabled'} aria-label="Annuler la dernière action">${core.ico('undo')}</button>
+  </header>
+  <div class="scores" aria-label="Scores">${items}</div>`;
 }
 
 function powerChips(core, g) {
@@ -235,27 +237,33 @@ export function render(g, core) {
   else selText = powered ? 'Touchez la couleur, puis la face' : '';
 
   const marks = marksOf(g);
-  const keptRow = kept.map((d, i) => dieHtml(d.v, { color: tintOf(g, d.c), mark: d.c != null && !!marks[d.c], size: '28px', key: `k${i}`, cls: 'kept-die' })).join('');
+  const keptRow = kept.map((d, i) => dieHtml(d.v, { color: tintOf(g, d.c), mark: d.c != null && !!marks[d.c], key: `k${i}`, cls: 'kept-die', attrs: d.c == null ? '' : `data-c="${d.c}"` })).join('');
   const rolling = Date.now() < rollEnd;
   const zone = virtual ? appDice(core, g, local) : realZone(core, g);
+  // dés de l'app rangés en grille équilibrée : 4 -> 2 × 2, 5 et 6 -> 3 par rangée
+  const nDice = virtual ? (zone.match(/class="die[ "]/g) || []).length : 3;
+  const cols = [1, 1, 2, 3, 2, 3, 3][nDice] ?? 3;
   const canClear = t.selection.length > 0 && local && !(virtual && dead);
 
   return `
   <main class="screen game n${g.players.length} ${cur.bot ? 'bot-turn' : ''} ${virtual ? 'mode-virtual' : 'mode-real'} ${powered ? 'mode-powers' : ''} ${picking !== null ? 'is-picking' : ''} ${dead ? 'is-dead' : ''}" data-dice="${g.diceCount}">
     ${scoreboard(core, g)}
-    <section class="card stack tray" aria-label="Dés" data-toast-anchor style="margin-top:12px">
-      <div class="cluster dice-zone ${virtual ? 'virtual' : 'real'}${rolling ? ' is-rolling' : ''}${hold?.active ? ' is-shaking' : ''}" data-dice-zone>${zone}</div>
-      <div class="cluster kept-row" aria-label="${core.plural(kept.length, 'dé')} mis de côté">${keptRow}<span class="turn-pts muted num" style="margin-left:auto">Ce tour : ${core.fmt(t.points)}</span></div>
+    <section class="card tray" aria-label="Dés" data-key="tray" data-toast-anchor>
+      <div class="cluster dice-zone ${virtual ? 'virtual' : 'real'}${rolling ? ' is-rolling' : ''}${hold?.active ? ' is-shaking' : ''}" data-dice-zone style="--cols:${cols}">${zone}</div>
+      <div class="tray-foot">
+        <div class="kept-row" aria-label="${core.plural(kept.length, 'dé')} mis de côté">${keptRow}</div>
+        <p class="turn-pts"><span class="turn-k">Ce tour</span> <span class="turn-v num" data-pts="${t.points}">${core.fmt(t.points)}</span></p>
+      </div>
     </section>
-    <p class="sel-text hint ${selCls}" aria-live="polite" style="min-height:1.4em;margin:8px 0">${selText}</p>
-    ${powerChips(core, g)}
-    <div class="cluster actions" style="margin-top:12px">
-      <button id="btn-undo" class="icon-btn" type="button" data-act="undo" ${core.canUndo() ? '' : 'disabled'} aria-label="Annuler la dernière action">${core.ico('undo')}</button>
+    <div class="sel-line">
+      <p class="sel-text ${selCls}" aria-live="polite">${selText}</p>
       <button class="icon-btn sel-clear" type="button" data-act="game-clear" aria-label="Vider la sélection" ${canClear ? '' : 'disabled'}>${core.ico('close')}</button>
-      <button class="icon-btn sel-open" type="button" data-act="game-bareme" aria-haspopup="dialog" aria-label="Barème des points">${core.ico('info')}</button>
-      <button id="btn-bank" class="btn btn-secondary btn-lg" type="button" data-act="game-bank" ${local && info.valid ? '' : 'disabled'}>Encaisser<small>${info.valid ? `+${core.fmt(pending)}` : ''}</small></button>
-      <button id="btn-roll" class="btn ${c.danger ? 'btn-danger' : 'btn-primary'} btn-lg ${c.fn ? 'can-hold' : ''}${hold?.active ? ' is-holding' : ''}" type="button" data-act="${c.act}" ${c.on ? '' : 'disabled'}>${c.label}${c.sub ? `<small>${c.sub.replace(/(\d+)/, (m) => core.fmt(+m))}</small>` : ''}</button>
-      ${virtual ? '' : `<button id="btn-farkle" class="btn btn-danger btn-lg" type="button" data-act="game-farkle" ${local ? '' : 'disabled'}>Rien ne marque<small>${t.points ? `perd ${core.fmt(t.points)}` : 'tour perdu'}</small></button>`}
+    </div>
+    ${powerChips(core, g)}
+    <div class="actions">
+      ${virtual ? '' : `<button id="btn-farkle" class="btn btn-danger" type="button" data-act="game-farkle" ${local ? '' : 'disabled'}>Rien ne marque<small>${t.points ? `perd ${core.fmt(t.points)}` : 'tour perdu'}</small></button>`}
+      <button id="btn-bank" class="btn btn-secondary btn-lg" type="button" data-act="game-bank" ${local && info.valid ? '' : 'disabled'}>Encaisser<small>${info.valid ? `+${core.fmt(pending)}` : 'rien à encaisser'}</small></button>
+      <button id="btn-roll" class="btn ${c.danger ? 'btn-danger' : 'btn-primary'} btn-lg ${c.fn ? 'can-hold' : ''}${hold?.active ? ' is-holding' : ''}" type="button" data-act="${c.act}" ${c.on ? '' : 'disabled'}>${c.label}${c.sub ? `<small>${c.sub.replace(/(\d+)/, (m) => core.fmt(+m))}</small>` : '<small>choisir des dés</small>'}</button>
     </div>
   </main>`;
 }
@@ -277,7 +285,9 @@ function fortuneOnce(g) {
   return true;
 }
 
-/** Un nouveau lancer est à l'écran : la zone des dés passe en .is-rolling ≈ 600 ms (CSS : css/game.css). */
+/** Un nouveau lancer est à l'écran : la zone des dés passe en .is-rolling ≈ 600 ms (CSS : css/app.css),
+ *  et les faces défilent jusqu'à ce que les dés se posent (≈ 55 % du lancer). */
+let faceTimer = 0;
 function showRoll() {
   rolls++;
   const zone = $app()?.querySelector('[data-dice-zone]');
@@ -285,11 +295,88 @@ function showRoll() {
   rollEnd = Date.now() + ROLL_MS;
   zone.classList.add('is-rolling');
   clearTimeout(rollTimer);
+  clearInterval(faceTimer);
+  const settleAt = Date.now() + ROLL_MS * 0.5;
+  const dice = () => [...($app()?.querySelectorAll('[data-dice-zone] .die[data-v]') ?? [])];
+  faceTimer = setInterval(() => {
+    const done = Date.now() >= settleAt;
+    for (const el of dice()) showFace(el, done ? el.dataset.v : 1 + Math.floor(Math.random() * 6));
+    if (done) clearInterval(faceTimer);
+  }, 60);
   rollTimer = setTimeout(() => $app()?.querySelector('[data-dice-zone]')?.classList.remove('is-rolling'), ROLL_MS);
+}
+
+/* ---------- Avant / après le rendu : dés gardés qui glissent (FLIP), scores qui comptent ---------- */
+
+let flip = null; // { rects: Map(couleur -> DOMRect), kept: nombre de dés gardés affichés }
+const shownPts = new Map(); // clé -> points affichés au dernier rendu
+
+/** Avant le rendu (app.js) : position des dés du lancer, pour les faire glisser vers les dés gardés. */
+export function before(g) {
+  flip = null;
+  const app = $app();
+  if (!g?.virtual || !app || reduced()) return;
+  const rects = new Map();
+  for (const el of app.querySelectorAll('[data-dice-zone] .die[data-c]')) rects.set(el.dataset.c, el.getBoundingClientRect());
+  flip = { rects, kept: app.querySelectorAll('.kept-row .die').length };
+}
+
+function playFlip() {
+  const f = flip;
+  flip = null;
+  if (!f || !f.rects.size) return;
+  const kept = [...($app()?.querySelectorAll('.kept-row .die[data-c]') ?? [])];
+  if (kept.length <= f.kept) return;
+  kept.slice(f.kept).forEach((el, k) => {
+    const a = f.rects.get(el.dataset.c);
+    if (!a) return;
+    const b = el.getBoundingClientRect();
+    if (!b.width) return;
+    el.animate(
+      [
+        { transform: `translate(${a.left - b.left}px, ${a.top - b.top}px) scale(${a.width / b.width})`, transformOrigin: '0 0' },
+        { transform: 'none', transformOrigin: '0 0' },
+      ],
+      { duration: 220, delay: k * 30, easing: 'cubic-bezier(0.2, 0.7, 0.2, 1)', fill: 'backwards' }
+    );
+  });
+}
+
+/** Les points qui montent défilent jusqu'à leur valeur (≈ 500 ms). */
+function countUp(core) {
+  const app = $app();
+  if (!app) return;
+  for (const el of app.querySelectorAll('[data-pts]')) {
+    const key = el.closest('[data-key]')?.dataset.key ?? el.className;
+    const to = Number(el.dataset.pts);
+    const from = shownPts.get(key);
+    shownPts.set(key, to);
+    if (from == null || to <= from || reduced()) continue;
+    const t0 = performance.now();
+    const step = (now) => {
+      const k = Math.min(1, (now - t0) / 500);
+      if (Number(el.dataset.pts) !== to) return; // valeur changée entre-temps
+      el.textContent = core.fmt(Math.round((from + (to - from) * (1 - (1 - k) ** 3)) / 5) * 5);
+      if (k < 1) requestAnimationFrame(step);
+      else el.textContent = core.fmt(to);
+    };
+    requestAnimationFrame(step);
+  }
+}
+
+/** La case du joueur courant reste visible quand les scores défilent (beaucoup de joueurs). */
+function revealCurrent() {
+  const box = $app()?.querySelector('.game .scores');
+  const cur = box?.querySelector('.score.is-current');
+  if (!box || !cur || box.scrollWidth <= box.clientWidth) return;
+  const l = cur.offsetLeft - box.offsetLeft;
+  if (l < box.scrollLeft || l + cur.offsetWidth > box.scrollLeft + box.clientWidth) box.scrollTo({ left: Math.max(0, l - 24), behavior: reduced() ? 'auto' : 'smooth' });
 }
 
 export function after(g, core) {
   coreRef = core;
+  countUp(core);
+  revealCurrent();
   if (!g.virtual) {
     lastKey = null;
     return;
@@ -299,6 +386,8 @@ export function after(g, core) {
   const fresh = (key !== lastKey || fortuneOnce(g)) && !!g.turn.roll;
   if (fresh && sameGame && !settling) showRoll();
   else if (fresh) rolls++;
+  if (!settling) playFlip();
+  flip = null;
   settling = false;
   lastKey = key;
 }
@@ -319,6 +408,8 @@ export function settle() {
 
 export function leave() {
   if (hold) cancelHold(false);
+  shownPts.clear();
+  clearInterval(faceTimer);
   lastKey = null;
   rollEnd = 0;
 }

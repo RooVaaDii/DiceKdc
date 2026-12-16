@@ -1,5 +1,5 @@
 // Service worker : tout est mis en cache pour jouer hors ligne.
-const CACHE = 'des-de-taverne-v40-min';
+const CACHE = 'des-de-taverne-v41-min';
 // Liste générée depuis le disque par tools/assets/gen-precache.cjs : ne pas éditer à la main.
 // precache:start
 const ASSETS = [
@@ -36,11 +36,13 @@ const ASSETS = [
   'js/ui/shell.js',
   'js/ui/table.js',
   'js/vendor/qrcode.mjs',
-  'icons/apple-touch-icon-v3.png',
-  'icons/icon-192-v3.png',
-  'icons/icon-512-v3.png',
-  'icons/icon-maskable-512-v3.png',
-  'icons/icon-v3.svg',
+  'icons/apple-touch-icon-v4.png',
+  'icons/icon-192-v4.png',
+  'icons/icon-512-v4.png',
+  'icons/icon-maskable-512-v4.png',
+  'icons/icon-v4.svg',
+  'fonts/alegreya-sc-500.woff2',
+  'fonts/grenze-gotisch-600.woff2',
 ];
 // precache:end
 

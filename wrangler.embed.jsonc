@@ -1,0 +1,18 @@
+// Déploiement sans Workers Static Assets (voir scripts/embed.mjs) : npm run deploy:embed
+{
+  "name": "dicekdc",
+  "main": "worker/embed.js",
+  "compatibility_date": "2026-11-01",
+  "workers_dev": true,
+  "preview_urls": false,
+  "durable_objects": {
+    "bindings": [
+      { "name": "TABLES", "class_name": "Table" },
+      { "name": "PROFILES", "class_name": "Profiles" }
+    ]
+  },
+  "migrations": [
+    { "tag": "v1", "new_sqlite_classes": ["Table"] },
+    { "tag": "v2", "new_sqlite_classes": ["Profiles"] }
+  ]
+}

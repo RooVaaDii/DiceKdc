@@ -5,7 +5,7 @@
 // portent les trois matières spéciales (chacun la sienne quand il en a une par affinité), tous les
 // autres sont en os : on reconnaît d'un coup d'œil les dés qui ont un pouvoir.
 
-/** Matières connues de Dice3D et des faces 2D (img/v2/die-face-<style>.webp). */
+/** Matières des dés (héritées de la version 3D ; l'interface minimale dessine des dés CSS teintés : js/ui/die.js). */
 export const STYLE_NAMES = ['bone', 'marble', 'obsidian', 'amber'];
 
 /** Affinité couleur physique → matière (indices de COLOR_NAMES : 0 noir, 1 gris, 4 jaune). */

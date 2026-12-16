@@ -70,6 +70,7 @@ function render() {
   const view = viewOf(screen);
   if (shownScreen === 'game' && screen !== 'game') gameView.leave?.();
   document.body.dataset.screen = screen;
+  if (shownScreen === screen) view.before?.(g, core);
   setApp(view.render(g, core), screen);
   shownScreen = screen;
   view.after?.(g, core);

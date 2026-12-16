@@ -368,12 +368,9 @@ def(4, 'Pouvoirs avec un bot : tirage complet ; note de pouvoir', ['F12', 'F13',
       await tap(page, sel);
       g = await game(page);
       assert(g.last?.type === 'power' && g.last.id === manual.id, `pouvoir joué : ${JSON.stringify(g.last)}`);
-      if (!(await has(page, '#power-note'))) notes.push('#power-note : PENDING agent C (notify.js) ; pouvoir joué vérifié');
-      else {
-        await until(page, () => (document.getElementById('power-note')?.textContent ?? '').trim().length > 0, null, 3000, 'note de pouvoir');
-        const txt = await page.textContent('#power-note');
-        assert(txt.includes(me.name), `note sans le nom du joueur : ${txt}`);
-      }
+      // note de pouvoir : une ligne dans #toast (js/ui/feedback.js), en file derrière les précédentes
+      await until(page, (who) => (document.getElementById('toast')?.textContent ?? '').includes(who) && !/commence/.test(document.getElementById('toast').textContent), me.name, 8000, 'note de pouvoir avec le nom du joueur (#toast)');
+      notes.push(`note de pouvoir : « ${(await page.textContent('#toast')).trim().replace(/\s+/g, ' ')} »`);
     }
   }
   await clean(ctx, errors, 'S4');
@@ -489,7 +486,7 @@ def(6, 'Deux pages à la même table : coup, note de pouvoir, annulation propag�
   await tap(A.page, '[data-act="undo"], #btn-undo');
   await until(B.page, () => !window.__dk.game?.turn.roll, null, 10000, 'B reçoit l’annulation');
   const notes = [];
-  if (!(await has(B.page, '#power-note'))) notes.push('note de pouvoir sur B : PENDING agent C');
+  if (!(await has(B.page, '#toast'))) notes.push('note de pouvoir sur B : #toast absent');
   await clean(B.ctx, B.errors, 'S6 B');
   await clean(A.ctx, A.errors, 'S6 A');
   return notes;
@@ -716,69 +713,41 @@ def(9, 'Migration : anciennes clés semées avant chargement ; la partie reprend
   return notes;
 });
 
-def(10, 'Lancer en maintenant : appui, glisser, relâcher -> lancer = état ; Échap annule', ['F7', 'F20'], async () => {
-  const { ctx, page, errors } = await open();
-  const ready = (await shell(page)) && (await page.evaluate(() => !!document.querySelector('#dice-layer')));
-  if (!ready) {
-    await ctx.close();
-    pending('coquille V2 et écran de jeu (agent D) et Dice3D (agent C) requis');
-  }
+def(10, 'Lancer en maintenant : appui tenu -> dés en main qui tremblent ; relâcher -> lancer = état ; Échap annule', ['F7', 'F20'], async () => {
+  const { ctx, page, errors } = await open({ viewport: { width: 393, height: 852 } });
   await setOpt(page, 'roll', 'app');
   await tap(page, '[data-act="setup-start"]');
-  await until(page, () => !!window.Dice3D, null, 10000, 'Dice3D chargé');
-  const notesS10 = [];
   const box = await page.locator('#btn-roll').boundingBox();
   const x = box.x + box.width / 2;
   const y = box.y + box.height / 2;
-  // Échap pendant la prise : aucun lancer
+  const want = (await game(page)).diceCount;
+  const handState = () => page.evaluate(() => ({ shaking: !!document.querySelector('[data-dice-zone].is-shaking'), hand: document.querySelectorAll('[data-dice-zone] .die.in-hand').length }));
+  // Échap pendant la prise : aucun lancer, les dés se calment
   await page.mouse.move(x, y);
   await page.mouse.down();
-  await page.mouse.move(x + 20, y - 30, { steps: 4 });
-  await sleep(300);
+  await sleep(320);
+  let h = await handState();
+  assert(h.shaking && h.hand === want, `dés en main pendant la prise : ${JSON.stringify(h)}`);
   await page.keyboard.press('Escape');
   await page.mouse.up();
+  await sleep(60);
   assert(!(await game(page)).turn.roll, 'Échap : pas de lancer');
-  // prise, glisser vers le haut, relâcher
-  await page.mouse.move(x, y);
+  assert(!(await handState()).shaking, 'Échap : plus de tremblement');
+  // appui tenu puis lâcher : un seul lancer
+  const shown = await page.evaluate(() => window.__dk.rollsShown);
   await page.mouse.down();
-  await sleep(260);
-  const p1 = { x: x + 10, y: y - 60 };
-  await page.mouse.move(p1.x, p1.y, { steps: 6 });
-  await sleep(250);
-  // dés en main, visibles, sous le pointeur (coordonnées du calque #dice-layer)
-  const held = await page.evaluate(({ px, py }) => {
-    const h = window.Dice3D._test?.hand?.();
-    const L = document.getElementById('dice-layer').getBoundingClientRect();
-    const st = window.Dice3D._test.state();
-    if (!h) return null;
-    return { n: h.n, visible: h.visible, gap: Math.hypot(h.anchor[0] - (px - L.left), h.anchor[1] - (py - L.top)), die: st.diePx, want: window.__dk.game.diceCount };
-  }, { px: p1.x, py: p1.y });
-  assert(held && held.n === held.want, `dés en main : ${JSON.stringify(held)}`);
-  assert(held.visible.length === held.n && held.visible.every(Boolean), `dés en main visibles : ${held.visible}`);
-  assert(held.gap <= held.die, `main sous le pointeur : écart ${held.gap.toFixed(1)} px > un dé (${held.die.toFixed(1)} px)`);
-  // glissé vers le haut et la gauche, puis lâcher
-  const p2 = { x: x - 60, y: y - 260 };
-  await page.mouse.move(p2.x, p2.y, { steps: 6 });
+  await sleep(320);
+  h = await handState();
+  assert(h.shaking, 'prise : dés qui tremblent');
   await page.mouse.up();
   await until(page, () => !!window.__dk.game.turn.roll, null, 3000, 'lancer après relâchement');
-  const thrown = await page.evaluate(() => window.Dice3D._test.lastThrow?.());
-  assert(thrown && thrown.given, `vitesse du geste transmise : ${JSON.stringify(thrown && { given: thrown.given, velocity: thrown.velocity })}`);
-  const dx = p2.x - p1.x;
-  const dy = p2.y - p1.y;
-  const cos = (thrown.shownDir[0] * dx + thrown.shownDir[1] * dy) / Math.hypot(dx, dy) / Math.hypot(...thrown.shownDir);
-  assert(cos > 0.8, `départ affiché dans le sens du glissé : cos ${cos.toFixed(3)}`);
+  await sleep(50);
+  assert((await page.evaluate(() => window.__dk.rollsShown)) === shown + 1, 'un seul lancer affiché');
+  assert(await has(page, '[data-dice-zone].is-rolling'), 'lancer animé (.is-rolling)');
   const f = await facesMatch(page);
   assert(f.ok, `faces ${f.got} ≠ état ${f.want}`);
-  const after = await page.evaluate(() => {
-    const st = window.Dice3D._test.state();
-    const dice = window.Dice3D._test.dice();
-    return { rolling: st.rolling, inZone: st.inZonePx, count: st.count, want: window.__dk.game.turn.roll.length, shown: dice.filter((d) => d.onCanvas && d.opacity > 0.9 && !d.held).length };
-  });
-  assert(!after.rolling && after.count === after.want && after.shown === after.want, `dés posés et visibles après le lancer : ${JSON.stringify(after)}`);
-  assert(after.inZone, 'dés dans la zone de jeu après le lancer');
-  notesS10.push(`main : ${held.n} dés, écart au pointeur ${held.gap.toFixed(1)} px ; départ cos ${cos.toFixed(3)} ; ${after.shown} dés visibles dans la zone`);
   await clean(ctx, errors, 'S10');
-  return notesS10;
+  return [`main : ${want} dés ; Échap sans lancer ; relâcher = 1 lancer, faces = état`];
 });
 
 /* ------------------------------------------------------------------ */

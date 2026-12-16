@@ -9,7 +9,8 @@
     "simulate": "node scripts/simulate-powers.mjs 20000 all",
     "start": "python3 -m http.server 8080",
     "build": "node scripts/build.mjs",
-    "deploy": "npm run build && npx --yes wrangler@4 deploy"
+    "deploy": "npm run build && npx --yes wrangler@4 deploy",
+    "deploy:embed": "npm run build && node scripts/embed.mjs && npx --yes wrangler@4 deploy -c wrangler.embed.jsonc"
   },
   "license": "MIT"
 }

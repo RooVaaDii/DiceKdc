@@ -1,2 +1,78 @@
-/* Panneaux Table, Classement, Règles (agent « panneaux »).
+/* Panneaux Table, Classement, Règles (onglets ; en partie, ils s'ouvrent en feuille).
    Jetons et composants communs : css/app.css (lire son en-tête avant d'ajouter une classe). */
+
+/* En onglet, la barre du bas suffit pour revenir : pas de bouton fermer (Échap reste possible). */
+#pane .pane-x { display: none; }
+#pane .pane-title { margin-right: 0; }
+
+.pane-text { color: var(--muted); margin-bottom: 12px; }
+.pane h3 { font: 600 22px / 1.2 var(--font-display); margin: 20px 0 8px; }
+.pane h3::before { content: ""; display: inline-block; width: 6px; height: 6px; margin: 0 10px 0 2px; vertical-align: 0.2em; background: var(--gold); transform: rotate(45deg); }
+.pane h4 { font: 500 var(--fs-17) / 1.2 var(--font-label); margin: 16px 0 6px; }
+.pane ul:not(.list):not(.pw-rules) li { position: relative; padding-left: 16px; margin: 4px 0; color: var(--ink); }
+.pane ul:not(.list):not(.pw-rules) li::before { content: ""; position: absolute; left: 2px; top: 0.6em; width: 4px; height: 4px; background: var(--gold); transform: rotate(45deg); }
+
+/* ---------- Table ---------- */
+
+.join-form { display: flex; flex-direction: column; gap: 8px; margin: 8px 0 24px; }
+.join-label { font: 500 var(--fs-15) / 1.2 var(--font-label); color: var(--muted); }
+.join-row { gap: 8px; }
+.code-input { text-transform: uppercase; letter-spacing: 0.2em; font-variant-numeric: tabular-nums; }
+.join-err { color: var(--bad); font-size: var(--fs-13); min-height: 1em; }
+.table-open-wrap { border-top: 1px solid var(--line); padding-top: 16px; }
+.invite { display: flex; flex-direction: column; align-items: center; gap: 16px; }
+.qr { width: min(220px, 60vw); height: auto; border-radius: var(--radius); }
+.invite-info { display: flex; flex-direction: column; align-items: stretch; gap: 12px; width: 100%; text-align: center; }
+.invite-code { font: 600 44px / 1 var(--font-display); letter-spacing: 0.12em; }
+.live-status { display: inline-flex; align-items: center; justify-content: center; gap: 8px; color: var(--muted); font-size: var(--fs-15); }
+.live-status i { width: 8px; height: 8px; border-radius: 50%; background: var(--muted); }
+.live-status.s-online i { background: var(--good); }
+.live-status.s-offline i { background: var(--bad); }
+.table-share { display: flex; gap: 8px; }
+.table-share > .btn { flex: 1 1 0; }
+@media (min-width: 700px) {
+  .invite { flex-direction: row; align-items: flex-start; }
+  .invite-info { text-align: left; }
+  .live-status { justify-content: flex-start; }
+}
+
+/* ---------- Classement ---------- */
+
+.rank-tabs { margin-bottom: 16px; }
+.troph-row, .rs-row { display: flex; align-items: center; gap: 12px; min-height: 56px; padding: 6px 12px 6px 16px; }
+.troph-row + .troph-row, .rs-row + .rs-row { border-top: 1px solid var(--line); }
+.tr-pos { width: 24px; text-align: center; font: 600 20px / 1 var(--font-display); color: var(--muted); }
+.troph-row:first-child .tr-pos { color: var(--gold); }
+.tr-name, .rs-name { flex: 1 1 auto; min-width: 0; }
+.tr-stats, .rs-stats { display: block; color: var(--muted); font-size: var(--fs-13); }
+.tr-troph { display: inline-flex; align-items: center; gap: 4px; font: 600 20px / 1 var(--font-display); }
+.rs-troph { display: inline-flex; align-items: center; gap: 2px; color: var(--muted); }
+.log { display: flex; flex-direction: column; gap: 2px; }
+.log-round { margin: 12px 0 4px; font: 500 var(--fs-15) / 1.2 var(--font-label); color: var(--muted); }
+.log-row { display: flex; gap: 8px; align-items: baseline; padding: 4px 0; }
+.lg-name { flex: none; font-weight: 600; }
+.lg-what { flex: 1 1 auto; min-width: 0; color: var(--muted); }
+.lg-pts { font-variant-numeric: tabular-nums; }
+.lg-pts.up, .pg-delta.up { color: var(--good); }
+.lg-pts.down, .pg-delta.down { color: var(--bad); }
+.past-game { padding: 12px 16px; }
+.past-game + .past-game { border-top: 1px solid var(--line); }
+.pg-head { display: flex; justify-content: space-between; color: var(--muted); font-size: var(--fs-13); }
+
+/* ---------- Règles ---------- */
+
+.score-table { width: 100%; border-collapse: collapse; background: var(--surface); border-radius: var(--radius); overflow: hidden; }
+.score-table td { padding: 10px 14px; vertical-align: top; }
+.score-table tr + tr td { border-top: 1px solid var(--line); }
+.score-table td:last-child { text-align: right; font-variant-numeric: tabular-nums; white-space: normal; }
+.ex { color: var(--muted); font-size: var(--fs-13); margin-top: 8px; }
+.pw-rules { display: flex; flex-direction: column; gap: 8px; }
+.pw-rules li { color: var(--muted); }
+.pw-rules b { color: var(--ink); font-family: var(--font-display); font-size: 19px; font-weight: 600; }
+.pw-tier small { font-family: var(--font); font-size: var(--fs-13); letter-spacing: 0; }
+.pw-tier.r-uncommon { color: var(--good); }
+.pw-tier.r-rare { color: #86b3e8; }
+.pw-tier.r-legend { color: var(--gold); }
+@media (min-width: 900px) {
+  .rules-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 32px; }
+}

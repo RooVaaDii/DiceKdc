@@ -65,7 +65,7 @@ function chips(core, setup) {
 function seg(core, setup, key, values, label, names = null) {
   const hasBots = setup.bots.some(Boolean);
   return `
-    <div class="seg" role="radiogroup" aria-label="${label}">
+    <div class="seg seg-${key}" role="radiogroup" aria-label="${label}">
       ${values
         .map((v, k) => {
           const forced = key === 'roll' && hasBots; // les bots lancent les dés de l'app

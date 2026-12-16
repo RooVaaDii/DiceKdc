@@ -25,7 +25,7 @@ export function openMenu(core) {
     <div class="sheet-actions menu-list">
       <button class="btn btn-primary btn-block" type="button" data-act="menu-resume">Reprendre la partie</button>
       ${item('menu-table', 'table', live.active ? `Table ${live.code}` : 'Inviter des joueurs')}
-      ${item('menu-history', 'trophy', 'Classement et historique')}
+      ${item('menu-history', 'crown', 'Classement et historique')}
       ${game && G.isPowers(game) && game.phase === 'playing' ? item('menu-powers', 'dice', 'Pouvoirs de la table') : ''}
       ${item('menu-rules', 'book', 'Règles et barème')}
       ${canFull ? item('menu-fullscreen', 'full', 'Plein écran') : ''}

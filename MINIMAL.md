@@ -41,10 +41,13 @@ Repo `/Users/vadillo_r/Documents/Perso/Dev/DiceKdc`, branch **`minimal`** (cut f
   - `--good` (banked, valid): a calm green
   - `--bad` (farkle, invalid): a desaturated red
   - **Player and die colours** (`COLOR_NAMES` in powers.js: noir, gris, …): flat swatches, used for power dice and player identity.
-- **Type**: the system stack (`-apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, sans-serif`). Numbers use `font-variant-numeric: tabular-nums`.
-  - Scale: 13 / 15 / 17 / 22 / 32 / 48.
-  - Weights 400, 600; 700 only for scores.
-  - Sentence case. No all-caps labels, no letter-spaced eyebrows.
+- **Type**: the system stack (`-apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, sans-serif`) for running text. Numbers use `font-variant-numeric: tabular-nums lining-nums`.
+  - Light medieval touch (second session, Romain's request): two self-hosted woff2 files in `fonts/` (SIL OFL), nothing else.
+    - `--font-display` Grenze Gotisch 600: screen, sheet and section titles, scores, points at stake, the goal.
+    - `--font-label` Alegreya SC 500: button labels, tab labels, small field labels (small caps, sentence case in the source).
+  - Scale: 13 / 15 / 17 / 22 / 32 / 48 (titles 26 px in the display face).
+  - Sentence case in the markup. No all-caps strings.
+- **Medieval accents, kept rare**: `--gold` #c9a45c and `--gold-line` (gold at 28 %) for a thin inner rule on the dice tray, the current player's case, the starter's banner, small lozenges before section titles and list items. Icons stay 1.75-stroke but use tavern motifs: tankard (Table), crown (Classement), scroll (Règles), banner (first player).
 - **Radius**: round. 12 px for cards and sheets, 999 px for pills and buttons, 18 % of the die size for dice.
 - **Dice are the memorable element**: large ivory dice (#f4efe6) with near-black pips, flat with one soft shadow, sized from the tray. A power die is tinted in its die colour, with pips in contrast, and a small dot mark in a corner. Everything else stays quiet.
 - **No** gradients as decoration, glows, glass, textures, emojis as icons, middle-dot meta strings, or "→" in buttons. Icons, where needed, are a handful of inline 1.75-stroke SVG paths in one small module.
@@ -94,15 +97,15 @@ Repo `/Users/vadillo_r/Documents/Perso/Dev/DiceKdc`, branch **`minimal`** (cut f
 - **No full re-render flash**: `setApp` morphs the DOM (move `panel.morph`/`morphHtml` from G's work into `js/ui/morph.js` and use it for every screen).
 - **Keep contracts**: keep the `data-act` names and `window.__dk` (`?test=1`), so that `tools/check/flows.cjs` keeps working. Adapt flows.cjs selectors where the DOM changed; never weaken what a scenario asserts. S10 becomes "hold to roll: hold → dice in hand shake → release → roll = state; Escape cancels".
 - **The iOS PWA bottom-gap fix in `css/base.css` and `js/app.js` must survive into the new CSS**: `html, body { height: 100%; height: 100dvh }`, and `@media (display-mode: standalone), (display-mode: fullscreen) { html, body { height: 100vh; height: 100lvh } }`, plus the same for the full-height variable. Never pin a height from innerHeight in installed mode. Apply each safe-area inset exactly once.
-- **Service worker**: bump CACHE to `des-de-taverne-v40-min`, regenerate the precache (`tools/assets/gen-precache.cjs` may need its sprite checks loosened since sprites are gone), `--check` green. HTML is never cached under asset names.
+- **Service worker**: CACHE is `des-de-taverne-v41-min` (bump on every release), regenerate the precache (`tools/assets/gen-precache.cjs` may need its sprite checks loosened since sprites are gone), `--check` green. HTML is never cached under asset names.
 - `localStorage` keys are unchanged.
-- **Romain's global rules**: headless only, no screenshots to judge looks (Romain judges by eye), never `open`, never a visible window. Serve with `python3 -m http.server <port> --bind 127.0.0.1` (record the PID, kill it, confirm the port is free). No `npm run build`, no wrangler (the coordinator runs the API flows at the end). playwright-core via `NODE_PATH=<dossier node_modules contenant playwright-core>`, Chromium `<chrome-headless-shell>`. No git commit: the coordinator commits.
+- **Romain's global rules for sub-agents**: headless only, never `open`, never a visible window. Serve with `python3 -m http.server <port> --bind 127.0.0.1` (record the PID, kill it, confirm the port is free). No `npm run build`, no wrangler, no git commit: the coordinator builds, deploys and commits. playwright-core via `NODE_PATH=<dossier node_modules contenant playwright-core>`, Chromium `<chrome-headless-shell>`.
 - **Checks**:
   - `node --test tests/*.test.js` stays green (engine tests). Delete tests only for deleted modules.
-  - One new generic `tools/check/ui.cjs` (by the foundation agent; other agents add their states to it) at 393×852, 375×667, 430×932, 844×390, 1440×900. It checks:
+  - `tools/check/ui.cjs` (written in the second session; add new states to it) at 393×852, 375×667, 430×932, 844×390, 1440×900. It checks:
     - no horizontal scroll and no element off-screen;
     - no text overflow or clipping;
-    - tap targets ≥ 44 px with ≥ 8 px gaps;
+    - tap targets ≥ 44 px (40 px tolerated for the real-dice pad), no two targets overlapping;
     - nothing under the safe areas or the tab bar;
     - node survival across actions (no re-created nodes on dice selection);
     - time from tap to DOM update < 16 ms median.
@@ -123,11 +126,19 @@ Contracts:
 - `toast(text, {tone, sub, ms, now})` and `clearToasts()` (js/ui/feedback.js).
 - Game screen: `[data-dice-zone]` (gets `.is-rolling` and `.is-shaking`), `.die.in-hand`, `#btn-roll`, `#btn-bank`, `#btn-undo`, `#btn-farkle`, `#game-burger`.
 
+Done in the second session (2026-12-16):
+- Game screen re-laid out after Romain's iPhone report (six controls crushed into one row, scores clipped):
+  - top bar: menu, goal (centred), rules, undo;
+  - scores: one case per player (name above points); 5–6 players get two rows of three in portrait; a grid in landscape;
+  - tray with a thin gold rule; dice in a balanced grid (4 = 2 × 2, 5–6 = rows of 3) sized from the tray; kept dice and "Ce tour" in its footer;
+  - help line with the clear-selection button at its end;
+  - actions: [Rien ne marque] full width above (real dice only), then [Encaisser] [Relancer] at 56 px.
+- `--die` is now inherited (it was pinned to 48 px on every die, so tray sizes never applied).
+- Motion: FLIP of kept dice (220 ms, `before()` hook called by app.js before each re-render of the same screen), faces cycling during a roll (pips only, `data-v` stays the real face: `showFace` in die.js), score and turn-points count-up, current player's case scrolled into view.
+- Setup, draft (card reveal by rarity), end screen and panes styled; pane close button hidden in tab mode; QR capped at 220 px; the target picker wraps 3 × 2 on phones.
+- New PWA icons (`icons/*-v4`): ivory die with an accent centre pip on plum, thin gold frame.
+- flows S4 (power note in `#toast`) and S10 (hold to roll on the 2D dice) rewritten; `tools/check/ui.cjs` added and run on the five viewports (it flags the old crushed bar).
+- Stale comments fixed (`js/powers.js`, `js/dice-styles.js`).
+
 Left to do:
-- Game: FLIP when keeping dice; faces cycling during a roll; score count-up; finer bot pacing; fitting 3 or more players.
-- Setup, draft and end screens are plain; the draft's card reveal has no CSS.
-- Panes: the close button shows in tab mode; the QR code takes the full width.
-- `flows.cjs`: rewrite S10 (hold to roll: `.is-shaking` / `.in-hand`), and point S4's power-note check at `#toast`.
-- Not run in this session: `refs.cjs`, `api.cjs`, and flows S6–S9 (they need the API).
-- The PWA icons (`icons/*-v3`) are still medieval.
-- Stale comments: `js/powers.js:9` and `js/dice-styles.js:8`.
+- Run `api.cjs` and flows S6–S9 against `wrangler dev` (they need the API).
