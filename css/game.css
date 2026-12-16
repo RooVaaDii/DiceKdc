@@ -131,7 +131,10 @@
 
 /* ---------- Pouvoirs ---------- */
 
-.game .powers { gap: 8px; flex: none; }
+.game .powers { display: grid; grid-template-columns: repeat(var(--n, 3), minmax(0, 1fr)); gap: 8px; flex: none; }
+.game .powers .pw-chip { min-width: 0; justify-content: center; padding: 0 6px; gap: 5px; font-size: var(--fs-14, 14px); }
+.game .powers .pw-chip .pw-badge { flex: none; }
+.game .powers .pwc-n { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .game .pw-chip.spent { opacity: 0.45; }
 .game .pw-chip.ready { border-color: var(--accent); }
 
@@ -142,6 +145,10 @@
 .game .actions .btn-lg { min-height: 56px; }
 .game .actions #btn-farkle { grid-column: 1 / -1; grid-row: 2; flex-direction: row; gap: 8px; min-height: 44px; }
 .game .actions #btn-farkle small { opacity: 0.85; }
+/* vrais dés : « Trou de bite » à gauche de « Rien ne marque », sur la même rangée */
+.game .actions #btn-tdb { grid-column: 1; grid-row: 2; flex-direction: row; gap: 8px; min-height: 44px; }
+.game .actions:has(#btn-tdb) #btn-farkle { grid-column: 2; }
+.game .actions:has(#btn-tdb) #btn-farkle small { display: none; }
 .game .actions .btn small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
 
 /* ---------- Paysage et grands écrans : plateau à gauche, le reste à droite ---------- */

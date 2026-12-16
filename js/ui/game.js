@@ -186,11 +186,11 @@ function powerChips(core, g) {
   if (!list.length) return '';
   const own = me != null;
   const live = who === g.current && core.isLocalTurn();
-  return `<section class="cluster powers${own ? ' is-mine' : ''}${live ? '' : ' is-idle'}" aria-label="${own ? 'Vos pouvoirs' : `Pouvoirs de ${core.esc(g.players[who].name)}`}">${list
+  return `<section class="powers${own ? ' is-mine' : ''}${live ? '' : ' is-idle'}" style="--n:${list.length}" aria-label="${own ? 'Vos pouvoirs' : `Pouvoirs de ${core.esc(g.players[who].name)}`}">${list
     .map((pw) => {
       const spent = G.powerSpent(g, who, pw.id);
       const ready = !spent && live && g.virtual && g.turn.roll && (pw.id === 'fortune' || (['tricheur', 'heraut', 'plombe'].includes(pw.id) && !!G.rolledDieOf(g, pw.id)));
-      return `<button class="chip pw-chip ${spent ? 'spent' : ''} ${ready ? 'ready' : ''}" type="button" data-key="${pw.id}" data-act="game-power" data-id="${pw.id}" data-seat="${who}" aria-label="${core.esc(POWERS[pw.id].name)}, dé ${dieWord(g, pw.c, who)}${spent ? ', utilisé' : ''}">${powerBadge(pw.id, dieLook(g, pw.c, who), '22px')}${core.esc(POWERS[pw.id].short)}</button>`;
+      return `<button class="chip pw-chip ${spent ? 'spent' : ''} ${ready ? 'ready' : ''}" type="button" data-key="${pw.id}" data-act="game-power" data-id="${pw.id}" data-seat="${who}" aria-label="${core.esc(POWERS[pw.id].name)}, dé ${dieWord(g, pw.c, who)}${spent ? ', utilisé' : ''}">${powerBadge(pw.id, dieLook(g, pw.c, who), '22px')}<span class="pwc-n">${core.esc(POWERS[pw.id].short)}</span></button>`;
     })
     .join('')}</section>`;
 }
@@ -263,7 +263,8 @@ export function render(g, core) {
   const cols = [1, 1, 2, 3, 2, 3, 3][nDice] ?? 3;
   const canClear = t.selection.length > 0 && local && !(virtual && dead);
   // « Trou de bite » : bouton en vue quand les dés de l'app font 2-2, 4-4, 6-6 ; discret avec les vrais dés
-  const tdbBtn = tdbOn ? `<button class="chip tdb-btn${virtual ? ' is-on' : ''}" type="button" data-act="game-tdb">Trou de bite !</button>` : '';
+  const tdbBtn = tdbOn && virtual ? `<button class="chip tdb-btn is-on" type="button" data-act="game-tdb">Trou de bite !</button>` : '';
+  const tdbAct = tdbOn && !virtual ? `<button id="btn-tdb" class="btn btn-secondary" type="button" data-act="game-tdb">Trou de bite</button>` : '';
 
   return `
   <main class="screen game n${g.players.length} ${cur.bot ? 'bot-turn' : ''} ${virtual ? 'mode-virtual' : 'mode-real'} ${powered ? 'mode-powers' : ''} ${picking !== null ? 'is-picking' : ''} ${dead ? 'is-dead' : ''}" data-dice="${g.diceCount}">
@@ -287,6 +288,7 @@ export function render(g, core) {
     </div>
     ${powerChips(core, g)}
     <div class="actions">
+      ${tdbAct}
       ${virtual ? '' : `<button id="btn-farkle" class="btn btn-danger" type="button" data-act="game-farkle" ${local ? '' : 'disabled'}>Rien ne marque<small>${t.points ? `perd ${core.fmt(t.points)}` : 'tour perdu'}</small></button>`}
       <button id="btn-bank" class="btn btn-secondary btn-lg" type="button" data-act="game-bank" ${local && info.valid ? '' : 'disabled'}>Encaisser<small>${info.valid ? `+${core.fmt(pending)}` : 'rien à encaisser'}</small></button>
       <button id="btn-roll" class="btn ${c.danger ? 'btn-danger' : 'btn-primary'} btn-lg ${c.fn ? 'can-hold' : ''}${hold?.active ? ' is-holding' : ''}" type="button" data-act="${c.act}" ${c.on ? '' : 'disabled'}>${c.label}${c.sub ? `<small>${c.sub.replace(/(\d+)/, (m) => core.fmt(+m))}</small>` : '<small>choisir des dés</small>'}</button>
