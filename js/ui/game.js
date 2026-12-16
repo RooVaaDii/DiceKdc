@@ -184,8 +184,8 @@ function scoreboard(core, g) {
     .map((p, i) => {
       const on = i === g.current;
       const last = queue.includes(i) && !on;
-      return `<button class="score ${on ? 'is-current' : ''} ${last ? 'is-last' : ''}" type="button" data-key="p${i}" data-act="game-profile" data-i="${i}" ${on ? 'aria-current="true"' : ''} aria-label="${core.esc(p.name)}, ${core.fmt(p.score)} points${last ? ', dernier tour' : ''}">
-        <span class="score-name">${p.bot ? core.ico('bot', 'score-bot') : ''}<span class="score-n">${core.esc(p.name)}</span>${i === me ? '<span class="score-me">vous</span>' : ''}</span><span class="score-pts" data-pts="${p.score}">${core.fmt(p.score)}</span>
+      return `<button class="score ${on ? 'is-current' : ''} ${last ? 'is-last' : ''}" type="button" data-key="p${i}" data-act="game-profile" data-i="${i}" ${on ? 'aria-current="true"' : ''} aria-label="${core.esc(p.name)}${i === g.starter ? ' (a commencé)' : ''}, ${core.fmt(p.score)} points${last ? ', dernier tour' : ''}">
+        <span class="score-name">${i === g.starter ? `<span class="score-start" title="A commencé">${core.ico('star')}</span>` : ''}${p.bot ? core.ico('bot', 'score-bot') : ''}<span class="score-n">${core.esc(p.name)}</span>${i === me ? '<span class="score-me">vous</span>' : ''}</span><span class="score-pts" data-pts="${p.score}">${core.fmt(p.score)}</span>
       </button>`;
     })
     .join('');

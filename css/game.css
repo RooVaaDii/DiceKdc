@@ -226,3 +226,5 @@
 .rw-die.is-off { opacity: .45; }
 .game .pad .pad-sep { flex-basis: 100%; height: 0; }
 .game.is-adventure-real .pad { --die: clamp(40px, min(13vw, 6.5vh), 60px); }
+.game .score-start { flex: none; display: inline-flex; color: var(--gold); }
+.game .score-start svg { width: 13px; height: 13px; }
