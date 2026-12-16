@@ -37,7 +37,18 @@ const HTML = `<!DOCTYPE html>
     import { showPowerNotes, clearPowerNotes } from './js/notify.js';
     import { powerEventsOf } from './js/power-events.js';
     import { stylesFor } from './js/dice-styles.js';
-    import { dieHtml } from './js/dice2d.js';
+    import { dieHtml, preloadMarks, setFace, tumble } from './js/dice2d.js';
+    window.dieHtml = dieHtml; window.preloadMarks = preloadMarks; window.setFace = setFace; window.tumble = tumble;
+    // marque d'essai : emblème opaque sur fond transparent, en data: (pas de « taint » WebGL)
+    {
+      const c = document.createElement('canvas'); c.width = c.height = 128;
+      const g = c.getContext('2d');
+      g.fillStyle = '#2a1a0c'; g.beginPath();
+      for (let k = 0; k < 10; k++) { const a = -Math.PI / 2 + k * Math.PI / 5, r = k % 2 ? 22 : 54; g.lineTo(64 + r * Math.cos(a), 64 + r * Math.sin(a)); }
+      g.closePath(); g.fill();
+      g.fillStyle = '#e8d8b0'; g.beginPath(); g.arc(64, 66, 12, 0, Math.PI * 2); g.fill();
+      window.MARK = c.toDataURL('image/png');
+    }
     import * as G from './js/game.js';
     import * as FX from './js/fx.js';
     import * as UI from './js/anim.js';
@@ -50,7 +61,7 @@ const HTML = `<!DOCTYPE html>
     window.zone = document.querySelector('[data-dice-zone]');
     window.view = (key, vals, extra = {}) => ({
       key, zoneEl: window.zone, interactive: true, invalid: false, from: 'bottom', animate: true,
-      dice: vals.map((v, c) => ({ c, v, style: extra.styles ? extra.styles[c] : 'bone', selected: !!(extra.sel || []).includes(c) })),
+      dice: vals.map((v, c) => ({ c, v, style: extra.styles ? extra.styles[c] : 'bone', mark: extra.marks ? extra.marks[c] ?? null : null, selected: !!(extra.sel || []).includes(c) })),
       ...extra,
     });
     window.fixtureReady = true;
@@ -100,6 +111,115 @@ async function settle3d(page) {
   await page.waitForFunction(() => window.DV.busyUntil() <= Date.now() && !window.Dice3D._test.state().rolling, null, { timeout: 15000 });
 }
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+
+/* ---------- partie dans l'app (?test=1) : états semés, espion des lancers ---------- */
+/** Ouvre l'app (?test=1) sur une partie semée (état fait par game.js dans la page, puis rechargé). */
+async function openSeeded(page, kind) {
+  await page.goto(`${BASE}/?test=1`);
+  await page.waitForFunction(() => window.__dk, null, { timeout: 15000 });
+  await page.evaluate(async (kind) => {
+    const G = await import('/js/game.js');
+    let g;
+    if (kind === 'powers') {
+      // au tour d'Ana : Héraut sur le gris (marbre), Tricheur sur le noir (obsidienne), Plombé sur le jaune (ambre)
+      g = G.newGame({ names: ['Ana', 'Bert'], mode: 'powers', virtual: true, target: 4000 });
+      g.phase = 'playing';
+      g.draft = null;
+      g.players[0].powers = [{ id: 'heraut', c: 1, used: false }, { id: 'tricheur', c: 0, used: false }, { id: 'plombe', c: 4, used: false }];
+      g.players[1].powers = [{ id: 'forgeron', c: 2, used: false }, { id: 'fou', c: 3, used: false }, { id: 'mage', c: 5, used: false }];
+    } else {
+      // Classique contre un bot (Rusé) qui commence, objectif lointain
+      g = G.newGame({ names: ['Ana', 'Gaspard'], bots: [null, 'ruse'], starter: 1, target: 10000 });
+    }
+    localStorage.setItem('des-de-taverne.partie.v1', JSON.stringify({ game: g, history: [] }));
+  }, kind);
+  await page.reload();
+  await page.waitForFunction(() => window.__dk && window.__dk.game && document.body.dataset.screen === 'game', null, { timeout: 15000 });
+}
+// Espion : appels Dice3D (roll, remove([]) = pose directe, fin du lancer), lancers 2D, jets et choix de l'état.
+function spyThrows() {
+  window.__spy = [];
+  const T = () => Math.round(performance.now());
+  const facesOk = (faces) => {
+    const roll = window.__dk?.game?.turn?.roll ?? [];
+    return JSON.stringify((faces ?? []).slice().sort()) === JSON.stringify(roll.map((d) => d.v).sort());
+  };
+  let D3;
+  Object.defineProperty(window, 'Dice3D', {
+    configurable: true,
+    get() { return D3; },
+    set(v) {
+      D3 = v;
+      const roll = v.roll, remove = v.remove;
+      let rid = 0;
+      v.roll = function (values, opts) {
+        const id = ++rid;
+        window.__spy.push({ t: T(), k: 'roll', id, from: opts?.from, n: values.length, stateOk: facesOk(values) });
+        const p = roll.call(this, values, opts);
+        const want = JSON.stringify(values.slice().sort());
+        p?.then?.(() => window.__spy.push({ t: T(), k: 'settled', id, facesOk: JSON.stringify(v._test.faces().slice().sort()) === want }));
+        return p;
+      };
+      v.remove = function (idx) {
+        if (Array.isArray(idx) && idx.length === 0) window.__spy.push({ t: T(), k: 'remove-all' });
+        return remove.call(this, idx);
+      };
+    },
+  });
+  // repli 2D : un lancer = des dés neufs dans .dice2d ; animé si les dés ont des animations en cours
+  const mo = new MutationObserver((muts) => {
+    const added = muts.flatMap((m) => [...m.addedNodes]).filter((n) => n.nodeType === 1 && n.matches?.('.dice2d > .die2d:not(.in-hand)'));
+    if (!added.length || window.Dice3D) return;
+    const g = window.__dk?.game;
+    const from = g && g.players[g.current]?.bot ? 'top' : 'bottom'; // DiceView : bot → haut
+    window.__spy.push({ t: T(), k: 'roll', from, n: added.length, anim: added.filter((e) => e.getAnimations().length).length });
+    setTimeout(() => {
+      const faces = [...document.querySelectorAll('.dice2d > .die2d:not(.leaving):not(.in-hand)')].map((e) => +e.dataset.face);
+      window.__spy.push({ t: T(), k: 'settled', facesOk: facesOk(faces) });
+    }, 960);
+  });
+  addEventListener('DOMContentLoaded', () => mo.observe(document.body, { childList: true, subtree: true }));
+  // jets et choix lus à la sauvegarde de la partie (core.commit : saveGame avant le rendu, donc avant
+  // l'appel à Dice3D.roll du même coup) : détection synchrone, sans dépendre d'une minuterie
+  let sig = null;
+  let sel = 0;
+  const set = Storage.prototype.setItem;
+  Storage.prototype.setItem = function (k, v) {
+    if (k === 'des-de-taverne.partie.v1') {
+      try {
+        const g = JSON.parse(v)?.game;
+        if (g && g.turn) {
+          const bot = !!g.players[g.current]?.bot;
+          const fortune = g.last?.type === 'power' && g.last.id === 'fortune' ? JSON.stringify(g.turn.roll) : '';
+          const s = `${g.current}:${g.round}:${g.turn.rolls}:${g.turn.hotDice}:${!!g.turn.roll}:${fortune}`;
+          if (s !== sig) {
+            sig = s;
+            if (g.turn.roll) window.__spy.push({ t: T(), k: 'throw', bot });
+          }
+          const n = g.turn.selection.length;
+          if (n > sel && bot) window.__spy.push({ t: T(), k: 'select', bot });
+          sel = n;
+        }
+      } catch {
+        /* pas une partie */
+      }
+    }
+    return set.call(this, k, v);
+  };
+}
+// Un geste de l'humain (logique du bot prudent : encaisse tôt) ; 'bot' quand c'est au bot.
+async function humanStep() {
+  const G = await import('/js/game.js');
+  const BOT = await import('/js/bot.js');
+  const g = window.__dk.game;
+  if (!g || g.phase !== 'playing') return 'over';
+  if (BOT.botToPlay(g)) return 'bot';
+  const as = { ...g, players: g.players.map((p, i) => (i === g.current ? { ...p, bot: 'prudent' } : p)) };
+  const m = BOT.nextMove(as);
+  if (!m) return 'none';
+  if (!window.__dk.act(G[m.fn], ...m.args)) window.__dk.act(G.farkle);
+  return m.fn;
+}
 
 (async () => {
   const browser = await chromium.launch({ executablePath: EXE, headless: true, args: ARGS });
@@ -338,6 +458,146 @@ const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
       await ctx.close();
     }
 
+    /* ---------------- marques des dés à pouvoir (3D) ---------------- */
+    {
+      const { ctx, page, errors } = await openPage(browser);
+      // marque lente (servie après 1,5 s) : la face 1 garde sa pastille, puis la marque arrive
+      const png = Buffer.from((await page.evaluate(() => window.MARK)).split(',')[1], 'base64');
+      await page.route('**/__slow-mark.png', async (route) => {
+        await sleep(1500);
+        route.fulfill({ status: 200, contentType: 'image/png', body: png });
+      });
+      const hasMarks = await page.evaluate(async () => {
+        window.DV.sync(window.view('m0', [3], {}));
+        for (let i = 0; i < 300 && window.DV._state().mode !== '3d'; i++) await new Promise((r) => setTimeout(r, 50));
+        return typeof window.Dice3D?._test?.marksReady === 'function';
+      });
+      if (!hasMarks) check('Marques 3D : bundle sans opts.marks', false, 'Dice3D._test.marksReady absent');
+      else {
+        await page.waitForFunction(() => window.Dice3D._test.stylesReady(), null, { timeout: 15000 }).catch(() => {});
+        const vals = [1, 1, 1, 1, 2, 1];
+        const styles = ['obsidian', 'marble', 'amber', 'bone', 'marble', 'bone'];
+        const marksOf = (M) => [M, M, M, null, M, null];
+        await page.evaluate(([v, s, m]) => window.DV.sync(window.view('m1', v, { styles: s, marks: m.map((x) => (x ? window.MARK : null)) })), [vals, styles, marksOf(1)]);
+        await settle3d(page);
+        await page.waitForFunction(() => window.Dice3D._test.marksReady(), null, { timeout: 10000 }).catch(() => {});
+        await sleep(100);
+        const L = await page.evaluate(() => ({ looks: window.Dice3D._test.looks(), cache: window.Dice3D._test.marks(), faces: window.Dice3D._test.faces() }));
+        const want = marksOf(1);
+        const okTop = L.looks.every((l, i) => {
+          if (l.style !== styles[i] || l.look !== styles[i]) return false;
+          if (want[i] && vals[i] === 1) return l.markOnTop && !!l.markShown && l.texValue === 1;
+          if (want[i]) return !!l.markShown && !l.markOnTop && l.texValue === vals[i]; // marque sur la face 1, pas en haut
+          return !l.markShown && !l.markOnTop && l.texValue === vals[i];
+        });
+        check('Marques 3D : icône sur la face 1 des dés à pouvoir (obsidienne, marbre, ambre), pastille ailleurs', okTop && JSON.stringify(L.faces) === JSON.stringify(vals),
+          JSON.stringify(L.looks.map((l) => `${l.style}:${l.texValue}${l.markOnTop ? '★' : l.markShown ? '☆' : ''}`)));
+        const faces1 = L.cache.faces.slice().sort();
+        // relancer les mêmes marques ne régénère rien : une face par (matière, marque)
+        await page.evaluate(([v, s, m]) => window.DV.sync(window.view('m2', v, { styles: s, marks: m.map((x) => (x ? window.MARK : null)) })), [vals, styles, marksOf(1)]);
+        await settle3d(page);
+        const faces2 = (await page.evaluate(() => window.Dice3D._test.marks().faces)).sort();
+        check('Marques 3D : cache par (matière, marque)', faces1.length === 3 && JSON.stringify(faces1) === JSON.stringify(faces2) && faces1.every((k) => /^(obsidian|marble|amber)\|data:/.test(k)), `${faces1.map((k) => k.split('|')[0])} → ${faces2.length} faces`);
+        // image pas encore chargée : pastille, puis la marque remplace la pastille
+        const slow = `${BASE}/__slow-mark.png`;
+        const early = await page.evaluate(async (u) => {
+          window.DV.sync(window.view('m3', [1, 1], { styles: ['marble', 'bone'], marks: [u, null] }));
+          window.Dice3D._test.skip();
+          await new Promise((r) => setTimeout(r, 200));
+          return window.Dice3D._test.looks();
+        }, slow);
+        await page.waitForFunction(() => window.Dice3D._test.marksReady(), null, { timeout: 8000 }).catch(() => {});
+        await sleep(100);
+        const late = await page.evaluate(() => window.Dice3D._test.looks());
+        check('Marques 3D : pastille tant que l’image charge, puis la marque', !early[0].markShown && early[0].texValue === 1 && late[0].markOnTop && late[0].markShown === slow && !late[1].markShown,
+          `avant ${JSON.stringify(early[0])} · après ${JSON.stringify(late[0])}`);
+        // compatibilité : sans marks, rien ne change ; marks invalide → rejet
+        const compat = await page.evaluate(async () => {
+          await window.Dice3D.roll([1, 2], { styles: ['marble', 'bone'] }).catch(() => 'rejet');
+          window.Dice3D._test.skip();
+          const l = window.Dice3D._test.looks();
+          const bad = await window.Dice3D.roll([1], { marks: [42] }).then(() => 'ok', () => 'rejet');
+          return { l, bad };
+        });
+        check('Marques 3D : sans marks inchangé ; marks invalide rejeté', compat.l.every((x) => !x.markShown) && compat.bad === 'rejet', JSON.stringify(compat));
+      }
+
+      /* halo de sélection : centré sur le dé à l'écran (screenPosition vs boîte du halo projeté) */
+      const hasGlow = await page.evaluate(() => typeof window.Dice3D?._test?.glow === 'function');
+      if (hasGlow) {
+        const out = [];
+        for (const [w, h] of [[600, 340], [300, 420], [760, 200]]) {
+          await page.evaluate(([w, h]) => Object.assign(window.zone.style, { width: `${w}px`, height: `${h}px`, left: `${(1000 - w) / 2}px`, top: `${(600 - h) / 2}px` }), [w, h]);
+          await sleep(250);
+          await page.evaluate(() => window.DV.sync(window.view(`g${Math.random()}`, [1, 2, 3, 4, 5, 6], { styles: ['obsidian', 'marble', 'bone', 'bone', 'amber', 'bone'] })));
+          await settle3d(page);
+          await page.evaluate(() => window.DV.sync({ ...window.view(window.DV._state().key, [1, 2, 3, 4, 5, 6], { styles: ['obsidian', 'marble', 'bone', 'bone', 'amber', 'bone'], sel: [0, 1, 2, 3, 4, 5] }) }));
+          await sleep(500);
+          const r = await page.evaluate(() => [0, 1, 2, 3, 4, 5].map((i) => ({ g: window.Dice3D._test.glow(i), s: window.Dice3D.screenPosition(i) })));
+          for (const { g, s } of r) if (g && s) out.push({ zone: `${w}×${h}`, visible: g.visible, d: Math.hypot(g.x - s.x, g.y - s.y), rel: Math.hypot(g.x - s.x, g.y - s.y) / s.size });
+        }
+        const worst = out.reduce((a, b) => (b.rel > a.rel ? b : a), { rel: 0, d: 0 });
+        check('Halo de sélection centré sur le dé (3 zones, 18 dés soulevés)', out.length === 18 && out.every((o) => o.visible) && worst.rel < 0.06, `écart max ${worst.d.toFixed(2)} px = ${(worst.rel * 100).toFixed(1)} % d’arête (${worst.zone})`);
+      } else check('Halo de sélection : _test.glow absent du bundle', false, '');
+      check('Marques 3D : aucune erreur console', errors.length === 0, errors.join(' | '));
+      await ctx.close();
+    }
+
+    /* ---------------- marques des dés à pouvoir (2D) ---------------- */
+    {
+      const { ctx, page, errors } = await openPage(browser, { blockBundle: true });
+      const r = await page.evaluate(async () => {
+        const M = window.MARK;
+        const before = window.dieHtml(1, 'marble', '', { mark: M }); // pas encore chargée : pastille
+        window.preloadMarks([M]);
+        await new Promise((res) => setTimeout(res, 300));
+        const one = window.dieHtml(1, 'marble', '', { mark: M });
+        const two = window.dieHtml(2, 'obsidian', '', { mark: M });
+        const plain = window.dieHtml(1, 'amber', '', {});
+        const host = document.createElement('div');
+        host.innerHTML = window.dieHtml(4, 'obsidian', 'probe', { mark: M });
+        document.body.appendChild(host);
+        const el = host.firstElementChild;
+        window.setFace(el, 1);
+        const turned = !!el.querySelector('.pip-mark');
+        window.setFace(el, 3);
+        const back = el.querySelectorAll('.pip').length;
+        window.setFace(el, 1);
+        const img = el.querySelector('.pip-mark');
+        await new Promise((res) => setTimeout(res, 100));
+        const f = el.querySelector('.face').getBoundingClientRect();
+        const b = img.getBoundingClientRect();
+        // dé posé avant le chargement : redessiné quand l'image arrive
+        const cs = getComputedStyle(img);
+        const mf = parseFloat(cs.getPropertyValue('--mf')) || 1;
+        const mcx = parseFloat(cs.getPropertyValue('--mcx')) || 0.5;
+        const mcy = parseFloat(cs.getPropertyValue('--mcy')) || 0.5;
+        const cx = b.left + b.width * mcx, cy = b.top + b.height * mcy;
+        const pip = { x: f.left + f.width * 0.5061, y: f.top + f.height * 0.4938 }; // centre de la pastille du 1 (marbre)
+        return {
+          mf,
+          before: /pip-mark/.test(before) ? 'mark' : /pip c/.test(before) ? 'pip' : '?',
+          one: /class="pip-mark"/.test(one) && !/class="pip /.test(one),
+          two: (two.match(/class="pip /g) || []).length === 2 && !/pip-mark/.test(two),
+          plain: (plain.match(/class="pip /g) || []).length === 1,
+          turned,
+          back,
+          share: +((b.width * mf) / f.width).toFixed(3),
+          centred: Math.abs(cx - pip.x) < f.width * 0.02 && Math.abs(cy - pip.y) < f.height * 0.02,
+        };
+      });
+      check('Marques 2D : dieHtml { mark } → icône sur le 1, pastilles sur 2–6, setFace la garde', r.before === 'pip' && r.one && r.two && r.plain && r.turned && r.back === 3, JSON.stringify(r));
+      check('Marques 2D : contenu de l’icône ≈ 70 % de la face plate, centré sur la pastille du 1', r.centred && r.share > 0.44 && r.share < 0.5, `contenu ${r.share} du sprite (face plate 0,673 × 0,7 = 0,471 ; part de la toile ${r.mf})`);
+      await page.evaluate(() => window.DV.sync(window.view('t1', [1, 1, 3], { styles: ['marble', 'bone', 'obsidian'], marks: [window.MARK, null, window.MARK] })));
+      await waitMode(page, '2d');
+      await sleep(900);
+      const t = await page.evaluate(() => [...document.querySelectorAll('.dice2d .die2d')].map((e) => ({ f: e.dataset.face, mark: !!e.dataset.mark, img: !!e.querySelector('.pip-mark'), pips: e.querySelectorAll('.pip').length })));
+      check('Marques 2D : table de repli (dé marqué sur le 1 → icône ; non marqué → pastille ; marqué sur le 3 → 3 pastilles)',
+        t.length === 3 && t[0].img && !t[1].img && t[1].pips === 1 && t[2].mark && !t[2].img && t[2].pips === 3, JSON.stringify(t));
+      check('Marques 2D : aucune erreur console', errors.length === 0, errors.join(' | '));
+      await ctx.close();
+    }
+
     /* ---------------- notes de pouvoirs ---------------- */
     {
       const { ctx, page, errors } = await openPage(browser, { blockBundle: true });
@@ -421,6 +681,138 @@ const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
       check('Rien ne marque, tirage, feuilles d’or, dé qui vole depuis where()', /Ysolde perd 350/.test(combo.farkle) && combo.draw && combo.confetti === 12 && combo.fly === 1, JSON.stringify(combo));
       check('Animations : aucune erreur console', errors.length === 0, errors.join(' | '));
       await ctx.close();
+    }
+    /* ---------------- dans l'app : lancers du bot animés, rythme du bot ---------------- */
+    for (const variant of ['3d', '2d']) {
+      const ctx = await browser.newContext({ viewport: { width: 393, height: 852 }, deviceScaleFactor: 3, isMobile: true, hasTouch: true, serviceWorkers: 'block' });
+      if (variant === '2d') await ctx.route('**/js/vendor/dice3d.bundle.js', (r) => r.abort());
+      await ctx.addInitScript(spyThrows);
+      const page = await ctx.newPage();
+      const errors = [];
+      page.on('pageerror', (e) => errors.push(`pageerror: ${e.message}`));
+      page.on('console', (m) => {
+        if (m.type() !== 'error') return;
+        const u = m.location()?.url ?? '';
+        if (/\/api\//.test(m.text()) || /\/api\//.test(u) || /dice3d\.bundle/.test(u) || /ERR_FAILED|ERR_ABORTED|WebSocket/.test(m.text())) return; // sans API ; bundle bloqué (2D)
+        errors.push(`console: ${m.text()} (${u})`);
+      });
+      await openSeeded(page, 'bot');
+      // le bot (siège 1) commence ; l'humain joue vite (encaisse au plus tôt) ; deux tours de bot observés
+      const t0 = Date.now();
+      let botTurns = 0;
+      let wasBot = true;
+      while (botTurns < 2 && Date.now() - t0 < 150000) {
+        // Chromium perd parfois la promesse d'un evaluate (« Resulting promise was garbage collected ») : on relit
+        const r = await page.evaluate(humanStep).catch((e) => {
+          if (/garbage collected/.test(e.message)) return 'retry';
+          throw e;
+        });
+        if (r === 'over') break;
+        if (r === 'bot') wasBot = true;
+        else if (wasBot) {
+          wasBot = false;
+          botTurns++;
+        }
+        await sleep(r === 'bot' ? 80 : 1500);
+      }
+      await sleep(300);
+      const log = await page.evaluate(() => window.__spy);
+      const throws = log.filter((e) => e.k === 'throw');
+      const botThrows = throws.filter((e) => e.bot);
+      const rep = botThrows.map((th) => {
+        const k = log.indexOf(th);
+        const next = log.slice(k + 1).find((e) => e.k === 'throw');
+        const end = next ? log.indexOf(next) : log.length;
+        const win = log.slice(k + 1, end);
+        const inWin = (e) => win.includes(e);
+        const rolls = log.filter((e) => e.k === 'roll' && inWin(e));
+        // pose directe = remove([]) appelé juste après roll (même tâche) ; la sécurité de 4,5 s ne compte pas
+        const instant = rolls.filter((r) => log[log.indexOf(r) + 1]?.k === 'remove-all');
+        const settled = log.find((e) => e.k === 'settled' && (variant === '2d' ? inWin(e) : e.id === rolls[0]?.id));
+        const sel = log.find((e) => e.k === 'select' && inWin(e));
+        return { t: th.t, n: rolls.length, from: rolls[0]?.from, animated: rolls.length === 1 && !instant.length && (variant === '2d' ? rolls[0].anim > 0 : true), facesOk: !!settled?.facesOk && (variant === '2d' || !!rolls[0]?.stateOk), settleMs: settled ? settled.t - th.t : null, selAfter: sel && settled ? sel.t - settled.t : null };
+      });
+      const label = variant === '3d' ? 'Dice3D' : 'repli 2D';
+      check(`Bot (${label}) : chaque lancer du bot = un lancer animé depuis le haut`, rep.length >= 2 && rep.every((r) => r.animated && r.from === 'top'), `${rep.length} lancers : ${rep.map((r) => `${r.n}×${r.from}${r.animated ? '' : ' POSÉ'}`).join(', ')}`);
+      check(`Bot (${label}) : faces posées = état`, rep.length >= 2 && rep.every((r) => r.facesOk), rep.map((r) => r.facesOk).join(','));
+      check(`Bot (${label}) : il choisit après l’arrêt des dés, plus un temps`, rep.length >= 2 && rep.every((r) => r.selAfter == null || r.selAfter >= 300) && rep.some((r) => r.selAfter != null),
+        rep.map((r) => `posé ${r.settleMs} ms, choix +${r.selAfter} ms`).join(' ; '));
+      const human = throws.filter((e) => !e.bot).map((th) => {
+        const k = log.indexOf(th);
+        const next = log.slice(k + 1).find((e) => e.k === 'throw');
+        return log.slice(k + 1, next ? log.indexOf(next) : log.length).filter((e) => e.k === 'roll');
+      });
+      check(`Humain (${label}) : ses lancers animés aussi, premier du tour compris (depuis le bas)`,
+        human.length >= 1 && human.every((r) => r.length === 1 && r[0].from === 'bottom' && log[log.indexOf(r[0]) + 1]?.k !== 'remove-all' && (variant === '3d' || r[0].anim > 0)),
+        `${human.length} lancers : ${human.map((r) => `${r.length}×${r[0]?.from}`).join(', ')}`);
+      check(`Bot (${label}) : aucune erreur console`, errors.length === 0, errors.join(' | '));
+      await ctx.close();
+    }
+
+    /* ---------------- dans l'app : marques et halo centré, aux six formats ---------------- */
+    {
+      const VPS = [[393, 852, 3, true], [375, 667, 3, true], [430, 932, 3, true], [844, 390, 3, true], [1440, 900, 1, false], [1920, 1080, 1, false]];
+      const iconProbe = await fetch(`${BASE}/img/v2/pw-heraut.webp`).then((r) => r.status, () => 0);
+      const realIcons = iconProbe === 200;
+      const rows = [];
+      let markFail = '';
+      const errs = [];
+      for (const [w, h, dpr, mob] of VPS) {
+        const ctx = await browser.newContext({ viewport: { width: w, height: h }, deviceScaleFactor: dpr, isMobile: mob, hasTouch: mob, serviceWorkers: 'block' });
+        const page = await ctx.newPage();
+        if (!realIcons) {
+          // icônes de l'agent C pas encore livrées : une icône d'essai à leur place (même chemin)
+          const fx = await browser.newPage();
+          await fx.route(FIXTURE, (route) => route.fulfill({ status: 200, contentType: 'text/html', body: HTML.replace('__SLOT__', '') }));
+          await fx.goto(FIXTURE);
+          await fx.waitForFunction(() => window.MARK);
+          const png = Buffer.from((await fx.evaluate(() => window.MARK)).split(',')[1], 'base64');
+          await fx.close();
+          await page.route('**/img/v2/pw-*.webp', (r) => r.fulfill({ status: 200, contentType: 'image/png', body: png }));
+        }
+        page.on('pageerror', (e) => errs.push(`${w}×${h} pageerror: ${e.message}`));
+        page.on('console', (m) => {
+          if (m.type() !== 'error') return;
+          if (/\/api\//.test(m.text()) || /\/api\//.test(m.location()?.url ?? '') || /ERR_FAILED|ERR_ABORTED|WebSocket/.test(m.text())) return;
+          errs.push(`${w}×${h} ${m.text()}`);
+        });
+        await openSeeded(page, 'powers');
+        await page.evaluate(async () => {
+          const G = await import('/js/game.js');
+          window.__dk.act(G.rollDice);
+        });
+        await page.waitForFunction(() => window.Dice3D?._test && !window.Dice3D._test.state().rolling && window.Dice3D._test.faces().length === 6, null, { timeout: 20000 });
+        await page.waitForFunction(() => window.Dice3D._test.marksReady() && window.Dice3D._test.stylesReady(), null, { timeout: 10000 }).catch(() => {});
+        await sleep(150);
+        const m = await page.evaluate(() => {
+          const g = window.__dk.game;
+          const looks = window.Dice3D._test.looks();
+          const roll = g.turn.roll;
+          const ids = Object.fromEntries(g.players[g.current].powers.map((p) => [p.c, p.id]));
+          return roll.map((d, i) => ({ c: d.c, v: d.v, id: ids[d.c] ?? null, l: looks[i] }));
+        });
+        const okMarks = m.every((d) => (d.id ? (d.l.mark || '').endsWith(`/img/v2/pw-${d.id}.webp`) && d.l.markShown === d.l.mark && (d.v !== 1 || d.l.markOnTop) : !d.l.mark && !d.l.markOnTop));
+        if (!okMarks) markFail += ` ${w}×${h}:${JSON.stringify(m.map((d) => [d.id, d.v, d.l.markShown ? 'M' : '-', d.l.markOnTop]))}`;
+        // tous les dés choisis (soulevés) : halo centré sur chaque dé
+        await page.evaluate(async () => {
+          const G = await import('/js/game.js');
+          for (const d of window.__dk.game.turn.roll) window.__dk.act(G.toggleRolled, d.c);
+        });
+        await sleep(600);
+        const r = await page.evaluate(async () => {
+          const DV = await import('/js/dice-view.js');
+          const st = DV._state();
+          return st.onTable.map(([c, i]) => ({ g: window.Dice3D._test.glow(i), s: window.Dice3D.screenPosition(i) }));
+        });
+        const ds = r.filter((x) => x.g && x.s).map((x) => ({ vis: x.g.visible, d: Math.hypot(x.g.x - x.s.x, x.g.y - x.s.y), rel: Math.hypot(x.g.x - x.s.x, x.g.y - x.s.y) / x.s.size }));
+        const worst = ds.reduce((a, b) => (b.rel > a.rel ? b : a), { rel: 0, d: 0 });
+        rows.push({ vp: `${w}×${h}`, n: ds.length, vis: ds.every((x) => x.vis), worst, marks: okMarks });
+        await ctx.close();
+      }
+      check(`Dans l’app : icône des pouvoirs sur la face 1 des dés du joueur (6 formats${realIcons ? '' : ', icône d’essai : pw-*.webp absents'})`, rows.every((r) => r.marks), markFail || rows.map((r) => r.vp).join(' '));
+      check('Dans l’app : halo de sélection centré sur chaque dé soulevé (6 formats)', rows.every((r) => r.n === 6 && r.vis && r.worst.rel < 0.06),
+        rows.map((r) => `${r.vp} ${r.worst.d.toFixed(2)}px/${(r.worst.rel * 100).toFixed(1)}%`).join(' · '));
+      check('Dans l’app (formats) : aucune erreur console', errs.length === 0, errs.join(' | '));
     }
   } finally {
     await browser.close();

@@ -3,19 +3,22 @@
 //
 // API (module ES) :
 //   init({ layer, onDieClick(c) })   calque persistant (#dice-layer, pointer-events: none, hors de #app)
-//   sync(view)                       view = { key, dice:[{c, v, style, selected, bad}], zoneEl, interactive,
+//   sync(view)                       view = { key, dice:[{c, v, style, mark, selected, bad}], zoneEl, interactive,
 //                                     invalid, from:'bottom'|'top', animate, force } ; sync(null) = pas de dés
 //                                     de l'app (vrais dés, autre écran) : mode 'off', aucun canvas.
 //     - nouvelle key : lancer animé (animate:false = pose directe : annuler, recharger, rejoindre) ;
 //     - même key, un seul dé changé (Tricheur, Héraut, Plombé) : ce dé quitte la 3D (Dice3D.remove) et un
 //       dé 2D est posé à sa place, qui culbute vers sa nouvelle face ; il reste 2D jusqu'au lancer suivant ;
 //     - même key, plusieurs dés changés, ou force:true (Dame Fortune) : nouveau lancer ;
-//     - sélection : Dice3D.setSelected (le dé se soulève et se redresse), setInvalid si elle ne marque pas.
+//     - sélection : Dice3D.setSelected (le dé se soulève et se redresse), setInvalid si elle ne marque pas ;
+//     - mark : dé à pouvoir, id du pouvoir (marksFor, dice-styles.js) ou URL : icône sur la face 1, en 3D
+//       (Dice3D opts.marks) comme en 2D (dieHtml { mark }) ; null ou absent : face 1 ordinaire.
 //   where(c) → {x, y, size, angle} | null   px client ; dernière position connue, même d'un dé retiré
-//   grab({count, styles, x, y}) → bool ; moveHand(x, y) ; release(view, {vx, vy}) → Promise ;
+//   grab({count, styles, marks?, x, y}) → bool ; moveHand(x, y) ; release(view, {vx, vy}) → Promise ;
 //   cancelGrab() ; holding()          relance tenue (coordonnées client, vitesses en px/s)
 //   flash(c)                          fait pulser le dé c (table, ou dé 2D [data-c] dans #app : emplacements)
-//   busyUntil() → horodatage          fin du lancer en cours (les bots attendent)
+//   busyUntil() → horodatage          fin du lancer en cours (les bots attendent) : durée réelle du lancer
+//                                     Dice3D (rollTimeLeft) quand le bundle la donne, sinon ROLL_MS
 //   clear()                           vide la table (le mode reste)
 //   preload() → Promise               charge le bundle à l'avance (facultatif)
 //   mode                              '3d' | '2d' | 'off'
@@ -23,7 +26,7 @@
 // Repli : pas de WebGL 2, bundle absent, mount() qui échoue, contexte WebGL perdu ou lancer refusé :
 // bascule à chaud sur la 2D, avec l'état courant.
 
-import { Table2D, dieEl, tumble } from './dice2d.js';
+import { Table2D, dieEl, tumble, markUrl, preloadMarks } from './dice2d.js';
 
 const BUNDLE = new URL('./vendor/dice3d.bundle.js', import.meta.url).href;
 const SAFETY_MS = 4500; // un lancer Dice3D dure ≤ 2,8 s ; au-delà (onglet masqué…), on le termine
@@ -61,6 +64,16 @@ const st = {
 };
 
 const now = () => Date.now();
+/** URL absolue de la marque d'un dé (Dice3D charge l'image lui-même) ; null sans marque. */
+function markSrc(mark) {
+  const u = markUrl(mark);
+  if (!u) return null;
+  try {
+    return new URL(u, document.baseURI).href;
+  } catch {
+    return u;
+  }
+}
 const warn = (...a) => console.warn('[dés]', ...a);
 const cloneView = (v) => ({ ...v, dice: (v.dice ?? []).map((d) => ({ ...d })) });
 const layoutName = () => document.documentElement.dataset.layout || document.body?.dataset.layout || '';
@@ -315,7 +328,16 @@ function setTable(dice) {
 }
 
 function settle3d(p, token, animated) {
-  st.busy = animated ? now() + ROLL_MS : now();
+  // fin réelle du lancer (Dice3D.rollTimeLeft, bundle à jour) + une image de marge ; sinon le plafond
+  let left = ROLL_MS;
+  if (animated && typeof st.D3?.rollTimeLeft === 'function') {
+    try {
+      left = st.D3.rollTimeLeft() + 60;
+    } catch {
+      left = ROLL_MS;
+    }
+  }
+  st.busy = animated ? now() + left : now();
   const safety = setTimeout(() => {
     if (token === st.token && mode === '3d') {
       try {
@@ -358,9 +380,10 @@ function roll3d(view, animated) {
   st.D3.setInvalid(false);
   const values = dice.map((d) => d.v);
   const styles = dice.map((d) => d.style || 'bone');
+  const marks = dice.map((d) => markSrc(d.mark));
   let p;
   try {
-    p = st.D3.roll(values, { from: view.from === 'top' ? 'top' : 'bottom', styles });
+    p = st.D3.roll(values, { from: view.from === 'top' ? 'top' : 'bottom', styles, marks });
   } catch (e) {
     p = Promise.reject(e);
   }
@@ -411,7 +434,7 @@ function reface3d(d, before) {
   remember(d.c, pos);
   const L = layerRect();
   const size = Math.max(20, pos.size * 1.08);
-  const el = dieEl(before ?? d.v, d.style, 'flat', { tag: 'button', c: d.c, rot: pos.angle });
+  const el = dieEl(before ?? d.v, d.style, 'flat', { tag: 'button', c: d.c, rot: pos.angle, mark: d.mark ?? null });
   el.style.width = el.style.height = `${size}px`;
   el.addEventListener('click', (e) => {
     e.preventDefault();
@@ -606,6 +629,7 @@ export function sync(view) {
     st.zoneEl = view.zoneEl;
     observe();
   }
+  preloadMarks(view.dice.map((d) => d.mark).filter(Boolean)); // dés 2D (repli, dé retourné) : icône prête
   if (st.holding) {
     st.held = cloneView(view); // appliquée au lâcher (ou à l'annulation)
     return;
@@ -645,7 +669,7 @@ export function where(c) {
   return toClient(st.last.get(c) ?? null);
 }
 
-export function grab({ count, styles, x, y } = {}) {
+export function grab({ count, styles, marks, x, y } = {}) {
   if (!st.layer || st.holding || !(count >= 1) || !hasSize()) return false;
   const p = toLayer(x, y);
   if (mode === '3d') {
@@ -653,7 +677,7 @@ export function grab({ count, styles, x, y } = {}) {
     rememberAll();
     let ok = false;
     try {
-      ok = !!st.D3.grab({ count, styles, x: p.x, y: p.y });
+      ok = !!st.D3.grab({ count, styles, ...(Array.isArray(marks) ? { marks: marks.map(markSrc) } : {}), x: p.x, y: p.y });
     } catch {
       ok = false;
     }
@@ -668,7 +692,7 @@ export function grab({ count, styles, x, y } = {}) {
   }
   if (mode === '2d' && st.t2) {
     rememberAll();
-    const ok = st.t2.grab({ count, styles, x: p.x, y: p.y });
+    const ok = st.t2.grab({ count, styles, marks, x: p.x, y: p.y });
     if (ok) st.holding = true;
     return ok;
   }
@@ -709,7 +733,7 @@ export function release(view, v = {}) {
     const token = ++st.token;
     setTable(dice);
     st.D3.setInvalid(false);
-    const opts = { styles: dice.map((d) => d.style || 'bone') };
+    const opts = { styles: dice.map((d) => d.style || 'bone'), marks: dice.map((d) => markSrc(d.mark)) };
     if (Number.isFinite(v?.vx)) opts.vx = v.vx; // absent : Dice3D estime la vitesse du geste
     if (Number.isFinite(v?.vy)) opts.vy = v.vy;
     let p;
@@ -786,6 +810,15 @@ export function flash(c) {
 }
 
 export function busyUntil() {
+  // lancer 3D en cours : fin réelle (la lecture peut avoir été décalée par une image en retard)
+  if (mode === '3d' && typeof st.D3?.rollTimeLeft === 'function') {
+    try {
+      const left = st.D3.rollTimeLeft();
+      if (left > 0) return Math.max(st.busy, now() + left + 60);
+    } catch {
+      /* rien */
+    }
+  }
   return st.busy;
 }
 

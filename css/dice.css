@@ -69,6 +69,33 @@
 .die2d .pip.br { --gx: 1;  --gy: 1; }
 .die2d .pip.c  { --gx: 0;  --gy: 0; }
 
+/* dé à pouvoir : l'icône du pouvoir remplace la pastille du 1 (≈ 70 % de la face plate --fi du sprite),
+   dans le ton de la matière comme les pastilles : encre gravée (os, marbre, ambre), relief doré (obsidienne). */
+.die2d { --fi: 64.4%; }
+.die2d[data-style='marble']   { --fi: 67.3%; }
+.die2d[data-style='obsidian'] { --fi: 66.4%; }
+.die2d[data-style='amber']    { --fi: 65%; }
+.die2d .pip-mark {
+  --mk: calc(var(--fi) * 0.7); /* contenu visible de l'icône (--mf : sa part de la toile, centre --mcx/--mcy) */
+  --mw: calc(var(--mk) / var(--mf, 1));
+  position: absolute;
+  left: calc(var(--pcx) - var(--mw) * var(--mcx, 0.5));
+  top: calc(var(--pcy) - var(--mw) * var(--mcy, 0.5));
+  width: var(--mw);
+  height: var(--mw);
+  max-width: none;
+  object-fit: contain;
+  pointer-events: none;
+  user-select: none;
+  -webkit-user-drag: none;
+  filter: grayscale(1) sepia(0.35) brightness(0.42) contrast(1.35) drop-shadow(0 0.7cqw 0 rgba(255, 250, 235, 0.4));
+  mix-blend-mode: multiply;
+}
+.die2d[data-style='obsidian'] .pip-mark {
+  filter: grayscale(1) sepia(1) saturate(2.4) hue-rotate(-10deg) brightness(1.08) contrast(1.15) drop-shadow(0 0.9cqw 1.2cqw rgba(0, 0, 0, 0.7));
+  mix-blend-mode: normal;
+}
+
 /* vrais dés : anneau de la couleur physique, pour reconnaître son dé */
 .die2d.tinted::after {
   content: '';

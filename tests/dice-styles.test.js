@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as G from '../js/game.js';
-import { stylesFor, poweredColors, styleOf, AFFINITY, SPECIAL_ORDER, STYLE_NAMES, TINTS } from '../js/dice-styles.js';
+import { stylesFor, poweredColors, styleOf, marksFor, AFFINITY, SPECIAL_ORDER, STYLE_NAMES, TINTS } from '../js/dice-styles.js';
 import { COLOR_NAMES } from '../js/powers.js';
 
 // partie Pouvoirs en jeu dont le joueur 0 a des pouvoirs sur les couleurs données
@@ -113,4 +113,31 @@ test('styles : état vide ou ancien, jamais d’exception', () => {
   const g = powersGame([]);
   assert.ok(stylesFor(g, 0).every((x) => x === 'bone'));
   assert.deepEqual(poweredColors({ mode: 'powers', diceCount: 6, players: [{}] }, 0), []);
+});
+
+test('marques : Pouvoirs, l’id du pouvoir sur le dé qui le porte, null ailleurs', () => {
+  const g = powersGame([0, 1, 4]);
+  assert.deepEqual(marksFor(g, 0), ['tricheur', 'heraut', null, null, 'plombe', null]);
+  assert.deepEqual(marksFor(g, 1), [null, null, 'forgeron', 'fou', null, 'mage']);
+  g.current = 1;
+  assert.deepEqual(marksFor(g), marksFor(g, 1));
+});
+
+test('marques : un pouvoir utilisé garde sa marque ; Classique sans marque', () => {
+  const g = powersGame([1, 3, 5]);
+  g.players[0].powers[0].used = true;
+  assert.equal(marksFor(g, 0)[1], 'tricheur');
+  const c = G.newGame({ names: ['A', 'B'], diceCount: 6, virtual: true });
+  assert.deepEqual(marksFor(c), [null, null, null, null, null, null]);
+  assert.deepEqual(marksFor(null), [null, null, null, null, null, null]);
+  assert.equal(marksFor(powersGame([0, 1, 4], { diceCount: 5 }), 0).length, 5);
+});
+
+test('marques : pendant le tirage, les cartes gardées marquent leur dé', () => {
+  let g = G.newGame({ names: ['A', 'B'], mode: 'powers', virtual: true, rng: () => 0 });
+  const [a] = g.draft.hand;
+  g = G.draftToggle(g, a, () => 0);
+  const m = marksFor(g, g.draft.player);
+  assert.equal(m.filter(Boolean).length, 1);
+  assert.equal(m[g.draft.colors[a]], a);
 });

@@ -6,6 +6,7 @@
 //   éparpillés dans la zone de jeu, lancer animé depuis un bord, dés en main sous le pointeur.
 
 import { TINTS } from './dice-styles.js';
+import * as SP from './sprites.js';
 
 const STYLES = new Set(['bone', 'marble', 'obsidian', 'amber']);
 const FACES = {
@@ -17,22 +18,107 @@ const FACES = {
   6: ['tl', 'tr', 'ml', 'mr', 'bl', 'br'],
 };
 
-const pips = (v) => (FACES[v] ?? []).map((k) => `<i class="pip ${k}"></i>`).join('');
 const escAttr = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+
+/* ---------- marques des dés à pouvoir (icône du pouvoir sur la face 1) ---------- */
+
+/**
+ * URL de la marque : un id de pouvoir (clé de POWERS : 'heraut', 'plombe'…) → son icône (sprites.powerIcon,
+ * img/v2/pw-<id>.webp) ; une chaîne qui contient « / », « . » ou « : » est prise telle quelle (URL).
+ * null si pas de marque.
+ */
+export function markUrl(mark) {
+  if (!mark || typeof mark !== 'string') return null;
+  if (/[/.:]/.test(mark)) return mark;
+  try {
+    if (typeof SP.powerIcon === 'function') {
+      const u = SP.powerIcon(mark);
+      if (u) return u;
+    }
+  } catch {
+    /* sprites sans icône pour cet id */
+  }
+  return `${SP.DIR ?? 'img/v2/'}pw-${mark}.webp`;
+}
+
+// Images de marque : la face 1 garde sa pastille tant que l'image n'est pas chargée (ou si elle manque),
+// puis les dés déjà posés dans la page (data-mark) sont redessinés avec la marque.
+const markState = new Map(); // url -> 'loading' | 'ready' | 'failed'
+const markFit = new Map(); // url -> style inline : contenu visible de l'icône (les toiles ont une marge transparente)
+// Boîte du contenu visible (alpha > 4 %) en fractions de l'image : l'icône est agrandie pour que ce contenu,
+// et non la toile, fasse ≈ 70 % de la face plate, et centrée sur lui (comme la marque des dés 3D).
+function measureMark(url, im) {
+  try {
+    const n = 64;
+    const c = document.createElement('canvas');
+    c.width = c.height = n;
+    const g = c.getContext('2d', { willReadFrequently: true });
+    g.drawImage(im, 0, 0, n, n);
+    const d = g.getImageData(0, 0, n, n).data;
+    let x0 = n, y0 = n, x1 = -1, y1 = -1;
+    for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) if (d[(y * n + x) * 4 + 3] > 10) {
+      x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y);
+    }
+    if (x1 < x0) return;
+    const f = Math.max(x1 - x0 + 1, y1 - y0 + 1) / n;
+    const r = (v) => Math.round(v * 1000) / 1000;
+    markFit.set(url, `--mf:${r(Math.max(0.2, f))};--mcx:${r((x0 + x1 + 1) / 2 / n)};--mcy:${r((y0 + y1 + 1) / 2 / n)}`);
+  } catch {
+    /* image d'une autre origine : toile entière */
+  }
+}
+function markReady(url) {
+  if (!url) return false;
+  const st = markState.get(url);
+  if (st) return st === 'ready';
+  if (typeof Image !== 'function') return false;
+  markState.set(url, 'loading');
+  const im = new Image();
+  im.decoding = 'async';
+  im.onload = () => {
+    measureMark(url, im);
+    markState.set(url, 'ready');
+    if (typeof document === 'undefined') return;
+    for (const el of document.querySelectorAll('.die2d[data-mark][data-face="1"]')) {
+      if (el.dataset.mark === url) setFace(el, 1);
+    }
+  };
+  im.onerror = () => markState.set(url, 'failed');
+  im.src = url;
+  return false;
+}
+/** Précharge les marques (ids de pouvoir ou URL) : la face 1 les montre dès le prochain dessin. */
+export function preloadMarks(marks = []) {
+  for (const m of marks) markReady(markUrl(m));
+}
+
+function pips(v, mark = null) {
+  if (Number(v) === 1 && mark && markReady(mark)) {
+    const fit = markFit.get(mark);
+    return `<img class="pip-mark" src="${escAttr(mark)}" alt="" draggable="false" decoding="async"${fit ? ` style="${fit}"` : ''}>`;
+  }
+  return (FACES[v] ?? []).map((k) => `<i class="pip ${k}"></i>`).join('');
+}
 
 /**
  * Un dé 2D en HTML.
  * @param {number} v face 1–6 (0 : face vierge, sans pastille)
  * @param {string} [style] bone | marble | obsidian | amber (défaut bone)
  * @param {string} [cls] classes en plus (ex. « in-slot »)
- * @param {{tag?:string, c?:number, tint?:number, rot?:number, label?:string, attrs?:string}} [opts]
+ * @param {{tag?:string, c?:number, tint?:number, rot?:number, label?:string, attrs?:string, mark?:string|null}} [opts]
  *   tag : élément (span par défaut, « button » pour un dé cliquable) ; c : couleur (data-c, sert à flash()) ;
  *   tint : couleur physique, anneau teinté (vrais dés) ; rot : rotation en degrés ; label : aria-label ;
- *   attrs : attributs bruts en plus (déjà échappés par l'appelant).
+ *   attrs : attributs bruts en plus (déjà échappés par l'appelant) ;
+ *   mark : dé à pouvoir, id du pouvoir ('heraut'…) ou URL d'image : son icône remplace la pastille de la
+ *     face 1 (dans le ton de la matière, cf. css/dice.css .pip-mark) ; faces 2–6 inchangées. Le dé garde
+ *     data-mark : setFace / tumble la remettent quand il revient sur le 1. Tant que l'image n'est pas
+ *     chargée, pastille ordinaire. Pour les emplacements, cartes du tirage, fenêtres :
+ *       dieHtml(v, styleOf(game, c), 'in-slot', { mark: marksFor(game)[c] })   (dice-styles.js)
  */
 export function dieHtml(v, style = 'bone', cls = '', opts = {}) {
   const st = STYLES.has(style) ? style : 'bone';
   const tag = opts.tag === 'button' ? 'button' : opts.tag === 'div' ? 'div' : 'span';
+  const mark = markUrl(opts.mark);
   const vars = [];
   if (Number.isFinite(opts.rot)) vars.push(`--rot:${Math.round(opts.rot)}deg`);
   if (Number.isInteger(opts.tint) && TINTS[opts.tint]) vars.push(`--tint:${TINTS[opts.tint]}`);
@@ -41,12 +127,13 @@ export function dieHtml(v, style = 'bone', cls = '', opts = {}) {
     `data-style="${st}"`,
     `data-face="${Number(v) || 0}"`,
     Number.isInteger(opts.c) ? `data-c="${opts.c}"` : '',
+    mark ? `data-mark="${escAttr(mark)}"` : '',
     tag === 'button' ? 'type="button"' : '',
     opts.label ? `aria-label="${escAttr(opts.label)}"` : tag === 'button' ? `aria-label="Dé ${Number(v) || ''}"` : 'aria-hidden="true"',
     vars.length ? `style="${vars.join(';')}"` : '',
     opts.attrs ?? '',
   ].filter(Boolean);
-  return `<${tag} ${attrs.join(' ')}><span class="face">${pips(v)}</span></${tag}>`;
+  return `<${tag} ${attrs.join(' ')}><span class="face">${pips(v, mark)}</span></${tag}>`;
 }
 
 /** Même dé, en élément DOM. */
@@ -56,13 +143,13 @@ export function dieEl(v, style, cls, opts) {
   return t.content.firstElementChild;
 }
 
-/** Change la face d'un dé 2D existant (pastilles seulement). */
+/** Change la face d'un dé 2D existant (pastilles, ou marque sur le 1 si le dé en porte une : data-mark). */
 export function setFace(el, v, style) {
   if (!el) return;
   el.dataset.face = String(v);
   if (style && STYLES.has(style)) el.dataset.style = style;
   const f = el.querySelector('.face');
-  if (f) f.innerHTML = pips(v);
+  if (f) f.innerHTML = pips(v, el.dataset.mark || null);
 }
 
 /* ------------------------------------------------------------------ */
@@ -157,7 +244,7 @@ export class Table2D {
   }
 
   #create(d, spot) {
-    const el = dieEl(d.v, d.style, '', { tag: 'button', c: d.c, rot: spot.rot });
+    const el = dieEl(d.v, d.style, '', { tag: 'button', c: d.c, rot: spot.rot, mark: d.mark ?? null });
     el.addEventListener('click', (e) => {
       e.preventDefault();
       if (this.interactive && this.onClick) this.onClick(d.c);
@@ -285,13 +372,13 @@ export class Table2D {
   }
 
   /* ---- dés en main ---- */
-  grab({ count, styles, x, y }) {
+  grab({ count, styles, marks, x, y }) {
     if (!(count >= 1)) return false;
     this.dropHand();
     this.#removeAll(true);
     this.hand = { els: [], x, y };
     for (let i = 0; i < count; i++) {
-      const el = dieEl(1 + Math.floor(Math.random() * 6), styles?.[i] ?? 'bone', 'in-hand', { rot: rnd(-30, 30) });
+      const el = dieEl(1 + Math.floor(Math.random() * 6), styles?.[i] ?? 'bone', 'in-hand', { rot: rnd(-30, 30), mark: marks?.[i] ?? null });
       this.box.appendChild(el);
       this.hand.els.push(el);
     }

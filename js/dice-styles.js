@@ -71,3 +71,23 @@ export function stylesFor(game, player = game?.current ?? 0) {
 
 /** Matière d'un dé de couleur c (raccourci). */
 export const styleOf = (game, c, player) => stylesFor(game, player)[c] ?? 'bone';
+
+/**
+ * Marque de chaque dé (indexée par couleur, longueur = game.diceCount) : l'id du pouvoir porté par ce dé
+ * pour le joueur donné, sinon null. Mode Pouvoirs seulement (Classique : que des null). Les pouvoirs déjà
+ * utilisés gardent leur marque (le dé reste « pipé »). L'icône du pouvoir remplace la pastille de la face 1
+ * (Dice3D : opts.marks ; dés 2D : dieHtml(…, { mark })).
+ * @returns {(string|null)[]}
+ */
+export function marksFor(game, player = game?.current ?? 0) {
+  const n = game?.diceCount ?? 6;
+  const out = Array.from({ length: n }, () => null);
+  if (!isPowers(game)) return out;
+  const p = game.players?.[player];
+  let list = (p?.powers ?? []).map((x) => [x.id, x.c]);
+  const d = game.draft;
+  // pendant son tirage : les cartes gardées et leur dé (comme poweredColors)
+  if (!list.length && game.phase === 'draft' && d && d.player === player) list = (d.marks ?? []).map((id) => [id, d.colors?.[id]]);
+  for (const [id, c] of list) if (Number.isInteger(c) && c >= 0 && c < n && typeof id === 'string') out[c] = id;
+  return out;
+}
