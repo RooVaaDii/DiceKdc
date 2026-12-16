@@ -208,7 +208,7 @@ Done in the fifth session (2026-12-16):
 - Animations : nombres flottants, secousse et éclair sur l'ennemi et les héros, traînée de la barre de vie,
   entrée de l'ennemi, cascades d'écran, barres d'XP qui se remplissent (passage de niveau), sceaux brisés.
 - v60 : équilibrage par simulation (`node scripts/simulate-campaign.mjs [campagnes] [joueurs]`, bots « rusé »).
-  Coups de l'ennemi +1 ♥ aux actes II et III, et dans la crypte (`dmg` des actes) ; Gautier plus solide ;
+  Coups de l'ennemi +1 ♥ à l'acte II, +2 à l'acte III, +1 dans la crypte (`dmg` des actes) ; Gautier plus solide ;
   PV ennemis × (joueurs / 2)^1,15 ; un coup « au hasard » vise 1 héros à 2, 2 à 3, 3 à 4. Correctif :
   prendre une relique dans un coffre ne faisait rien. Écrans bas (paysage) : illustrations réduites.
 - v61 : campagne en solo (1 joueur : une seule ligne possible au réglage « Campagne », `minPlayers` dans core.js).
