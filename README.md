@@ -49,8 +49,7 @@ L'app suit la partie et calcule les points ; c'est une PWA installable et jouabl
 - **Style « Livre d'heures »** : vieille boiserie sombre à panneaux en ogive filetés d'or, éclairée à la chandelle,
   pages de vélin aux bords irréguliers avec bandeau de treillis d'or, plateau de cuir vieilli cousu,
   boutons peints en forme de bannière, d'arche, d'écu, de sceau de cire et de phylactère.
-  Deux polices seulement : UnifrakturMaguntia pour les titres, EB Garamond (toutes graisses) pour le reste
-  (licence SIL OFL, incluses). Icônes en blasons peints (écu d'or, champ émaillé, meuble d'or ou d'argent).
+  Une seule police : EB Garamond (toutes graisses, licence SIL OFL, incluse). Icônes en blasons peints (écu d'or, champ émaillé, meuble d'or ou d'argent).
   En-tête des joueurs : registre encadré de bois sculpté et d'or ; chaque joueur a son écu à initiale,
   le joueur du tour est éclairé et porte la flamme. Progression : la même jauge encadrée pour tous
   (vermillon gagné, or du tour en cours, broche d'or).
@@ -91,11 +90,31 @@ npm test           # tests des règles et de la logique de partie (node --test)
 
 En ligne : **https://dicekdc.romain-vadillo.workers.dev**
 
-`npm run deploy` construit `dist/` puis un Worker (`worker/`) qui embarque les fichiers de l'app
-et héberge les tables en direct (Durable Object `Table` + WebSocket, `/api/table/CODE`),
-et le publie avec wrangler (`wrangler.jsonc`, Worker « dicekdc »). Pour tester le direct en local :
-`npm run build && npx wrangler dev`. Il faut un jeton d'API Cloudflare
-(modèle « Edit Cloudflare Workers ») dans `CLOUDFLARE_API_TOKEN`.
+`npm run deploy` construit `dist/` (les fichiers de l'app, servis par Workers Static Assets, plus
+`dist/_headers` : cache long pour `/img/*`, `/fonts/*`, `/icons/*`, `/js/vendor/*`) et `worker/`
+(le Worker, copié de `scripts/worker.js`, avec `js/elo.js`), puis publie avec wrangler
+(`wrangler.jsonc`, Worker « dicekdc »). Le Worker ne s'exécute d'abord que pour `/api/*` ; un chemin
+inconnu renvoie `index.html`. Il faut un jeton d'API Cloudflare (modèle « Edit Cloudflare Workers »)
+dans `CLOUDFLARE_API_TOKEN`.
+
+Pour tester en local : `npm run build && npx --yes wrangler@4 dev --port 8799`, puis
+`node tools/check/api.cjs http://127.0.0.1:8799` (écrit des profils de test : jamais contre la production).
+
+API (JSON, même origine, sans CORS) :
+
+| Route | Rôle |
+|---|---|
+| `GET /api/health` | `{ok:true, v:2}` |
+| `/api/table/CODE` | table en direct (Durable Object `Table` + WebSocket) ; 426 sans WebSocket, 400 si le code est invalide |
+| `GET /api/profiles[?rev=N]` | profils partagés `{v:1, rev, profiles}` (ou `{unchanged:true}` si `rev` est à jour) |
+| `POST /api/profiles` | `{names:[…]}` ou `{name, crest?}` : crée ou relie par nom (sans accents ni casse) |
+| `PATCH /api/profiles/:id` | `{name?, crest?}` ; 409 `name_taken` si le nom est pris |
+| `POST /api/results[?dry=1]` | résultat d'une partie : trophées recalculés par le serveur (Elo, `js/elo.js`), une seule fois par `gameId` ; `dry=1` calcule sans rien écrire |
+| `GET /api/results?limit=50` | dernières parties enregistrées |
+
+Profils et résultats vivent dans un Durable Object SQLite `Profiles` (une seule instance, migration `v2`).
+Trophées : départ 300, K = 32, moyenne des duels entre joueurs notés, plancher 0 ; bots et invités
+(nom laissé vide) ne sont pas notés ; il faut au moins deux joueurs notés.
 
 Pour l'installer sur un téléphone, il faut le servir en HTTPS (GitHub Pages, Netlify…),
 l'ouvrir puis « Ajouter à l'écran d'accueil ».
@@ -105,28 +124,53 @@ récupèrent la nouvelle version.
 ## Organisation
 
 ```
-index.html            page unique + dégradés SVG partagés
-css/style.css         mise en page mobile (portrait / paysage)
-css/livre.css         habillage « Livre d'heures » (vélin, cuir, boutons peints)
-css/anim.css          animations (médaillons, vol des dés, victoire…)
-img/tex/              matières (pierre peinte, vélin, cuir, or, marbre)
-img/ui/               formes peintes des boutons et des cadres (générées par scripts/ui-art.mjs)
-js/rules.js           calcul des points (module pur)
-js/game.js            déroulé de la partie : tours, dernier tour, vainqueurs (module pur)
-js/app.js             interface, sauvegarde, annulation, clavier, écran allumé
-js/bot.js             joueurs de l'app : quels dés garder, quand encaisser, pouvoirs (module pur)
-js/dice3d.js          lancer des dés de l'app : simulation physique et rendu 3D sur un canevas
-js/art.js             illustrations SVG originales (enseigne, dés, médaillons, gonfanons, épées…)
-js/fx.js              grandes animations (combinaisons, encaissement, rien ne marque)
-js/anim.js            petites animations (éclats au toucher, vol des dés, chiffres, feuilles d'or)
-js/store.js           sauvegarde locale (partie, historique, joueurs, table)
-js/live.js            connexion en direct à une table (WebSocket, file d'attente hors ligne)
-js/vendor/qrcode.mjs  générateur de QR code (qrcode-generator, licence MIT)
-scripts/worker.js     Worker Cloudflare : fichiers de l'app + tables en direct (Durable Object)
-sw.js                 service worker (hors ligne)
-manifest.webmanifest  PWA
-fonts/                UnifrakturMaguntia, EB Garamond (licence SIL OFL, fichiers inclus)
-tests/                tests node:test
+index.html              coquille unique (onglets, travées, scène, calque des dés) + dégradés SVG partagés
+css/base.css            jetons (couleurs, polices) et composants communs (plaques, feuilles, puces, écus)
+css/game-wide.css       disposition « wide » : scène 1672 × 941 du prototype bureau (paysage, hauteur ≥ 600 px)
+css/game-portrait.css   disposition « portrait » : colonne du prototype mobile
+css/game-low.css        disposition « low » : paysage bas (iPhone couché), trois colonnes
+css/screens.css         préparation, tirage, fin, panneaux (Table, Classement, Règles), fenêtres
+css/dice.css            dés 2D (faces peintes, pastilles) et calque Dice3D
+css/anim.css            animations (combinaisons, encaissement, victoire…)
+css/notify.css          notes de pouvoir (phylactère)
+img/v2/                 sprites WebP du prototype V2 (générés par tools/assets/optimize.cjs, manifest.json)
+img/tex/                matières des illustrations SVG (or, marbre…)
+img/ref/                dés d'os et écus de repli des illustrations SVG (js/art.js)
+js/app.js               démarrage, rendu de #app, bots, annonces, évènements, écran allumé
+js/core.js              cœur partagé par les vues : état, coups, annulation, table en direct, fenêtres, profils
+js/ui/shell.js          coquille : onglets, disposition (portrait / wide / low), badge de la table
+js/ui/game.js           écran de jeu : bandeau des scores, tapis, emplacements, plaques, relance tenue
+js/ui/panel.js          travée du joueur, barème, fiche du joueur
+js/ui/setup.js, draft.js, over.js       préparation, tirage des pouvoirs, fin de partie
+js/ui/table.js, ranking.js, rules.js    panneaux Table, Classement, Règles
+js/ui/modals.js         menu, pouvoirs, sauvetages, pouvoirs de la table
+js/rules.js             calcul des points (module pur)
+js/game.js              déroulé de la partie : tours, dernier tour, vainqueurs, pouvoirs (module pur)
+js/powers.js            les 21 pouvoirs, raretés, tirage (module pur)
+js/bot.js               joueurs de l'app : quels dés garder, quand encaisser, pouvoirs (module pur)
+js/elo.js               trophées (Elo, module pur partagé avec le Worker)
+js/profiles.js          profils partagés et trophées : cache, file d'envoi hors ligne, synchronisation
+js/dice-view.js         dés de l'app sur le tapis : Dice3D (WebGL 2) ou repli 2D
+js/dice2d.js            dés 2D (faces peintes) et table 2D de repli
+js/dice-styles.js       matière de chaque dé (os, marbre, obsidienne, ambre) selon les pouvoirs (module pur)
+js/power-events.js      notes de pouvoir tirées du dernier coup (module pur)
+js/notify.js            affichage des notes de pouvoir
+js/sprites.js           géométrie des sprites (tailles, 9-slices, cartouches des gains)
+js/art.js               illustrations SVG originales (dés, médaillons, gonfanons, épées, icônes…)
+js/fx.js                grandes animations (combinaisons, encaissement, rien ne marque)
+js/anim.js              petites animations (éclats au toucher, vol des dés, chiffres, feuilles d'or)
+js/store.js             sauvegarde locale (partie, historique, joueurs, réglages, table)
+js/live.js              connexion en direct à une table (WebSocket, file d'attente hors ligne)
+js/vendor/dice3d.bundle.js   dés 3D (bundle du prototype V2, copié tel quel)
+js/vendor/qrcode.mjs    générateur de QR code (qrcode-generator, licence MIT)
+scripts/worker.js       Worker Cloudflare : API (tables en direct, profils et trophées : Durable Objects)
+scripts/build.mjs       prépare dist/ (fichiers servis par Workers Static Assets, _headers) et worker/
+sw.js                   service worker (hors ligne ; précache généré par tools/assets/gen-precache.cjs)
+manifest.webmanifest    PWA
+fonts/                  EB Garamond (licence SIL OFL, fichiers inclus)
+tests/                  tests node:test
+tools/assets/           optimize.cjs (sprites), gen-precache.cjs (liste de précache, --check)
+tools/check/            contrôles sans fenêtre : api, layout, dice, flows, scale-report, refs
 ```
 
 Les illustrations sont dessinées pour ce projet en SVG ; aucun visuel n'est repris d'un jeu existant.
