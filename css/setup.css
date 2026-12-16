@@ -79,3 +79,15 @@
 @media (max-width: 479px) {
   .seg-target { display: grid; grid-template-columns: repeat(3, 1fr); border-radius: 26px; }
 }
+
+/* trophées de la partie : avant › après, et l'écart */
+.over-troph { margin-top: 20px; }
+.over-h { font: 600 22px / 1.2 var(--font-display); }
+.over-h::before { content: ""; display: inline-block; width: 6px; height: 6px; margin: 0 10px 0 2px; vertical-align: 0.2em; background: var(--gold); transform: rotate(45deg); }
+.tr-evo { min-height: 52px; }
+.tr-path { gap: 6px; color: var(--muted); }
+.tr-path .troph-ico { width: 16px; height: 16px; }
+.tr-to { font: 600 20px / 1 var(--font-display); color: var(--ink); }
+.tr-arrow { color: var(--gold); font-size: 18px; }
+.tr-path .rk-delta { margin-left: 4px; }
+.over-note { margin-top: 8px; }

@@ -10,7 +10,7 @@ let tab = null; // onglet choisi (null : selon le contexte)
 const TABS = [
   ['trophees', 'Trophées'],
   ['parties', 'Parties'],
-  ['partie', 'Cette partie'],
+  ['partie', 'En cours'],
   ['habitues', 'Habitués'],
 ];
 
@@ -96,8 +96,11 @@ function partie(core) {
   const log = game?.log ?? [];
   if (!log.length) return `<p class="empty">Aucun tour joué pour l'instant.</p>`;
   let round = null;
-  let body = `<ul class="avg-list">${game.players
-    .map((p) => `<li><span>${esc(p.name)}</span><b>${fmt(G.average(p))}</b><small>par tour · ${plural(p.turns, 'tour')}</small></li>`)
+  let body = `<ul class="list avg-list">${game.players
+    .map(
+      (p) => `<li class="row avg-row"><span class="row-main avg-name">${esc(p.name)}<span class="row-sub">${plural(p.turns, 'tour')} joué${p.turns > 1 ? 's' : ''}</span></span>
+        <span class="row-end avg-val"><b class="num">${fmt(G.average(p))}</b><small>par tour</small></span></li>`
+    )
     .join('')}</ul><ol class="log">`;
   for (const e of log.slice().reverse()) {
     if (e.r !== round) {

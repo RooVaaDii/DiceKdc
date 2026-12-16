@@ -1,6 +1,7 @@
 // Onglet Règles : le tour, la fin, le barème, puis les pouvoirs par rareté (avec leur part des tirages).
 import { SCORE_TABLE } from '../rules.js';
 import { POWERS, RARITIES, RARITY_ORDER } from '../powers.js';
+import { powerIcon } from './power-icons.js';
 
 export const title = 'Règles';
 
@@ -16,7 +17,7 @@ export function powersRulesHtml(core) {
     ${RARITY_ORDER.map((r) => {
       const ids = Object.keys(POWERS).filter((id) => POWERS[id].rarity === r);
       return `<h4 class="pw-tier r-${r}">${RARITIES[r].label} <small class="muted">(${Math.round((RARITIES[r].weight / total) * 100)} % des tirages)</small></h4>
-      <ul class="pw-rules">${ids.map((id) => `<li><b>${core.esc(POWERS[id].name)}</b> : ${core.esc(POWERS[id].desc)}</li>`).join('')}</ul>`;
+      <ul class="pw-rules">${ids.map((id) => `<li>${powerIcon(id)}<span><b>${core.esc(POWERS[id].name)}</b> : ${core.esc(POWERS[id].desc)}</span></li>`).join('')}</ul>`;
     }).join('')}`;
 }
 

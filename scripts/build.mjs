@@ -5,7 +5,7 @@
 import { cpSync, rmSync, mkdirSync, readdirSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-const FILES = ['index.html', 'manifest.webmanifest', 'sw.js', 'css', 'js', 'icons', 'fonts'];
+const FILES = ['index.html', 'manifest.webmanifest', 'sw.js', 'css', 'js', 'icons', 'fonts', 'img'];
 rmSync('dist', { recursive: true, force: true });
 mkdirSync('dist');
 for (const f of FILES) cpSync(f, `dist/${f}`, { recursive: true });
@@ -19,7 +19,7 @@ writeFileSync(
     '# Généré par scripts/build.mjs — ne pas modifier.',
     '/*',
     '  X-Content-Type-Options: nosniff',
-    ...['/icons/*', '/fonts/*', '/js/vendor/*'].flatMap((p) => [p, `  Cache-Control: ${LONG}`]),
+    ...['/icons/*', '/fonts/*', '/img/*', '/js/vendor/*'].flatMap((p) => [p, `  Cache-Control: ${LONG}`]),
     '',
   ].join('\n'),
 );

@@ -20,6 +20,25 @@ export function deltasOf(g, core) {
   return { of, note, rated: !!res?.rated };
 }
 
+/** Trophées : une ligne par joueur classé, avant -> après et l'écart ; sinon la note (non classée, en cours). */
+function trophyBlock(g, core, ranks, trophies) {
+  const { esc, fmt } = core;
+  const rows = ranks
+    .map((p) => {
+      const d = trophies.of(p);
+      if (!d || !Number.isFinite(d.delta)) return '';
+      const dir = d.delta > 0 ? 'up' : d.delta < 0 ? 'down' : '';
+      const from = Number.isFinite(d.before) ? d.before : d.after - d.delta;
+      return `<li class="row tr-evo ${dir}">
+        <span class="row-main">${esc(p.name)}</span>
+        <span class="row-end tr-path num" aria-label="${fmt(from)} à ${fmt(d.after)} trophées">${core.ico('trophy', 'troph-ico')}<span class="tr-from">${fmt(from)}</span><span class="tr-arrow" aria-hidden="true">›</span><b class="tr-to">${fmt(d.after)}</b><span class="pill rk-delta ${dir}">${core.signed(d.delta)}</span></span>
+      </li>`;
+    })
+    .join('');
+  if (!rows) return trophies.note ? `<p class="hint over-note">${trophies.note}</p>` : '';
+  return `<section class="stack over-troph" style="--gap:8px"><h2 class="over-h">Trophées</h2><ul class="list">${rows}</ul>${trophies.note ? `<p class="hint over-note">${trophies.note}</p>` : ''}</section>`;
+}
+
 export function render(g, core) {
   const { esc, fmt, plural } = core;
   const ranks = G.ranking(g.players);
@@ -28,13 +47,11 @@ export function render(g, core) {
   const trophies = deltasOf(g, core);
   const list = ranks
     .map((p) => {
-      const d = trophies.of(p);
-      const delta = d && Number.isFinite(d.delta) ? `<span class="pill rk-delta ${d.delta > 0 ? 'up' : d.delta < 0 ? 'down' : ''}" aria-label="trophées ${core.signed(d.delta)}">${core.signed(d.delta)}</span>` : '';
       return `<li class="row rk ${p.rank === 1 ? 'first' : ''}">
         <span class="rk-pos num">${p.rank}</span>
         <span class="row-main"><span class="rk-name">${p.bot ? `${core.ico('bot', 'rk-bot')} ` : ''}${esc(p.name)}</span>
           <span class="row-sub rk-stats">Moyenne ${fmt(G.average(p))} par tour, meilleur tour ${fmt(p.bestTurn)}, ${plural(p.farkles, 'tour')} à vide</span></span>
-        <span class="row-end"><span class="rk-score score-pts">${fmt(p.score)}</span>${delta}</span>
+        <span class="row-end"><span class="rk-score score-pts">${fmt(p.score)}</span></span>
       </li>`;
     })
     .join('');
@@ -46,7 +63,7 @@ export function render(g, core) {
       <p class="muted over-sub">${tie ? `${winners.join(' et ')} se partagent la victoire` : 'Victoire'}, objectif ${fmt(g.target)}</p>
     </header>
     <ol class="list rk-list" style="margin-top:16px">${list}</ol>
-    ${trophies.note ? `<p class="hint over-note" style="margin-top:8px">${trophies.note}</p>` : ''}
+    ${trophyBlock(g, core, ranks, trophies)}
     <button class="btn btn-ghost over-undo" type="button" data-act="undo" ${core.canUndo() ? '' : 'disabled'} style="margin-top:8px">${core.ico('undo')}Annuler le dernier coup</button>
     <div class="action-bar over-actions">
       <button class="btn btn-secondary over-new" type="button" data-act="over-new">Nouvelle partie</button>

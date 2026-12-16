@@ -166,6 +166,13 @@ async function main() {
     await click('#game-burger');
     await check('menu de la partie');
     await page.keyboard.press('Escape');
+    // un tour encaissé, puis le classement de la partie en cours (4 onglets, moyennes, journal)
+    await click('#btn-bank');
+    await page.waitForTimeout(100);
+    await click('#game-burger');
+    await click('[data-act="menu-history"]');
+    await check('classement en partie');
+    await page.keyboard.press('Escape');
 
     // partie, vrais dés, 3 joueurs
     await fresh();
