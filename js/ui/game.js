@@ -47,6 +47,9 @@ const tintOf = (g, c) => (c != null && marksOf(g)[c] ? dieLook(g, c, g.current) 
 /** Face montrée par un dé pas encore lancé : jamais vide. */
 const idleFace = (g, c) => 1 + (c % 6);
 
+/** Ordre d'affichage : les dés à pouvoir en haut, les ordinaires en bas (tri stable). */
+const poweredFirst = (marks, colorOf) => (a, b) => (marks[colorOf(b)] ? 1 : 0) - (marks[colorOf(a)] ? 1 : 0);
+
 /** Dés de l'app mis de côté pendant le tour, puis la sélection en cours (sortie du lancer, à retoucher pour la reprendre). */
 function keptDiceOf(g) {
   let kept = (g.turn.aside ?? []).flatMap((grp) => grp.dice.map((v, k) => ({ v, c: grp.colors ? grp.colors[k] : null })));
@@ -80,12 +83,14 @@ function appDice(core, g, interactive) {
   const marks = marksOf(g);
   if (hold?.active || !g.turn.roll) {
     return nextColors(g)
+      .sort(poweredFirst(marks, (c) => c))
       .map((c) => dieHtml(idleFace(g, c), { color: tintOf(g, c), mark: marks[c], cls: 'in-hand', key: `d${c}`, attrs: `data-c="${c}"` }))
       .join('');
   }
   const chosen = new Set(G.selectionColors(g));
   return g.turn.roll
     .filter((d) => !chosen.has(d.c))
+    .sort(poweredFirst(marks, (d) => d.c))
     .map((d) =>
       dieHtml(d.v, {
         color: tintOf(g, d.c),
@@ -133,7 +138,7 @@ function realZone(core, g) {
     prompt = `Dé ${dieWord(g, picking)} : quelle face ?${pw ? ` (${core.esc(POWERS[pw.id].short)})` : ''}`;
   } else {
     // seuls les dés encore sur la table : un dé gardé (ce lancer ou avant) sort du pavé
-    pad = Array.from({ length: g.diceCount }, (_, c) => c).filter((c) => G.handColors(g).includes(c) && !G.selectionColors(g).includes(c)).map((c) => {
+    pad = Array.from({ length: g.diceCount }, (_, c) => c).filter((c) => G.handColors(g).includes(c) && !G.selectionColors(g).includes(c)).sort(poweredFirst(marks, (c) => c)).map((c) => {
       const pw = G.powerOf(g, g.current, c);
       const spent = pw && G.powerSpent(g, g.current, pw.id);
       return dieHtml(1 + (c % 6), {
@@ -182,7 +187,8 @@ function powerChips(core, g) {
   if (!G.isPowers(g)) return '';
   const me = core.mySeat();
   const who = me ?? g.current;
-  const list = g.players[who].powers ?? [];
+  // même ordre que les dés : noir, gris, jaune
+  const list = (g.players[who].powers ?? []).slice().sort((a, b) => (a.c ?? 9) - (b.c ?? 9));
   if (!list.length) return '';
   const own = me != null;
   const live = who === g.current && core.isLocalTurn();
@@ -270,6 +276,7 @@ export function render(g, core) {
   <main class="screen game n${g.players.length} ${cur.bot ? 'bot-turn' : ''} ${virtual ? 'mode-virtual' : 'mode-real'} ${powered ? 'mode-powers' : ''} ${picking !== null ? 'is-picking' : ''} ${dead ? 'is-dead' : ''}" data-dice="${g.diceCount}">
     <span class="table-bg" aria-hidden="true"></span>
     ${scoreboard(core, g)}
+    ${powerChips(core, g)}
     <div class="table-area">
     <section class="card tray" aria-label="Dés" data-key="tray">
       <div class="tray-in" data-toast-anchor>
@@ -286,7 +293,6 @@ export function render(g, core) {
       ${tdbBtn}
       <button class="icon-btn sel-clear" type="button" data-act="game-clear" aria-label="Vider la sélection" ${canClear ? '' : 'disabled'}>${core.ico('close')}</button>
     </div>
-    ${powerChips(core, g)}
     <div class="actions">
       ${tdbAct}
       ${virtual ? '' : `<button id="btn-farkle" class="btn btn-danger" type="button" data-act="game-farkle" ${local ? '' : 'disabled'}>Rien ne marque<small>${t.points ? `perd ${core.fmt(t.points)}` : 'tour perdu'}</small></button>`}

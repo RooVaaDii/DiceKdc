@@ -169,8 +169,8 @@
   .game .scores { grid-row: 2; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); overflow: visible; }
   .game.n2 .scores, .game.n4 .scores { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .game .score { min-width: 0; max-width: none; }
-  .game .sel-line { grid-row: 3; align-self: start; }
-  .game .powers { grid-row: 5; }
+  .game .powers { grid-row: 3; }
+  .game .sel-line { grid-row: 4; align-self: start; }
   .game .actions { grid-row: 6; }
   .game .dice-zone { --die: clamp(36px, min(20cqw, 17vh), 104px); }
   .game .pad { --die: clamp(44px, min(7vw, 14vh), 72px); max-width: none; }
