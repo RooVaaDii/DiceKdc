@@ -65,11 +65,14 @@ export function placeholders(names, bots = []) {
   });
 }
 
+/** Joueurs au moins : la campagne se joue aussi seul. */
+export const minPlayers = (mode) => (mode === 'adventure' ? 1 : G.MIN_PLAYERS);
+
 export function normaliseSetup(s) {
   const base = { names: ['', ''], bots: [null, null], starter: 0, target: 2000, diceCount: 6, mode: 'classic', roll: 'real' };
   if (!s || !Array.isArray(s.names)) return base;
   const names = s.names.slice(0, G.MAX_PLAYERS).map(String);
-  while (names.length < G.MIN_PLAYERS) names.push('');
+  while (names.length < minPlayers(s.mode)) names.push('');
   const bots = names.map((_, i) => (BOT.BOT_LEVELS[s.bots?.[i]] ? s.bots[i] : null));
   return {
     names,
@@ -303,10 +306,10 @@ export function startGame() {
   profiles.flush({ force: true });
   const { pids, guests } = identities(names);
   if (setup.mode === 'adventure') {
-    // Campagne : les joueurs humains seulement, de 2 à 4
+    // Campagne : les joueurs humains seulement, de 1 à 4
     const keep = names.map((n, i) => i).filter((i) => !setup.bots[i]);
-    if (keep.length < 2 || keep.length > 4) {
-      toast('La campagne se joue de 2 à 4 joueurs', { tone: 'bad', sub: 'Sans bot.', now: true });
+    if (keep.length < 1 || keep.length > 4) {
+      toast('La campagne se joue seul ou jusqu’à 4', { tone: 'bad', sub: 'Sans bot.', now: true });
       return;
     }
     resetGame(CAMP.newCampaign({ names: keep.map((i) => names[i]), pids: keep.map((i) => pids[i]), guests: keep.map((i) => guests[i]), virtual: setup.roll === 'app', seals: CSTORE.seals(), heroic: !!setup.heroic }));

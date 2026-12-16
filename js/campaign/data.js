@@ -98,6 +98,8 @@ export const MAX_SHIELD = 3;
 export const SHIELD_COST = 300;
 export const REVIVE_COST = 500;
 export const REVIVE_HEARTS = 2;
+/** Seul : cœurs en plus (et Dernier souffle, une fois par combat, dans engine.js). */
+export const SOLO_HEARTS = 3;
 export const SCARS_TO_DIE = 3; // au 3e cicatrice, le héros tombe pour de bon
 
 /* ------------------------------------------------------------------ */

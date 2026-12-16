@@ -129,7 +129,7 @@ const SCREENS = {
               return `<button class="class-card${on ? ' on' : ''}" type="button" data-act="camp-class" data-i="${i}" data-cls="${id}" aria-pressed="${on}" ${mine ? '' : 'disabled'}>
                 <span class="cc-ico">${classIcon(id)}</span>
                 <span class="cc-name">${K.name}</span>
-                <span class="cc-hearts">${heartIcon()}<b>${K.hearts}</b>${K.slots > 1 ? ` · ${K.slots} dés pipés` : ''}</span>
+                <span class="cc-hearts">${heartIcon()}<b>${K.hearts + (c.solo ? D.SOLO_HEARTS : 0)}</b>${K.slots > 1 ? ` · ${K.slots} dés pipés` : ''}</span>
                 <span class="cc-motto">${core.esc(K.passive)}</span>
               </button>`;
             })
@@ -143,7 +143,7 @@ const SCREENS = {
       `<header class="camp-head">
         <p class="camp-kicker">Nouvelle campagne${c.heroic ? ' · héroïque' : ''}</p>
         <h1 class="camp-title">${core.esc(c.name)}</h1>
-        <p class="muted">Chacun choisit son héros. Les classes ne changeront plus : seul un héritier pourra en prendre une autre.</p>
+        <p class="muted">${c.solo ? `Choisissez votre héros. Seul, il a ${D.SOLO_HEARTS} ♥ de plus et un dernier souffle par combat.` : 'Chacun choisit son héros.'} Les classes ne changeront plus : seul un héritier pourra en prendre une autre.</p>
       </header>
       ${rows}
       <div class="action-bar camp-actions"><button class="btn btn-primary" type="button" data-act="camp-depart" ${ready ? '' : 'disabled'}>Partir à l’aventure</button></div>`
@@ -326,7 +326,7 @@ const SCREENS = {
         <p class="muted">Le ${core.esc(h.heirOf ?? 'héros').toLowerCase()} est mort. Son héritier reprend ses dés pipés et repart du niveau 1.</p>
       </header>
       <div class="class-cards wide">${classes
-        .map((id) => `<button class="class-card${h.cls === id ? ' on' : ''}" type="button" data-act="camp-heir" data-cls="${id}" ${away ? 'disabled' : ''}><span class="cc-ico">${classIcon(id)}</span><span class="cc-name">${D.CLASSES[id].name}</span><span class="cc-hearts">${heartIcon()}<b>${D.CLASSES[id].hearts}</b></span><span class="cc-motto">${core.esc(D.CLASSES[id].passive)}</span></button>`)
+        .map((id) => `<button class="class-card${h.cls === id ? ' on' : ''}" type="button" data-act="camp-heir" data-cls="${id}" ${away ? 'disabled' : ''}><span class="cc-ico">${classIcon(id)}</span><span class="cc-name">${D.CLASSES[id].name}</span><span class="cc-hearts">${heartIcon()}<b>${D.CLASSES[id].hearts + (c.solo ? D.SOLO_HEARTS : 0)}</b></span><span class="cc-motto">${core.esc(D.CLASSES[id].passive)}</span></button>`)
         .join('')}</div>
       <div class="action-bar camp-actions"><button class="btn btn-primary" type="button" data-act="camp-proceed" ${h.cls && !away ? '' : 'disabled'}>Continuer</button></div>`
     );
@@ -558,7 +558,7 @@ function drawBank(core) {
     .join('');
   core.openModal(
     `<h2 class="sheet-title">Encaisser ${core.fmt(pts)}</h2>
-    <p class="sheet-text">Parez (un bouclier coûte ${cost} et bloque 1 ♥) ou relevez un allié ; le reste frappe.</p>
+    <p class="sheet-text">Parez (un bouclier coûte ${cost} et bloque 1 ♥)${c.solo ? '' : ' ou relevez un allié'} ; le reste frappe.</p>
     <ul class="al-list">${rows}</ul>
     <div class="al-sum"><span>Frappe</span><b class="num">${core.fmt(pv.dmg)}</b>${pv.notes.length ? `<small>${pv.notes.map(core.esc).join(' · ')}</small>` : ''}</div>
     <div class="sheet-actions">
@@ -686,6 +686,7 @@ export function introHtml() {
       <li>L’ennemi <b>annonce son coup</b> (en haut) et frappe à la fin de la manche. Préparez-vous ! Plus la compagnie est nombreuse, plus il frappe de héros, et ses coups durcissent d’acte en acte.</li>
       <li>« Rien ne marque » : il contre-attaque, <b>−1 ♥</b>.</li>
       <li>À 0 ♥, un héros est à terre et passe ses tours. Tous à terre : retraite, une cicatrice chacun.</li>
+      <li><b>Seul</b> : chaque tour est une manche. Votre héros a ${D.SOLO_HEARTS} ♥ de plus et, une fois par combat, il tient debout à 1 ♥ (<b>dernier souffle</b>).</li>
     </ul>
     <h3>Les cris de guerre</h3>
     <ul>
@@ -747,7 +748,7 @@ export function setupHtml(core, setup) {
   const sealRow = Object.entries(D.SEALS)
     .map(([id, S]) => `<li class="seal${seals.includes(id) ? ' on' : ''}" title="${core.esc(S.how)}">${sealIcon()}<span><b>${S.name}</b><small>${seals.includes(id) ? core.esc(S.unlock) : core.esc(S.how)}</small></span></li>`)
     .join('');
-  return `<div class="row card setup-note note-adventure"><p class="row-main muted"><b>Campagne</b> : de 2 à 4, en coopération, sur plusieurs soirées. Héros, niveaux, dés pipés, cicatrices et sceaux sont gardés. Sans bot.</p></div>
+  return `<div class="row card setup-note note-adventure"><p class="row-main muted"><b>Campagne</b> : seul ou de 2 à 4 en coopération, sur plusieurs soirées. Héros, niveaux, dés pipés, cicatrices et sceaux sont gardés. Sans bot.</p></div>
     ${seals.includes('heroique') ? `<label class="row card camp-heroic"><span class="row-main"><b>Héroïque</b><small class="muted">Ennemis +40 % PV ; or et XP +50 %.</small></span><input type="checkbox" data-act="camp-heroic" ${setup.heroic ? 'checked' : ''}></label>` : ''}
     ${list ? `<h3 class="hint">Campagnes en cours</h3><ul class="list camp-saves">${list}</ul>` : ''}
     <details class="seals-box"><summary class="hint">Sceaux (${seals.length}/${Object.keys(D.SEALS).length})</summary><ul class="seals">${sealRow}</ul></details>`;

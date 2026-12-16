@@ -28,7 +28,7 @@ const hasRelic = (c, id) => c.relics.includes(id);
 
 /** Cœurs maximum d'un héros (niveau, talents, Calice, cicatrices). */
 export function maxHearts(c, h) {
-  const base = D.CLASSES[h.cls].hearts + (h.level - 1) + talentFx(h, 'hearts') + (hasRelic(c, 'calice') ? 1 : 0) - h.scars;
+  const base = D.CLASSES[h.cls].hearts + (h.level - 1) + (c.solo ? D.SOLO_HEARTS : 0) + talentFx(h, 'hearts') + (hasRelic(c, 'calice') ? 1 : 0) - h.scars;
   return Math.max(1, base);
 }
 
@@ -79,12 +79,15 @@ function fx(c, e) {
 export const COMPANY_NAMES = ['La Compagnie du Dé d’or', 'Les Lames de Brumevieille', 'La Main chaude', 'Les Gueux du Fion', 'L’Ordre du Brelan', 'Les Joueurs de la Lune'];
 
 /**
- * Nouvelle campagne pour 2 à 4 joueurs humains. seals : sceaux brisés sur cet appareil (legacy).
+ * Nouvelle campagne pour 1 à 4 joueurs humains (seul : un héros, les tours s'enchaînent). seals : sceaux brisés sur cet appareil (legacy).
  * @returns {object} état du moteur, phase 'camp', écran 'heroes' (choix des classes)
  */
 export function newCampaign({ names, pids = [], guests = [], virtual = true, seals = [], heroic = false, name = null, rng = Math.random }) {
-  if (names.length < 2 || names.length > 4) throw new RangeError('La campagne se joue de 2 à 4.');
-  const base = G.newGame({ names, mode: 'classic', virtual, pids, guests, rng });
+  if (names.length < 1 || names.length > 4) throw new RangeError('La campagne se joue de 1 à 4.');
+  // seul : la partie se crée à deux puis garde le seul joueur (chaque tour est une manche)
+  const solo = names.length === 1;
+  const base = G.newGame({ names: solo ? [names[0], ''] : names, mode: 'classic', virtual, pids, guests, rng });
+  if (solo) base.players = base.players.slice(0, 1);
   base.mode = 'powers';
   base.target = 1e9;
   base.phase = 'camp';
@@ -95,6 +98,7 @@ export function newCampaign({ names, pids = [], guests = [], virtual = true, sea
     name: name || pick(COMPANY_NAMES, rng),
     createdAt: Date.now(),
     heroic: !!heroic && seals.includes('heroique'),
+    solo,
     seals: [...seals],
     broken: [], // sceaux brisés pendant cette campagne
     screen: 'heroes',
@@ -337,7 +341,14 @@ function hurt(s, i, n, from) {
   }
   const blocked = Math.min(h.shields, n);
   h.shields -= blocked;
-  const lost = Math.min(h.hearts, n - blocked);
+  let lost = Math.min(h.hearts, n - blocked);
+  // seul : une fois par combat, le héros tient debout à 1 ♥ (Dernier souffle)
+  if (f && c.solo && lost && lost >= h.hearts && !f.used.breath) {
+    f.used.breath = true;
+    lost = h.hearts - 1;
+    fx(c, { k: 'saved', to: i, why: 'Dernier souffle' });
+    chron(c, `${s.players[i].name} refuse de tomber : dernier souffle.`);
+  }
   h.hearts -= lost;
   fx(c, { k: 'hurt', to: i, n: lost, blocked, from });
   if (lost && f && hasTalent(h, 'riposte')) damage(s, 150 * lost, { flat: true, why: 'riposte' });

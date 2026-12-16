@@ -233,3 +233,29 @@ test('trésor : prendre une relique ou l’or fait avancer la route', () => {
   const o = C.treasureGold(g);
   assert.equal(o.campaign.gold, g.campaign.gold + g.campaign.node.gold);
 });
+
+test('seul : un héros, +cœurs, chaque tour est une manche, dernier souffle une fois par combat', () => {
+  let g = C.newCampaign({ names: ['Ana'], rng });
+  assert.equal(g.players.length, 1);
+  g = C.chooseClass(g, 0, 'mage');
+  g = C.toMap(C.depart(g));
+  assert.equal(g.campaign.heroes[0].hearts, D.CLASSES.mage.hearts + D.SOLO_HEARTS);
+  g = C.choosePlace(g, 0, rng);
+  assert.equal(g.round, 1);
+  g = act(g, G.farkle);
+  assert.equal(g.current, 0);
+  assert.equal(g.round, 2, 'un tour = une manche');
+  // à 1 ♥, un coup qui devrait l'abattre : il tient (une fois)
+  g = structuredClone(g);
+  g.campaign.heroes[0].hearts = 1;
+  const calm = { k: 'armor', n: 0, name: 'Guette', targets: [] };
+  g.campaign.fight.intent = calm;
+  g.campaign.fight.idx = 99; // la prochaine intention : peu importe, on la remplace
+  g = act(g, G.farkle);
+  g.campaign.fight.intent = calm;
+  assert.equal(g.campaign.heroes[0].hearts, 1);
+  assert.equal(g.campaign.heroes[0].down, false);
+  assert.equal(g.phase, 'playing');
+  g = act(g, G.farkle);
+  assert.equal(g.campaign.screen, 'defeat', 'la seconde fois, retraite');
+});

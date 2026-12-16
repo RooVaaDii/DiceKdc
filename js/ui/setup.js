@@ -1,6 +1,7 @@
 // Écran de préparation (Jouer, pas de partie) : joueurs, habitués et profils partagés, réglages.
 // Rendu simple sur les composants de css/app.css ; la mise en page propre à l'écran va dans css/setup.css.
 import * as CUI from './campaign.js';
+import { minPlayers } from '../core.js';
 import * as G from '../game.js';
 import * as S from '../store.js';
 import * as BOT from '../bot.js';
@@ -33,7 +34,7 @@ function row(core, setup, i, value, name) {
           ? `<button class="chip p-bot" type="button" data-act="setup-bot-level" data-i="${i}" aria-label="Tempérament du bot : ${BOT.BOT_LEVELS[bot].label} (toucher pour changer)">${core.ico('bot')}<span>${BOT.BOT_LEVELS[bot].label}</span></button>`
           : ''
       }
-      <button class="icon-btn p-remove" type="button" data-act="setup-remove" data-i="${i}" ${n <= G.MIN_PLAYERS ? 'disabled' : ''}
+      <button class="icon-btn p-remove" type="button" data-act="setup-remove" data-i="${i}" ${n <= minPlayers(setup.mode) ? 'disabled' : ''}
         aria-label="Retirer ${core.esc(name)}">${core.ico('close')}</button>
     </li>`;
 }
@@ -164,7 +165,7 @@ export const actions = {
   'setup-starter': (el, core) => save(core, (s) => (s.starter = Number(el.dataset.i))),
   'setup-remove': (el, core) => {
     const i = Number(el.dataset.i);
-    if (core.getSetup().names.length <= G.MIN_PLAYERS) return;
+    if (core.getSetup().names.length <= minPlayers(core.getSetup().mode)) return;
     save(core, (s) => {
       s.names.splice(i, 1);
       s.bots.splice(i, 1);
