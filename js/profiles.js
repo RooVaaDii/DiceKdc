@@ -1,8 +1,9 @@
 // Profils partagés et trophées, côté app (module ES du navigateur).
 //  - cache local des profils : des-de-taverne.profils.v1 = {rev, at, profiles, results} ;
 //  - file d'envoi hors ligne : des-de-taverne.envois.v1 = [{op:'ensure', names} | {op:'result', gameId, body, notBefore}] ;
-//  - un résultat part 60 s après la fin de partie (ou plus tôt avec flush({force:true})), pour qu'annuler
-//    le dernier coup juste après la fin ne compte pas de trophées ; cancelResult le retire tant qu'il n'est pas parti ;
+//  - un résultat part 5 s après la fin de partie (ou aussitôt avec flush({force:true}), et dès que l'app passe en
+//    arrière-plan), pour qu'annuler le dernier coup juste après la fin ne compte pas de trophées ; cancelResult
+//    le retire tant qu'il n'est pas parti ;
 //  - échec réseau : l'envoi est gardé et retenté (délai croissant) ; réponse 4xx : l'envoi est abandonné.
 // Ce module ne dépend pas de app.js : il lit et écrit localStorage lui-même.
 import { nameKey } from './elo.js';
@@ -11,7 +12,7 @@ export const CACHE_KEY = 'des-de-taverne.profils.v1';
 export const OUTBOX_KEY = 'des-de-taverne.envois.v1';
 export const MIGRATED_KEY = 'des-de-taverne.migre.v1';
 export const ROSTER_KEY = 'des-de-taverne.joueurs.v1';
-export const RESULT_DELAY = 60_000;
+export const RESULT_DELAY = 5_000;
 const SYNC_EVERY = 60_000;
 const RETRY_MIN = 5_000;
 const RETRY_MAX = 5 * 60_000;
@@ -65,6 +66,7 @@ async function api(method, path, body) {
     method,
     headers: body === undefined ? {} : { 'content-type': 'application/json' },
     body: body === undefined ? undefined : JSON.stringify(body),
+    keepalive: method !== 'GET',
   });
   let data = null;
   try {
@@ -115,7 +117,8 @@ export function init(o = {}) {
   retryDelay = 0;
   if (opts.auto && typeof window !== 'undefined') {
     const wake = () => sync();
-    const vis = () => document.visibilityState === 'visible' && sync();
+    // app fermée ou mise de côté : le résultat en attente part tout de suite (keepalive), sinon il attendrait la réouverture
+    const vis = () => (document.visibilityState === 'visible' ? sync() : outbox.some((it) => it.op === 'result') && flush({ force: true }).catch(() => {}));
     window.addEventListener('online', wake);
     document.addEventListener('visibilitychange', vis);
     listeners = () => {
@@ -225,6 +228,18 @@ export async function ensure(names) {
   return clean.map((n) => byName(n));
 }
 
+/** Supprime un profil du classement partagé (en ligne uniquement). */
+export async function remove(id) {
+  const r = await api('DELETE', `/api/profiles/${encodeURIComponent(id)}`);
+  if (r.ok || r.status === 404) {
+    cache.profiles = cache.profiles.filter((p) => p.id !== id);
+    cache.rev = null;
+    saveCache();
+    changed('profiles');
+  }
+  return { ok: r.ok || r.status === 404, status: r.status };
+}
+
 /**
  * Renomme un profil ou change son écu (en ligne uniquement).
  * @returns {Promise<{ok:boolean, status:number, profile?:object, error?:string}>}
@@ -263,7 +278,7 @@ export function resultBody(game, endedAt = now()) {
 }
 
 /**
- * Met en file le résultat d'une partie terminée (envoi 60 s plus tard).
+ * Met en file le résultat d'une partie terminée (envoi RESULT_DELAY plus tard).
  * @returns {boolean} false si la partie n'est pas finie, ou si son résultat est déjà connu
  *          (il est alors marqué duplicate:true : « Trophées déjà comptés »).
  */

@@ -142,12 +142,12 @@ test('patch : 200 met le cache à jour, 409 renvoie le profil qui porte le nom',
   assert.equal(ko.profile.id, 'id-Gauvain');
 });
 
-test('queueResult : corps construit depuis les joueurs, envoi seulement après 60 s', async () => {
+test('queueResult : corps construit depuis les joueurs, envoi seulement après le délai d’annulation', async () => {
   assert.equal(P.queueResult({ ...overGame(), phase: 'playing' }), false);
   assert.equal(P.queueResult(overGame()), true);
   const [item] = st.dump(P.OUTBOX_KEY);
   assert.equal(item.op, 'result');
-  assert.equal(item.notBefore, clock + 60_000);
+  assert.equal(item.notBefore, clock + P.RESULT_DELAY);
   assert.deepEqual(item.body, {
     v: 1,
     gameId: 'g1',
@@ -164,9 +164,9 @@ test('queueResult : corps construit depuis les joueurs, envoi seulement après 6
     ],
   });
   await P.flush();
-  assert.equal(srv.calls.filter((c) => c.url.includes('/api/results')).length, 0, 'pas avant 60 s');
+  assert.equal(srv.calls.filter((c) => c.url.includes('/api/results')).length, 0, 'pas avant le délai');
   assert.equal(P.pending(), 1);
-  clock += 60_001;
+  clock += P.RESULT_DELAY + 1;
   await P.flush();
   assert.equal(P.pending(), 0);
   const r = P.resultFor('g1');

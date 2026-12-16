@@ -194,6 +194,7 @@ export const profiles = {
   refresh: later('refresh'),
   ensure: later('ensure'),
   patch: later('patch'),
+  remove: later('remove'),
   flush: later('flush'),
   migrateRoster: later('migrateRoster'),
 };

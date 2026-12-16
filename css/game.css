@@ -66,30 +66,33 @@
 
 /* ---------- Plateau ---------- */
 
-/* Plateau : l'illustration de Romain en entier (img/table-v1.webp : bougie, chope, plateau de cuir, bourse).
-   .table-area prend la place libre ; le plateau y garde les proportions du plateau dessiné
-   (934 × 1176 px de l'image) et l'image entière déborde autour, derrière le reste de l'écran.
-   Le contenu (.tray-in) se pose sur le cuir : marges en cqw (largeur du plateau). Pas de masque CSS. */
+/* Fond : l'illustration de Romain (img/table-v2.webp, 887 × 1774 : bougie, chope, plateau de cuir, bourse)
+   couvre tout l'écran, du haut au bas (.table-bg, fixe, derrière tout). game.js (fitTable) règle sa taille
+   et sa place pour que le cuir tombe sous .table-area, puis pose le plateau (.tray) sur le cuir :
+   variables --tb-size, --tb-pos, --tray-l/t/w/h sur <html> (morph ne les efface pas). Pas de masque CSS. */
 .screen.game { position: relative; isolation: isolate; }
-.game .table-area { flex: 1 1 auto; min-height: 0; display: grid; place-items: center; container-type: size; }
+.game .table-bg {
+  position: fixed; inset: 0; z-index: -1; pointer-events: none;
+  /* l'image calée sur le cuir ; derrière (paysage, grands écrans), la même assombrie, en plein écran */
+  background:
+    url("../img/table-v2.webp") var(--tb-pos, center) / var(--tb-size, cover) no-repeat,
+    linear-gradient(rgba(24, 12, 5, 0.78), rgba(24, 12, 5, 0.78)),
+    #2b1709 url("../img/table-v2.webp") center / cover no-repeat;
+}
+.game .table-area { position: relative; flex: 1 1 auto; min-height: 0; }
 .game .tray {
-  width: min(100cqw, 100cqh * 934 / 1176);
-  aspect-ratio: 934 / 1176;
+  position: absolute;
+  left: var(--tray-l, 0px); top: var(--tray-t, 0px); width: var(--tray-w, 100%); height: var(--tray-h, 100%);
   display: flex;
   flex-direction: column;
   padding: 0;
-  position: relative;
   container-type: inline-size;
   background: none;
   box-shadow: none;
   border-radius: 0;
 }
-.game .tray-skin {
-  position: absolute; z-index: -1; pointer-events: none;
-  left: -0.4283%; top: -18.878%; width: 100.749%; height: 142.177%;
-  background: url("../img/table-v1.webp") 0 0 / 100% 100% no-repeat;
-}
-.game .tray-in { position: relative; flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; gap: 6px; margin: 19cqw 10cqw 17cqw; }
+.game .tray-in { position: relative; flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; gap: 6px; padding: 10px 8px 6px; }
+.game .sel-text { text-shadow: 0 1px 3px rgba(0, 0, 0, 0.9), 0 0 8px rgba(0, 0, 0, 0.6); }
 .game .tray .turn-k { color: rgba(246, 236, 221, 0.75); }
 .game .dice-zone { --die: clamp(40px, min(22cqw, 10.5vh), 96px); --dgap: clamp(10px, 4cqw, 20px); flex: 1 1 auto; min-height: 0; justify-content: center; align-content: center; gap: var(--dgap); }
 .game .dice-zone.virtual { width: calc(var(--cols, 3) * var(--die) + (var(--cols, 3) - 1) * var(--dgap) + 16px); max-width: 100%; align-self: center; }
@@ -103,7 +106,7 @@
 
 .tray-foot { display: flex; flex-direction: column; align-items: stretch; gap: 2px; padding: 0 4px; }
 /* mis de côté : les dés des lancers précédents, puis la sélection en cours (retoucher = reprendre) */
-.game .kept-row { --die: 30px; display: flex; align-items: center; justify-content: center; min-height: 44px; margin: 0 -5cqw; gap: 4px; }
+.game .kept-row { --die: 30px; display: flex; align-items: center; justify-content: center; min-height: 44px; gap: 4px; }
 .game .kept-pick { flex: 0 1 44px; min-width: 40px; height: 44px; display: grid; place-items: center; padding: 0; border: 0; background: none; color: inherit; cursor: pointer; -webkit-tap-highlight-color: transparent; }
 .game .kept-pick .die { --die: 36px; outline: 3px solid var(--accent); outline-offset: 2px; }
 .game .kept-pick.is-bad .die { outline-color: var(--bad); }
@@ -172,3 +175,8 @@
   .game .score-pts { font-size: var(--fs-17); }
   .game .actions .btn-lg { min-height: 52px; }
 }
+
+/* Sur l'illustration : un bouton éteint reste opaque (sinon le décor passe au travers) */
+.game .actions .btn:disabled { opacity: 1; background: #1f1512; color: rgba(246, 236, 221, 0.42); border-color: rgba(246, 236, 221, 0.12); box-shadow: none; }
+.game .actions .btn-danger { background: #1f1512; }
+.game .actions .btn-danger:disabled { color: rgba(240, 128, 128, 0.5); box-shadow: inset 0 0 0 1px rgba(240, 128, 128, 0.3); }

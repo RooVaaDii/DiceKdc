@@ -13,12 +13,12 @@ const cardArt = (g, id, c) => powerBadge(id, Number.isInteger(c) ? dieLook(g, c,
 const rarityTag = (id) => `<span class="pill pw-rarity r-${rarityOf(id)}">${RARITIES[rarityOf(id)].label}</span>`;
 
 // Apparition des cartes, l'une après l'autre : durée de l'animation, instant où la carte se retourne,
-// et temps avant la suivante (le légendaire laisse passer sa bannière).
+// et temps avant la suivante. Rythme régulier : une rare ou une légendaire ne bloque pas les suivantes.
 export const REVEAL = {
-  commun: { dur: 420, mid: 210, slot: 430 },
-  peu: { dur: 520, mid: 260, slot: 580 },
-  rare: { dur: 820, mid: 400, slot: 950 },
-  legend: { dur: 1300, mid: 760, slot: 2900 },
+  commun: { dur: 420, mid: 210, slot: 280 },
+  peu: { dur: 480, mid: 240, slot: 320 },
+  rare: { dur: 640, mid: 320, slot: 420 },
+  legend: { dur: 820, mid: 420, slot: 520 },
 };
 
 const revealed = new Set(); // cartes déjà montrées (leur apparition ne se joue qu'une fois)

@@ -57,6 +57,7 @@ function trophies(core) {
         <span class="tr-name">${esc(p.name)}</span>
         <span class="tr-troph">${core.ico('trophy', 'troph-ico')}<b>${fmt(p.trophies ?? 0)}</b></span>
         <span class="tr-stats">${plural(p.wins ?? 0, 'victoire')} · ${plural(p.games ?? 0, 'partie')}</span>
+        <button class="icon-btn tr-del" type="button" data-act="rank-del" data-id="${esc(p.id)}" aria-label="Supprimer ${esc(p.name)}">${core.ico('trash')}</button>
       </li>`;
     })
     .join('')}</ol>${foot}`;
@@ -196,6 +197,31 @@ export const actions = {
   'rank-clear-past': (_el, core) => {
     S.clearPast();
     core.refreshPane('classement');
+  },
+  'rank-del': (el, core) => {
+    const p = core.profiles.get(el.dataset.id);
+    if (!p) return;
+    core.openModal(
+      `<h2 class="sheet-title">Supprimer ${core.esc(p.name)} ?</h2>
+      <p class="sheet-text">Ses ${core.fmt(p.trophies ?? 0)} trophées et ses statistiques quittent le classement, pour tous les appareils. Les parties déjà jouées restent dans l'historique.</p>
+      <div class="sheet-actions row-2">
+        <button class="btn btn-secondary" type="button" data-act="rank-back">Garder</button>
+        <button class="btn btn-danger" type="button" data-act="rank-del-yes" data-id="${core.esc(p.id)}">Supprimer</button>
+      </div>`,
+      'confirm'
+    );
+  },
+  'rank-back': (_el, core) => {
+    core.closeModal();
+    core.openPane?.('classement');
+  },
+  'rank-del-yes': async (el, core) => {
+    const name = core.profiles.get(el.dataset.id)?.name ?? '';
+    const r = await core.profiles.remove(el.dataset.id);
+    if (name) S.forgetPlayer(name);
+    core.closeModal();
+    core.openPane?.('classement');
+    core.toast(r?.ok ? `${name} supprimé du classement` : 'Suppression impossible hors ligne', { tone: r?.ok ? '' : 'bad', now: true });
   },
   'rank-forget': (el, core) => {
     S.forgetPlayer(el.dataset.name);

@@ -64,7 +64,23 @@ export class Table extends DurableObject {
 
   async snapshot(m) {
     m ??= await this.meta();
-    return { type: 'state', rev: m.rev, game: m.game, canUndo: m.hlen > m.hstart, peers: this.peers() };
+    return { type: 'state', rev: m.rev, game: m.game, canUndo: m.hlen > m.hstart, peers: this.peers(), seats: this.seats() };
+  }
+
+  /** Joueur choisi par chaque appareil connecté : [{ by, name }] (name '*' : plusieurs joueurs sur l'appareil). */
+  seats(except) {
+    const out = [];
+    for (const w of this.ctx.getWebSockets()) {
+      if (w === except || w.readyState !== WebSocket.OPEN) continue;
+      let a = null;
+      try {
+        a = w.deserializeAttachment();
+      } catch {
+        /* rien */
+      }
+      if (a?.by && typeof a.name === 'string') out.push({ by: a.by, name: a.name });
+    }
+    return out;
   }
 
   peers(except) {
@@ -84,7 +100,7 @@ export class Table extends DurableObject {
   }
 
   broadcastPeers(except) {
-    this.broadcast({ type: 'peers', peers: this.peers(except) }, except);
+    this.broadcast({ type: 'peers', peers: this.peers(except), seats: this.seats(except) }, except);
   }
 
   async webSocketMessage(ws, raw) {
@@ -93,6 +109,14 @@ export class Table extends DurableObject {
     try {
       msg = JSON.parse(raw);
     } catch {
+      return;
+    }
+    if (msg?.type === 'seat') {
+      // place prise par cet appareil : gardée avec la connexion, annoncée à toute la table
+      const by = typeof msg.by === 'string' ? msg.by.slice(0, 40) : '';
+      const name = typeof msg.name === 'string' ? msg.name.slice(0, 40) : null;
+      ws.serializeAttachment(by && name ? { by, name } : null);
+      this.broadcastPeers();
       return;
     }
     if (!msg || !['act', 'undo', 'reset'].includes(msg.type)) return;
@@ -308,6 +332,7 @@ export class Profiles extends DurableObject {
     }
     const pm = path.match(/^\/api\/profiles\/([^/]+)$/);
     if (pm) {
+      if (method === 'DELETE') return this.deleteProfile(decodeURIComponent(pm[1]));
       if (method !== 'PATCH') throw new HttpError(405, 'method');
       return this.patchProfile(decodeURIComponent(pm[1]), await this.readBody(request));
     }
@@ -371,6 +396,17 @@ export class Profiles extends DurableObject {
         this.bump();
       }
       return json({ profile: publicProfile(next), rev: this.rev() });
+    });
+  }
+
+  /** Retire un profil du classement (les parties déjà comptées restent dans l'historique des résultats). */
+  deleteProfile(id) {
+    return this.ctx.storage.transactionSync(() => {
+      const p = this.byId(id);
+      if (!p) throw new HttpError(404, 'not_found');
+      this.sql.exec(`DELETE FROM profiles WHERE id = ?`, id);
+      this.bump();
+      return json({ deleted: id, rev: this.rev() });
     });
   }
 
