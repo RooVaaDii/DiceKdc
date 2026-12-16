@@ -98,7 +98,7 @@ export function openPower(core, id) {
     const why = spent ? '' : !g.turn.roll ? 'Lancez d’abord les dés.' : !ready ? `Le dé ${dieWord(g, pw.c)} doit être dans le lancer (pas gardé).` : '';
     if (id === 'plombe' && ready) {
       faces = `<p class="pw-note hint">Posez le dé ${dieWord(g, pw.c)} sur :</p><div class="cluster pw-faces">${[1, 2, 3, 4, 5, 6]
-        .map((v) => dieHtml(v, { color: dieLook(g, pw.c), size: '44px', tag: 'button', attrs: `data-act="menu-power-play" data-id="${id}" data-v="${v}" aria-label="Face ${v}"` }))
+        .map((v) => dieHtml(v, { color: dieLook(g, pw.c), mark: id, size: '44px', tag: 'button', attrs: `data-act="menu-power-play" data-id="${id}" data-v="${v}" aria-label="Face ${v}"` }))
         .join('')}</div>`;
       useBtn = '';
     } else {

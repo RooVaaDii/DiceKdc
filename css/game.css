@@ -64,25 +64,29 @@
 
 /* ---------- Plateau ---------- */
 
+/* Plateau de cuir à coins de laiton (img/tray-*-v1.webp, d'après l'illustration de Romain) en trois bandes :
+   le haut (cimier) et le bas (fleur de lys) gardent leurs proportions, le milieu s'étire en hauteur.
+   Le contenu (.tray-in) se pose sur le cuir : marges en cqw (largeur du plateau). Pas de masque CSS. */
 .game .tray {
   flex: 1 1 auto;
   min-height: 0;
   display: flex;
   flex-direction: column;
-  gap: 8px;
-  padding: 12px;
+  padding: 0;
   position: relative;
+  container-type: inline-size;
+  background: none;
+  box-shadow: none;
+  border-radius: 0;
 }
-/* filet doré intérieur : la seule « décoration » médiévale du plateau */
-.game .tray::before {
-  content: "";
-  position: absolute;
-  inset: 5px;
-  border: 1px solid var(--gold-line);
-  border-radius: calc(var(--radius) - 4px);
-  pointer-events: none;
-}
-.game .dice-zone { --die: clamp(48px, min(21vw, 10.5vh), 96px); --dgap: clamp(12px, 4vw, 20px); flex: 1 1 auto; min-height: 0; justify-content: center; align-content: center; gap: var(--dgap); }
+.game .tray-skin { position: absolute; inset: 0; display: flex; flex-direction: column; pointer-events: none; filter: drop-shadow(0 8px 16px rgba(0, 0, 0, 0.55)); }
+.game .tray-skin i { display: block; flex: none; background: center / 100% 100% no-repeat; }
+.game .tray-skin .ts-top { aspect-ratio: 941 / 258; background-image: url("../img/tray-top-v1.webp"); }
+.game .tray-skin .ts-mid { flex: 1 1 auto; min-height: 0; background-image: url("../img/tray-mid-v1.webp"); }
+.game .tray-skin .ts-bot { aspect-ratio: 941 / 298; background-image: url("../img/tray-bot-v1.webp"); }
+.game .tray-in { position: relative; flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; gap: 6px; margin: 19cqw 10cqw 18cqw; }
+.game .tray .turn-k { color: rgba(246, 236, 221, 0.75); }
+.game .dice-zone { --die: clamp(40px, min(22cqw, 10.5vh), 96px); --dgap: clamp(10px, 4cqw, 20px); flex: 1 1 auto; min-height: 0; justify-content: center; align-content: center; gap: var(--dgap); }
 .game .dice-zone.virtual { width: calc(var(--cols, 3) * var(--die) + (var(--cols, 3) - 1) * var(--dgap) + 16px); max-width: 100%; align-self: center; }
 .game .dice-zone.real { flex-direction: column; flex-wrap: nowrap; gap: 12px; }
 .game .real-tray, .game .pad { justify-content: center; gap: 10px; }
@@ -133,7 +137,7 @@
     row-gap: 8px;
     padding-top: 12px;
   }
-  .game .tray { grid-column: 1; grid-row: 1 / -1; }
+  .game .tray { grid-column: 1; grid-row: 1 / -1; justify-self: center; height: 100%; width: auto; max-width: 100%; aspect-ratio: 941 / 1176; }
   .game .game-top, .game .scores, .game .sel-line, .game .powers, .game .actions { grid-column: 2; }
   .game .game-top { grid-row: 1; }
   .game .scores { grid-row: 2; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); overflow: visible; }
@@ -142,7 +146,7 @@
   .game .sel-line { grid-row: 3; align-self: start; }
   .game .powers { grid-row: 5; }
   .game .actions { grid-row: 6; }
-  .game .dice-zone { --die: clamp(44px, min(10vw, 21vh), 104px); }
+  .game .dice-zone { --die: clamp(36px, min(20cqw, 17vh), 104px); }
   .game .pad { --die: clamp(44px, min(7vw, 14vh), 72px); max-width: none; }
 }
 /* téléphone couché : peu de hauteur, on serre */

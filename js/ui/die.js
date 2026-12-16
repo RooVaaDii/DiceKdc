@@ -5,7 +5,8 @@
 //     color  index de COLOR_NAMES (0 noir, 1 gris, 2 blanc, 3 violet, 4 jaune, 5 vert) : dé teinté
 //            ou matière ('obsidian', 'marble', 'amber' : dés à pouvoir de l'app, dice-styles.js dieLook)
 //            (dé à pouvoir, couleur d'un vrai dé) ; absent / null : dé ivoire
-//     mark   vrai (ou id de pouvoir) : petit anneau dans le coin haut droit (dé à pouvoir)
+//     mark   id de pouvoir : son emblème en filigrane sur toute la face (les points restent par-dessus) ;
+//            vrai : petit anneau dans le coin haut droit
 //     size   taille CSS (« 56px », « 12vmin »…) posée en --die ; sinon héritée du parent (css : --die)
 //     cls    classes en plus (« is-selected », « is-bad »…)
 //     attrs  attributs en plus, chaîne brute (data-act, aria-*…), à échapper par l'appelant
@@ -19,6 +20,8 @@
 //
 // Le CSS est dans css/app.css (.die) : rayon 18 % de la taille, ivoire #f4efe6, pastilles presque noires,
 // une ombre douce. Les classes c-0…c-5 teintent le dé et passent les pastilles en contraste.
+
+import { powerIcon } from './power-icons.js';
 
 /** Cases de la grille 3 × 3 occupées par les pastilles de chaque face. */
 export const PIPS = {
@@ -51,7 +54,11 @@ export function dieHtml(value, { color = null, mark = null, size = null, cls = '
   const k = key == null ? '' : ` data-key="${key}"`;
   const t = tag === 'button' ? 'button' : 'span';
   const type = t === 'button' ? ' type="button"' : '';
-  return `<${t}${type} class="die${tint}${mark ? ' has-mark' : ''}${cls ? ` ${cls}` : ''}" data-v="${v}"${k}${style}${attrs ? ` ${attrs}` : ''}><span class="pips" aria-hidden="true">${pipsHtml(v)}</span></${t}>`;
+  const logo = typeof mark === 'string' && mark ? ` data-mark="${mark}"` : '';
+  const ring = mark && !logo ? ' has-mark' : '';
+  // dé à pouvoir : l'emblème en grand sur toute la face, en filigrane (incrusté), les points par-dessus
+  const inlay = logo ? `<span class="die-logo" aria-hidden="true">${powerIcon(mark)}</span>` : '';
+  return `<${t}${type} class="die${tint}${ring}${logo ? ' has-logo' : ''}${cls ? ` ${cls}` : ''}" data-v="${v}"${logo}${k}${style}${attrs ? ` ${attrs}` : ''}>${inlay}<span class="pips" aria-hidden="true">${pipsHtml(v)}</span></${t}>`;
 }
 
 /** Dessine une face sans toucher data-v (faces qui défilent pendant un lancer). */
