@@ -67,7 +67,8 @@
 .score-table td:last-child { text-align: right; font-variant-numeric: tabular-nums; white-space: normal; }
 .ex { color: var(--muted); font-size: var(--fs-13); margin-top: 8px; }
 .pw-rules { display: flex; flex-direction: column; gap: 8px; }
-.pw-rules li { color: var(--muted); }
+.pw-rules li { display: flex; gap: 10px; align-items: flex-start; color: var(--muted); }
+.pw-rules .pw-ico { flex: none; width: 24px; height: 24px; color: var(--gold); }
 .pw-rules b { color: var(--ink); font-family: var(--font-display); font-size: 19px; font-weight: 600; }
 .pw-tier small { font-family: var(--font); font-size: var(--fs-13); letter-spacing: 0; }
 .pw-tier.r-uncommon { color: var(--good); }

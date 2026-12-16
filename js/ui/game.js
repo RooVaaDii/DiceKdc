@@ -18,6 +18,7 @@ import * as BOT from '../bot.js';
 import { marksFor } from '../dice-styles.js';
 import { dieHtml, showFace } from './die.js';
 import * as modals from './modals.js';
+import { powerBadge } from './power-icons.js';
 
 const $app = () => document.getElementById('app');
 const reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -183,7 +184,7 @@ function powerChips(core, g) {
     .map((pw) => {
       const spent = G.powerSpent(g, g.current, pw.id);
       const ready = !spent && g.virtual && core.isLocalTurn() && g.turn.roll && (pw.id === 'fortune' || (['tricheur', 'heraut', 'plombe'].includes(pw.id) && !!G.rolledDieOf(g, pw.id)));
-      return `<button class="chip pw-chip ${spent ? 'spent' : ''} ${ready ? 'ready' : ''}" type="button" data-key="${pw.id}" data-act="game-power" data-id="${pw.id}" aria-label="${core.esc(POWERS[pw.id].name)}, dé ${COLOR_NAMES[pw.c]}${spent ? ', utilisé' : ''}"><span class="swatch c-${pw.c}"></span>${core.esc(POWERS[pw.id].short)}</button>`;
+      return `<button class="chip pw-chip ${spent ? 'spent' : ''} ${ready ? 'ready' : ''}" type="button" data-key="${pw.id}" data-act="game-power" data-id="${pw.id}" aria-label="${core.esc(POWERS[pw.id].name)}, dé ${COLOR_NAMES[pw.c]}${spent ? ', utilisé' : ''}">${powerBadge(pw.id, pw.c, '22px')}${core.esc(POWERS[pw.id].short)}</button>`;
     })
     .join('')}</section>`;
 }
