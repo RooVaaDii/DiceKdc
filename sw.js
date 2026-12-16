@@ -1,5 +1,5 @@
 // Service worker : tout est mis en cache pour jouer hors ligne.
-const CACHE = 'des-de-taverne-v31';
+const CACHE = 'des-de-taverne-v32';
 // Liste générée depuis le disque par tools/assets/gen-precache.cjs : ne pas éditer à la main.
 // precache:start
 const ASSETS = [
@@ -47,6 +47,7 @@ const ASSETS = [
   'js/vendor/qrcode.mjs',
   'fonts/ebgaramond-var-italic.woff2',
   'fonts/ebgaramond-var.woff2',
+  'fonts/grenze-gotisch.woff2',
   'icons/apple-touch-icon-v3.png',
   'icons/icon-192-v3.png',
   'icons/icon-512-v3.png',
@@ -97,6 +98,27 @@ const ASSETS = [
   'img/v2/player-separator.webp',
   'img/v2/player-tag.webp',
   'img/v2/player-vignette.webp',
+  'img/v2/pw-alchimiste.webp',
+  'img/v2/pw-ange.webp',
+  'img/v2/pw-chevalier.webp',
+  'img/v2/pw-dragon.webp',
+  'img/v2/pw-forgeron.webp',
+  'img/v2/pw-fortune.webp',
+  'img/v2/pw-fou.webp',
+  'img/v2/pw-heraut.webp',
+  'img/v2/pw-jumeau.webp',
+  'img/v2/pw-mage.webp',
+  'img/v2/pw-mendiant.webp',
+  'img/v2/pw-menestrel.webp',
+  'img/v2/pw-percepteur.webp',
+  'img/v2/pw-plombe.webp',
+  'img/v2/pw-porte.webp',
+  'img/v2/pw-prieur.webp',
+  'img/v2/pw-seigneur.webp',
+  'img/v2/pw-sorciere.webp',
+  'img/v2/pw-tricheur.webp',
+  'img/v2/pw-usurier.webp',
+  'img/v2/pw-voleur.webp',
   'img/v2/ribbon-parchment.webp',
   'img/v2/score-herald.webp',
   'img/v2/score-lettrine.webp',

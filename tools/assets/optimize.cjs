@@ -15,7 +15,9 @@
  *     du WebP, échec sinon) ;
  *   - img/v2 au total <= 3,0 Mo ;
  *   - écrit img/v2/manifest.json { file, w, h, bytes, src, srcW, srcH, srcBytes, q, action }.
- * Les .webp de img/v2 absents de la liste sont supprimés (dossier possédé par ce script).
+ * Les .webp de img/v2 absents de la liste sont supprimés (dossier possédé par ce script), sauf les
+ * icônes de pouvoirs pw-*.webp, écrites par tools/assets/extract-powers.cjs : fichiers et entrées du
+ * manifeste conservés tels quels (et comptés dans le budget).
  *
  * Fichier .cjs + require : le dépôt est "type": "module" et l'ESM ignore NODE_PATH.
  */
@@ -166,7 +168,12 @@ async function main() {
   const results = [];
   for (const it of LIST) results.push(await encode(it, opt));
 
-  const manifestFiles = results.map(({ buf, ...r }) => r);
+  // icônes de pouvoirs (extract-powers.cjs) : entrées reprises du manifeste existant
+  const manPath = path.join(opt.out, 'manifest.json');
+  const kept = fs.existsSync(manPath)
+    ? JSON.parse(fs.readFileSync(manPath, 'utf8')).files.filter((f) => /^pw-/.test(f.file) && fs.existsSync(path.join(opt.out, f.file)))
+    : [];
+  const manifestFiles = results.map(({ buf, ...r }) => r).concat(kept);
   const manifest = {
     generatedBy: 'tools/assets/optimize.cjs',
     source: opt.src,
@@ -174,7 +181,7 @@ async function main() {
     files: manifestFiles,
   };
   // le manifeste compte dans le budget : on l'évalue avec un total provisoire puis définitif
-  const imgTotal = results.reduce((s, r) => s + r.bytes, 0);
+  const imgTotal = manifestFiles.reduce((s, r) => s + r.bytes, 0);
   manifest.totalBytes = imgTotal;
   let json = JSON.stringify(manifest, null, 2) + '\n';
   const total = imgTotal + Buffer.byteLength(json);
@@ -189,6 +196,7 @@ async function main() {
     );
   }
   const srcTotal = results.reduce((s, r) => s + r.srcBytes, 0);
+  if (kept.length) console.log(`(+ ${kept.length} icônes de pouvoirs pw-*.webp conservées, ${kb(kept.reduce((s, f) => s + f.bytes, 0))})`);
   console.log(`\n${results.length} fichiers : sources ${kb(srcTotal)} -> img/v2 ${kb(total)} (dont manifest.json), budget ${kb(BUDGET)}`);
   if (total > BUDGET) {
     console.error(`ÉCHEC : img/v2 dépasse le budget (${total} > ${BUDGET} octets)`);
@@ -199,7 +207,7 @@ async function main() {
   fs.mkdirSync(opt.out, { recursive: true });
   const keep = new Set(results.map((r) => r.file).concat('manifest.json'));
   for (const f of fs.readdirSync(opt.out)) {
-    if (!keep.has(f) && /\.(webp|png|jpg)$/i.test(f)) {
+    if (!keep.has(f) && !/^pw-/.test(f) && /\.(webp|png|jpg)$/i.test(f)) {
       fs.unlinkSync(path.join(opt.out, f));
       console.log(`supprimé (hors liste) : ${f}`);
     }

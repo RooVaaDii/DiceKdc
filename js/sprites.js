@@ -97,6 +97,14 @@ export const SPRITES = {
   'ornament-fleur': { src: 'img/v2/ornament-fleur.webp', w: 36, h: 49 },
   // texture tuilée (246 × 356) : feuilles et panneaux parchemin, posée à native/2 sur mobile
   parchment: { src: 'img/v2/parchment.webp', w: 246, h: 356 },
+  // icônes des pouvoirs (tools/assets/extract-powers.cjs) : 192 × 192, transparentes, voir powerIcon()
+  ...Object.fromEntries(
+    ['forgeron', 'percepteur', 'mendiant', 'prieur', 'menestrel', 'fortune', 'ange',
+      'alchimiste', 'porte', 'tricheur', 'usurier', 'chevalier', 'voleur',
+      'heraut', 'plombe', 'fou', 'sorciere',
+      'jumeau', 'seigneur', 'mage', 'dragon']
+      .map((id) => [`pw-${id}`, { src: `img/v2/pw-${id}.webp`, w: 192, h: 192 }]),
+  ),
 };
 
 /**
@@ -230,4 +238,17 @@ export function spriteUrl(name, base = '') {
   const s = SPRITES[name];
   if (!s) throw new Error(`sprite inconnu : ${name}`);
   return base + s.src;
+}
+
+/**
+ * Icônes des pouvoirs : id = clé de POWERS (js/powers.js), « porte » = Le Trèfle.
+ * Toile carrée transparente de powerIconSize px, icône centrée à sa taille native sur la planche
+ * (réduite seulement si elle dépassait 184 px : héraut, plombé, fou, sorcière, jumeau, seigneur, mage,
+ * dragon). Règle de netteté : ne pas l'afficher au-delà de powerIconSize / 2 px CSS (96 px).
+ */
+export const powerIconSize = 192;
+
+/** Chemin de l'icône d'un pouvoir ; base = préfixe (« ../ » depuis une feuille de style). */
+export function powerIcon(id, base = '') {
+  return spriteUrl(`pw-${id}`, base);
 }
