@@ -1,11 +1,13 @@
-// Animations de jeu : combinaisons mises de côté, et encaissement (de plus en plus fastueux).
-// Calque #fx : ne bloque jamais les touches, se retire tout seul (ou d'un toucher).
+// Animations de jeu : combinaisons mises de côté, encaissement (panneaux de gain peints, 5 paliers),
+// rien ne marque, tirage d'un pouvoir rare. Calque #fx : ne bloque jamais les touches, se retire seul.
 import * as A from './art.js';
+import { dieHtml } from './dice2d.js';
+import { stylesFor } from './dice-styles.js';
+import { GAINS, spriteUrl, SPRITES } from './sprites.js';
 
-const $fx = document.getElementById('fx');
-const $app = document.getElementById('app');
-const fmt = (n) => n.toLocaleString('fr-FR').replace(/ | /g, ' ');
-const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+const $ = (id) => document.getElementById(id);
+const fmt = (n) => Number(n || 0).toLocaleString('fr-FR').replace(/ | /g, ' ');
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const rnd = (a, b) => a + Math.random() * (b - a);
 const reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 
@@ -13,25 +15,35 @@ let timer = 0;
 
 export function clearFx() {
   clearTimeout(timer);
-  $fx.innerHTML = '';
-  $fx.className = '';
+  const fx = $('fx');
+  if (!fx) return;
+  fx.innerHTML = '';
+  fx.className = '';
 }
+
+/** Élément qui tremble : la scène (#stage) si elle existe, sinon #app. */
+const shaker = () => $('stage') || $('app');
 
 function play(html, cls, ms, shake = 0) {
   clearFx();
+  const fx = $('fx');
+  if (!fx) return;
   const dur = reduced() ? Math.min(ms, 1400) : ms;
-  $fx.style.setProperty('--ms', `${dur}ms`);
-  $fx.className = `show ${cls}`;
-  $fx.innerHTML = html;
-  if (shake && !reduced()) {
-    $app.classList.remove('shake-1', 'shake-2', 'shake-3');
-    void $app.offsetWidth; // relance l'animation
-    $app.classList.add(`shake-${shake}`);
-    setTimeout(() => $app.classList.remove(`shake-${shake}`), 700);
+  fx.style.setProperty('--ms', `${dur}ms`);
+  fx.className = `show ${cls}`;
+  fx.innerHTML = html;
+  const el = shaker();
+  if (shake && el && !reduced()) {
+    el.classList.remove('shake-1', 'shake-2', 'shake-3');
+    void el.offsetWidth; // relance l'animation
+    el.classList.add(`shake-${shake}`);
+    setTimeout(() => el.classList.remove(`shake-${shake}`), 1200);
   }
   timer = setTimeout(clearFx, dur);
 }
 
+/** Banderole de parchemin (ribbon-parchment, 3 tranches) : titres des animations. */
+const banner = (text, cls = '') => `<span class="fx-banner ${cls}"><span>${text}</span></span>`;
 
 /* ---------------------------------------------------------------- */
 /* Combinaisons (à la relance)                                       */
@@ -51,15 +63,7 @@ export function comboKind(combos) {
   return 'single';
 }
 
-const COMBO_TITLES = {
-  single: null,
-  double: 'Double brelan !',
-  triple: null,
-  quad: null,
-  epic: null,
-  straight: null,
-  full: 'Grande suite !',
-};
+const COMBO_TITLES = { double: 'Double brelan !', full: 'Grande suite !' };
 
 /** Médaillon de chaque combinaison : emblème et fond. */
 const COMBO_MEDALS = {
@@ -71,15 +75,23 @@ const COMBO_MEDALS = {
   full: ['roue', 'gueules'],
 };
 
-/** Animation de la mise de côté. ev : { dice, combos, points, type: 'keep' | 'hot' }. */
-export function comboFx(ev, playerName) {
+/**
+ * Animation de la mise de côté. ev : { dice, colors?, combos, points, tags, type: 'keep' | 'hot' }.
+ * styles : matière par couleur (stylesFor(game, ev.player)) ; à défaut, correspondance classique.
+ */
+export function comboFx(ev, playerName, styles) {
   if (!ev?.dice?.length) return;
   const kind = comboKind(ev.combos || []);
   const hot = ev.type === 'hot';
   const best = (ev.combos || []).slice().sort((a, b) => b.points - a.points)[0];
   const title = hot ? 'Main chaude !' : COMBO_TITLES[kind] || (best ? `${best.label} !` : '');
+  const byColor = Array.isArray(styles) ? styles : stylesFor(null);
   const dice = ev.dice
-    .map((v, i) => `<span class="fx-die" style="--i:${i};--n:${ev.dice.length};--rot:${rnd(-14, 14).toFixed(0)}deg">${ev.colors ? A.die(v, '', A.DIE_STYLES[ev.colors[i]]) : A.die(v)}</span>`)
+    .map((v, i) => {
+      const c = ev.colors?.[i];
+      const style = Number.isInteger(c) ? byColor[c] ?? 'bone' : 'bone';
+      return `<span class="fx-die" style="--i:${i};--n:${ev.dice.length};--rot:${rnd(-14, 14).toFixed(0)}deg">${dieHtml(v, style)}</span>`;
+    })
     .join('');
   const [emblem, ground] = hot ? ['calice', 'gueules'] : COMBO_MEDALS[kind] ?? [];
   let extra = '';
@@ -88,7 +100,7 @@ export function comboFx(ev, playerName) {
   if (kind === 'quad') extra = `<i class="fx-ring"></i>${sparks(14, 'spark')}${dust(12)}`;
   if (kind === 'epic') extra = `<i class="fx-ring"></i><i class="fx-ring r2"></i>${sparks(20, 'spark gold big')}${dust(16)}`;
   if (kind === 'straight' || kind === 'full') extra = `<i class="fx-trail"></i>${kind === 'full' ? sparks(22, 'spark gold big') : sparks(12, 'spark')}`;
-  const flames = hot || kind === 'epic' ? `<div class="fx-flames">${A.flames()}${A.flames()}${A.flames()}${A.flames()}</div>` : '';
+  const flames = hot || kind === 'epic' ? `<div class="fx-flames">${A.flames()}${A.flames()}${A.flames()}</div>` : '';
   const ms = { single: 1300, double: 1900, triple: 1800, quad: 2100, epic: 2500, straight: 2000, full: 2500 }[kind] + (hot ? 300 : 0);
   const shake = kind === 'epic' || kind === 'full' ? 2 : kind === 'quad' ? 1 : 0;
   play(
@@ -97,9 +109,9 @@ export function comboFx(ev, playerName) {
       ${emblem ? `<i class="fx-rays"></i><div class="fx-medal">${flames}${A.medal(emblem, '', ground)}</div>` : ''}
       ${extra}
       <div class="fx-dice">${dice}</div>
-      ${A.ribbon(esc(title), 'fx-ribbon')}
-      <p class="fx-pts">+${fmt(ev.points)}${hot ? ' · relancez tout' : ''}</p>
-      ${ev.tags?.length ? `<p class="fx-tags">✦ ${ev.tags.map(esc).join(' · ')}</p>` : ''}
+      ${banner(esc(title))}
+      <p class="fx-pts">+${fmt(ev.points)}${hot ? '<span class="fx-pts-sub">relancez tout</span>' : ''}</p>
+      ${playerName ? `<p class="fx-who">${esc(playerName)}</p>` : ''}
     </div>`,
     'combo',
     ms,
@@ -114,7 +126,7 @@ export function farkleFx({ name, points }) {
       <i class="fx-veil dark"></i>
       <div class="fx-medal">${A.medal('brisee', '', 'sable')}</div>
       ${dust(12)}
-      ${A.ribbon('Rien ne marque !', 'fx-ribbon sable')}
+      ${banner('Rien ne marque !', 'sable')}
       <p class="fx-pts">${points ? `${esc(name)} perd ${fmt(points)} points` : `${esc(name)} passe son tour`}</p>
     </div>`,
     'farkle',
@@ -142,15 +154,15 @@ function dust(n) {
 }
 
 /* ---------------------------------------------------------------- */
-/* Encaissement                                                      */
+/* Encaissement : panneau de gain peint, un par palier               */
 /* ---------------------------------------------------------------- */
 
 export const BANK_TIERS = [
-  { min: 0, title: 'Encaissé !', coins: 8, ms: 1800, shake: 0, medal: ['calice', 'azur'] },
-  { min: 300, title: 'Belle prise !', coins: 18, ms: 2200, shake: 0, medal: ['tour', 'quart'] },
-  { min: 750, title: 'Beau butin !', coins: 30, ms: 2600, shake: 1, medal: ['heaume', 'gueules'] },
-  { min: 1500, title: 'Un trésor !', coins: 46, ms: 3100, shake: 2, medal: ['couronne', 'azur'] },
-  { min: 3000, title: 'Légendaire !', coins: 70, ms: 3700, shake: 3, medal: ['couronne', 'gueules'] },
+  { min: 0, title: 'Encaissé !', coins: 0, ms: 1900, shake: 0 },
+  { min: 300, title: 'Belle prise !', coins: 10, ms: 2300, shake: 0 },
+  { min: 750, title: 'Beau butin !', coins: 20, ms: 2700, shake: 1 },
+  { min: 1500, title: 'Un trésor !', coins: 34, ms: 3200, shake: 2 },
+  { min: 3000, title: 'Légendaire !', coins: 52, ms: 3800, shake: 3 },
 ];
 
 export function bankTier(points) {
@@ -159,32 +171,50 @@ export function bankTier(points) {
   return t;
 }
 
+/** Géométrie du cartouche du panneau t (en % du sprite) et corps du chiffre (en fraction de la largeur). */
+export function gainPlate(t) {
+  const g = GAINS[Math.max(0, Math.min(GAINS.length - 1, t))];
+  const s = SPRITES[g.sprite];
+  const [x, y, w, h] = g.label;
+  const pct = (v, ref) => `${((v / ref) * 100).toFixed(2)}%`;
+  return {
+    src: spriteUrl(g.sprite),
+    w: s.w,
+    h: s.h,
+    style: `--lx:${pct(x, s.w)};--ly:${pct(y, s.h)};--lw:${pct(w, s.w)};--lh:${pct(h, s.h)};--fsr:${((g.fsH * 0.7) / s.w).toFixed(4)};--gink:${g.ink}`,
+  };
+}
+
 /**
  * @param {{points:number}} ev
  * @param {{name:string, total:number, reached?:string|null, note?:string|null}} info
+ *   reached : HTML déjà échappé (nom du joueur, objectif).
  */
 export function bankFx(ev, { name, total, reached, note = null }) {
   const t = bankTier(ev.points);
   const tier = BANK_TIERS[t];
-  const n = reduced() ? Math.min(10, tier.coins) : tier.coins;
+  const plate = gainPlate(t);
+  const n = reduced() ? 0 : tier.coins;
   let coins = '';
   for (let i = 0; i < n; i++) {
     const x = rnd(-1, 1) * (120 + t * 40);
-    const y = -rnd(80, 180 + t * 50);
-    coins += `<i class="coin" style="--x:${x.toFixed(0)}px;--y:${y.toFixed(0)}px;--r:${rnd(-540, 540).toFixed(0)}deg;--s:${rnd(0.7, 1.25).toFixed(2)};--d:${rnd(0, 0.25 + t * 0.12).toFixed(2)}s;--t:${rnd(1.1, 1.7).toFixed(2)}s"></i>`;
+    const y = -rnd(70, 150 + t * 45);
+    coins += `<i class="coin" style="--x:${x.toFixed(0)}px;--y:${y.toFixed(0)}px;--r:${rnd(-540, 540).toFixed(0)}deg;--s:${rnd(0.7, 1.2).toFixed(2)};--d:${rnd(0.15, 0.35 + t * 0.1).toFixed(2)}s;--t:${rnd(1.1, 1.7).toFixed(2)}s"></i>`;
   }
-  const fireworks = t >= 4 ? sparks(24, 'spark gold big') + sparks(16, 'spark red big') : t >= 3 ? sparks(16, 'spark gold big') : '';
+  const fireworks = t >= 4 ? sparks(22, 'spark gold big') + sparks(12, 'spark red big') : t >= 3 ? sparks(14, 'spark gold big') : '';
   play(
     `<div class="fx-bank tier-${t}">
-      ${t >= 2 ? '<i class="fx-rays"></i>' : ''}
+      ${t >= 3 ? '<i class="fx-rays"></i>' : ''}
       ${t >= 4 ? '<i class="fx-flash"></i>' : ''}
-      ${fireworks}
       <i class="fx-veil"></i>
-      <div class="fx-card">
-        <div class="fx-medal">${t >= 4 ? `<span class="fx-swords">${A.swords()}</span>` : ''}${A.medal(tier.medal[0], '', tier.medal[1])}</div>
-        ${A.ribbon(tier.title, 'fx-ribbon')}
-        <p class="fx-amount">+${fmt(ev.points)}</p>
-        <p class="fx-sub">${esc(name)} · total ${fmt(total)}</p>
+      ${fireworks}
+      <div class="fx-gain">
+        <p class="fx-title">${esc(tier.title)}</p>
+        <div class="fx-plate" style="${plate.style}">
+          <img class="fx-plate-img" src="${plate.src}" width="${plate.w}" height="${plate.h}" alt="" draggable="false">
+          <span class="fx-amount">+${fmt(ev.points)}</span>
+        </div>
+        <p class="fx-sub">${esc(name)} porte son total à ${fmt(total)}</p>
         ${note ? `<p class="fx-note">${esc(note)}</p>` : ''}
         ${reached ? `<p class="fx-reached">${reached}</p>` : ''}
       </div>
@@ -194,6 +224,15 @@ export function bankFx(ev, { name, total, reached, note = null }) {
     tier.ms + (reached ? 900 : 0),
     tier.shake
   );
+}
+
+/** Précharge les panneaux de gain (le premier encaissement ne doit pas attendre l'image). */
+export function preloadGains() {
+  for (const g of GAINS) {
+    const im = new Image();
+    im.decoding = 'async';
+    im.src = spriteUrl(g.sprite);
+  }
 }
 
 /* ---------------------------------------------------------------- */
@@ -208,9 +247,9 @@ export function drawFx({ name, rarity, label, icon }) {
       <i class="fx-rays"></i>
       ${legend ? '<i class="fx-flash"></i>' + sparks(26, 'spark gold big') + sparks(14, 'spark red big') : sparks(14, 'spark')}
       <div class="fx-card">
-        ${icon}
-        <p class="fx-title">${legend ? 'Légendaire !' : 'Pouvoir rare !'}</p>
-        <p class="fx-amount">${esc(name)}</p>
+        <span class="fx-pw-ring">${icon}</span>
+        ${banner(legend ? 'Légendaire !' : 'Pouvoir rare !')}
+        <p class="fx-name">${esc(name)}</p>
         <p class="fx-sub">${esc(label)}</p>
       </div>
     </div>`,
@@ -238,7 +277,7 @@ export function burstAt(el, rarity) {
   }
   if (!$burst.isConnected) document.body.append($burst);
   const r = el.getBoundingClientRect();
-  const b = BURST[rarity];
+  const b = BURST[rarity] ?? BURST.commun;
   const wrap = document.createElement('div');
   wrap.className = `burst b-${rarity}`;
   wrap.style.left = `${r.left + r.width / 2}px`;

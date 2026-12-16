@@ -1,0 +1,155 @@
+/* ================================================================== */
+/* Dés : calque Dice3D, dés 2D (face peinte + pastilles CSS), repli    */
+/* Géométrie des pastilles : DICE_FACES (js/sprites.js, manifest-c),   */
+/* en % du sprite 192 px : centre (pcx, pcy), rayon (pr), écart (pd).   */
+/* ================================================================== */
+
+/* Calque persistant hors de #app (position fixée par la coquille ; valeurs par défaut sans spécificité). */
+:where(#dice-layer) { position: absolute; inset: 0; z-index: 4; }
+.dice-layer { pointer-events: none; }
+.dice-layer canvas { touch-action: none; }
+
+/* ---------- dé 2D ---------- */
+.die2d {
+  --pcx: 50%; --pcy: 50%; --pr: 9%; --pd: 21%; --pip: #18140e;
+  position: relative;
+  display: inline-block;
+  flex: none;
+  box-sizing: border-box;
+  width: var(--die, 2.6em);
+  height: var(--die, 2.6em);
+  container-type: size;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  color: inherit;
+  vertical-align: middle;
+  -webkit-tap-highlight-color: transparent;
+  filter: drop-shadow(-0.04em 0.1em 0.07em rgba(0, 0, 0, 0.6));
+}
+.die2d[data-style='bone']     { --face: url('../img/v2/die-face-bone.webp');     --pcx: 50.2%;  --pcy: 49%;    --pr: 8.78%;  --pd: 21.2%;  --pip: #18140e; }
+.die2d[data-style='marble']   { --face: url('../img/v2/die-face-marble.webp');   --pcx: 50.61%; --pcy: 49.38%; --pr: 10.08%; --pd: 21.04%; --pip: #151411; }
+.die2d[data-style='obsidian'] { --face: url('../img/v2/die-face-obsidian.webp'); --pcx: 51.4%;  --pcy: 51.1%;  --pr: 9.78%;  --pd: 20.99%; --pip: #b27523; }
+.die2d[data-style='amber']    { --face: url('../img/v2/die-face-amber.webp');    --pcx: 50.45%; --pcy: 49.82%; --pr: 8.89%;  --pd: 21.38%; --pip: #16120c; }
+
+.die2d .face {
+  position: absolute;
+  inset: 0;
+  border-radius: 17%;
+  background: var(--face, url('../img/v2/die-face-bone.webp')) center / 100% 100% no-repeat;
+  transform: rotate(var(--rot, 0deg));
+  transition: box-shadow 0.15s ease, outline-color 0.15s ease;
+  outline: max(2px, 4cqw) solid transparent;
+  outline-offset: max(2px, 5cqw);
+}
+.die2d .pip {
+  position: absolute;
+  left: calc(var(--pcx) + var(--gx, 0) * var(--pd));
+  top: calc(var(--pcy) + var(--gy, 0) * var(--pd));
+  width: calc(2 * var(--pr));
+  height: calc(2 * var(--pr));
+  margin: calc(-1 * var(--pr)) 0 0 calc(-1 * var(--pr));
+  border-radius: 50%;
+  /* creux sombres (os, marbre, ambre) */
+  background: radial-gradient(circle at 50% 40%, var(--pip) 0 55%, color-mix(in srgb, var(--pip), #6b5236 30%) 100%);
+  box-shadow: inset 0 1.6cqw 2.4cqw rgba(0, 0, 0, 0.75), 0 0.9cqw 0 rgba(255, 250, 235, 0.45);
+}
+/* relief doré (obsidienne) */
+.die2d[data-style='obsidian'] .pip {
+  background: radial-gradient(circle at 38% 32%, #f3d488 0, #d9a446 30%, var(--pip) 62%, #6e4310 100%);
+  box-shadow: inset 0 0.9cqw 0 rgba(255, 236, 170, 0.55), inset 0 -0.9cqw 1.6cqw rgba(60, 30, 0, 0.6), 0 0.9cqw 1.6cqw rgba(0, 0, 0, 0.6);
+}
+.die2d .pip.tl { --gx: -1; --gy: -1; }
+.die2d .pip.tr { --gx: 1;  --gy: -1; }
+.die2d .pip.ml { --gx: -1; --gy: 0; }
+.die2d .pip.mr { --gx: 1;  --gy: 0; }
+.die2d .pip.bl { --gx: -1; --gy: 1; }
+.die2d .pip.br { --gx: 1;  --gy: 1; }
+.die2d .pip.c  { --gx: 0;  --gy: 0; }
+
+/* vrais dés : anneau de la couleur physique, pour reconnaître son dé */
+.die2d.tinted::after {
+  content: '';
+  position: absolute;
+  inset: -10%;
+  border-radius: 26%;
+  border: max(2px, 6cqw) solid var(--tint);
+  box-shadow: 0 0 0 1px rgba(20, 10, 4, 0.7), inset 0 0 0 1px rgba(255, 244, 220, 0.3);
+  pointer-events: none;
+}
+
+button.die2d { cursor: pointer; }
+button.die2d:disabled { cursor: default; }
+button.die2d:hover:not(:disabled) .face { box-shadow: 0 0 6cqw rgba(255, 214, 150, 0.5); }
+button.die2d:focus { outline: none; }
+button.die2d:focus-visible .face { outline-color: rgba(246, 220, 171, 0.9); outline-style: dashed; }
+.die2d.selected .face {
+  outline-color: #d8a548;
+  outline-style: solid;
+  box-shadow: 0 0 0 7cqw rgba(70, 40, 10, 0.55), 0 0 22cqw 6cqw rgba(255, 190, 90, 0.5);
+}
+.die2d.selected { transform: translateY(-6%) scale(1.05); }
+.die2d.selected.invalid .face {
+  outline-color: #b8483a;
+  box-shadow: 0 0 0 7cqw rgba(60, 10, 5, 0.5), 0 0 18cqw rgba(200, 60, 40, 0.5);
+}
+.die2d.bad { filter: grayscale(0.55) brightness(0.8) drop-shadow(-0.04em 0.1em 0.07em rgba(0, 0, 0, 0.6)); }
+.die2d.in-slot { filter: drop-shadow(-0.03em 0.06em 0.05em rgba(0, 0, 0, 0.6)); }
+
+/* ---------- table 2D (repli) ---------- */
+.dice2d { position: absolute; inset: 0; pointer-events: none; }
+.dice2d > .die2d, .dice-layer > .die2d.flat {
+  position: absolute;
+  pointer-events: auto;
+  filter: drop-shadow(-0.12em 0.26em 0.18em rgba(0, 0, 0, 0.62));
+  transition: transform 0.18s ease-out;
+}
+.dice2d > .die2d.leaving { transition: opacity 0.35s ease; opacity: 0; pointer-events: none; }
+.dice2d > .die2d.in-hand { pointer-events: none; filter: drop-shadow(-0.1em 0.4em 0.25em rgba(0, 0, 0, 0.55)); }
+
+/* ---------- relais clavier des dés 3D ---------- */
+.dice-proxies { position: absolute; inset: 0; pointer-events: none; }
+.die-proxy {
+  position: absolute;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  appearance: none;
+  pointer-events: none;
+  border-radius: 17%;
+  outline: 3px dashed transparent;
+  outline-offset: 5px;
+}
+.die-proxy:focus { outline-color: transparent; }
+.die-proxy:focus-visible { outline-color: rgba(246, 220, 171, 0.9); }
+
+/* ---------- pouvoir déclenché : le dé pulse ---------- */
+.die-flash {
+  position: absolute;
+  pointer-events: none;
+  border-radius: 24%;
+  box-shadow: 0 0 0 2px rgba(255, 228, 160, 0.95), 0 0 14px 4px rgba(240, 190, 80, 0.75), inset 0 0 10px 2px rgba(255, 220, 140, 0.55);
+  animation: die-flash 1.25s ease-out both;
+}
+@keyframes die-flash {
+  0% { opacity: 0; scale: 0.7; }
+  18% { opacity: 1; scale: 1.06; }
+  45% { opacity: 0.55; scale: 0.96; }
+  65% { opacity: 1; scale: 1.08; }
+  100% { opacity: 0; scale: 1.25; }
+}
+.die-pulse { animation: die-pulse 1.25s ease-out; }
+@keyframes die-pulse {
+  0%, 100% { filter: drop-shadow(0 0 0 rgba(240, 190, 80, 0)); scale: 1; }
+  25%, 65% { filter: drop-shadow(0 0 8px rgba(240, 190, 80, 0.95)); scale: 1.12; }
+  45% { scale: 1; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .die-flash { animation-duration: 0.9s; }
+  .die-pulse { animation: none; outline: 2px solid rgba(240, 190, 80, 0.9); outline-offset: 2px; }
+  .dice2d > .die2d, .die2d.selected { transition: none; }
+}
