@@ -54,27 +54,51 @@ export function loadPast() {
 
 /** Enregistre (ou met à jour) une partie terminée. */
 export function upsertPast(game) {
+  const before = loadPast().find((g) => g.id === game.id);
   const entry = {
     id: game.id,
     at: game.startedAt ?? Date.now(),
-    endedAt: loadPast().find((g) => g.id === game.id)?.endedAt ?? Date.now(),
+    endedAt: before?.endedAt ?? Date.now(),
+    ...(before?.deltas ? { deltas: before.deltas } : {}),
     target: game.target,
     diceCount: game.diceCount,
     rounds: game.round,
     mode: game.mode ?? 'classic',
     winners: game.winners,
-    players: game.players.map((p) => ({ name: p.name, score: p.score, turns: p.turns, bestTurn: p.bestTurn, farkles: p.farkles })),
+    players: game.players.map((p) => ({
+      name: p.name,
+      score: p.score,
+      turns: p.turns,
+      bestTurn: p.bestTurn,
+      farkles: p.farkles,
+      ...(p.bot ? { bot: p.bot } : {}),
+      ...(p.pid ? { pid: p.pid } : {}),
+      ...(p.guest ? { guest: true } : {}),
+    })),
   };
   const list = loadPast().filter((g) => g.id !== game.id);
   list.unshift(entry);
   write(PAST_KEY, list.slice(0, MAX_PAST));
 }
 
-/** Retire une partie (si sa fin a été annulée). */
+/** Retire une partie (si sa fin a été annulée). Rend vrai si elle y était. */
 export function removePast(id) {
   const list = loadPast();
   const next = list.filter((g) => g.id !== id);
-  if (next.length !== list.length) write(PAST_KEY, next);
+  if (next.length === list.length) return false;
+  write(PAST_KEY, next);
+  return true;
+}
+
+/** Ajoute à une partie passée les écarts de trophées reçus du serveur (champ facultatif `deltas`). */
+export function setPastDeltas(id, deltas) {
+  if (!Array.isArray(deltas)) return false;
+  const list = loadPast();
+  const g = list.find((x) => x.id === id);
+  if (!g || JSON.stringify(g.deltas) === JSON.stringify(deltas)) return false;
+  g.deltas = deltas.map(({ pid, name, before, after, delta }) => ({ pid, name, before, after, delta }));
+  write(PAST_KEY, list);
+  return true;
 }
 
 export function clearPast() {

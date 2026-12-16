@@ -230,3 +230,20 @@ test('Mendiant : 300 quand rien ne marque, même hors de la main', () => {
   assert.equal(g.players[0].score, 300);
   assert.equal(g.current, 1);
 });
+
+test('tirage : les dés noir, gris et jaune (0, 1, 4) sont attribués en premier', () => {
+  for (const r of [0, 0.4, 0.99]) {
+    let g = G.newGame({ names: ['A', 'B'], mode: 'powers', rng: seq(0.3) });
+    for (const id of g.draft.hand.slice(0, 3)) g = G.draftToggle(g, id, () => r);
+    assert.deepEqual(Object.values(g.draft.colors).sort(), [0, 1, 4]);
+  }
+  // les trois préférées prises : on retombe sur les autres couleurs libres
+  let g = G.newGame({ names: ['A', 'B'], mode: 'powers', diceCount: 5, rng: seq(0.3) });
+  const [a, b, c] = g.draft.hand;
+  g = G.draftToggle(g, a, () => 0);
+  g = G.draftToggle(g, b, () => 0);
+  g = G.draftToggle(g, c, () => 0);
+  g = G.draftColor(g, a); // cycle manuel : couleur libre suivante, préférée ou non
+  assert.equal(new Set(Object.values(g.draft.colors)).size, 3);
+  assert.ok(Object.values(g.draft.colors).every((col) => col >= 0 && col < 5));
+});

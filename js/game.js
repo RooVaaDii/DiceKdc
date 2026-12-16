@@ -19,7 +19,7 @@ function freshTurn(diceCount) {
 /**
  * @param {{names:string[], starter:number, target:number, diceCount:number}} cfg
  */
-export function newGame({ names, starter = 0, target = 2000, diceCount = 6, mode = 'classic', virtual = false, bots = [], rng = Math.random }) {
+export function newGame({ names, starter = 0, target = 2000, diceCount = 6, mode = 'classic', virtual = false, bots = [], pids = [], guests = [], rng = Math.random }) {
   if (names.length < MIN_PLAYERS || names.length > MAX_PLAYERS) throw new RangeError('Il faut de 2 à 6 joueurs.');
   if (!TARGETS.includes(target)) throw new RangeError('Objectif invalide.');
   if (!DICE_COUNTS.includes(diceCount)) throw new RangeError('Nombre de dés invalide.');
@@ -47,6 +47,9 @@ export function newGame({ names, starter = 0, target = 2000, diceCount = 6, mode
       bestTurn: 0,
       ...(powers ? { powers: [] } : {}),
       ...(bots[i] ? { bot: bots[i] } : {}), // joueur de l'app : son tempérament
+      // profil partagé (trophées) : identifiant connu, ou invité sans profil (nom laissé vide)
+      ...(!bots[i] && typeof pids[i] === 'string' && pids[i] ? { pid: pids[i] } : {}),
+      ...(!bots[i] && guests[i] ? { guest: true } : {}),
     })),
     starter,
     current: starter,
@@ -293,6 +296,8 @@ export function rematch(state, rng = Math.random) {
     mode: state.mode ?? 'classic',
     virtual: !!state.virtual,
     bots: state.players.map((p) => p.bot ?? null),
+    pids: state.players.map((p) => p.pid ?? null),
+    guests: state.players.map((p) => !!p.guest),
     rng,
   });
 }
@@ -310,12 +315,19 @@ function draftFor(player, rng) {
   return { player, hand: drawPowers(HAND, [], rng), marks: [], colors: {}, rerolls: 0 };
 }
 
+// Couleurs préférées au tirage : noir (0), gris (1), jaune (4), les dés spéciaux de la table.
+export const PREFERRED_COLORS = [0, 1, 4];
+
 function freeColor(state, exceptId, rng, from = null) {
   const d = state.draft;
   const taken = new Set(Object.entries(d.colors).filter(([id]) => id !== exceptId).map(([, c]) => c));
   const free = Array.from({ length: state.diceCount }, (_, c) => c).filter((c) => !taken.has(c));
   if (!free.length) return null;
-  if (from === null) return free[Math.floor(rng() * free.length)];
+  if (from === null) {
+    const pref = free.filter((c) => PREFERRED_COLORS.includes(c));
+    const pool = pref.length ? pref : free;
+    return pool[Math.floor(rng() * pool.length)];
+  }
   for (let k = 1; k <= state.diceCount; k++) {
     const c = (from + k) % state.diceCount;
     if (free.includes(c)) return c;

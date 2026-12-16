@@ -4,8 +4,8 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
   <title>Dés de Taverne</title>
-  <meta name="description" content="Compteur de points pour le jeu de dés de taverne, à jouer avec de vrais dés.">
-  <meta name="theme-color" content="#2a2622">
+  <meta name="description" content="Compteur de points pour le jeu de dés de taverne, à jouer avec de vrais dés ou dans l'app.">
+  <meta name="theme-color" content="#140b06">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -14,15 +14,24 @@
   <link rel="icon" href="icons/icon-v3.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="icons/apple-touch-icon-v3.png">
   <link rel="preload" href="fonts/ebgaramond-var.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="preload" href="fonts/unifraktur.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="css/style.css">
-  <link rel="stylesheet" href="css/livre.css">
+  <link rel="stylesheet" href="css/base.css">
+  <link rel="stylesheet" href="css/game-wide.css">
+  <link rel="stylesheet" href="css/game-portrait.css">
+  <link rel="stylesheet" href="css/game-low.css">
+  <link rel="stylesheet" href="css/screens.css">
+  <link rel="stylesheet" href="css/dice.css">
   <link rel="stylesheet" href="css/anim.css">
-  <link rel="stylesheet" href="css/cabinet.css">
-  <link rel="stylesheet" href="css/ref.css">
+  <link rel="stylesheet" href="css/notify.css">
+  <script>
+    // Disposition choisie avant le premier rendu (shell.js la tient à jour ensuite) : mêmes requêtes que les feuilles.
+    (function () {
+      var m = function (q) { return window.matchMedia(q).matches; };
+      document.documentElement.dataset.layout = m('(max-aspect-ratio: 5/4)') ? 'portrait' : m('(max-height: 599.98px)') ? 'low' : 'wide';
+    })();
+  </script>
 </head>
 <body>
-  <!-- Dégradés et filtres partagés par toutes les illustrations -->
+  <!-- Dégradés et filtres partagés par les illustrations vectorielles (art.js) -->
   <svg id="defs" width="0" height="0" aria-hidden="true" focusable="false">
     <defs>
       <linearGradient id="g-bone" x1="0" y1="0" x2="1" y2="1">
@@ -122,7 +131,47 @@
     </defs>
   </svg>
 
-  <div id="app" aria-live="polite"></div>
+  <div id="shell" data-scene>
+    <div class="scene-bg" aria-hidden="true"><img class="bg-wide" src="img/v2/bg-desktop.webp" alt="" width="1672" height="941" draggable="false"></div>
+
+    <nav id="tabs" aria-label="Navigation">
+      <span class="tab-col" aria-hidden="true"></span>
+      <button class="tab" type="button" data-tab="jouer" aria-pressed="true" style="--i:0">
+        <span class="tab-panel" aria-hidden="true"></span>
+        <span class="tab-face"><img class="tab-ico" src="img/v2/ico-dice.webp" alt="" width="112" height="111" draggable="false"><span class="tab-label">Jouer</span></span>
+        <span class="tab-pointer" aria-hidden="true"></span>
+      </button>
+      <button class="tab" type="button" data-tab="table" aria-pressed="false" style="--i:1">
+        <span class="tab-panel" aria-hidden="true"></span>
+        <span class="tab-face"><img class="tab-ico" src="img/v2/ico-swords.webp" alt="" width="104" height="98" draggable="false"><span class="tab-label">Table</span></span>
+        <span class="tab-badge" hidden><b class="tab-count"></b><i class="tab-dot"></i></span>
+        <span class="tab-pointer" aria-hidden="true"></span>
+      </button>
+      <button class="tab" type="button" data-tab="classement" aria-pressed="false" style="--i:2">
+        <span class="tab-panel" aria-hidden="true"></span>
+        <span class="tab-face"><img class="tab-ico" src="img/v2/ico-chart.webp" alt="" width="102" height="86" draggable="false"><span class="tab-label">Classement</span></span>
+        <span class="tab-pointer" aria-hidden="true"></span>
+      </button>
+      <button class="tab" type="button" data-tab="regles" aria-pressed="false" style="--i:3">
+        <span class="tab-panel" aria-hidden="true"></span>
+        <span class="tab-face"><img class="tab-ico" src="img/v2/ico-book.webp" alt="" width="132" height="96" draggable="false"><span class="tab-label">Règles</span></span>
+        <span class="tab-pointer" aria-hidden="true"></span>
+      </button>
+      <span class="tab-col right" aria-hidden="true"></span>
+    </nav>
+
+    <div id="stage">
+      <aside id="bay-l" class="bay-side" aria-label="Joueur"></aside>
+      <aside id="bay-r" class="bay-side" aria-label="Barème"></aside>
+      <span class="pillar pillar-l" aria-hidden="true"></span>
+      <span class="pillar pillar-r" aria-hidden="true"></span>
+      <div id="app"></div>
+      <div id="dice-layer" aria-hidden="true"></div>
+      <div id="pane" hidden></div>
+    </div>
+  </div>
+
+  <div id="power-note" aria-live="polite"></div>
   <div id="fx" aria-hidden="true"></div>
   <div id="toast" role="status" aria-live="assertive"></div>
   <div id="modal" hidden></div>

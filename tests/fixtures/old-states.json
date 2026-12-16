@@ -1,0 +1,303 @@
+{
+ "classicReal": {
+  "game": {
+   "v": 1,
+   "id": "fe68785c-2e06-472e-ba95-9e6dd55f0474",
+   "startedAt": 1797378309790,
+   "phase": "playing",
+   "mode": "classic",
+   "draft": null,
+   "target": 2000,
+   "diceCount": 6,
+   "players": [
+    {
+     "name": "Ana",
+     "score": 0,
+     "turns": 0,
+     "farkles": 0,
+     "bestTurn": 0
+    },
+    {
+     "name": "Bert",
+     "score": 0,
+     "turns": 0,
+     "farkles": 0,
+     "bestTurn": 0
+    }
+   ],
+   "starter": 0,
+   "current": 0,
+   "round": 1,
+   "finalRound": null,
+   "turn": {
+    "points": 200,
+    "diceLeft": 4,
+    "selection": [
+     5
+    ],
+    "rolls": 1,
+    "hotDice": 0,
+    "aside": [
+     {
+      "dice": [
+       1,
+       1
+      ],
+      "pts": 200
+     }
+    ],
+    "scored": [],
+    "used": []
+   },
+   "last": null,
+   "winners": null,
+   "log": []
+  },
+  "history": []
+ },
+ "powersVirtual": {
+  "game": {
+   "v": 1,
+   "id": "573a59fc-59ef-4bdb-9d3d-33930e801960",
+   "startedAt": 1797378309791,
+   "phase": "playing",
+   "mode": "powers",
+   "virtual": true,
+   "seed": 2399695584,
+   "draft": null,
+   "target": 3000,
+   "diceCount": 6,
+   "players": [
+    {
+     "name": "Ana",
+     "score": 0,
+     "turns": 0,
+     "farkles": 0,
+     "bestTurn": 0,
+     "powers": [
+      {
+       "id": "seigneur",
+       "c": 3,
+       "used": false
+      },
+      {
+       "id": "fortune",
+       "c": 5,
+       "used": false
+      },
+      {
+       "id": "porte",
+       "c": 0,
+       "used": false
+      }
+     ]
+    },
+    {
+     "name": "Bert",
+     "score": 0,
+     "turns": 0,
+     "farkles": 0,
+     "bestTurn": 0,
+     "powers": [
+      {
+       "id": "menestrel",
+       "c": 5,
+       "used": false
+      },
+      {
+       "id": "heraut",
+       "c": 3,
+       "used": false
+      },
+      {
+       "id": "fou",
+       "c": 2,
+       "used": false
+      }
+     ]
+    },
+    {
+     "name": "Cid",
+     "score": 0,
+     "turns": 0,
+     "farkles": 0,
+     "bestTurn": 0,
+     "powers": [
+      {
+       "id": "voleur",
+       "c": 1,
+       "used": false
+      },
+      {
+       "id": "seigneur",
+       "c": 5,
+       "used": false
+      },
+      {
+       "id": "fortune",
+       "c": 3,
+       "used": false
+      }
+     ]
+    }
+   ],
+   "starter": 0,
+   "current": 0,
+   "round": 1,
+   "finalRound": null,
+   "turn": {
+    "points": 0,
+    "diceLeft": 6,
+    "selection": [],
+    "rolls": 0,
+    "hotDice": 0,
+    "aside": [],
+    "scored": [],
+    "used": [],
+    "roll": [
+     {
+      "c": 0,
+      "v": 5
+     },
+     {
+      "c": 1,
+      "v": 6
+     },
+     {
+      "c": 2,
+      "v": 1
+     },
+     {
+      "c": 3,
+      "v": 3
+     },
+     {
+      "c": 4,
+      "v": 4
+     },
+     {
+      "c": 5,
+      "v": 4
+     }
+    ]
+   },
+   "last": {
+    "type": "roll",
+    "player": 0
+   },
+   "winners": null,
+   "log": []
+  },
+  "history": []
+ },
+ "over": {
+  "game": {
+   "v": 1,
+   "id": "41ee8f05-33f0-4683-bb46-7d61c85031fc",
+   "startedAt": 1797378309793,
+   "phase": "over",
+   "mode": "classic",
+   "draft": null,
+   "target": 1500,
+   "diceCount": 6,
+   "players": [
+    {
+     "name": "Ana",
+     "score": 2100,
+     "turns": 2,
+     "farkles": 0,
+     "bestTurn": 1050
+    },
+    {
+     "name": "Bert",
+     "score": 2100,
+     "turns": 2,
+     "farkles": 0,
+     "bestTurn": 1050
+    }
+   ],
+   "starter": 0,
+   "current": 1,
+   "round": 2,
+   "finalRound": {
+    "by": 0
+   },
+   "turn": {
+    "points": 0,
+    "diceLeft": 6,
+    "selection": [],
+    "rolls": 0,
+    "hotDice": 0,
+    "aside": [],
+    "scored": [],
+    "used": []
+   },
+   "last": {
+    "type": "bank",
+    "player": 1,
+    "points": 1050,
+    "dice": [
+     1,
+     1,
+     1,
+     5
+    ],
+    "colors": null,
+    "combos": [
+     {
+      "label": "Brelan de 1",
+      "points": 1000,
+      "dice": [
+       1,
+       1,
+       1
+      ]
+     },
+     {
+      "label": "Un 5",
+      "points": 50,
+      "dice": [
+       5
+      ]
+     }
+    ],
+    "tags": []
+   },
+   "winners": [
+    0,
+    1
+   ],
+   "log": [
+    {
+     "r": 1,
+     "p": 0,
+     "t": "bank",
+     "pts": 1050,
+     "total": 1050
+    },
+    {
+     "r": 1,
+     "p": 1,
+     "t": "bank",
+     "pts": 1050,
+     "total": 1050
+    },
+    {
+     "r": 2,
+     "p": 0,
+     "t": "bank",
+     "pts": 1050,
+     "total": 2100
+    },
+    {
+     "r": 2,
+     "p": 1,
+     "t": "bank",
+     "pts": 1050,
+     "total": 2100
+    }
+   ]
+  },
+  "history": []
+ }
+}

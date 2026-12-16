@@ -209,3 +209,21 @@ test('objectifs élevés : 6 000 et 10 000', () => {
   assert.equal(G.newGame({ names: ['A', 'B'], target: 10000 }).target, 10000);
   assert.throws(() => G.newGame({ names: ['A', 'B'], target: 5000 }));
 });
+
+test('profils : pid et invité portés par les joueurs humains, gardés à la revanche', () => {
+  const s = G.newGame({ names: ['Ana', 'Bot', '', 'Dan'], bots: [null, 'ruse', null, null], pids: ['p-ana', 'p-bot', null, ''], guests: [false, true, true, false] });
+  assert.equal(s.v, 1);
+  assert.equal(s.players[0].pid, 'p-ana');
+  assert.equal(s.players[1].pid, undefined, 'un bot n’a pas de profil');
+  assert.equal(s.players[1].guest, undefined);
+  assert.equal(s.players[2].guest, true);
+  assert.equal(s.players[2].pid, undefined);
+  assert.equal('pid' in s.players[3], false, 'pas de pid vide');
+  const r = G.rematch(s);
+  assert.equal(r.players[0].pid, 'p-ana');
+  assert.equal(r.players[2].guest, true);
+  assert.equal(r.players[1].bot, 'ruse');
+  // sans pids : rien d'ajouté (format inchangé)
+  const plain = G.newGame({ names: ['a', 'b'] });
+  assert.deepEqual(Object.keys(plain.players[0]).sort(), ['bestTurn', 'farkles', 'name', 'score', 'turns']);
+});
