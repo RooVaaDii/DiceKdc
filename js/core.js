@@ -21,7 +21,7 @@ export const DEFAULT_NAMES = ['Aldric', 'Bertille', 'Gauvain', 'Mahaut', 'Percev
 /* Petits utilitaires                                                  */
 /* ------------------------------------------------------------------ */
 
-export const fmt = (n) => n.toLocaleString('fr-FR').replace(/ | /g, ' ');
+export const fmt = (n) => n.toLocaleString('fr-FR').replace(/[\u202f\u00a0 ]/g, '\u00a0');
 export const plural = (n, word) => `${n} ${word}${n > 1 ? 's' : ''}`;
 export const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 /** Écart de trophées signé : « +14 », « −9 », « ±0 ». */

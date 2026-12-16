@@ -1,37 +1,59 @@
 // Animations de jeu : combinaisons mises de côté, encaissement (panneaux de gain peints, 5 paliers),
 // rien ne marque, tirage d'un pouvoir rare. Calque #fx : ne bloque jamais les touches, se retire seul.
+// Jamais en même temps qu'une note de pouvoir (notify.js) : l'animation attend que les notes du coup
+// soient parties (runAfterNotes), et une note plus récente coupe une animation plus ancienne.
 import * as A from './art.js';
 import { dieHtml } from './dice2d.js';
 import { stylesFor } from './dice-styles.js';
 import { GAINS, spriteUrl, SPRITES } from './sprites.js';
+import { fmtPoints, NBSP } from './power-events.js';
+import { runAfterNotes, linkFx, fxStarted, fxEnded, cancelPendingFx } from './notify.js';
 
 const $ = (id) => document.getElementById(id);
-const fmt = (n) => Number(n || 0).toLocaleString('fr-FR').replace(/ | /g, ' ');
+const fmt = fmtPoints;
+/** Textes reçus d'app.js (core.fmt donne U+202F, absente des polices) : un seul séparateur, U+00A0. */
+const nb = (s) => String(s ?? '').replace(/\u202f/g, NBSP);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const rnd = (a, b) => a + Math.random() * (b - a);
 const reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 let timer = 0;
 
-export function clearFx() {
+/** Efface l'animation à l'écran (sans toucher à celle qui attend la fin des notes). */
+function stop() {
   clearTimeout(timer);
   const fx = $('fx');
-  if (!fx) return;
-  fx.innerHTML = '';
-  fx.className = '';
+  if (fx) {
+    fx.innerHTML = '';
+    fx.className = '';
+  }
+  fxEnded();
+}
+linkFx(stop);
+
+/** Efface tout : l'animation à l'écran et celle qui attendait (retour en arrière, changement d'écran). */
+export function clearFx() {
+  cancelPendingFx();
+  stop();
 }
 
 /** Élément qui tremble : la scène (#stage) si elle existe, sinon #app. */
 const shaker = () => $('stage') || $('app');
 
 function play(html, cls, ms, shake = 0) {
-  clearFx();
+  runAfterNotes(() => playNow(html, cls, ms, shake));
+}
+
+function playNow(html, cls, ms, shake) {
+  stop();
   const fx = $('fx');
   if (!fx) return;
   const dur = reduced() ? Math.min(ms, 1400) : ms;
   fx.style.setProperty('--ms', `${dur}ms`);
   fx.className = `show ${cls}`;
   fx.innerHTML = html;
+  fxStarted();
+  fitTexts(fx);
   const el = shaker();
   if (shake && el && !reduced()) {
     el.classList.remove('shake-1', 'shake-2', 'shake-3');
@@ -39,8 +61,26 @@ function play(html, cls, ms, shake = 0) {
     el.classList.add(`shake-${shake}`);
     setTimeout(() => el.classList.remove(`shake-${shake}`), 1200);
   }
-  timer = setTimeout(clearFx, dur);
+  timer = setTimeout(stop, dur);
 }
+
+/**
+ * Rien ne déborde : chaque texte sur une ligne (banderole, chiffre du cartouche) rétrécit par paliers
+ * jusqu'à tenir dans sa boîte. Les chiffres du cartouche et les banderoles ne passent jamais à la ligne.
+ */
+function shrinkToFit(el, min = 0.6) {
+  el.style.fontSize = '';
+  const base = parseFloat(getComputedStyle(el).fontSize) || 16;
+  for (let k = 0.96; k >= min && el.scrollWidth > el.clientWidth + 0.5; k -= 0.04) el.style.fontSize = `${(base * k).toFixed(2)}px`;
+}
+function fitTexts(root) {
+  root.querySelectorAll('.fx-banner > span, .fx-plate .fx-amount > span').forEach((s) => shrinkToFit(s.parentElement));
+}
+// les polices arrivent après le premier encaissement : on réajuste l'animation à l'écran
+document.fonts?.ready?.then(() => {
+  const fx = $('fx');
+  if (fx?.classList.contains('show')) fitTexts(fx);
+});
 
 /** Banderole de parchemin (ribbon-parchment, 3 tranches) : titres des animations. */
 const banner = (text, cls = '') => `<span class="fx-banner ${cls}"><span>${text}</span></span>`;
@@ -212,11 +252,11 @@ export function bankFx(ev, { name, total, reached, note = null }) {
         <p class="fx-title">${esc(tier.title)}</p>
         <div class="fx-plate" style="${plate.style}">
           <img class="fx-plate-img" src="${plate.src}" width="${plate.w}" height="${plate.h}" alt="" draggable="false">
-          <span class="fx-amount">+${fmt(ev.points)}</span>
+          <span class="fx-amount"><span>+${fmt(ev.points)}</span></span>
         </div>
         <p class="fx-sub">${esc(name)} porte son total à ${fmt(total)}</p>
-        ${note ? `<p class="fx-note">${esc(note)}</p>` : ''}
-        ${reached ? `<p class="fx-reached">${reached}</p>` : ''}
+        ${note ? `<p class="fx-note">${esc(nb(note))}</p>` : ''}
+        ${reached ? `<p class="fx-reached">${nb(reached)}</p>` : ''}
       </div>
       <div class="fx-coins">${coins}</div>
     </div>`,

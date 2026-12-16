@@ -2,7 +2,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as G from '../js/game.js';
 import { POWERS } from '../js/powers.js';
-import { powerEventsOf, AUTO } from '../js/power-events.js';
+import { powerEventsOf, AUTO, fmtPoints, NBSP } from '../js/power-events.js';
+import { stylesFor } from '../js/dice-styles.js';
 
 // Partie Pouvoirs en cours : Mahaut (0) contre Ysolde (1). powers = { id: couleur } pour Mahaut.
 function game(powers, { virtual = false, scores = [0, 0] } = {}) {
@@ -192,4 +193,76 @@ test('notes : un bot est annoncé comme un humain', () => {
   assert.equal(e.seat, 1);
   assert.equal(e.player, s.players[1].name);
   assert.equal(e.c, 4);
+});
+
+/* ---- Chiffres et matière du dé ---- */
+
+test('notes : milliers séparés par une espace insécable (U+00A0), jamais U+202F', () => {
+  assert.equal(NBSP, ' ');
+  assert.equal(fmtPoints(0), '0');
+  assert.equal(fmtPoints(950), '950');
+  assert.equal(fmtPoints(1000), '1 000');
+  assert.equal(fmtPoints(10000), '10 000');
+  assert.equal(fmtPoints(1234567), '1 234 567');
+  assert.equal(fmtPoints('2500'), '2 500');
+  assert.equal(fmtPoints(undefined), '0');
+  const g = game({ ange: 0 });
+  g.turn.points = 12500;
+  const a = G.rescue(g, 'ange');
+  const [e] = powerEventsOf(a.last, a);
+  assert.equal(e.text, 'tour sauvé : +12 500');
+  assert.ok(!/ /.test(e.text));
+});
+
+test('notes : chaque note porte la matière du dé de son pouvoir (anneau du médaillon)', () => {
+  const g = game({ voleur: 0, dragon: 4 }, { scores: [0, 900] });
+  const s = G.togglePower(g, 'voleur');
+  const [e] = powerEventsOf(s.last, s);
+  assert.equal(e.style, stylesFor(s, 0)[0]);
+  assert.ok(['obsidian', 'marble', 'amber', 'bone'].includes(e.style));
+  const k = G.keepAndReroll(withSelection(game({ dragon: 4 }), sel([4, 1])));
+  const [d] = only(powerEventsOf(k.last, k), 'dragon');
+  assert.equal(d.style, 'amber'); // jaune (4) : affinité ambre
+});
+
+test('notes : les 21 pouvoirs ont une note lisible (titre, texte sans trou ni valeur manquante)', () => {
+  const seen = new Set();
+  const check = (list) => {
+    for (const e of list) {
+      seen.add(e.id);
+      assert.equal(e.title, POWERS[e.id].name);
+      assert.ok(e.text.length > 1 && !/undefined|NaN|null| /.test(e.text), `${e.id} : ${e.text}`);
+    }
+  };
+  // automatiques (mise de côté)
+  for (const [id, selection] of Object.entries(AUTO_CASES)) {
+    const s = G.keepAndReroll(withSelection(game({ [id]: 0 }), selection));
+    check(powerEventsOf(s.last, s));
+  }
+  // à l'encaissement et sauvetages
+  const u = withSelection(game({ usurier: 0 }), sel([0, 1]));
+  u.turn.points = 9000;
+  const ub = G.bank(u);
+  check(powerEventsOf(ub.last, ub));
+  for (const id of ['ange', 'mendiant', 'sorciere']) {
+    const r = game({ [id]: 0 });
+    r.turn.points = 4500;
+    const s = G.rescue(r, id);
+    check(powerEventsOf(s.last, s));
+  }
+  // joués sur le lancer de l'app
+  let v = game({ heraut: 0, plombe: 1, fortune: 2 }, { virtual: true });
+  v = G.rollDice(v);
+  v.turn.roll = [3, 2, 2, 4, 2, 3].map((x, c) => ({ c, v: x }));
+  for (const [id, face] of [['heraut'], ['plombe', 6], ['fortune']]) {
+    const s = G.playPower(v, id, face);
+    check(powerEventsOf(s.last, s));
+  }
+  let t = G.rollDice(game({ tricheur: 3 }, { virtual: true }));
+  const ts = G.playPower(t, 'tricheur');
+  check(powerEventsOf(ts.last, ts));
+  // Voleur
+  const st = G.togglePower(game({ voleur: 2 }, { scores: [0, 900] }), 'voleur');
+  check(powerEventsOf(st.last, st));
+  assert.deepEqual([...seen].sort(), Object.keys(POWERS).sort());
 });

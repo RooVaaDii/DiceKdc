@@ -9,11 +9,24 @@
 //   title   nom du pouvoir (« Le Tricheur ») ; text : une ligne d'effet (« relance son dé d'obsidienne : 3 → 5 »)
 //   rarity  commun | peu | rare | legend
 //   c       couleur du dé concerné, s'il y en a un (pour le faire pulser)
+//   style   matière de ce dé (obsidian | marble | amber | bone, dice-styles.js) : anneau du médaillon
 
 import { POWERS, COLOR_NAMES } from './powers.js';
 import { stylesFor } from './dice-styles.js';
 
-const fmt = (n) => Number(n || 0).toLocaleString('fr-FR').replace(/ | /g, ' ');
+/**
+ * Points à la française : milliers séparés par une espace insécable (U+00A0). Pas d'espace fine
+ * insécable (U+202F, ce que donne toLocaleString('fr-FR')) : EB Garamond et Grenze Gotisch ne l'ont
+ * pas, le navigateur la prend alors dans une police de secours, d'où un blanc trop large (« +1 000 »).
+ * U+00A0 est dans les deux polices (0,2 em) et ne coupe jamais un nombre en fin de ligne.
+ */
+export const NBSP = '\u00a0';
+export function fmtPoints(n) {
+  const v = Math.round(Number(n) || 0);
+  const s = String(Math.abs(v)).replace(/\B(?=(\d{3})+(?!\d))/g, NBSP);
+  return v < 0 ? `-${s}` : s;
+}
+const fmt = fmtPoints;
 
 /** Nom d'un dé : matière en dés de l'app, couleur physique avec de vrais dés. */
 const STYLE_DIE = { bone: 'd’os', marble: 'de marbre', obsidian: 'd’obsidienne', amber: 'd’ambre' };
@@ -74,7 +87,7 @@ function autoMatches(ev) {
 /**
  * @param {object} ev game.last
  * @param {object} game état courant (après le coup)
- * @returns {{id:string, player:string, seat:number, title:string, text:string, rarity:string, c?:number}[]}
+ * @returns {{id:string, player:string, seat:number, title:string, text:string, rarity:string, c?:number, style?:string}[]}
  */
 export function powerEventsOf(ev, game) {
   if (!ev || !game || !Array.isArray(game.players)) return [];
@@ -93,7 +106,7 @@ export function powerEventsOf(ev, game) {
       title: P.name,
       text,
       rarity: P.rarity,
-      ...(Number.isInteger(color) ? { c: color } : {}),
+      ...(Number.isInteger(color) ? { c: color, style: stylesFor(game, seat)[color] ?? 'bone' } : {}),
     };
   };
   const list = [];
