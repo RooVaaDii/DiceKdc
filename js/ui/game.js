@@ -19,7 +19,8 @@ import { marksFor, dieLook, dieWord, AFFINITY } from '../dice-styles.js';
 import { dieHtml, showFace } from './die.js';
 import * as modals from './modals.js';
 import { powerBadge } from './power-icons.js';
-import * as ADVUI from './adventure.js';
+import * as CUI from './campaign.js';
+import * as C from '../campaign/engine.js';
 
 const $app = () => document.getElementById('app');
 const reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -44,7 +45,7 @@ let coreRef = null;
 /** Pouvoir porté par chaque dé du joueur courant (mode Pouvoirs), sinon null. */
 const marksOf = (g) => marksFor(g, g.current);
 /** Aspect affiché d'un dé : matière (dés de l'app) ou teinte (vrais dés) s'il porte un pouvoir, ivoire sinon. */
-const tintOf = (g, c) => (c != null && (marksOf(g)[c] || (g.adventure && !g.virtual)) ? dieLook(g, c, g.current) : null);
+const tintOf = (g, c) => (c != null && (marksOf(g)[c] || (g.campaign && !g.virtual)) ? dieLook(g, c, g.current) : null);
 /** Face montrée par un dé pas encore lancé : jamais vide. */
 const idleFace = (g, c) => 1 + (c % 6);
 
@@ -137,8 +138,8 @@ function realZone(core, g) {
     const pw = G.powerOf(g, g.current, picking);
     pad = [1, 2, 3, 4, 5, 6].map((v) => dieHtml(v, { color: tintOf(g, picking), mark: marks[picking], tag: 'button', cls: 'pad-die', attrs: `data-act="game-keep" data-v="${v}" data-c="${picking}" aria-label="Face ${v}"` })).join('');
     prompt = `Dé ${dieWord(g, picking)} : quelle face ?${pw ? ` (${core.esc(POWERS[pw.id].short)})` : ''}`;
-  } else if (g.adventure) {
-    // Aventure, vrais dés : le noir, le gris et le jaune un par un (ils peuvent porter un pouvoir),
+  } else if (g.campaign) {
+    // Campagne, vrais dés : le noir, le gris et le jaune un par un (ils peuvent porter un pouvoir),
     // les dés ordinaires par leur face
     const free = G.handColors(g).filter((c) => !G.selectionColors(g).includes(c));
     const special = free.filter((c) => c in AFFINITY);
@@ -191,7 +192,7 @@ function scoreboard(core, g) {
     .join('');
   return `<header class="game-top">
     <button id="game-burger" class="icon-btn" type="button" data-act="menu-open" aria-haspopup="dialog" aria-label="Menu de la partie">${core.ico('menu')}</button>
-    ${g.adventure ? `<p class="goal">${ADVUI.goalHtml(g)}</p>` : `<p class="goal" aria-label="${g.finalRound ? 'Dernier tour' : `Objectif ${core.fmt(g.target)} points`}">${g.finalRound ? '<span class="goal-last">Dernier tour</span>' : `<span class="goal-k">Objectif</span> <span class="goal-v num">${core.fmt(g.target)}</span>`}</p>`}
+    ${`<p class="goal" aria-label="${g.finalRound ? 'Dernier tour' : `Objectif ${core.fmt(g.target)} points`}">${g.finalRound ? '<span class="goal-last">Dernier tour</span>' : `<span class="goal-k">Objectif</span> <span class="goal-v num">${core.fmt(g.target)}</span>`}</p>`}
     <button class="icon-btn sel-open" type="button" data-act="game-bareme" aria-haspopup="dialog" aria-label="Barème des points">${core.ico('book')}</button>
     <button id="btn-undo" class="icon-btn" type="button" data-act="undo" ${core.canUndo() ? '' : 'disabled'} aria-label="Annuler la dernière action">${core.ico('undo')}</button>
   </header>
@@ -294,10 +295,9 @@ export function render(g, core) {
   const tdbAct = oral && !virtual ? `<button id="btn-tdb" class="btn btn-secondary" type="button" data-act="game-oral">Règles orales</button>` : '';
 
   return `
-  <main class="screen game n${g.players.length} ${cur.bot ? 'bot-turn' : ''} ${virtual ? 'mode-virtual' : 'mode-real'} ${powered ? 'mode-powers' : ''} ${picking !== null ? 'is-picking' : ''} ${dead ? 'is-dead' : ''} ${g.adventure && !virtual ? 'is-adventure-real' : ''}" data-dice="${g.diceCount}">
+  <main class="screen game n${g.players.length} ${cur.bot ? 'bot-turn' : ''} ${virtual ? 'mode-virtual' : 'mode-real'} ${powered ? 'mode-powers' : ''} ${picking !== null ? 'is-picking' : ''} ${dead ? 'is-dead' : ''} ${g.campaign ? `is-campaign${virtual ? '' : ' is-adventure-real'}` : ''}" data-dice="${g.diceCount}">
     <span class="table-bg" aria-hidden="true"></span>
-    ${scoreboard(core, g)}
-    ${g.adventure ? ADVUI.bannerHtml(g, core) : ''}
+    ${g.campaign ? CUI.fightTop(g, core) : scoreboard(core, g)}
     ${powerChips(core, g)}
     <div class="table-area">
     <section class="card tray" aria-label="Dés" data-key="tray">
@@ -521,6 +521,7 @@ if (typeof window !== 'undefined') {
 
 export function after(g, core) {
   coreRef = core;
+  if (g.campaign) CUI.afterFight(g, core);
   fitTable();
   countUp(core);
   revealCurrent();
@@ -732,7 +733,7 @@ function openProfile(core, i) {
 export const actions = {
   'game-roll': (_el, core) => core.act(G.rollDice),
   'game-reroll': (_el, core) => core.act(G.keepAndReroll),
-  'game-bank': (_el, core) => core.act(G.bank),
+  'game-bank': (_el, core) => (core.getGame()?.campaign ? CUI.openBank(core) : core.act(G.bank)),
   'game-farkle': (_el, core) => modals.farkleOrRescue(core),
   'game-clear': (_el, core) => core.act(G.clearSelection),
   'game-toggle': (el, core) => core.act(G.toggleRolled, Number(el.dataset.c)),
@@ -750,7 +751,11 @@ export const actions = {
     core.render();
   },
   'game-power': (el, core) => modals.openPower(core, el.dataset.id, Number(el.dataset.seat)),
-  'game-oral': (_el, core) => modals.openOral(core),
+  'game-oral': (_el, core) => {
+    const g = core.getGame();
+    if (!g?.campaign) return modals.openOral(core);
+    CUI.openCry(core, G.canTdb(g) && G.canFion(g) && !g.virtual ? null : G.canTdb(g) ? 'tdb' : 'fion');
+  },
   'game-bareme': (_el, core) => openBareme(core),
   'game-profile': (el, core) => openProfile(core, Number(el.dataset.i)),
 };

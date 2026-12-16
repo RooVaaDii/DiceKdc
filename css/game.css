@@ -188,18 +188,7 @@
 .game .actions .btn-danger { background: #1f1512; }
 .game .actions .btn-danger:disabled { color: rgba(240, 128, 128, 0.5); box-shadow: inset 0 0 0 1px rgba(240, 128, 128, 0.3); }
 
-/* ---------- Aventure (prototype) : bandeau du boss ---------- */
-.boss { margin: 6px 12px 0; padding: 6px 10px 7px; border-radius: var(--radius); background: color-mix(in srgb, var(--surface) 88%, transparent); box-shadow: inset 0 0 0 1px var(--gold-line); display: grid; gap: 4px; }
-.boss-top { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
-.boss-name { font-family: var(--font-display); font-size: var(--fs-17); color: var(--gold); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.boss-round { font-size: var(--fs-13); color: var(--muted); white-space: nowrap; }
-.boss-round.is-last { color: var(--bad); }
-.boss-bar { position: relative; height: 16px; border-radius: 8px; background: rgba(0, 0, 0, 0.45); overflow: hidden; box-shadow: inset 0 0 0 1px var(--line); }
-.boss-fill { position: absolute; inset: 0 auto 0 0; width: var(--hp); background: linear-gradient(#b8392e, #7d1d16); transition: width 700ms var(--ease); }
-.boss-hp { position: absolute; inset: 0; display: grid; place-items: center; font-size: 12px; line-height: 1; color: var(--ivory); text-shadow: 0 1px 2px #000; }
-.boss-rules { display: flex; flex-wrap: wrap; gap: 4px 10px; font-size: 12px; color: var(--muted); }
-
-/* ---------- Aventure : récompenses et fin ---------- */
+/* ---------- Campagne : dés pipés (butin), règles orales ---------- */
 .rw-dice { display: grid; grid-template-columns: repeat(6, 1fr); gap: 6px; margin-top: 14px; }
 .rw-dice.is-small { --die: 30px; margin-top: 6px; gap: 4px; }
 .rw-die { display: grid; justify-items: center; gap: 4px; padding: 6px 0; border-radius: var(--radius); background: none; border: 0; color: var(--muted); font: inherit; }
@@ -213,8 +202,6 @@
 .fion-faces { display: grid; grid-template-columns: repeat(6, 1fr); gap: 6px; margin: 8px 0 12px; }
 .fion-face { display: grid; place-items: center; padding: 6px 0; background: none; border: 0; border-radius: var(--radius); cursor: pointer; }
 .fion-face:active { transform: scale(0.94); }
-.boss-top .boss-name { flex: 1; min-width: 0; }
-.boss-help { flex: none; width: 24px; height: 24px; border-radius: 50%; border: 1px solid var(--gold-line); background: none; color: var(--gold); font: 600 14px/1 var(--font); cursor: pointer; display: grid; place-items: center; }
 .adv-intro .advi h3 { font-family: var(--font-display); font-size: var(--fs-17); color: var(--gold); margin: 14px 0 4px; }
 .adv-intro .advi ul { margin: 0; padding-left: 18px; display: grid; gap: 4px; }
 .adv-intro .advi-lead { margin: 0 0 4px; }

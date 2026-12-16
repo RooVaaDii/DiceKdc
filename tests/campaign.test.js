@@ -1,0 +1,215 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import * as G from '../js/game.js';
+import * as C from '../js/campaign/engine.js';
+import * as D from '../js/campaign/data.js';
+import { powerColor } from '../js/powers.js';
+
+const rng = () => 0.3;
+
+/** Compagnie de 2 (chevalier, mage), sur la carte. */
+function party(o = {}) {
+  let g = C.newCampaign({ names: ['Ana', 'Bert'], rng, ...o });
+  g = C.chooseClass(g, 0, 'chevalier');
+  g = C.chooseClass(g, 1, 'mage');
+  g = C.depart(g);
+  return C.toMap(g);
+}
+
+/** Avance comme core.act : coup puis advance. */
+const act = (g, fn, ...a) => C.advance(fn(g, ...a), g, rng);
+
+/** Tour du joueur courant : dés de l'app forcés, garde des 1 et 5, encaisse avec la répartition. */
+function bankTurn(g, faces, alloc = {}) {
+  g = act(g, G.rollDice);
+  g.turn.roll = faces.map((v, c) => ({ c, v }));
+  for (const d of g.turn.roll) if (d.v === 1 || d.v === 5) g = act(g, G.toggleRolled, d.c);
+  return act(g, C.campBank, alloc);
+}
+
+test('campagne : création, classes, départ, carte', () => {
+  let g = C.newCampaign({ names: ['Ana', 'Bert'], rng });
+  assert.equal(g.phase, 'camp');
+  assert.equal(g.campaign.screen, 'heroes');
+  assert.equal(C.depart(g), g, 'pas sans classes');
+  g = C.chooseClass(g, 0, 'chevalier');
+  assert.equal(C.chooseClass(g, 1, 'barde'), g, 'barde scellé');
+  g = C.chooseClass(g, 1, 'mage');
+  g = C.depart(g);
+  assert.equal(g.campaign.screen, 'act');
+  assert.equal(g.campaign.heroes[0].hearts, 7);
+  assert.equal(g.campaign.heroes[1].hearts, 5);
+  g = C.toMap(g);
+  assert.equal(g.campaign.screen, 'map');
+  assert.deepEqual(C.choicesOf(g.campaign), ['fight']);
+});
+
+test('combat : encaisser blesse, les boucliers coûtent, rien ne marque coûte un cœur', () => {
+  let g = party();
+  g = C.choosePlace(g, 0, rng);
+  assert.equal(g.phase, 'playing');
+  const f0 = g.campaign.fight;
+  assert.equal(f0.enemy, 'loups');
+  assert.equal(f0.hp, 1600);
+  assert.ok(f0.intent?.name);
+  // Ana (chevalier) : 1,1,5 = 250 ; 1 bouclier pour Bert coûte 200 -> 50 de dégâts
+  g = bankTurn(g, [1, 1, 5, 2, 3, 4], { shields: [{ to: 1, n: 1 }] });
+  assert.equal(g.campaign.heroes[1].shields, 1);
+  assert.equal(g.campaign.fight.hp, 1600 - 50);
+  assert.equal(g.current, 1);
+  // Bert : rien ne marque -> 1 cœur
+  g = act(g, G.rollDice);
+  g.turn.roll = [2, 3, 4, 6, 2, 3].map((v, c) => ({ c, v }));
+  const before = g.campaign.heroes[1];
+  g = act(g, G.farkle);
+  // le bouclier a pris le coup
+  assert.equal(g.campaign.heroes[1].hearts, before.hearts);
+  assert.equal(g.campaign.heroes[1].shields, 0);
+});
+
+test('fin de manche : l’intention tombe sur sa cible, la suivante est annoncée', () => {
+  let g = party();
+  g = C.choosePlace(g, 0, rng);
+  g.campaign.fight.intent = { k: 'hit', n: 2, to: 'strong', name: 'Test', targets: [0] };
+  const hp0 = g.campaign.heroes[0].hearts;
+  g = bankTurn(g, [1, 2, 3, 4, 6, 6]);
+  g = bankTurn(g, [5, 2, 3, 4, 6, 6]);
+  assert.equal(g.round, 2);
+  assert.equal(g.campaign.heroes[0].hearts, hp0 - 2);
+  assert.notEqual(g.campaign.fight.intent.name, 'Test');
+  assert.ok(g.campaign.fight.fx.some((e) => e.k === 'hurt' && e.to === 0 && e.n === 2));
+});
+
+test('victoire : XP, or, étape suivante ; défaite : retraite et cicatrices', () => {
+  let g = party();
+  g = C.choosePlace(g, 0, rng);
+  g.campaign.fight.hp = 200;
+  g = bankTurn(g, [1, 1, 1, 2, 3, 4]);
+  assert.equal(g.phase, 'camp');
+  assert.equal(g.campaign.screen, 'victory');
+  assert.equal(g.campaign.gold, 20 + 15);
+  assert.equal(g.campaign.heroes[0].xp, 40);
+  g = C.proceed(g, rng);
+  assert.equal(g.campaign.screen, 'map');
+  assert.equal(g.campaign.step, 1);
+
+  // défaite
+  g = C.choosePlace(g, 0, rng);
+  g.campaign.heroes.forEach((h) => (h.hearts = 1));
+  g.campaign.fight.intent = { k: 'hit', n: 1, to: 'all', name: 'Tout', targets: [0, 1] };
+  g = bankTurn(g, [5, 2, 3, 4, 6, 6]);
+  g = bankTurn(g, [5, 2, 3, 4, 6, 6]);
+  assert.equal(g.campaign.screen, 'defeat');
+  assert.ok(g.campaign.heroes.every((h) => h.scars === 1));
+  assert.equal(g.campaign.gold, Math.ceil(35 / 2));
+  g = C.proceed(g, rng);
+  assert.equal(g.campaign.screen, 'map');
+  assert.equal(g.campaign.step, 1, 'même étape à refaire');
+});
+
+test('à terre : le tour passe ; relever un allié', () => {
+  let g = party();
+  g = C.choosePlace(g, 0, rng);
+  g.campaign.heroes[1].down = true;
+  g.campaign.heroes[1].hearts = 0;
+  g = bankTurn(g, [1, 1, 5, 5, 1, 2], { revive: 1 });
+  // 1-1-1 + 5-5 = 1100 ; relever coûte 500
+  assert.equal(g.campaign.heroes[1].down, false);
+  assert.equal(g.campaign.heroes[1].hearts, 2);
+  assert.equal(g.current, 1);
+});
+
+test('cris de guerre : le lanceur rejoue et l’ennemi prend 250 ; oublié, il coûte un cœur', () => {
+  let g = party();
+  g = C.choosePlace(g, 0, rng);
+  g = act(g, G.rollDice);
+  g.turn.roll = [2, 2, 4, 4, 6, 6].map((v, c) => ({ c, v }));
+  const hp = g.campaign.fight.hp;
+  const h = C.cry(g, 'tdb', 1);
+  const g2 = C.advance(h, g, rng);
+  assert.equal(g2.campaign.fight.hp, hp - 250);
+  assert.equal(g2.campaign.heroes[1].shields, 1, 'l’équipier gagne un bouclier');
+  assert.equal(g2.current, 0, 'le lanceur rejoue');
+  // oublié : le lanceur garde un dé sans crier
+  const missed = act(g, G.toggleRolled, 0);
+  assert.equal(missed.campaign.heroes[0].hearts, g.campaign.heroes[0].hearts - 1);
+});
+
+test('niveaux : talents proposés, dés pipés aux vrais dés sur leur couleur', () => {
+  let g = party({ virtual: false });
+  g = C.choosePlace(g, 0, rng);
+  g.campaign.heroes.forEach((h) => (h.xp = 95));
+  g.campaign.fight.hp = 10;
+  g = G.addDie(g, 1, 2);
+  g = C.advance(C.campBank(g, {}), g, rng);
+  assert.equal(g.campaign.screen, 'victory');
+  g = C.proceed(g, rng);
+  assert.equal(g.campaign.screen, 'talent');
+  assert.equal(g.campaign.heroes[0].level, 2);
+  const t = g.campaign.pending.opts[0];
+  g = C.chooseTalent(g, t, rng);
+  assert.ok(g.campaign.heroes[0].talents.includes(t));
+  g = C.chooseTalent(g, g.campaign.pending.opts[0], rng);
+  assert.equal(g.campaign.screen, 'map');
+  // dé pipé (vrais dés) : sur sa couleur
+  g.campaign.queue = [{ k: 'dice', hero: 0 }];
+  g.campaign.screen = 'victory';
+  g = C.proceed(g, rng);
+  const id = g.campaign.pending.offers[0];
+  g = C.dicePick(g, id);
+  const where = C.placesFor(g, 0, id);
+  assert.deepEqual(where.dice, [powerColor(id)]);
+  g = C.dicePlace(g, powerColor(id), rng);
+  assert.deepEqual(g.players[0].powers.map((p) => p.id), [id]);
+});
+
+test('taverne, trésor, rencontre', () => {
+  let g = party();
+  g.campaign.gold = 200;
+  g.campaign.screen = 'map';
+  g.campaign.step = 3; // ['elite', 'tavern']
+  g = C.choosePlace(g, 1, rng);
+  assert.equal(g.campaign.screen, 'tavern');
+  g.campaign.heroes[0].hearts = 1;
+  g = C.tavernRest(g);
+  assert.equal(g.campaign.heroes[0].hearts, C.maxHearts(g.campaign, g.campaign.heroes[0]));
+  const id = g.campaign.node.shop[0];
+  g = C.tavernBuy(g, id, 1);
+  assert.equal(g.campaign.screen, 'dice');
+  g = C.dicePlace(g, 2, rng);
+  assert.equal(g.campaign.screen, 'tavern');
+  assert.equal(g.players[1].powers[0].id, id);
+  g = C.leave(g);
+  assert.equal(g.campaign.step, 4);
+  // rencontre au dé
+  g.campaign.step = 1;
+  g = C.choosePlace(g, 1, rng); // event
+  assert.equal(g.campaign.screen, 'event');
+  const ev = D.EVENTS[g.campaign.node.event];
+  const k = ev.choices.findIndex((c) => !c.need || g.campaign.gold >= c.need.gold);
+  g = C.eventChoose(g, k, 6, rng);
+  assert.ok(g.campaign.node.result);
+  g = C.eventDone(g, rng);
+  assert.ok(['map', 'talent', 'dice'].includes(g.campaign.screen));
+});
+
+test('boss vaincu : sceaux brisés, acte suivant', () => {
+  let g = party();
+  g.campaign.step = 6;
+  g = C.choosePlace(g, 0, rng);
+  assert.equal(g.campaign.fight.tier, 'boss');
+  g.campaign.fight.hp = 10;
+  g = bankTurn(g, [1, 2, 3, 4, 6, 6]);
+  assert.deepEqual(g.campaign.spoils.seals, ['barde']);
+  for (let k = 0; k < 20 && g.campaign.screen !== 'act'; k++) {
+    const c = g.campaign;
+    if (c.screen === 'talent') g = C.chooseTalent(g, c.pending.opts[0], rng);
+    else if (c.screen === 'dice') g = C.diceSkip(g, rng);
+    else if (c.screen === 'relic') g = C.chooseRelic(g, c.pending.offers[0], rng);
+    else g = C.proceed(g, rng);
+  }
+  assert.equal(g.campaign.screen, 'act');
+  assert.equal(g.campaign.act, 1);
+  assert.ok(g.campaign.seals.includes('barde'));
+  assert.equal(g.campaign.relics.length, 1);
+});

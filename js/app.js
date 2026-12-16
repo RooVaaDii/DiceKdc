@@ -12,8 +12,8 @@ import { POWERS } from './powers.js';
 import core, { configure, restore, joinInvite, loadProfiles, getGame, testMode, fmt } from './core.js';
 import * as setupView from './ui/setup.js';
 import * as draftView from './ui/draft.js';
-import * as advView from './ui/adventure.js';
-import * as ADV from './adventure.js';
+import * as campView from './ui/campaign.js';
+import * as CD from './campaign/data.js';
 import * as overView from './ui/over.js';
 import * as tableView from './ui/table.js';
 import * as rankingView from './ui/ranking.js';
@@ -37,15 +37,15 @@ const PANES = { table: tableView, classement: rankingView, regles: rulesView };
 const ACTIONS = {};
 function mergeActions() {
   for (const k of Object.keys(ACTIONS)) delete ACTIONS[k];
-  for (const v of [gameView, setupView, draftView, advView, overView, tableView, rankingView, rulesView, modals]) Object.assign(ACTIONS, v.actions ?? {});
+  for (const v of [gameView, setupView, draftView, campView, overView, tableView, rankingView, rulesView, modals]) Object.assign(ACTIONS, v.actions ?? {});
 }
 
 /* ------------------------------------------------------------------ */
 /* Rendu                                                               */
 /* ------------------------------------------------------------------ */
 
-const screenOf = (g) => (!g ? 'setup' : g.phase === 'over' ? 'over' : g.phase === 'draft' ? 'draft' : g.phase === 'reward' ? 'reward' : 'game');
-const viewOf = (screen) => ({ setup: setupView, over: overView, draft: draftView, reward: advView, game: gameView })[screen];
+const screenOf = (g) => (!g ? 'setup' : g.phase === 'over' ? 'over' : g.phase === 'draft' ? 'draft' : g.phase === 'camp' ? 'camp' : 'game');
+const viewOf = (screen) => ({ setup: setupView, over: overView, draft: draftView, camp: campView, game: gameView })[screen];
 
 // Zones qui défilent : la racine .screen et tout élément [data-scroll]. Les nœuds gardés par morph gardent
 // leur défilement d'eux-mêmes ; s'il a fallu en recréer un, sa position est remise.
@@ -81,7 +81,6 @@ function render() {
   keepAwake(!!g && g.phase !== 'over');
   scheduleBot();
   askSeat();
-  advView.maybeIntro(g, core);
 }
 
 /** Table partagée : dès qu'un autre appareil est là, celui-ci choisit son joueur (une fois). */
@@ -179,7 +178,7 @@ function announce(ev) {
     console.warn('[notes]', e);
   }
   const say = (text, opts) => core.toast(text, opts);
-  if (game.adventure) advAnnounce(ev, game, say);
+  if (game.campaign) campAnnounce(ev, game, say);
   if (ev.type === 'farkle') {
     core.vibrate([60, 40, 120]);
     say('Rien ne marque', { tone: 'bad', sub: ev.points ? `${name} perd ${fmt(ev.points)}` : `${name} passe son tour` });
@@ -201,6 +200,8 @@ function announce(ev) {
     if (ev.reached) say(`${name} atteint ${fmt(game.target)}`, { tone: 'good' });
   } else if (ev.type === 'rescue') {
     core.vibrate([30, 30, 60]);
+  } else if (game.campaign && ['tdb', 'fion', 'bank'].includes(ev.type)) {
+    // campagne : cris et frappes s'animent sur l'ennemi (ui/campaign.js)
   } else if (ev.type === 'tdb') {
     core.vibrate([40, 30, 40, 30, 120]);
     const by = game.players[ev.by]?.name ?? '';
@@ -223,20 +224,12 @@ function announce(ev) {
   for (const n of notes) say(n.title, { sub: `${n.player} ${n.text}`, ms: n.rarity === 'legend' ? 2200 : 1600 });
 }
 
-/** Aventure : arrivée d'un boss, boss vaincu, dé pipé pris, victoire, défaite. */
-function advAnnounce(ev, game, say) {
-  const name = game.players[ev.player]?.name ?? '';
-  if (ev.type === 'boss') {
-    const b = ADV.bossOf(game);
-    say(b.name, { tone: 'accent', sub: `${fmt(b.maxHp)} PV, ${b.rounds} manches${b.rules.length ? `. ${b.rules.map(ADV.ruleText).join('. ')}` : ''}`, ms: 3000, now: true });
-  } else if (ev.type === 'reward') {
-    if (ev.id) say(POWERS[ev.id].name, { tone: 'good', sub: `${name} prend ce dé pipé${ev.replaced ? ` à la place de ${POWERS[ev.replaced].name}` : ''}`, ms: 1800 });
+/** Campagne : contre-attaque de l'ennemi sur un « rien ne marque », coups de cri. */
+function campAnnounce(ev, game, say) {
+  const f = game.campaign.fight;
+  if (ev.type === 'farkle' && f && !ev.fion) {
+    say(`${CD.ENEMIES[f.enemy]?.name ?? "L'ennemi"} contre-attaque`, { tone: 'bad', sub: `sur ${game.players[ev.player]?.name ?? ''}`, ms: 1800 });
   }
-  if (ev.slain != null) {
-    core.vibrate([40, 30, 40, 30, 160]);
-    say(`${ADV.BOSSES[ev.slain].name} est vaincu !`, { tone: 'good', sub: `Niveau ${game.adventure.level} : chacun choisit un dé pipé.`, ms: 3000, now: true });
-  } else if (ev.victory) say('Victoire !', { tone: 'good', sub: 'Tous les boss sont tombés.', ms: 3000, now: true });
-  else if (ev.defeat) say('Défaite…', { tone: 'bad', sub: 'Les manches sont épuisées.', ms: 3000, now: true });
 }
 
 /* ---------- Table en direct, profils, panneaux ---------- */
@@ -310,7 +303,7 @@ function onTab(name) {
 /* Évènements                                                          */
 /* ------------------------------------------------------------------ */
 
-const LOCAL_ONLY = new Set(['game-roll', 'game-reroll', 'game-bank', 'game-farkle', 'game-clear', 'game-toggle', 'game-keep', 'game-unkeep', 'game-pick', 'draft-mark', 'draft-color', 'draft-reroll', 'draft-ok', 'menu-power-use', 'menu-power-play', 'menu-rescue', 'menu-farkle', 'adv-pick', 'adv-place', 'adv-skip']);
+const LOCAL_ONLY = new Set(['game-roll', 'game-reroll', 'game-bank', 'game-farkle', 'game-clear', 'game-toggle', 'game-keep', 'game-unkeep', 'game-pick', 'draft-mark', 'draft-color', 'draft-reroll', 'draft-ok', 'menu-power-use', 'menu-power-play', 'menu-rescue', 'menu-farkle', ...campView.SEATED]);
 
 document.addEventListener('click', (e) => {
   // Tirage en cours d'apparition : un toucher n'importe où affiche tout d'un coup.

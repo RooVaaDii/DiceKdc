@@ -50,8 +50,8 @@ export function stylesFor(game, player = game?.current ?? 0) {
     for (const [c, style] of Object.entries(AFFINITY)) if (+c < n) out[+c] = style;
     return out;
   }
-  // Aventure : chaque dé pipé est dans la matière de son pouvoir (plusieurs dés de la même matière possibles)
-  if (game.adventure) {
+  // Campagne : chaque dé pipé est dans la matière de son pouvoir (plusieurs dés de la même matière possibles)
+  if (game.campaign) {
     // vrais dés : le noir, le gris et le jaune sont toujours là (obsidienne, marbre, ambre)
     if (!game.virtual) for (const [c, style] of Object.entries(AFFINITY)) if (+c < n) out[+c] = style;
     for (const x of game.players?.[player]?.powers ?? []) if (x.c >= 0 && x.c < n) out[x.c] = POWER_DIE[x.id] ?? 'marble';

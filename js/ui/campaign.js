@@ -1,0 +1,1110 @@
+// Campagne legacy : écrans hors combat (héros, actes, carte, taverne, rencontres, trésors, récompenses,
+// talents, héritiers, fin), le haut de l'écran de combat (ennemi, intention, héros) et ses animations.
+// La logique est dans js/campaign/engine.js ; les données dans js/campaign/data.js.
+import * as G from '../game.js';
+import * as C from '../campaign/engine.js';
+import * as D from '../campaign/data.js';
+import * as CSTORE from '../campaign/store.js';
+import { POWERS, RARITIES, POWER_DIE } from '../powers.js';
+import { STYLE_WORD, dieLook } from '../dice-styles.js';
+import { powerBadge } from './power-icons.js';
+import { dieHtml } from './die.js';
+import { enemyArt, classIcon, placeIcon, relicIcon, heartIcon, shieldIcon, sealIcon } from './camp-art.js';
+
+const ROMAN = ['I', 'II', 'III', 'IV', 'V'];
+const reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+const rarityTag = (id) => `<span class="pill pw-rarity r-${POWERS[id].rarity}">${RARITIES[POWERS[id].rarity].label}</span>`;
+
+/* ------------------------------------------------------------------ */
+/* Petits morceaux                                                     */
+/* ------------------------------------------------------------------ */
+
+/** Cœurs d'un héros (pleins, vides) et ses boucliers. */
+export function heartsHtml(c, h, { small = false } = {}) {
+  const max = C.maxHearts(c, h);
+  const hearts = Array.from({ length: max }, (_, k) => `<span class="ht${k < h.hearts ? ' on' : ''}" data-k="${k}">${heartIcon()}</span>`).join('');
+  const shields = Array.from({ length: h.shields }, (_, k) => `<span class="sh" data-k="${k}">${shieldIcon()}</span>`).join('');
+  return `<span class="hearts${small ? ' small' : ''}" aria-label="${h.hearts} cœurs sur ${max}${h.shields ? `, ${h.shields} bouclier${h.shields > 1 ? 's' : ''}` : ''}">${hearts}${shields ? `<span class="shields">${shields}</span>` : ''}</span>`;
+}
+
+function xpBar(h) {
+  const p = C.xpProgress(h);
+  const pct = p.need ? Math.round((p.into / p.need) * 100) : 100;
+  return `<span class="xp" style="--xp:${pct}%"><span class="xp-fill"></span></span>`;
+}
+
+function heroLine(g, i, core, { xp = true } = {}) {
+  const c = g.campaign;
+  const h = c.heroes[i];
+  return `<li class="hero-line${h.down ? ' is-down' : ''}" data-key="hl${i}">
+    <span class="hl-cls">${h.cls ? classIcon(h.cls) : ''}</span>
+    <span class="hl-main"><span class="hl-top"><b>${core.esc(g.players[i].name)}</b><span class="hl-lvl">${h.cls ? `${D.CLASSES[h.cls].name} · niv. ${h.level}` : '—'}</span>${h.scars ? `<span class="hl-scar" title="Cicatrices">${'✕'.repeat(h.scars)}</span>` : ''}</span>
+    ${h.cls ? heartsHtml(c, h, { small: true }) : ''}${xp && h.cls ? xpBar(h) : ''}</span>
+  </li>`;
+}
+
+function partyStrip(g, core) {
+  const c = g.campaign;
+  return `<section class="party" aria-label="La compagnie">
+    <ul class="hero-lines">${g.players.map((_, i) => heroLine(g, i, core)).join('')}</ul>
+    <div class="purse">
+      <span class="gold" title="Or">${coin()}<b class="num">${c.gold}</b></span>
+      <span class="potions" title="Potions">${potion()}<b class="num">${c.potions}</b></span>
+      ${c.relics.map((id) => `<button class="relic-chip" type="button" data-act="camp-relic-info" data-id="${id}" aria-label="${core.esc(D.RELICS[id].name)}">${relicIcon(id)}</button>`).join('')}
+      <button class="chip camp-journal" type="button" data-act="camp-journal">Chronique</button>
+    </div>
+  </section>`;
+}
+
+const coin = () => `<svg class="ico coin" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="#d9a93c" stroke="#7a5510" stroke-width="1.6"/><path d="M8.5 12h7M12 8.5v7" stroke="#7a5510" stroke-width="1.6"/></svg>`;
+const potion = () => `<svg class="ico potion" viewBox="0 0 24 24" aria-hidden="true"><path d="M10 3h4v4.5l4.2 6.4A5 5 0 0 1 14 21h-4a5 5 0 0 1-4.2-7.1L10 7.5z" fill="#b8392e" stroke="#e8d9b8" stroke-width="1.3"/><path d="M9 3h6" stroke="#e8d9b8" stroke-width="1.6"/></svg>`;
+
+function cardsOfPowers(ids, core, { act, picked = null, price = null } = {}) {
+  return ids
+    .map((id, k) => {
+      const P = POWERS[id];
+      const on = picked === id;
+      return `<div class="card row pw-card camp-card r-${P.rarity}${on ? ' on' : ''}" style="--i:${k}" data-key="${id}" ${act ? `data-act="${act}" data-id="${id}" role="button" tabindex="0" aria-pressed="${on}"` : ''}>
+        <span class="pw-art">${powerBadge(id, POWER_DIE[id], '44px', 'card-die')}</span>
+        <span class="row-main stack pw-body" style="--gap:4px">
+          <span class="cluster pw-top"><span class="t-17 pw-name">${core.esc(P.name)}</span>${rarityTag(id)}</span>
+          <span class="pw-desc muted">${core.esc(P.desc)}</span>
+          <span class="pw-state hint pw-die-of">Dé ${STYLE_WORD[POWER_DIE[id]] ?? ''}${price != null ? ` · <b class="price">${coin()}${price}</b>` : ''}</span>
+        </span>
+      </div>`;
+    })
+    .join('');
+}
+
+/** Les dés d'un héros ; en pose d'un dé pipé, ceux qui peuvent le recevoir deviennent des boutons. */
+function diceRow(g, i, core, { pick = null, drop = null } = {}) {
+  const p = g.players[i];
+  const n = g.diceCount;
+  const where = pick ? C.placesFor(g, i, pick) : null;
+  return `<div class="rw-dice${pick ? ' is-picking' : ''}">${Array.from({ length: n }, (_, c) => {
+    const id = (p.powers ?? []).find((x) => x.c === c)?.id ?? null;
+    const die = dieHtml(id ? 6 : 1 + (c % 6), { color: dieLook(g, c, i), mark: id, size: '42px', key: `rw${c}` });
+    const label = `<small>${id ? core.esc(POWERS[id].short) : 'ordinaire'}</small>`;
+    if (where?.needDrop && id) {
+      return `<button class="rw-die is-drop${drop === c ? ' on' : ''}" type="button" data-act="camp-dice-drop" data-c="${c}" aria-pressed="${drop === c}" aria-label="Abandonner ${core.esc(POWERS[id].name)}">${die}${label}</button>`;
+    }
+    if (where && where.dice.includes(c) && (!where.needDrop || drop != null)) {
+      return `<button class="rw-die is-slot" type="button" data-act="camp-dice-place" data-c="${c}" aria-label="Poser ici">${die}${label}</button>`;
+    }
+    return `<span class="rw-die${pick ? ' is-off' : ''}">${die}${label}</span>`;
+  }).join('')}</div>`;
+}
+
+function screen(cls, inner) {
+  return `<main class="screen camp camp-${cls}" data-scroll>${inner}</main>`;
+}
+
+const actorName = (g) => (g.campaign.actor != null ? g.players[g.campaign.actor]?.name ?? '' : '');
+
+/* ------------------------------------------------------------------ */
+/* Écrans                                                              */
+/* ------------------------------------------------------------------ */
+
+export function render(g, core) {
+  const c = g.campaign;
+  const f = SCREENS[c.screen] ?? SCREENS.map;
+  return f(g, core);
+}
+
+const SCREENS = {
+  heroes(g, core) {
+    const c = g.campaign;
+    const me = core.mySeat();
+    const classes = C.classesFor(c.seals);
+    const rows = g.players
+      .map((p, i) => {
+        const h = c.heroes[i];
+        const mine = me == null || me === i;
+        return `<section class="pick-hero" data-key="ph${i}" style="--i:${i}">
+          <h3 class="ph-name">${core.esc(p.name)}${h.cls ? ` <span class="ph-chosen">${D.CLASSES[h.cls].name}</span>` : ''}</h3>
+          <div class="class-cards">${classes
+            .map((id) => {
+              const K = D.CLASSES[id];
+              const on = h.cls === id;
+              return `<button class="class-card${on ? ' on' : ''}" type="button" data-act="camp-class" data-i="${i}" data-cls="${id}" aria-pressed="${on}" ${mine ? '' : 'disabled'}>
+                <span class="cc-ico">${classIcon(id)}</span>
+                <span class="cc-name">${K.name}</span>
+                <span class="cc-hearts">${heartIcon()}<b>${K.hearts}</b>${K.slots > 1 ? ` · ${K.slots} dés pipés` : ''}</span>
+                <span class="cc-motto">${core.esc(K.passive)}</span>
+              </button>`;
+            })
+            .join('')}</div>
+        </section>`;
+      })
+      .join('');
+    const ready = c.heroes.every((h) => h.cls);
+    return screen(
+      'heroes',
+      `<header class="camp-head">
+        <p class="camp-kicker">Nouvelle campagne${c.heroic ? ' · héroïque' : ''}</p>
+        <h1 class="camp-title">${core.esc(c.name)}</h1>
+        <p class="muted">Chacun choisit son héros. Les classes ne changeront plus : seul un héritier pourra en prendre une autre.</p>
+      </header>
+      ${rows}
+      <div class="action-bar camp-actions"><button class="btn btn-primary" type="button" data-act="camp-depart" ${ready ? '' : 'disabled'}>Partir à l’aventure</button></div>`
+    );
+  },
+
+  act(g, core) {
+    const c = g.campaign;
+    const act = C.actOf(c);
+    const n = C.actCount(c);
+    return screen(
+      'act',
+      `<div class="act-card">
+        <p class="act-roman">Acte ${ROMAN[c.act]}</p>
+        <h1 class="act-name">${core.esc(act.name)}</h1>
+        <p class="act-intro">${core.esc(act.intro)}</p>
+        <div class="act-boss">${enemyArt(act.boss)}<span class="act-boss-name">${core.esc(D.ENEMIES[act.boss].name)}<small>${core.esc(D.ENEMIES[act.boss].title)}</small></span></div>
+        <ol class="acts-track">${Array.from({ length: n }, (_, k) => `<li class="${k < c.act ? 'done' : k === c.act ? 'now' : ''}">${ROMAN[k]}</li>`).join('')}</ol>
+      </div>
+      <div class="action-bar camp-actions"><button class="btn btn-primary" type="button" data-act="camp-tomap">En route</button></div>`
+    );
+  },
+
+  map(g, core) {
+    const c = g.campaign;
+    const act = C.actOf(c);
+    const steps = act.route
+      .map((opts, k) => {
+        const done = c.path.find((p) => p.act === c.act && p.step === k);
+        const now = k === c.step;
+        const cls = done ? 'done' : now ? 'now' : 'later';
+        const nodes = opts
+          .map((place, j) => {
+            const chosen = done?.place === place && (opts.indexOf(place) === j);
+            if (now) {
+              return `<button class="node node-${place}" type="button" data-act="camp-place" data-k="${j}" style="--j:${j}">
+                <span class="node-ico">${placeIcon(place)}</span><span class="node-name">${D.PLACES[place].name}</span><small>${place === 'boss' ? core.esc(D.ENEMIES[act.boss].name) : place === 'elite' ? core.esc(D.ENEMIES[act.elite].name) : D.PLACES[place].hint}</small>
+              </button>`;
+            }
+            return `<span class="node node-${place}${chosen ? ' chosen' : ''}${done && !chosen ? ' skipped' : ''}"><span class="node-ico">${placeIcon(place)}</span></span>`;
+          })
+          .join('');
+        return `<li class="step ${cls}" data-key="st${k}" style="--k:${k}"><span class="step-n">${k + 1}</span><div class="step-nodes">${nodes}</div></li>`;
+      })
+      .join('');
+    return screen(
+      'map',
+      `<header class="camp-head row-head">
+        <div><p class="camp-kicker">Acte ${ROMAN[c.act]} · étape ${Math.min(c.step + 1, act.route.length)}/${act.route.length}</p>
+        <h1 class="camp-title small">${core.esc(act.name)}</h1></div>
+        <button class="icon-btn" type="button" data-act="menu-open" aria-label="Menu">${core.ico('menu')}</button>
+      </header>
+      ${partyStrip(g, core)}
+      <ol class="route" aria-label="La route">${steps}</ol>
+      <p class="hint map-hint">Choisissez votre chemin. Tout le monde peut toucher.</p>`
+    );
+  },
+
+  victory(g, core) {
+    const c = g.campaign;
+    const sp = c.spoils;
+    const e = D.ENEMIES[sp.enemy];
+    const rows = g.players
+      .map((p, i) => {
+        const h = c.heroes[i];
+        const b = sp.before[i];
+        const up = h.level > b.level;
+        const dead = sp.deaths?.includes(i);
+        return `<li class="vic-hero" data-key="vh${i}" style="--i:${i}" data-before-lvl="${b.level}" data-before-xp="${b.xp}">
+          <span class="hl-cls">${h.cls ? classIcon(h.cls) : '✝'}</span>
+          <span class="hl-main"><span class="hl-top"><b>${core.esc(p.name)}</b>${dead ? '<span class="vic-dead">mort au combat</span>' : `<span class="hl-lvl">niv. <b class="lvl num">${h.level}</b></span>${up ? '<span class="lvl-up">Niveau supérieur !</span>' : ''}`}</span>
+          ${dead ? '' : xpBar(h)}
+          <small class="muted">${core.fmt(sp.dealtBy?.[i] ?? 0)} dégâts</small></span>
+        </li>`;
+      })
+      .join('');
+    const seals = (sp.seals ?? []).map((id) => `<li class="seal-break" style="--i:${id}">${sealIcon()}<span><b>${D.SEALS[id].name}</b><small>${D.SEALS[id].unlock}</small></span></li>`).join('');
+    return screen(
+      'victory',
+      `<div class="vic-banner">
+        <div class="vic-art slain">${enemyArt(sp.enemy)}</div>
+        <p class="camp-kicker">${sp.tier === 'boss' ? 'Boss vaincu' : sp.tier === 'elite' ? 'Élite vaincue' : 'Victoire'}</p>
+        <h1 class="camp-title">${core.esc(e.name)}</h1>
+        <p class="muted">en ${sp.rounds} manche${sp.rounds > 1 ? 's' : ''}</p>
+      </div>
+      <div class="spoils"><span class="spoil">${coin()}<b class="num count" data-to="${sp.gold}">+${sp.gold}</b> or</span><span class="spoil">✦ <b class="num count" data-to="${sp.xp}">+${sp.xp}</b> XP</span></div>
+      <ul class="vic-heroes">${rows}</ul>
+      ${seals ? `<ul class="seals">${seals}</ul>` : ''}
+      <div class="action-bar camp-actions"><button class="btn btn-primary" type="button" data-act="camp-proceed">Continuer</button></div>`
+    );
+  },
+
+  defeat(g, core) {
+    const c = g.campaign;
+    const sp = c.spoils;
+    return screen(
+      'defeat',
+      `<div class="vic-banner defeat">
+        <div class="vic-art">${enemyArt(sp.enemy)}</div>
+        <p class="camp-kicker">Défaite</p>
+        <h1 class="camp-title">La compagnie bat en retraite</h1>
+        <p class="muted">${core.esc(D.ENEMIES[sp.enemy].name)} vous a vaincus. Vous perdez ${sp.lost} pièces d’or et chacun garde une cicatrice (−1 ♥ maximum). Au bout de ${D.SCARS_TO_DIE} cicatrices, un héros meurt.</p>
+      </div>
+      <ul class="hero-lines">${g.players.map((_, i) => heroLine(g, i, core)).join('')}</ul>
+      <p class="hint">Le même lieu vous attend sur la carte. Soignez vos cicatrices à la taverne.</p>
+      <div class="action-bar camp-actions"><button class="btn btn-primary" type="button" data-act="camp-proceed">Reprendre la route</button></div>`
+    );
+  },
+
+  talent(g, core) {
+    const c = g.campaign;
+    const i = c.actor;
+    const h = c.heroes[i];
+    const away = !core.isLocalTurn();
+    return screen(
+      'talent',
+      `<header class="camp-head center">
+        <div class="lvl-burst"><span class="num">${c.pending.level}</span></div>
+        <p class="camp-kicker">Niveau ${c.pending.level} · +1 ♥${D.SLOT_LEVELS.includes(c.pending.level) ? ' · +1 dé pipé' : ''}</p>
+        <h1 class="camp-title">${core.esc(g.players[i].name)}</h1>
+        <p class="muted">${away ? `${core.esc(g.players[i].name)} choisit un talent sur son appareil.` : `Choisissez un talent de ${D.CLASSES[h.cls].name.toLowerCase()}.`}</p>
+      </header>
+      <div class="talents">${c.pending.opts
+        .map((id, k) => `<button class="talent-card" type="button" data-act="camp-talent" data-id="${id}" style="--i:${k}" ${away ? 'disabled' : ''}>${classIcon(h.cls)}<b>${D.TALENTS[id].name}</b><span>${core.esc(D.TALENTS[id].desc)}</span></button>`)
+        .join('')}</div>`
+    );
+  },
+
+  dice(g, core) {
+    const c = g.campaign;
+    const i = c.actor;
+    const pd = c.pending;
+    const away = !core.isLocalTurn();
+    const buying = pd.k === 'buy';
+    const where = pd.pick ? C.placesFor(g, i, pd.pick) : null;
+    const slots = C.slotsOf(g, c.heroes[i]);
+    const hint = away
+      ? `${core.esc(g.players[i].name)} choisit sur son appareil.`
+      : !pd.pick
+        ? `Choisissez un dé pipé (${(g.players[i].powers ?? []).length}/${slots} emplacements).`
+        : where.needDrop && pd.drop == null
+          ? 'Emplacements pleins : touchez le dé pipé à abandonner.'
+          : C.slotFor(g, pd.pick) != null
+            ? `${core.esc(POWERS[pd.pick].name)} va sur votre dé ${STYLE_WORD[POWER_DIE[pd.pick]]} : touchez-le.`
+            : `Touchez le dé qui recevra ${core.esc(POWERS[pd.pick].name)}.`;
+    return screen(
+      'dice',
+      `<header class="camp-head">
+        <p class="camp-kicker">${buying ? 'Le marchand' : 'Butin'} · dé pipé</p>
+        <h1 class="camp-title">${core.esc(g.players[i].name)}</h1>
+        <p class="muted">${hint}</p>
+      </header>
+      <section class="stack pw-cards">${cardsOfPowers(buying ? [pd.pick] : pd.offers, core, { act: away || buying ? null : 'camp-dice-pick', picked: pd.pick, price: buying ? pd.price : null })}</section>
+      ${diceRow(g, i, core, away ? {} : { pick: pd.pick, drop: pd.drop })}
+      <div class="action-bar camp-actions"><button class="btn btn-secondary" type="button" data-act="camp-dice-skip" ${away ? 'disabled' : ''}>${buying ? 'Annuler l’achat' : 'Garder mes dés'}</button></div>`
+    );
+  },
+
+  relic(g, core) {
+    const c = g.campaign;
+    return screen(
+      'relic',
+      `<header class="camp-head center"><p class="camp-kicker">Trésor du boss</p><h1 class="camp-title">Une relique</h1><p class="muted">Pour toute la compagnie, jusqu’à la fin de la campagne.</p></header>
+      <div class="relics">${c.pending.offers.map((id, k) => relicCard(id, k, core)).join('')}</div>`
+    );
+  },
+
+  heir(g, core) {
+    const c = g.campaign;
+    const i = c.actor;
+    const h = c.heroes[i];
+    const away = !core.isLocalTurn();
+    const classes = C.classesFor(c.seals);
+    return screen(
+      'heir',
+      `<header class="camp-head center">
+        <div class="grave">✝</div>
+        <p class="camp-kicker">Génération ${h.gen}</p>
+        <h1 class="camp-title">L’héritier de ${core.esc(g.players[i].name)}</h1>
+        <p class="muted">Le ${core.esc(h.heirOf ?? 'héros').toLowerCase()} est mort. Son héritier reprend ses dés pipés et repart du niveau 1.</p>
+      </header>
+      <div class="class-cards wide">${classes
+        .map((id) => `<button class="class-card${h.cls === id ? ' on' : ''}" type="button" data-act="camp-heir" data-cls="${id}" ${away ? 'disabled' : ''}><span class="cc-ico">${classIcon(id)}</span><span class="cc-name">${D.CLASSES[id].name}</span><span class="cc-hearts">${heartIcon()}<b>${D.CLASSES[id].hearts}</b></span><span class="cc-motto">${core.esc(D.CLASSES[id].passive)}</span></button>`)
+        .join('')}</div>
+      <div class="action-bar camp-actions"><button class="btn btn-primary" type="button" data-act="camp-proceed" ${h.cls && !away ? '' : 'disabled'}>Continuer</button></div>`
+    );
+  },
+
+  tavern(g, core) {
+    const c = g.campaign;
+    const n = c.node;
+    const heroes = g.players
+      .map((p, i) => {
+        const h = c.heroes[i];
+        return `<li class="tav-hero" data-key="th${i}">${heroLine(g, i, core, { xp: false })}${
+          h.scars ? `<button class="chip" type="button" data-act="camp-scar" data-i="${i}" ${c.gold >= D.PRICES.scar ? '' : 'disabled'}>Recoudre une cicatrice · ${D.PRICES.scar}</button>` : ''
+        }</li>`;
+      })
+      .join('');
+    const shop = n.shop
+      .filter((id) => !n.bought.includes(id))
+      .map((id, k) => {
+        const price = C.dicePrice(id);
+        return `<div class="shop-item" style="--i:${k}">${cardsOfPowers([id], core, { price })}<div class="cluster shop-buy">${g.players
+          .map((p, i) => `<button class="chip" type="button" data-act="camp-buy" data-id="${id}" data-i="${i}" ${c.gold >= price && !p.powers.some((x) => x.id === id) ? '' : 'disabled'}>Pour ${core.esc(p.name)}</button>`)
+          .join('')}</div></div>`;
+      })
+      .join('');
+    return screen(
+      'tavern',
+      `<header class="camp-head row-head"><div><p class="camp-kicker">Taverne</p><h1 class="camp-title small">L’Auberge du Dé fêlé</h1></div><span class="gold big">${coin()}<b class="num">${c.gold}</b></span></header>
+      <p class="muted tav-flavor">Ça sent la bière et le feu de bois. Le tavernier essuie un gobelet en vous regardant.</p>
+      <ul class="hero-lines tav-heroes">${heroes}</ul>
+      <div class="tav-buys">
+        <button class="btn btn-secondary" type="button" data-act="camp-rest" ${c.gold >= D.PRICES.rest && !n.rested ? '' : 'disabled'}>Une nuit au chaud<small>${n.rested ? 'déjà reposés' : `tout le monde soigné · ${D.PRICES.rest}`}</small></button>
+        <button class="btn btn-secondary" type="button" data-act="camp-potion-buy" ${c.gold >= D.PRICES.potion ? '' : 'disabled'}>Une potion<small>+${D.POTION_HEAL} ♥ en combat · ${D.PRICES.potion}</small></button>
+      </div>
+      <h2 class="camp-sub">Le marchand de dés</h2>
+      <section class="stack shop">${shop || '<p class="hint">Plus rien à vendre.</p>'}</section>
+      <div class="action-bar camp-actions"><button class="btn btn-primary" type="button" data-act="camp-leave">Reprendre la route</button></div>`
+    );
+  },
+
+  event(g, core) {
+    const c = g.campaign;
+    const n = c.node;
+    const ev = D.EVENTS[n.event];
+    const r = n.result;
+    const choices = ev.choices
+      .map((ch, k) => {
+        const ok = !ch.need?.gold || c.gold >= ch.need.gold;
+        return `<button class="btn ${ch.roll ? 'btn-primary' : 'btn-secondary'} ev-choice" type="button" data-act="camp-event" data-k="${k}" ${ok ? '' : 'disabled'} style="--i:${k}">${core.esc(ch.label)}${ch.roll ? '<small>on lance un dé</small>' : ''}</button>`;
+      })
+      .join('');
+    const res = r
+      ? `<div class="ev-result">${r.roll ? `<div class="ev-die">${dieHtml(r.roll, { size: '64px', key: 'evd' })}</div>` : ''}<p>${core.esc(r.text)}</p>${r.out.length ? `<p class="ev-out">${r.out.map(core.esc).join(' · ')}</p>` : ''}</div>`
+      : '';
+    return screen(
+      'event',
+      `<div class="scroll-card">
+        <span class="node-ico big">${placeIcon('event')}</span>
+        <h1 class="camp-title">${core.esc(ev.name)}</h1>
+        <p class="ev-text">${core.esc(ev.text)}</p>
+        ${res}
+      </div>
+      ${partyStrip(g, core)}
+      <div class="action-bar camp-actions ${r ? '' : 'stack'}">${r ? '<button class="btn btn-primary" type="button" data-act="camp-event-done">Continuer</button>' : choices}</div>`
+    );
+  },
+
+  treasure(g, core) {
+    const c = g.campaign;
+    const n = c.node;
+    return screen(
+      'treasure',
+      `<header class="camp-head center"><span class="node-ico big chest">${placeIcon('treasure')}</span><p class="camp-kicker">Trésor</p><h1 class="camp-title">Un coffre bardé de fer</h1><p class="muted">Une seule chose tient dans vos sacs.</p></header>
+      <div class="relics">${n.relics.map((id, k) => relicCard(id, k, core)).join('')}
+        <button class="relic-card gold-card" type="button" data-act="camp-gold" style="--i:${n.relics.length}">${coin()}<b>${n.gold} pièces d’or</b><span>Pour la taverne et le marchand.</span></button>
+      </div>`
+    );
+  },
+
+  end(g, core) {
+    const c = g.campaign;
+    return screen(
+      'end',
+      `<div class="vic-banner legend">
+        <div class="legend-crest">${sealIcon()}</div>
+        <p class="camp-kicker">Fin de la campagne</p>
+        <h1 class="camp-title">${core.esc(c.name)} entre dans la légende</h1>
+        <p class="muted">${c.stats.fights} combats, ${c.stats.bosses} boss, ${core.fmt(c.stats.dealt)} dégâts, ${c.stats.falls} chutes, ${c.stats.deaths} morts.</p>
+      </div>
+      <ul class="hero-lines">${g.players.map((_, i) => heroLine(g, i, core)).join('')}</ul>
+      <ol class="chronicle">${c.chronicle.slice(-14).map((e) => `<li>${core.esc(e.text)}</li>`).join('')}</ol>
+      <div class="action-bar camp-actions"><button class="btn btn-primary" type="button" data-act="over-new">Retour au menu</button></div>`
+    );
+  },
+};
+
+function relicCard(id, k, core) {
+  return `<button class="relic-card" type="button" data-act="camp-relic" data-id="${id}" style="--i:${k}">${relicIcon(id)}<b>${core.esc(D.RELICS[id].name)}</b><span>${core.esc(D.RELICS[id].desc)}</span></button>`;
+}
+
+/* ------------------------------------------------------------------ */
+/* Combat : ennemi, intention, héros                                   */
+/* ------------------------------------------------------------------ */
+
+/** Texte d'une intention, cibles comprises. */
+export function intentText(g, it) {
+  if (!it) return '';
+  const names = (it.targets ?? []).map((t) => g.players[t]?.name).filter(Boolean);
+  const to = it.to === 'all' ? 'à toute la compagnie' : names.length ? `à ${names.join(', ')}` : '';
+  const enr = g.campaign.fight?.enrage ? ` (+${g.campaign.fight.enrage})` : '';
+  switch (it.k) {
+    case 'hit':
+      return `${it.n}${enr} ♥ ${to}`;
+    case 'drain':
+      return `${it.n}${enr} ♥ ${to}, se soigne de ${it.heal}`;
+    case 'charge':
+      return `La manche prochaine : ${it.then.name}`;
+    case 'armor':
+      return `Armure +${it.n} cette manche`;
+    case 'min':
+      return `Un encaissement sous ${it.n} ne blesse pas cette manche`;
+    case 'guard':
+      return 'Des sbires le protègent';
+    case 'heal':
+      return `Se soigne de ${it.n}`;
+    case 'break':
+      return 'Brisera tous vos boucliers';
+    case 'enrage':
+      return 'Ses coups feront +1 ♥';
+    case 'gold':
+      return `Vole ${it.n} or si personne n’encaisse 500`;
+    default:
+      return '';
+  }
+}
+
+const INTENT_ICON = { hit: '⚔', drain: '🩸', charge: '⏳', armor: '⛨', min: '⛨', guard: '⚑', heal: '✚', break: '✸', enrage: '☠', gold: '⛀' };
+
+/** Haut de l'écran de combat : l'ennemi, son intention, la compagnie. */
+export function fightTop(g, core) {
+  const c = g.campaign;
+  const f = c.fight;
+  if (!f) return '';
+  const e = D.ENEMIES[f.enemy];
+  const pct = Math.max(0, (f.hp / f.maxHp) * 100);
+  const gpct = Math.min(100, (f.guard / f.maxHp) * 100);
+  const passives = [
+    ...e.rules.map((r) => (r.type === 'armor' ? `Armure ${r.n}` : r.type === 'min' ? `Seuil ${r.n}` : r.type === 'regen' ? `Régén. ${r.n}` : '')),
+    f.stance.armor ? `Armure +${f.stance.armor}` : '',
+    f.stance.min ? `Seuil ${f.stance.min}` : '',
+    f.enrage ? `Rage +${f.enrage}` : '',
+    f.poison ? `Poison ${f.poison}` : '',
+  ].filter(Boolean);
+  const it = f.intent;
+  const heroes = g.players
+    .map((p, i) => {
+      const h = c.heroes[i];
+      const on = i === g.current;
+      return `<button class="fh${on ? ' is-current' : ''}${h.down ? ' is-down' : ''}" type="button" data-key="fh${i}" data-hero="${i}" data-act="camp-hero" data-i="${i}" aria-label="${core.esc(p.name)}">
+        <span class="fh-top"><span class="fh-cls">${classIcon(h.cls)}</span><span class="fh-name">${core.esc(p.name)}</span>${i === core.mySeat() ? '<span class="score-me">vous</span>' : ''}${f.inspire?.to === i ? '<span class="fh-insp" title="Inspiré">♪</span>' : ''}</span>
+        ${h.down ? '<span class="fh-down">À terre</span>' : heartsHtml(c, h, { small: true })}
+      </button>`;
+    })
+    .join('');
+  return `<header class="game-top camp-top">
+    <button id="game-burger" class="icon-btn" type="button" data-act="menu-open" aria-haspopup="dialog" aria-label="Menu de la partie">${core.ico('menu')}</button>
+    <p class="goal"><span class="goal-k">Manche</span> <span class="goal-v num">${g.round}</span>${f.phase === 2 ? '<span class="goal-k phase2">· fureur</span>' : ''}</p>
+    <button class="icon-btn sel-open" type="button" data-act="game-bareme" aria-haspopup="dialog" aria-label="Barème des points">${core.ico('book')}</button>
+    <button id="btn-undo" class="icon-btn" type="button" data-act="undo" ${core.canUndo() ? '' : 'disabled'} aria-label="Annuler la dernière action">${core.ico('undo')}</button>
+  </header>
+  <section class="foe${f.phase === 2 ? ' is-phase2' : ''} tier-${f.tier}" data-key="foe" aria-label="${core.esc(e.name)}, ${core.fmt(f.hp)} PV sur ${core.fmt(f.maxHp)}">
+    <button class="foe-art" type="button" data-act="camp-foe" aria-label="${core.esc(e.name)} : détails">${enemyArt(f.enemy)}</button>
+    <div class="foe-main">
+      <div class="foe-name"><b>${core.esc(e.name)}</b>${passives.length ? `<span class="foe-tags">${passives.map((x) => `<span>${x}</span>`).join('')}</span>` : ''}</div>
+      <div class="foe-bar" style="--hp:${pct}%;--guard:${gpct}%"><span class="foe-ghost"></span><span class="foe-fill"></span>${f.guard ? '<span class="foe-guard"></span>' : ''}<span class="foe-hp num">${core.fmt(f.hp)}${f.guard ? ` <small>+${core.fmt(f.guard)} garde</small>` : ''}</span></div>
+      <div class="intent k-${it?.k ?? ''}${it?.charged ? ' charged' : ''}" data-key="intent"><span class="int-ico">${INTENT_ICON[it?.k] ?? ''}</span><span class="int-txt"><b>${core.esc(it?.name ?? '')}</b> ${core.esc(intentText(g, it))}</span><span class="int-when">fin de manche</span></div>
+    </div>
+  </section>
+  <div class="fheroes" aria-label="La compagnie">${heroes}</div>`;
+}
+
+/* ------------------------------------------------------------------ */
+/* Feuilles : encaisser, cri, héros, ennemi, chronique                 */
+/* ------------------------------------------------------------------ */
+
+let alloc = { shields: {}, revive: null };
+
+/** Encaisser en campagne : répartir entre Frapper, Parer (boucliers) et Relever. */
+export function openBank(core) {
+  const g = core.getGame();
+  if (!g || !C.inFight(g) || !G.canBank(g)) return;
+  alloc = { shields: {}, revive: null };
+  const c = g.campaign;
+  const h = c.heroes[g.current];
+  const pts = G.pendingPoints(g);
+  const canShield = pts >= C.shieldCost(c, h) && c.heroes.some((t) => !t.down && t.shields < C.maxShield(t));
+  const canRevive = pts >= C.reviveCost(c, h) && c.heroes.some((t) => t.down);
+  if (!canShield && !canRevive) return core.act(C.campBank, allocOf());
+  drawBank(core);
+}
+
+function allocOf() {
+  return { shields: Object.entries(alloc.shields).map(([to, n]) => ({ to: Number(to), n })).filter((x) => x.n > 0), revive: alloc.revive };
+}
+
+function drawBank(core) {
+  const g = core.getGame();
+  if (!g || !C.inFight(g)) return core.closeModal();
+  const c = g.campaign;
+  const i = g.current;
+  const h = c.heroes[i];
+  const pts = G.pendingPoints(g);
+  const pv = C.bankPreview(g, i, pts, allocOf());
+  const cost = C.shieldCost(c, h);
+  const left = pts - pv.cost;
+  const rows = g.players
+    .map((p, j) => {
+      const t = c.heroes[j];
+      if (t.down) {
+        const rc = C.reviveCost(c, h);
+        const on = alloc.revive === j;
+        return `<li class="al-row"><span class="al-name">${core.esc(p.name)} <small>à terre</small></span><button class="chip${on ? ' on' : ''}" type="button" data-act="camp-al-revive" data-i="${j}" aria-pressed="${on}" ${on || left >= rc ? '' : 'disabled'}>Relever · ${rc}</button></li>`;
+      }
+      const n = alloc.shields[j] ?? 0;
+      const room = C.maxShield(t) - t.shields;
+      return `<li class="al-row"><span class="al-name">${core.esc(p.name)}${j === i ? ' <small>(vous)</small>' : ''} ${heartsHtml(c, t, { small: true })}</span>
+        <span class="stepper"><button class="icon-btn" type="button" data-act="camp-al" data-i="${j}" data-d="-1" ${n > 0 ? '' : 'disabled'} aria-label="Un bouclier de moins">−</button><b class="num">${n}</b><button class="icon-btn" type="button" data-act="camp-al" data-i="${j}" data-d="1" ${n < room && left >= cost ? '' : 'disabled'} aria-label="Un bouclier de plus">+</button></span></li>`;
+    })
+    .join('');
+  core.openModal(
+    `<h2 class="sheet-title">Encaisser ${core.fmt(pts)}</h2>
+    <p class="sheet-text">Parez (un bouclier coûte ${cost} et bloque 1 ♥) ou relevez un allié ; le reste frappe.</p>
+    <ul class="al-list">${rows}</ul>
+    <div class="al-sum"><span>Frappe</span><b class="num">${core.fmt(pv.dmg)}</b>${pv.notes.length ? `<small>${pv.notes.map(core.esc).join(' · ')}</small>` : ''}</div>
+    <div class="sheet-actions">
+      <button class="btn btn-primary btn-block" type="button" data-act="camp-bank-go">${pv.dmg ? `Frapper : ${core.fmt(pv.dmg)} dégâts` : 'Valider'}</button>
+      <button class="btn btn-ghost btn-block" type="button" data-act="close">Continuer le tour</button>
+    </div>`,
+    'confirm camp-bank'
+  );
+}
+
+/** Cri de guerre : qui l'a dit en premier ? Tout le monde y gagne ; personne n'est puni. */
+export function openCry(core, rule) {
+  const g = core.getGame();
+  if (!g || !C.inFight(g)) return;
+  if (!rule) {
+    return core.openModal(
+      `<h2 class="sheet-title">Cri de guerre</h2>
+      <p class="sheet-text">Quelle règle orale a été criée ?</p>
+      <div class="sheet-actions">
+        <button class="btn btn-primary btn-block" type="button" data-act="camp-cry-rule" data-r="tdb">Trou de bite<small>2, 2, 4, 4, 6, 6 au premier lancer</small></button>
+        <button class="btn btn-primary btn-block" type="button" data-act="camp-cry-rule" data-r="fion">Fion<small>une paire sur les 3 derniers dés</small></button>
+        <button class="btn btn-ghost btn-block" type="button" data-act="close">Annuler</button>
+      </div>`,
+      'confirm tdb'
+    );
+  }
+  const me = core.mySeat();
+  const roller = g.current;
+  if (me != null && g.virtual) return core.act(C.cry, rule, me);
+  if (rule === 'fion' && !g.virtual) return openCryFace(core, null);
+  const name = rule === 'tdb' ? 'Trou de bite !' : 'Fion !';
+  core.openModal(
+    `<h2 class="sheet-title">${name}</h2>
+    <p class="sheet-text">Cri de guerre : ${rule === 'tdb' ? `${core.esc(g.players[roller].name)} rejoue` : 'brelan et main chaude'}, et l’ennemi prend 250. Un équipier qui le crie en premier gagne un bouclier. Qui l’a dit ?</p>
+    <div class="sheet-actions">${g.players
+      .filter((_, i) => !g.campaign.heroes[i].down || i === roller)
+      .map((p) => {
+        const i = g.players.indexOf(p);
+        return `<button class="btn ${i === roller ? 'btn-primary' : 'btn-secondary'} btn-block" type="button" data-act="camp-cry" data-rule="${rule}" data-i="${i}">${core.esc(p.name)}<small>${i === roller ? 'le lanceur' : '+1 bouclier'}</small></button>`;
+      })
+      .join('')}<button class="btn btn-ghost btn-block" type="button" data-act="close">Personne</button></div>`,
+    'confirm tdb'
+  );
+}
+
+function openCryFace(core, by) {
+  const g = core.getGame();
+  core.openModal(
+    `<h2 class="sheet-title">Fion !</h2>
+    <p class="sheet-text">${by == null ? 'Qui l’a crié, et quelle est la paire ?' : 'Quelle est la paire ?'}</p>
+    ${by == null ? `<div class="cluster cry-who">${g.players.map((p, i) => `<button class="chip${i === g.current ? ' on' : ''}" type="button" data-act="camp-cry-by" data-i="${i}">${core.esc(p.name)}</button>`).join('')}</div>` : ''}
+    <div class="fion-faces">${[1, 2, 3, 4, 5, 6].map((v) => `<button class="fion-face" type="button" data-act="camp-cry-face" data-v="${v}" aria-label="Paire de ${v}">${dieHtml(v, { size: '44px' })}</button>`).join('')}</div>
+    <div class="sheet-actions"><button class="btn btn-ghost btn-block" type="button" data-act="close">Annuler</button></div>`,
+    'confirm tdb'
+  );
+  cryBy = by ?? g.current;
+}
+let cryBy = null;
+
+function openHero(core, i) {
+  const g = core.getGame();
+  const c = g.campaign;
+  const h = c.heroes[i];
+  const K = D.CLASSES[h.cls];
+  const canPotion = c.potions > 0 && !h.down && h.hearts < C.maxHearts(c, h);
+  core.openModal(
+    `<div class="hero-sheet"><span class="hs-ico">${classIcon(h.cls)}</span><div><h2 class="sheet-title">${core.esc(g.players[i].name)}</h2><p class="sheet-text">${K.name} · niveau ${h.level}${h.gen > 1 ? ` · génération ${h.gen}` : ''}</p></div></div>
+    ${heartsHtml(c, h)}
+    ${xpBar(h)}
+    <p class="hint">${core.esc(K.passive)}</p>
+    ${h.talents.length ? `<ul class="hs-talents">${h.talents.map((t) => `<li><b>${D.TALENTS[t].name}</b> ${core.esc(D.TALENTS[t].desc)}</li>`).join('')}</ul>` : ''}
+    ${h.scars ? `<p class="hint">Cicatrices : ${h.scars} (−${h.scars} ♥ max). À ${D.SCARS_TO_DIE}, le héros meurt.</p>` : ''}
+    <div class="sheet-actions">
+      ${C.inFight(g) ? `<button class="btn btn-primary btn-block" type="button" data-act="camp-potion" data-i="${i}" ${canPotion ? '' : 'disabled'}>Boire une potion<small>${c.potions} en réserve · +${D.POTION_HEAL} ♥</small></button>` : ''}
+      <button class="btn btn-ghost btn-block" type="button" data-act="close">Fermer</button>
+    </div>`,
+    'camp-hero-sheet'
+  );
+}
+
+function openFoe(core) {
+  const g = core.getGame();
+  const f = g.campaign.fight;
+  const e = D.ENEMIES[f.enemy];
+  const deck = (list) => list.map((it) => `<li><b>${core.esc(it.name)}</b> ${core.esc(intentText({ ...g, campaign: { ...g.campaign, fight: { ...f, enrage: 0 } } }, { ...it, targets: [] }))}</li>`).join('');
+  core.openModal(
+    `<div class="foe-sheet">${enemyArt(f.enemy)}<div><h2 class="sheet-title">${core.esc(e.name)}</h2><p class="sheet-text">${core.esc(e.title)}</p></div></div>
+    ${e.rules.length ? `<p class="hint">${e.rules.map((r) => (r.type === 'armor' ? `Armure ${r.n} : chaque encaissement lui fait ${r.n} de moins.` : r.type === 'min' ? `Seuil ${r.n} : un encaissement plus petit ne le blesse pas.` : `Régénération : +${r.n} PV par manche.`)).join(' ')}</p>` : ''}
+    <h3 class="camp-sub">Ses coups</h3><ul class="foe-deck">${deck(e.intents)}</ul>
+    ${e.phase2 ? `<h3 class="camp-sub">Sous la moitié de ses PV</h3><ul class="foe-deck">${deck(e.phase2.intents)}</ul>` : ''}
+    <div class="sheet-actions"><button class="btn btn-ghost btn-block" type="button" data-act="close">Fermer</button></div>`,
+    'camp-foe-sheet'
+  );
+}
+
+function openJournal(core) {
+  const g = core.getGame();
+  const c = g.campaign;
+  const acts = [];
+  for (const e of c.chronicle) {
+    if (!acts.length || acts.at(-1).a !== e.a) acts.push({ a: e.a, items: [] });
+    acts.at(-1).items.push(e);
+  }
+  core.openModal(
+    `<h2 class="sheet-title">Chronique</h2>
+    <p class="sheet-text">${core.esc(c.name)}</p>
+    <div class="chronicle-book">${acts.map((x) => `<h3 class="camp-sub">Acte ${ROMAN[x.a]}</h3><ol class="chronicle">${x.items.map((e) => `<li>${core.esc(e.text)}</li>`).join('')}</ol>`).join('')}</div>
+    <div class="sheet-actions"><button class="btn btn-ghost btn-block" type="button" data-act="close">Fermer</button></div>`,
+    'camp-journal-sheet'
+  );
+}
+
+/* ------------------------------------------------------------------ */
+/* Explication de la campagne (une fois par campagne et par appareil)  */
+/* ------------------------------------------------------------------ */
+
+export function introHtml() {
+  return `<h2 class="sheet-title">La Compagnie des Dés</h2>
+  <div class="advi">
+    <p class="advi-lead">Une campagne <b>en coopération</b>, sur plusieurs soirées : vos héros, leur or, leurs cicatrices et vos victoires sont gardés.</p>
+    <h3>Le combat</h3>
+    <ul>
+      <li>On joue au Farkle comme d’habitude. <b>Chaque point encaissé blesse l’ennemi.</b></li>
+      <li>En encaissant, vous pouvez <b>parer</b> : un bouclier (300 points) bloque un cœur, pour vous ou un allié. Ou <b>relever</b> un allié à terre (500).</li>
+      <li>L’ennemi <b>annonce son coup</b> (en haut) et frappe à la fin de la manche. Préparez-vous !</li>
+      <li>« Rien ne marque » : il contre-attaque, <b>−1 ♥</b>.</li>
+      <li>À 0 ♥, un héros est à terre et passe ses tours. Tous à terre : retraite, une cicatrice chacun.</li>
+    </ul>
+    <h3>Les cris de guerre</h3>
+    <ul>
+      <li>Trou de bite et Fion profitent toujours au lanceur, et l’ennemi prend 250.</li>
+      <li>Un équipier qui crie le premier gagne un bouclier.</li>
+      <li>Dés de l’app : si personne ne crie avant de toucher aux dés, l’ennemi le crie et frappe le lanceur.</li>
+    </ul>
+    <h3>Progresser</h3>
+    <ul>
+      <li>Chaque victoire rapporte de l’<b>expérience</b> et de l’<b>or</b>. Chaque niveau : +1 ♥ et un talent ; niveaux 3 et 5 : un dé pipé de plus.</li>
+      <li>Élites et boss donnent des <b>dés pipés</b>, les boss des <b>reliques</b> pour toute l’équipe.</li>
+      <li>Sur la carte, choisissez votre route : combats, taverne, rencontres, trésors.</li>
+    </ul>
+    <h3>Legacy</h3>
+    <ul>
+      <li><b>Cicatrices</b> : tomber au combat laisse une cicatrice (−1 ♥ max). À ${D.SCARS_TO_DIE}, le héros meurt ; son héritier garde ses dés pipés.</li>
+      <li><b>Sceaux</b> : battre certains boss débloque des classes, des reliques, un mode héroïque, un acte secret, pour toutes vos campagnes.</li>
+      <li>La <b>chronique</b> raconte votre histoire.</li>
+    </ul>
+  </div>
+  <div class="sheet-actions"><button class="btn btn-primary btn-block" type="button" data-act="close">En route !</button></div>`;
+}
+
+const SEEN = 'dk-camp-intro';
+export function maybeIntro(g, core) {
+  if (!g?.campaign || core.windowOpen()) return;
+  let list = [];
+  try {
+    list = JSON.parse(localStorage.getItem(SEEN) || '[]');
+  } catch {
+    /* rien */
+  }
+  if (list.includes(g.campaign.id)) return;
+  try {
+    localStorage.setItem(SEEN, JSON.stringify([g.campaign.id, ...list].slice(0, 20)));
+  } catch {
+    /* rien */
+  }
+  core.openModal(introHtml(), 'adv-intro');
+}
+
+/* ------------------------------------------------------------------ */
+/* Écran de préparation : campagnes gardées                            */
+/* ------------------------------------------------------------------ */
+
+export function setupHtml(core, setup) {
+  const saved = CSTORE.list();
+  const seals = CSTORE.seals();
+  const list = saved
+    .map((x) => {
+      const s = x.sum;
+      return `<li class="row camp-save" data-key="cs${x.id}">
+        <span class="row-main"><b>${core.esc(s.name)}</b><small class="muted">${s.result === 'won' ? 'Légende' : `Acte ${ROMAN[s.act - 1]} · ${core.esc(s.actName)}`} · ${s.names.map(core.esc).join(', ')} · niv. ${s.levels.join('/')}</small></span>
+        <button class="btn btn-primary btn-sm" type="button" data-act="camp-resume" data-id="${x.id}">${s.result === 'won' ? 'Voir' : 'Reprendre'}</button>
+        <button class="icon-btn" type="button" data-act="camp-forget" data-id="${x.id}" aria-label="Oublier ${core.esc(s.name)}">${core.ico('trash')}</button>
+      </li>`;
+    })
+    .join('');
+  const sealRow = Object.entries(D.SEALS)
+    .map(([id, S]) => `<li class="seal${seals.includes(id) ? ' on' : ''}" title="${core.esc(S.how)}">${sealIcon()}<span><b>${S.name}</b><small>${seals.includes(id) ? core.esc(S.unlock) : core.esc(S.how)}</small></span></li>`)
+    .join('');
+  return `<div class="row card setup-note note-adventure"><p class="row-main muted"><b>Campagne</b> : de 2 à 4, en coopération, sur plusieurs soirées. Héros, niveaux, dés pipés, cicatrices et sceaux sont gardés. Sans bot.</p></div>
+    ${seals.includes('heroique') ? `<label class="row card camp-heroic"><span class="row-main"><b>Héroïque</b><small class="muted">Ennemis +40 % PV ; or et XP +50 %.</small></span><input type="checkbox" data-act="camp-heroic" ${setup.heroic ? 'checked' : ''}></label>` : ''}
+    ${list ? `<h3 class="hint">Campagnes en cours</h3><ul class="list camp-saves">${list}</ul>` : ''}
+    <details class="seals-box"><summary class="hint">Sceaux (${seals.length}/${Object.keys(D.SEALS).length})</summary><ul class="seals">${sealRow}</ul></details>`;
+}
+
+/* ------------------------------------------------------------------ */
+/* Animations                                                          */
+/* ------------------------------------------------------------------ */
+
+let seenFx = { id: null, seq: 0 };
+const animate = (el, k, o) => (el && !reduced() ? el.animate(k, o) : null);
+
+function floatText(anchor, text, cls) {
+  if (!anchor || reduced()) return;
+  const r = anchor.getBoundingClientRect();
+  const el = document.createElement('span');
+  el.className = `camp-float ${cls}`;
+  el.textContent = text;
+  el.style.left = `${r.left + r.width / 2}px`;
+  el.style.top = `${r.top + r.height / 2}px`;
+  document.body.appendChild(el);
+  el.animate(
+    [
+      { transform: 'translate(-50%, -50%) scale(.6)', opacity: 0 },
+      { transform: 'translate(-50%, -110%) scale(1.15)', opacity: 1, offset: 0.25 },
+      { transform: 'translate(-50%, -220%) scale(1)', opacity: 0 },
+    ],
+    { duration: 1300, easing: 'cubic-bezier(.2,.7,.2,1)' }
+  ).finished.then(() => el.remove(), () => el.remove());
+}
+
+function shake(el, power = 8) {
+  animate(
+    el,
+    [{ transform: 'none' }, { transform: `translateX(${-power}px) rotate(-1deg)` }, { transform: `translateX(${power}px) rotate(1deg)` }, { transform: `translateX(${-power / 2}px)` }, { transform: 'none' }],
+    { duration: 380, easing: 'ease-out' }
+  );
+}
+
+function flash(el, color) {
+  animate(el, [{ boxShadow: `0 0 0 0 ${color}`, filter: 'brightness(1.6)' }, { boxShadow: `0 0 24px 6px ${color}`, filter: 'brightness(1)', offset: 0.3 }, { boxShadow: '0 0 0 0 transparent' }], { duration: 650 });
+}
+
+/** Barre de vie : la part perdue reste un instant (traînée claire), puis rejoint. */
+function drainBar(foe, fromPct) {
+  const ghost = foe?.querySelector('.foe-ghost');
+  if (!ghost) return;
+  animate(ghost, [{ width: `${fromPct}%` }, { width: `${fromPct}%`, offset: 0.35 }, { width: 'var(--hp)' }], { duration: 900, easing: 'ease-in' });
+}
+
+let prevHp = null;
+/** Après chaque rendu de l'écran de combat : rejoue les nouveaux évènements (dégâts, coups, boucliers…). */
+export function afterFight(g, core) {
+  const f = g?.campaign?.fight;
+  if (!f) {
+    prevHp = null;
+    return;
+  }
+  const key = `${g.campaign.id}|${f.enemy}|${g.campaign.path.length}`;
+  if (seenFx.id !== key) {
+    seenFx = { id: key, seq: f.seq };
+    prevHp = f.hp;
+    // entrée en combat : l'ennemi surgit
+    const art = document.querySelector('#app .foe-art');
+    animate(art, [{ transform: 'scale(.4) rotate(-8deg)', opacity: 0 }, { transform: 'scale(1.12) rotate(2deg)', opacity: 1, offset: 0.6 }, { transform: 'none' }], { duration: 700, easing: 'cubic-bezier(.2,.8,.2,1)' });
+    animate(document.querySelector('#app .intent'), [{ transform: 'translateY(-8px)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 500, delay: 400, fill: 'backwards' });
+    return;
+  }
+  const fresh = f.fx.filter((e) => e.id > seenFx.seq);
+  if (!fresh.length) {
+    prevHp = f.hp;
+    return;
+  }
+  seenFx.seq = f.seq;
+  const foe = document.querySelector('#app .foe');
+  const art = foe?.querySelector('.foe-art');
+  const startPct = prevHp != null ? (prevHp / f.maxHp) * 100 : null;
+  let t = 0;
+  const hero = (i) => document.querySelector(`#app .fh[data-hero="${i}"]`);
+  const say = (text, opts) => core.toast(text, opts);
+  for (const e of fresh) {
+    const at = t;
+    const run = (fn) => setTimeout(fn, at);
+    switch (e.k) {
+      case 'dmg':
+        run(() => {
+          if (e.n > 0) {
+            floatText(art, `−${core.fmt(e.n)}`, e.why === 'poison' ? 'poison' : e.n >= 800 ? 'big' : 'dmg');
+            shake(art, Math.min(14, 4 + e.n / 120));
+            flash(art, 'rgba(255,80,40,.7)');
+            if (startPct != null) drainBar(foe, startPct);
+          } else if (e.absorbed) floatText(art, 'les sbires encaissent', 'muted');
+          else if (e.blocked) floatText(art, 'aucun effet', 'muted');
+          if (e.absorbed && e.n > 0) floatText(foe?.querySelector('.foe-bar'), `garde −${e.absorbed}`, 'muted');
+        });
+        t += 220;
+        break;
+      case 'hurt':
+        run(() => {
+          const el = hero(e.to);
+          if (e.n > 0) {
+            shake(el, 6);
+            flash(el, 'rgba(220,40,40,.8)');
+            floatText(el, `−${e.n} ♥`, 'hurt');
+            document.documentElement.animate?.([{ filter: 'none' }, { filter: 'sepia(.6) hue-rotate(-30deg) saturate(2)' }, { filter: 'none' }], { duration: 420 });
+            core.vibrate?.([30, 40, 80]);
+          }
+          if (e.blocked) floatText(el, `bloqué ×${e.blocked}`, 'shield');
+        });
+        t += 420;
+        break;
+      case 'shield':
+        run(() => {
+          const el = hero(e.to);
+          flash(el, 'rgba(120,170,255,.8)');
+          floatText(el, `+${e.n} ⛨${e.heal ? ` +${e.heal} ♥` : ''}`, 'shield');
+        });
+        t += 200;
+        break;
+      case 'revive':
+        run(() => {
+          const el = hero(e.to);
+          flash(el, 'rgba(255,220,120,.9)');
+          floatText(el, 'debout !', 'gold');
+        });
+        t += 300;
+        break;
+      case 'heal':
+        run(() => floatText(art, `+${core.fmt(e.n)}`, 'heal'));
+        t += 200;
+        break;
+      case 'guard':
+        run(() => floatText(foe?.querySelector('.foe-bar'), `garde ${core.fmt(e.n)}`, 'muted'));
+        break;
+      case 'break':
+        run(() => {
+          document.querySelectorAll('#app .fh').forEach((el) => flash(el, 'rgba(160,200,255,.8)'));
+          say('Boucliers brisés !', { tone: 'bad' });
+        });
+        t += 300;
+        break;
+      case 'enrage':
+        run(() => {
+          flash(art, 'rgba(255,0,0,.9)');
+          say(`${D.ENEMIES[f.enemy].name} enrage`, { tone: 'bad', sub: `Ses coups font +${e.n} ♥` });
+        });
+        t += 300;
+        break;
+      case 'gold':
+        run(() => say(`${-e.n} pièces volées`, { tone: 'bad' }));
+        break;
+      case 'foiled':
+        run(() => say(`${e.name} déjoué`, { tone: 'good', sub: 'quelqu’un a encaissé 500' }));
+        break;
+      case 'down':
+        run(() => {
+          const el = hero(e.to);
+          animate(el, [{ transform: 'none' }, { transform: 'rotate(-4deg) translateY(4px)', filter: 'grayscale(1)' }], { duration: 500, fill: 'none' });
+          say(`${g.players[e.to].name} est à terre`, { tone: 'bad', sub: 'Relevez-le en encaissant (relever).' });
+        });
+        t += 400;
+        break;
+      case 'dodge':
+        run(() => floatText(hero(e.to), 'esquive !', 'shield'));
+        break;
+      case 'saved':
+        run(() => floatText(hero(e.to), e.why, 'gold'));
+        break;
+      case 'potion':
+        run(() => floatText(hero(e.to), `+${e.n} ♥`, 'heal'));
+        break;
+      case 'phase':
+        run(() => {
+          animate(art, [{ filter: 'none', transform: 'none' }, { filter: 'brightness(2) saturate(2) hue-rotate(-20deg)', transform: 'scale(1.18)' }, { filter: 'none', transform: 'none' }], { duration: 1100 });
+          shake(foe, 10);
+          say('Fureur !', { tone: 'bad', sub: e.line, ms: 3200, now: true });
+        });
+        t += 600;
+        break;
+      case 'intent':
+        run(() => animate(document.querySelector('#app .intent'), [{ transform: 'scale(1.06)', filter: 'brightness(1.6)' }, { transform: 'none', filter: 'none' }], { duration: 600 }));
+        break;
+      case 'cry':
+        run(() => {
+          floatText(art, '−250', 'big');
+          shake(art, 10);
+          say(e.rule === 'tdb' ? 'Trou de bite !' : 'Fion !', { tone: 'accent', sub: `${g.players[e.by].name} l’a crié${e.helper ? ' : +1 bouclier' : ''}. ${e.rule === 'tdb' ? 'Le lanceur rejoue.' : 'Brelan, main chaude !'}`, ms: 2400, now: true });
+        });
+        t += 300;
+        break;
+      case 'missed':
+        run(() => say('L’ennemi l’a crié avant vous !', { tone: 'bad', sub: `${e.rule === 'tdb' ? 'Trou de bite' : 'Fion'} oublié : ${g.players[e.to].name} −1 ♥`, ms: 2600, now: true }));
+        break;
+      default:
+        break;
+    }
+  }
+  prevHp = f.hp;
+}
+
+/** Écrans hors combat : entrées en cascade, barres d'XP qui se remplissent, compteurs, sceaux. */
+let campShown = '';
+export function after(g, core) {
+  const c = g?.campaign;
+  if (!c) return;
+  const key = `${c.id}|${c.screen}|${c.act}|${c.step}|${c.actor}|${c.queue.length}`;
+  if (key === campShown) return;
+  campShown = key;
+  maybeIntro(g, core);
+  if (reduced()) return;
+  const root = document.querySelector('#app .camp');
+  if (!root) return;
+  const stagger = (sel, base = 0, step = 70) =>
+    root.querySelectorAll(sel).forEach((el, i) => el.animate([{ opacity: 0, transform: 'translateY(14px) scale(.98)' }, { opacity: 1, transform: 'none' }], { duration: 420, delay: base + i * step, easing: 'cubic-bezier(.2,.7,.2,1)', fill: 'backwards' }));
+  stagger('.camp-head, .act-card > *, .scroll-card > *', 0, 90);
+  stagger('.class-card, .node, .relic-card, .talent-card, .camp-card, .shop-item, .ev-choice, .hero-line, .vic-hero', 120, 60);
+  if (c.screen === 'map') {
+    const steps = root.querySelectorAll('.step');
+    steps.forEach((el, i) => el.animate([{ opacity: 0, transform: 'translateX(-10px)' }, { opacity: 1, transform: 'none' }], { duration: 360, delay: 80 + i * 70, fill: 'backwards' }));
+    const now = root.querySelector('.step.now');
+    now?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    const chosen = [...root.querySelectorAll('.step.done .node.chosen')].pop();
+    chosen?.animate([{ transform: 'scale(1.8) rotate(-12deg)', opacity: 0 }, { transform: 'scale(.9)', opacity: 1, offset: 0.7 }, { transform: 'none' }], { duration: 600, delay: 300, fill: 'backwards' });
+  }
+  if (c.screen === 'victory') {
+    root.querySelector('.vic-art')?.animate([{ filter: 'none', transform: 'none' }, { filter: 'grayscale(1) brightness(.6)', transform: 'rotate(-6deg) translateY(6px)' }], { duration: 900, delay: 300, fill: 'forwards', easing: 'ease-in' });
+    root.querySelectorAll('.count').forEach((el) => countUp(el, Number(el.dataset.to), 900, 400));
+    root.querySelectorAll('.vic-hero').forEach((row, i) => {
+      const fill = row.querySelector('.xp-fill');
+      if (!fill) return;
+      const h = c.heroes[i];
+      const bl = Number(row.dataset.beforeLvl);
+      const bx = Number(row.dataset.beforeXp);
+      const from = bl >= D.MAX_LEVEL ? 100 : Math.round(((bx - D.LEVELS[bl]) / (D.LEVELS[bl + 1] - D.LEVELS[bl])) * 100);
+      const levelled = h.level > bl;
+      const frames = levelled ? [{ width: `${from}%` }, { width: '100%', offset: 0.5 }, { width: '0%', offset: 0.51 }, { width: 'var(--xp)' }] : [{ width: `${from}%` }, { width: 'var(--xp)' }];
+      fill.animate(frames, { duration: levelled ? 1600 : 1000, delay: 500 + i * 250, easing: 'cubic-bezier(.3,.6,.2,1)', fill: 'backwards' });
+      if (levelled) row.querySelector('.lvl-up')?.animate([{ transform: 'scale(0)', opacity: 0 }, { transform: 'scale(1.3)', opacity: 1, offset: 0.6 }, { transform: 'none' }], { duration: 500, delay: 1300 + i * 250, fill: 'backwards' });
+    });
+    root.querySelectorAll('.seal-break').forEach((el, i) => el.animate([{ transform: 'scale(2.4) rotate(20deg)', opacity: 0 }, { transform: 'scale(.9)', opacity: 1, offset: 0.7 }, { transform: 'none' }], { duration: 700, delay: 1600 + i * 300, fill: 'backwards', easing: 'cubic-bezier(.3,.7,.2,1)' }));
+  }
+  if (c.screen === 'talent') root.querySelector('.lvl-burst')?.animate([{ transform: 'scale(0) rotate(-90deg)', opacity: 0 }, { transform: 'scale(1.25)', opacity: 1, offset: 0.7 }, { transform: 'none' }], { duration: 700, easing: 'cubic-bezier(.3,.7,.2,1)' });
+  if (c.screen === 'act') root.querySelector('.act-boss svg')?.animate([{ opacity: 0, filter: 'blur(6px)' }, { opacity: 1, filter: 'none' }], { duration: 1200, delay: 400, fill: 'backwards' });
+  if (c.screen === 'event' && c.node?.result?.roll) {
+    const d = root.querySelector('.ev-die .die');
+    d?.animate([{ transform: 'rotate(-540deg) scale(.3)', opacity: 0 }, { transform: 'rotate(20deg) scale(1.15)', opacity: 1, offset: 0.75 }, { transform: 'none' }], { duration: 900, easing: 'cubic-bezier(.2,.8,.2,1)' });
+  }
+}
+
+function countUp(el, to, ms, delay) {
+  const t0 = performance.now() + delay;
+  const tick = (now) => {
+    const k = Math.min(1, Math.max(0, (now - t0) / ms));
+    el.textContent = `+${Math.round(to * (1 - (1 - k) ** 3))}`;
+    if (k < 1) requestAnimationFrame(tick);
+  };
+  el.textContent = '+0';
+  requestAnimationFrame(tick);
+}
+
+/* ------------------------------------------------------------------ */
+/* Actions                                                             */
+/* ------------------------------------------------------------------ */
+
+/** Actions réservées au héros qui choisit (table partagée). */
+export const SEATED = ['camp-talent', 'camp-dice-pick', 'camp-dice-drop', 'camp-dice-place', 'camp-dice-skip', 'camp-heir'];
+
+export const actions = {
+  'camp-class': (el, core) => {
+    const i = Number(el.dataset.i);
+    const me = core.mySeat();
+    if (me != null && me !== i) return;
+    core.act(C.chooseClass, i, el.dataset.cls);
+  },
+  'camp-cry-rule': (el, core) => openCry(core, el.dataset.r),
+  'camp-depart': (_el, core) => core.act(C.depart),
+  'camp-tomap': (_el, core) => core.act(C.toMap),
+  'camp-place': (el, core) => core.act(C.choosePlace, Number(el.dataset.k), Math.random),
+  'camp-proceed': (_el, core) => core.act(C.proceed, Math.random),
+  'camp-talent': (el, core) => core.act(C.chooseTalent, el.dataset.id, Math.random),
+  'camp-dice-pick': (el, core) => core.act(C.dicePick, el.dataset.id),
+  'camp-dice-drop': (el, core) => core.act(C.diceDrop, Number(el.dataset.c)),
+  'camp-dice-place': (el, core) => core.act(C.dicePlace, Number(el.dataset.c), Math.random),
+  'camp-dice-skip': (_el, core) => core.act(C.diceSkip, Math.random),
+  'camp-relic': (el, core) => core.act(C.chooseRelic, el.dataset.id, Math.random),
+  'camp-gold': (_el, core) => core.act(C.treasureGold),
+  'camp-heir': (el, core) => core.act(C.heirClass, el.dataset.cls),
+  'camp-rest': (_el, core) => core.act(C.tavernRest),
+  'camp-potion-buy': (_el, core) => core.act(C.tavernPotion),
+  'camp-scar': (el, core) => core.act(C.tavernScar, Number(el.dataset.i)),
+  'camp-buy': (el, core) => core.act(C.tavernBuy, el.dataset.id, Number(el.dataset.i)),
+  'camp-leave': (_el, core) => core.act(C.leave),
+  'camp-event': (el, core) => {
+    const g = core.getGame();
+    const k = Number(el.dataset.k);
+    const ch = D.EVENTS[g.campaign.node.event].choices[k];
+    if (ch.roll && !g.virtual) return openEventFace(core, k);
+    core.act(C.eventChoose, k, null, Math.random);
+  },
+  'camp-event-face': (el, core) => {
+    core.closeModal();
+    core.act(C.eventChoose, Number(el.dataset.k), Number(el.dataset.v), Math.random);
+  },
+  'camp-event-done': (_el, core) => core.act(C.eventDone, Math.random),
+  'camp-journal': (_el, core) => openJournal(core),
+  'camp-relic-info': (el, core) => core.toast(D.RELICS[el.dataset.id].name, { sub: D.RELICS[el.dataset.id].desc, ms: 2600, now: true }),
+  'camp-hero': (el, core) => openHero(core, Number(el.dataset.i)),
+  'camp-foe': (_el, core) => openFoe(core),
+  'camp-potion': (el, core) => {
+    core.closeModal();
+    core.act(C.usePotion, Number(el.dataset.i));
+  },
+  'camp-al': (el, core) => {
+    const i = Number(el.dataset.i);
+    alloc.shields[i] = Math.max(0, (alloc.shields[i] ?? 0) + Number(el.dataset.d));
+    drawBank(core);
+  },
+  'camp-al-revive': (el, core) => {
+    const i = Number(el.dataset.i);
+    alloc.revive = alloc.revive === i ? null : i;
+    drawBank(core);
+  },
+  'camp-bank-go': (_el, core) => {
+    core.closeModal();
+    core.act(C.campBank, allocOf());
+  },
+  'camp-cry': (el, core) => {
+    core.closeModal();
+    core.act(C.cry, el.dataset.rule, Number(el.dataset.i));
+  },
+  'camp-cry-by': (el, core) => {
+    cryBy = Number(el.dataset.i);
+    document.querySelectorAll('#sheet .cry-who .chip').forEach((b) => b.classList.toggle('on', b === el));
+  },
+  'camp-cry-face': (el, core) => {
+    core.closeModal();
+    core.act(C.cry, 'fion', cryBy ?? core.getGame().current, Number(el.dataset.v));
+  },
+  'camp-resume': (el, core) => core.resumeCampaign(el.dataset.id),
+  'camp-forget': (el, core) => {
+    if (el.dataset.sure !== '1') {
+      el.dataset.sure = '1';
+      el.classList.add('is-armed');
+      core.toast('Toucher encore pour oublier cette campagne', { ms: 2000, now: true });
+      return;
+    }
+    CSTORE.remove(el.dataset.id);
+    core.render();
+  },
+};
+
+function openEventFace(core, k) {
+  core.openModal(
+    `<h2 class="sheet-title">Lancez un dé</h2>
+    <p class="sheet-text">Un de vos vrais dés : quelle face ?</p>
+    <div class="fion-faces">${[1, 2, 3, 4, 5, 6].map((v) => `<button class="fion-face" type="button" data-act="camp-event-face" data-k="${k}" data-v="${v}" aria-label="Face ${v}">${dieHtml(v, { size: '44px' })}</button>`).join('')}</div>
+    <div class="sheet-actions"><button class="btn btn-ghost btn-block" type="button" data-act="close">Annuler</button></div>`,
+    'confirm tdb'
+  );
+}

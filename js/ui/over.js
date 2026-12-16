@@ -1,7 +1,6 @@
 // Fin de partie : vainqueur(s), classement, écarts de trophées, revanche / nouvelle partie / annuler.
 // Rendu simple sur les composants de css/app.css ; la mise en page propre à l'écran va dans css/setup.css.
 import * as G from '../game.js';
-import * as ADVUI from './adventure.js';
 
 /** Écarts de trophées connus pour cette partie : pid ou nom -> delta ; et l'état de l'envoi. */
 export function deltasOf(g, core) {
@@ -41,7 +40,6 @@ function trophyBlock(g, core, ranks, trophies) {
 }
 
 export function render(g, core) {
-  if (g.adventure) return ADVUI.overHtml(g, core);
   const { esc, fmt, plural } = core;
   const ranks = G.ranking(g.players);
   const winners = g.winners.map((i) => esc(g.players[i].name));

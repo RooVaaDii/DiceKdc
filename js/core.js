@@ -4,7 +4,8 @@
 import * as G from './game.js';
 import * as S from './store.js';
 import * as BOT from './bot.js';
-import * as ADV from './adventure.js';
+import * as CAMP from './campaign/engine.js';
+import * as CSTORE from './campaign/store.js';
 import { Live, newCode, normaliseCode, CODE_RE } from './live.js';
 import { icon } from './ui/icons.js';
 import { toast as showToast, clearToasts } from './ui/feedback.js';
@@ -78,6 +79,7 @@ export function normaliseSetup(s) {
     diceCount: G.DICE_COUNTS.includes(s.diceCount) ? s.diceCount : base.diceCount,
     mode: G.MODES.includes(s.mode) || s.mode === 'adventure' ? s.mode : base.mode,
     roll: s.roll === 'app' ? 'app' : 'real',
+    heroic: !!s.heroic,
   };
 }
 
@@ -118,7 +120,7 @@ export function setSetup(s) {
 export const lastOrigin = () => origin;
 /** Le coup à jouer revient à une personne devant un appareil (pas un bot, partie en cours). */
 /** Joueur dont c'est le tour (le tirage des pouvoirs compris). */
-export const turnSeat = (g = game) => (g?.phase === 'draft' ? g.draft?.player : g?.phase === 'reward' ? g.adventure?.reward?.player : g?.current);
+export const turnSeat = (g = game) => (g?.phase === 'draft' ? g.draft?.player : g?.phase === 'camp' ? g.campaign?.actor ?? null : g?.current);
 
 /** Table partagée : joueur tenu par cet appareil (index), ou null (pas choisi, ou plusieurs joueurs ici). */
 export function mySeat(g = game) {
@@ -133,6 +135,7 @@ export function isLocalTurn() {
   if (!game || game.phase === 'over' || BOT.botToPlay(game)) return false;
   if (!live.active) return true;
   const seat = turnSeat(game);
+  if (seat == null) return true; // campagne : choix de groupe (carte, taverne…), tout le monde peut le faire
   const me = mySeat();
   if (me != null) return seat === me;
   return !live.takenByOthers().has(game.players[seat]?.name);
@@ -152,7 +155,7 @@ export function pickSeat(name) {
 
 /** Reprise au démarrage (partie sauvegardée sur l'appareil). */
 export function restore(saved) {
-  if (!saved) return;
+  if (!saved || saved.game?.adventure) return; // ancienne Aventure (remplacée par la campagne)
   game = saved.game;
   history = saved.history;
 }
@@ -230,14 +233,15 @@ function identities(names) {
 /** Enregistre l'état (appareil, parties passées, résultat à envoyer) puis redessine. */
 function commit() {
   S.saveGame(game, history);
-  if (game?.phase === 'over' && !game.adventure) {
+  if (game?.campaign) CSTORE.save(game);
+  if (game?.phase === 'over' && !game.campaign) {
     S.upsertPast(game);
     S.rememberPlayers(game.players.filter((p) => !p.bot).map((p) => p.name));
     if (queued !== game.id) {
       queued = game.id;
       profiles.queueResult(game);
     }
-  } else if (game?.id && !game.adventure) {
+  } else if (game?.id && !game.campaign) {
     // fin de partie annulée : on la retire de l'historique et de la file d'envoi
     if (S.removePast(game.id) || queued === game.id) profiles.cancelResult(game.id);
     if (queued === game.id) queued = null;
@@ -252,7 +256,7 @@ export function render() {
 export function act(fn, ...args) {
   let next = fn(game, ...args);
   if (next === game) return false;
-  if (next?.adventure) next = ADV.advance(next); // Aventure : boss abattu, ou manches épuisées
+  if (next?.campaign) next = CAMP.advance(next, game); // campagne : dégâts, contre-attaques, fin de manche
   origin = BOT.botToPlay(game) ? 'bot' : 'local';
   hooks.onAct();
   history.push(game);
@@ -299,13 +303,13 @@ export function startGame() {
   profiles.flush({ force: true });
   const { pids, guests } = identities(names);
   if (setup.mode === 'adventure') {
-    // Aventure : les joueurs humains seulement, de 2 à 4
+    // Campagne : les joueurs humains seulement, de 2 à 4
     const keep = names.map((n, i) => i).filter((i) => !setup.bots[i]);
-    if (keep.length < ADV.MIN || keep.length > ADV.MAX) {
-      toast(`L'aventure se joue de ${ADV.MIN} à ${ADV.MAX} joueurs`, { tone: 'bad', sub: 'Sans bot pour l’instant.', now: true });
+    if (keep.length < 2 || keep.length > 4) {
+      toast('La campagne se joue de 2 à 4 joueurs', { tone: 'bad', sub: 'Sans bot.', now: true });
       return;
     }
-    resetGame(ADV.newAdventure({ names: keep.map((i) => names[i]), pids: keep.map((i) => pids[i]), guests: keep.map((i) => guests[i]), virtual: setup.roll === 'app' }));
+    resetGame(CAMP.newCampaign({ names: keep.map((i) => names[i]), pids: keep.map((i) => pids[i]), guests: keep.map((i) => guests[i]), virtual: setup.roll === 'app', seals: CSTORE.seals(), heroic: !!setup.heroic }));
     return;
   }
   resetGame(
@@ -315,7 +319,7 @@ export function startGame() {
 
 /** Reprend les joueurs et réglages d'une partie pour préparer la suivante. */
 export function keepSetupFrom(g) {
-  setup = normaliseSetup({ ...setup, names: g.players.map((p) => (p.guest ? '' : p.name)), bots: g.players.map((p) => p.bot ?? null), target: g.target, diceCount: g.diceCount, starter: g.starter, mode: g.adventure ? 'adventure' : g.mode ?? 'classic', roll: g.virtual ? 'app' : 'real' });
+  setup = normaliseSetup({ ...setup, names: g.players.map((p) => (p.guest ? '' : p.name)), bots: g.players.map((p) => p.bot ?? null), target: g.target, diceCount: g.diceCount, starter: g.starter, mode: g.campaign ? 'adventure' : g.mode ?? 'classic', roll: g.virtual ? 'app' : 'real' });
   S.saveSetup(setup);
 }
 
@@ -327,9 +331,17 @@ export function quitToSetup() {
   resetGame(null);
 }
 
+/** Reprend une campagne gardée sur cet appareil. */
+export function resumeCampaign(id) {
+  const g = CSTORE.get(id);
+  if (!g) return;
+  resetGame(g);
+}
+
 export function rematch() {
   profiles.flush({ force: true });
-  resetGame(game?.adventure ? ADV.restart(game) : G.rematch(game));
+  if (game?.campaign) return quitToSetup();
+  resetGame(G.rematch(game));
 }
 
 /* ------------------------------------------------------------------ */
@@ -571,6 +583,7 @@ export const core = {
   placeholders,
   startGame,
   rematch,
+  resumeCampaign,
   quitToSetup,
   openTable,
   joinTable,

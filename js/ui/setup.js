@@ -1,5 +1,6 @@
 // Écran de préparation (Jouer, pas de partie) : joueurs, habitués et profils partagés, réglages.
 // Rendu simple sur les composants de css/app.css ; la mise en page propre à l'écran va dans css/setup.css.
+import * as CUI from './campaign.js';
 import * as G from '../game.js';
 import * as S from '../store.js';
 import * as BOT from '../bot.js';
@@ -117,7 +118,7 @@ export function render(_game, core) {
       </section>
       <section class="stack sec-game" aria-labelledby="h-game">
         ${head('h-game', 'Partie')}
-        <div class="stack opt" style="--gap:6px"><h3 class="hint">Mode</h3>${seg(core, setup, 'mode', [...G.MODES, 'adventure'], 'Mode de jeu', ['Classique', 'Pouvoirs', 'Aventure'])}</div>
+        <div class="stack opt" style="--gap:6px"><h3 class="hint">Mode</h3>${seg(core, setup, 'mode', [...G.MODES, 'adventure'], 'Mode de jeu', ['Classique', 'Pouvoirs', 'Campagne'])}</div>
         ${
           setup.mode === 'powers'
             ? `<div class="row card setup-note note-powers"><p class="row-main muted">Chacun tire 5 pouvoirs et en garde 3, attachés à des dés de couleur.</p><button class="btn btn-ghost" type="button" data-act="setup-powers-rules">Les pouvoirs</button></div>`
@@ -126,7 +127,7 @@ export function render(_game, core) {
         ${
           setup.mode === 'adventure'
             ? `<div class="stack opt" style="--gap:6px"><h3 class="hint">Dés</h3>${seg(core, setup, 'roll', ['real', 'app'], 'Qui lance les dés', ['Mes vrais dés', "Dans l'app"])}</div>
-        <div class="row card setup-note note-adventure"><p class="row-main muted"><b>Aventure</b> : de 2 à 4, ensemble contre des boss qui s'enchaînent. Chaque boss vaincu rapporte un dé pipé à chacun, à échanger contre l'un de ses dés. Sans bot.</p></div>`
+        ${CUI.setupHtml(core, setup)}`
             : `<div class="stack opt" style="--gap:6px"><h3 class="hint">Dés</h3>${seg(core, setup, 'roll', ['real', 'app'], 'Qui lance les dés', ['Mes vrais dés', "Dans l'app"])}</div>
         ${hasBots ? `<p class="hint setup-note">Les bots jouent avec les dés de l'app : toute la table aussi.</p>` : ''}
         <div class="stack opt" style="--gap:6px"><h3 class="hint">Objectif</h3>${seg(core, setup, 'target', G.TARGETS, 'Objectif de points')}</div>
@@ -199,6 +200,7 @@ export const actions = {
   },
   'setup-roster': (el, core) => addFromRoster(core, el.dataset.name),
   'setup-start': (_el, core) => core.startGame(),
+  'camp-heroic': (el, core) => save(core, (s) => (s.heroic = !s.heroic)),
   'setup-join': (_el, core) => core.openPane('table'),
   'setup-history': (_el, core) => core.openPane('classement'),
   'setup-rules': (_el, core) => core.openPane('regles'),

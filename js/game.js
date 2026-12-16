@@ -352,6 +352,14 @@ export function fion(state, by, face) {
   return endTurn(s);
 }
 
+/** Campagne : le joueur passe son tour sans jouer (héros à terre). Pas de statistiques. */
+export function passTurn(state) {
+  if (state.phase !== 'playing') return state;
+  const s = clone(state);
+  s.last = { type: 'pass', player: s.current };
+  return endTurn(s);
+}
+
 function endTurn(s) {
   const n = s.players.length;
   const next = (s.current + 1) % n;
