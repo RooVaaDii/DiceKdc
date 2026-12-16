@@ -78,6 +78,18 @@ function render() {
   rankingView.sync(core, 'game');
   keepAwake(!!g && g.phase !== 'over');
   scheduleBot();
+  askSeat();
+}
+
+/** Table partagée : dès qu'un autre appareil est là, celui-ci choisit son joueur (une fois). */
+let seatAsked = '';
+function askSeat() {
+  const g = getGame();
+  if (!core.needSeat() || core.windowOpen()) return;
+  const key = `${core.live.code}:${g.id}`;
+  if (seatAsked === key) return;
+  seatAsked = key;
+  modals.openSeat(core);
 }
 
 /* ---------- Bots ---------- */
@@ -169,7 +181,8 @@ function announce(ev) {
     if (ev.type === 'hot') core.vibrate(40);
     say(comboLine(ev), { tone: 'accent', sub: ev.type === 'hot' ? 'Main chaude : relancez tous les dés' : '' });
   } else if (ev.type === 'draft-next') {
-    say(`À ${name} de tirer`, { sub: "Passez-lui l'appareil : 5 pouvoirs, gardez-en 3.", ms: 2600, now: true });
+    const seated = core.mySeat() != null || core.live.takenByOthers().size > 0;
+    say(`À ${name} de tirer`, { sub: seated ? '5 pouvoirs, gardez-en 3.' : "Passez-lui l'appareil : 5 pouvoirs, gardez-en 3.", ms: 2600, now: true });
   } else if (ev.type === 'draft-done') {
     say('Que la partie commence', { sub: `${name} lance les dés.`, ms: 2000, now: true });
   } else if (ev.type === 'draft-reroll') {
@@ -203,6 +216,8 @@ function announce(ev) {
 
 function onLive() {
   const { live } = core;
+  // choix du joueur ouvert : les places prises ailleurs changent en direct
+  if (document.querySelector('#sheet:not([hidden]) .seat-list')) modals.openSeat(core);
   if (getGame()) render();
   else {
     const el = $app.querySelector('.table-banner');
@@ -268,6 +283,8 @@ function onTab(name) {
 /* Évènements                                                          */
 /* ------------------------------------------------------------------ */
 
+const LOCAL_ONLY = new Set(['game-roll', 'game-reroll', 'game-bank', 'game-farkle', 'game-clear', 'game-toggle', 'game-keep', 'game-unkeep', 'game-pick', 'draft-mark', 'draft-color', 'draft-reroll', 'draft-ok', 'menu-power-use', 'menu-power-play', 'menu-rescue', 'menu-farkle']);
+
 document.addEventListener('click', (e) => {
   // Tirage en cours d'apparition : un toucher n'importe où affiche tout d'un coup.
   if (draftView.revealing() && e.target.closest('#app .draft')) {
@@ -279,6 +296,8 @@ document.addEventListener('click', (e) => {
   const a = el.dataset.act;
   if (a === 'close') return core.closeTop();
   if (a === 'undo') return core.undo();
+  // table partagée : les gestes du tour ne partent que de l'appareil du joueur qui joue
+  if (LOCAL_ONLY.has(a) && !core.isLocalTurn()) return;
   ACTIONS[a]?.(el, core);
 });
 

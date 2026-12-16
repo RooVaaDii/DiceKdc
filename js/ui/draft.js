@@ -105,9 +105,11 @@ export function render(g, core) {
   const left = KEEP - d.marks.length;
   const canReroll = G.canDraftReroll(g);
   const rl = G.rerollsLeft(g);
-  const bot = !!p.bot;
+  // un bot, ou (table partagée) un joueur tenu par un autre appareil : on regarde son tirage
+  const away = !p.bot && !core.isLocalTurn();
+  const bot = !!p.bot || away;
   const hint = bot
-    ? `${core.esc(p.name)} choisit ses pouvoirs.`
+    ? `${core.esc(p.name)} choisit ses pouvoirs${away ? ' sur son appareil' : ''}.`
     : left
       ? `Encore ${core.plural(left, 'pouvoir')} à garder.${
           rl ? ` Avec 1 ou 2 gardés, Relancer change les autres (${rl > 1 ? `${rl} relances` : 'dernière relance'}).` : ''

@@ -51,6 +51,8 @@
 .game .score.is-last .score-name::after { content: " ·  dernier tour"; color: var(--accent); }
 .game .score-name { display: flex; align-items: center; gap: 4px; min-width: 0; font-size: var(--fs-13); line-height: 1.2; }
 .game .score-n { overflow: hidden; text-overflow: ellipsis; }
+.game .score-me { flex: none; padding: 0 5px; border-radius: 6px; font-size: 10px; line-height: 15px; text-transform: uppercase; letter-spacing: .06em; background: color-mix(in srgb, var(--accent) 22%, transparent); color: var(--accent); }
+.game .powers.is-mine.is-idle .pw-chip:not(.spent) { opacity: .8; }
 .game .score .icon { width: 14px; height: 14px; }
 .game .score-pts { font: 600 24px / 1.05 var(--font-display); font-variant-numeric: tabular-nums lining-nums; text-align: left; }
 .game .score:not(.is-current) .score-pts { color: var(--muted); }

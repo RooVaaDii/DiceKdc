@@ -114,7 +114,38 @@ export function setSetup(s) {
 }
 export const lastOrigin = () => origin;
 /** Le coup à jouer revient à une personne devant un appareil (pas un bot, partie en cours). */
-export const isLocalTurn = () => !!game && game.phase !== 'over' && !BOT.botToPlay(game);
+/** Joueur dont c'est le tour (le tirage des pouvoirs compris). */
+export const turnSeat = (g = game) => (g?.phase === 'draft' ? g.draft?.player : g?.current);
+
+/** Table partagée : joueur tenu par cet appareil (index), ou null (pas choisi, ou plusieurs joueurs ici). */
+export function mySeat(g = game) {
+  if (!live.active || !g || !live.seat || live.seat === '*') return null;
+  const i = g.players.findIndex((p) => !p.bot && p.name === live.seat);
+  return i >= 0 ? i : null;
+}
+
+/** Le coup à jouer revient à une personne devant cet appareil (pas un bot, partie en cours ; à une table
+ *  partagée, le joueur choisi ici, ou un joueur qu'aucun autre appareil n'a pris). */
+export function isLocalTurn() {
+  if (!game || game.phase === 'over' || BOT.botToPlay(game)) return false;
+  if (!live.active) return true;
+  const seat = turnSeat(game);
+  const me = mySeat();
+  if (me != null) return seat === me;
+  return !live.takenByOthers().has(game.players[seat]?.name);
+}
+
+/** Table partagée à plusieurs appareils, partie à plusieurs humains : cet appareil doit choisir son joueur. */
+export function needSeat() {
+  if (!live.active || live.status !== 'online' || live.peers < 2 || !game || game.phase === 'over') return false;
+  if (game.players.filter((p) => !p.bot).length < 2 || live.seat === '*') return false;
+  return mySeat() == null;
+}
+
+export function pickSeat(name) {
+  live.setSeat(name);
+  render();
+}
 
 /** Reprise au démarrage (partie sauvegardée sur l'appareil). */
 export function restore(saved) {
@@ -511,6 +542,10 @@ export const core = {
   plural,
   signed,
   isLocalTurn,
+  turnSeat,
+  mySeat,
+  needSeat,
+  pickSeat,
   lastOrigin,
   testMode,
   hasShell,

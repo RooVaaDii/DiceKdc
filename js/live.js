@@ -35,6 +35,9 @@ export class Live {
     this.code = CODE_RE.test(saved.code || '') ? saved.code : null;
     this.rev = Number.isInteger(saved.rev) ? saved.rev : null;
     this.queue = Array.isArray(saved.queue) ? saved.queue : [];
+    // joueur choisi sur cet appareil (nom ; '*' = plusieurs joueurs ici ; null = pas encore choisi)
+    this.seat = this.code && typeof saved.seat === 'string' ? saved.seat : null;
+    this.seats = []; // [{ by, name }] : joueur choisi par chaque appareil connecté
     this.status = 'off'; // off | connecting | online | offline
     this.peers = 0;
     this.canUndo = false;
@@ -51,7 +54,7 @@ export class Live {
   }
 
   persist() {
-    S.saveLive({ clientId: this.clientId, code: this.code, rev: this.rev, queue: this.queue });
+    S.saveLive({ clientId: this.clientId, code: this.code, rev: this.rev, queue: this.queue, seat: this.seat });
   }
 
   get active() {
@@ -64,6 +67,8 @@ export class Live {
     this.code = code;
     this.rev = null;
     this.queue = [];
+    this.seat = null;
+    this.seats = [];
     this.persist();
     this.connect();
   }
@@ -83,6 +88,8 @@ export class Live {
     this.code = null;
     this.rev = null;
     this.queue = [];
+    this.seat = null;
+    this.seats = [];
     this.status = 'off';
     this.peers = 0;
     this.ready = false;
@@ -99,6 +106,23 @@ export class Live {
     this.queue.push(item);
     this.persist();
     if (this.ready && rev != null) this.transmit(item);
+  }
+
+  /** Choisit le joueur de cet appareil (nom, '*' ou null) et l'annonce à la table. */
+  setSeat(name) {
+    this.seat = name ?? null;
+    this.persist();
+    this.sendSeat();
+    this.onChange();
+  }
+
+  sendSeat() {
+    if (this.ready && this.ws) this.transmit({ type: 'seat', by: this.clientId, name: this.seat });
+  }
+
+  /** Noms pris par les autres appareils connectés. */
+  takenByOthers() {
+    return new Set(this.seats.filter((x) => x.by !== this.clientId && x.name !== '*').map((x) => x.name));
   }
 
   transmit(item) {
@@ -181,12 +205,14 @@ export class Live {
     if (msg.type === 'pong') return;
     if (msg.type === 'peers') {
       this.peers = msg.peers;
+      if (Array.isArray(msg.seats)) this.seats = msg.seats;
       this.onChange();
       return;
     }
     if (msg.type !== 'state') return;
 
     this.peers = msg.peers ?? this.peers;
+    if (Array.isArray(msg.seats)) this.seats = msg.seats;
     this.canUndo = !!msg.canUndo;
 
     if (!this.ready) {
@@ -195,6 +221,7 @@ export class Live {
       this.ready = true;
       this.retry = 0;
       this.status = 'online';
+      if (this.seat) this.sendSeat();
       const q = this.queue;
       if (q.length && (q[0].rev == null || q[0].rev === msg.rev)) {
         q.forEach((item, i) => (item.rev = msg.rev + i));

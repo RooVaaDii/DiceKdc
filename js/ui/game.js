@@ -132,7 +132,8 @@ function realZone(core, g) {
     pad = [1, 2, 3, 4, 5, 6].map((v) => dieHtml(v, { color: tintOf(g, picking), mark: marks[picking], tag: 'button', cls: 'pad-die', attrs: `data-act="game-keep" data-v="${v}" data-c="${picking}" aria-label="Face ${v}"` })).join('');
     prompt = `Dé ${dieWord(g, picking)} : quelle face ?${pw ? ` (${core.esc(POWERS[pw.id].short)})` : ''}`;
   } else {
-    pad = Array.from({ length: g.diceCount }, (_, c) => {
+    // seuls les dés encore sur la table : un dé gardé (ce lancer ou avant) sort du pavé
+    pad = Array.from({ length: g.diceCount }, (_, c) => c).filter((c) => G.handColors(g).includes(c) && !G.selectionColors(g).includes(c)).map((c) => {
       const pw = G.powerOf(g, g.current, c);
       const spent = pw && G.powerSpent(g, g.current, pw.id);
       return dieHtml(1 + (c % 6), {
@@ -140,7 +141,7 @@ function realZone(core, g) {
         mark: pw?.id ?? null,
         tag: 'button',
         cls: `pad-die pick${spent ? ' spent' : ''}`,
-        attrs: `data-act="game-pick" data-c="${c}" aria-label="Dé ${dieWord(g, c)}${pw ? ` (${POWERS[pw.id].short})` : ''}"${G.colorFree(g, c) ? '' : ' disabled'}`,
+        attrs: `data-act="game-pick" data-c="${c}" aria-label="Dé ${dieWord(g, c)}${pw ? ` (${POWERS[pw.id].short})` : ''}"${full ? ' disabled' : ''}`,
       });
     }).join('');
     prompt = 'Touchez chaque dé gardé : à pouvoir ou ordinaire';
@@ -157,12 +158,13 @@ function realZone(core, g) {
 
 function scoreboard(core, g) {
   const queue = G.lastTurnQueue(g);
+  const me = core.mySeat();
   const items = g.players
     .map((p, i) => {
       const on = i === g.current;
       const last = queue.includes(i) && !on;
       return `<button class="score ${on ? 'is-current' : ''} ${last ? 'is-last' : ''}" type="button" data-key="p${i}" data-act="game-profile" data-i="${i}" ${on ? 'aria-current="true"' : ''} aria-label="${core.esc(p.name)}, ${core.fmt(p.score)} points${last ? ', dernier tour' : ''}">
-        <span class="score-name">${p.bot ? core.ico('bot', 'score-bot') : ''}<span class="score-n">${core.esc(p.name)}</span></span><span class="score-pts" data-pts="${p.score}">${core.fmt(p.score)}</span>
+        <span class="score-name">${p.bot ? core.ico('bot', 'score-bot') : ''}<span class="score-n">${core.esc(p.name)}</span>${i === me ? '<span class="score-me">vous</span>' : ''}</span><span class="score-pts" data-pts="${p.score}">${core.fmt(p.score)}</span>
       </button>`;
     })
     .join('');
@@ -175,15 +177,20 @@ function scoreboard(core, g) {
   <div class="scores" aria-label="Scores">${items}</div>`;
 }
 
+/** Pouvoirs du joueur qui joue ; à une table partagée, ceux du joueur de cet appareil (toujours en vue). */
 function powerChips(core, g) {
   if (!G.isPowers(g)) return '';
-  const list = g.players[g.current].powers ?? [];
+  const me = core.mySeat();
+  const who = me ?? g.current;
+  const list = g.players[who].powers ?? [];
   if (!list.length) return '';
-  return `<section class="cluster powers" aria-label="Pouvoirs de ${core.esc(g.players[g.current].name)}">${list
+  const own = me != null;
+  const live = who === g.current && core.isLocalTurn();
+  return `<section class="cluster powers${own ? ' is-mine' : ''}${live ? '' : ' is-idle'}" aria-label="${own ? 'Vos pouvoirs' : `Pouvoirs de ${core.esc(g.players[who].name)}`}">${list
     .map((pw) => {
-      const spent = G.powerSpent(g, g.current, pw.id);
-      const ready = !spent && g.virtual && core.isLocalTurn() && g.turn.roll && (pw.id === 'fortune' || (['tricheur', 'heraut', 'plombe'].includes(pw.id) && !!G.rolledDieOf(g, pw.id)));
-      return `<button class="chip pw-chip ${spent ? 'spent' : ''} ${ready ? 'ready' : ''}" type="button" data-key="${pw.id}" data-act="game-power" data-id="${pw.id}" aria-label="${core.esc(POWERS[pw.id].name)}, dé ${dieWord(g, pw.c)}${spent ? ', utilisé' : ''}">${powerBadge(pw.id, dieLook(g, pw.c), '22px')}${core.esc(POWERS[pw.id].short)}</button>`;
+      const spent = G.powerSpent(g, who, pw.id);
+      const ready = !spent && live && g.virtual && g.turn.roll && (pw.id === 'fortune' || (['tricheur', 'heraut', 'plombe'].includes(pw.id) && !!G.rolledDieOf(g, pw.id)));
+      return `<button class="chip pw-chip ${spent ? 'spent' : ''} ${ready ? 'ready' : ''}" type="button" data-key="${pw.id}" data-act="game-power" data-id="${pw.id}" data-seat="${who}" aria-label="${core.esc(POWERS[pw.id].name)}, dé ${dieWord(g, pw.c, who)}${spent ? ', utilisé' : ''}">${powerBadge(pw.id, dieLook(g, pw.c, who), '22px')}${core.esc(POWERS[pw.id].short)}</button>`;
     })
     .join('')}</section>`;
 }
@@ -234,6 +241,7 @@ export function render(g, core) {
     selText = '2, 2, 4, 4, 6, 6 : le premier qui le dit !';
     selCls = 'tdb';
   } else if (cur.bot) selText = `${core.esc(cur.name)} ${t.roll ? 'réfléchit…' : 'prend les dés…'}`;
+  else if (!local && core.live.active) selText = `${core.esc(cur.name)} joue${virtual ? '…' : ' sur son appareil…'}`;
   else if (dead) {
     selText = powered && modals.hasPlayablePower(g) ? 'Rien ne marque. Un pouvoir peut vous sauver.' : `Rien ne marque. ${t.points ? `${core.fmt(t.points)} points perdus.` : 'Tour perdu.'}`;
     selCls = 'invalid';
@@ -665,7 +673,7 @@ export const actions = {
     picking = null;
     core.render();
   },
-  'game-power': (el, core) => modals.openPower(core, el.dataset.id),
+  'game-power': (el, core) => modals.openPower(core, el.dataset.id, Number(el.dataset.seat)),
   'game-tdb': (_el, core) => modals.openTdb(core),
   'game-bareme': (_el, core) => openBareme(core),
   'game-profile': (el, core) => openProfile(core, Number(el.dataset.i)),

@@ -25,6 +25,7 @@ export function openMenu(core) {
     <div class="sheet-actions menu-list">
       <button class="btn btn-primary btn-block" type="button" data-act="menu-resume">Reprendre la partie</button>
       ${item('menu-table', 'table', live.active ? `Table ${live.code}` : 'Inviter des joueurs')}
+      ${live.active && game && game.players.filter((p) => !p.bot).length > 1 ? item('menu-seat', 'user', `Mon joueur : ${core.esc(core.mySeat() != null ? game.players[core.mySeat()].name : live.seat === '*' ? 'plusieurs ici' : 'à choisir')}`) : ''}
       ${item('menu-history', 'crown', 'Classement et historique')}
       ${game && G.isPowers(game) && game.phase === 'playing' ? item('menu-powers', 'dice', 'Pouvoirs de la table') : ''}
       ${item('menu-rules', 'book', 'Règles et barème')}
@@ -79,8 +80,10 @@ export function hasPlayablePower(g) {
 }
 
 /** Détail d'un pouvoir du joueur courant : Utiliser / Rendre disponible, ou jouer sur le lancer (dés de l'app). */
-export function openPower(core, id) {
+export function openPower(core, id, seat) {
   const g = core.getGame();
+  const who = Number.isInteger(seat) ? seat : g?.current;
+  if (g && (who !== g.current || !core.isLocalTurn())) return openPowerInfo(core, g, id, who);
   const pw = g?.players[g.current].powers?.find((p) => p.id === id);
   if (!pw) return;
   const P = POWERS[id];
@@ -123,6 +126,27 @@ export function openPower(core, id) {
   );
 }
 
+/** Fiche d'un pouvoir hors de son tour (le sien entre deux tours, ou celui d'un autre) : lecture seule. */
+function openPowerInfo(core, g, id, seat) {
+  const pw = g.players[seat]?.powers?.find((p) => p.id === id);
+  if (!pw) return;
+  const P = POWERS[id];
+  const spent = G.powerSpent(g, seat, id);
+  const mine = seat === core.mySeat();
+  core.openModal(
+    `<div class="stack pw-detail" style="--gap:8px">
+      <h2 class="sheet-title pw-title">${core.esc(P.name)}</h2>
+      <p class="cluster pw-of">${powerDie(id, dieLook(g, pw.c, seat), 'pw-big', '44px')}${rarityTag(id)}<span class="muted">Dé ${dieWord(g, pw.c, seat)} de ${core.esc(g.players[seat].name)}</span></p>
+      <p>${core.esc(P.desc)}</p>
+      <p class="pw-note hint">${powerKindNote(P.kind)}${spent ? ' <b>Déjà utilisé.</b>' : mine ? ' À jouer pendant votre tour.' : ''}</p>
+    </div>
+    <div class="sheet-actions">
+      <button class="btn btn-secondary btn-block" type="button" data-act="close">Fermer</button>
+    </div>`,
+    'confirm power'
+  );
+}
+
 /** Rien ne marque, mais un pouvoir peut sauver le tour. */
 export function openRescue(core) {
   const g = core.getGame();
@@ -147,6 +171,8 @@ export function openRescue(core) {
 export function openTdb(core) {
   const g = core.getGame();
   if (!g || !G.canTdb(g)) return;
+  const me = core.mySeat();
+  if (me != null && g.virtual) return core.act(G.tdb, me); // table partagée : le premier qui appuie l'a dit
   const roller = g.current;
   const who = g.players
     .map((p, i) => ({ p, i }))
@@ -165,6 +191,30 @@ export function openTdb(core) {
       <button class="btn btn-ghost btn-block" type="button" data-act="menu-resume">Personne</button>
     </div>`,
     'confirm tdb'
+  );
+}
+
+/** Table partagée : chaque appareil choisit le joueur qu'il tient. Il ne joue que ses tours, et voit ses pouvoirs. */
+export function openSeat(core) {
+  const g = core.getGame();
+  if (!g) return;
+  const taken = core.live.takenByOthers();
+  const me = core.mySeat();
+  core.openModal(
+    `<h2 class="sheet-title">Qui êtes-vous ?</h2>
+    <p class="sheet-text">Plusieurs appareils à la table : chacun joue ses tours et suit ceux des autres en direct.</p>
+    <div class="sheet-actions seat-list">
+      ${g.players
+        .map((p, i) => ({ p, i }))
+        .filter(({ p }) => !p.bot)
+        .map(({ p, i }) => {
+          const busy = taken.has(p.name) && i !== me;
+          return `<button class="btn ${i === me ? 'btn-primary' : 'btn-secondary'} btn-block" type="button" data-act="seat-pick" data-name="${core.esc(p.name)}" ${busy ? 'disabled' : ''}>${core.esc(p.name)}<small>${busy ? 'sur un autre appareil' : i === me ? 'vous' : `${core.fmt(p.score)} points`}</small></button>`;
+        })
+        .join('')}
+      <button class="btn btn-ghost btn-block" type="button" data-act="seat-pick" data-name="*">Plusieurs joueurs sur cet appareil</button>
+    </div>`,
+    'confirm seat'
   );
 }
 
@@ -199,6 +249,14 @@ export function openAllPowers(core) {
 export const actions = {
   'menu-open': (_el, core) => openMenu(core),
   'menu-resume': (_el, core) => core.closeModal(),
+  'menu-seat': (_el, core) => openSeat(core),
+  'seat-pick': (el, core) => {
+    core.closeModal();
+    core.pickSeat(el.dataset.name);
+    const g = core.getGame();
+    const me = core.mySeat();
+    core.toast(me != null ? `Vous jouez ${g.players[me].name}` : 'Plusieurs joueurs sur cet appareil', { sub: me != null ? 'Vos tours se jouent ici ; ceux des autres s’affichent en direct.' : 'Les joueurs pris par d’autres appareils jouent chez eux.', ms: 2200, now: true });
+  },
   'menu-table': (_el, core) => {
     core.closeModal();
     core.openPane('table');
