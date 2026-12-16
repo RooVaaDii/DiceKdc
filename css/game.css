@@ -223,3 +223,6 @@
 .adv-intro .advi-boss small { color: var(--muted); }
 .adv-intro .advi-k { flex: none; width: 20px; color: var(--gold); text-align: right; }
 .adv-intro .sheet-actions { margin-top: 16px; }
+.rw-die.is-off { opacity: .45; }
+.game .pad .pad-sep { flex-basis: 100%; height: 0; }
+.game.is-adventure-real .pad { --die: clamp(40px, min(13vw, 6.5vh), 60px); }

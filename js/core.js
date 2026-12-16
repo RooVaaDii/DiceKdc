@@ -305,7 +305,7 @@ export function startGame() {
       toast(`L'aventure se joue de ${ADV.MIN} à ${ADV.MAX} joueurs`, { tone: 'bad', sub: 'Sans bot pour l’instant.', now: true });
       return;
     }
-    resetGame(ADV.newAdventure({ names: keep.map((i) => names[i]), pids: keep.map((i) => pids[i]), guests: keep.map((i) => guests[i]) }));
+    resetGame(ADV.newAdventure({ names: keep.map((i) => names[i]), pids: keep.map((i) => pids[i]), guests: keep.map((i) => guests[i]), virtual: setup.roll === 'app' }));
     return;
   }
   resetGame(

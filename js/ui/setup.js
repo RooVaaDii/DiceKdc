@@ -68,7 +68,7 @@ function seg(core, setup, key, values, label, names = null) {
     <div class="seg seg-${key}" role="radiogroup" aria-label="${label}">
       ${values
         .map((v, k) => {
-          const forced = key === 'roll' && hasBots; // les bots lancent les dés de l'app
+          const forced = key === 'roll' && hasBots && setup.mode !== 'adventure'; // les bots lancent les dés de l'app
           const on = (forced ? 'app' : setup[key]) === v;
           return `<button type="button" role="radio" data-act="setup-opt" data-key="${key}" data-v="${v}" aria-checked="${on}" ${forced && !on ? 'disabled' : ''}>${
             names ? names[k] : key === 'target' ? core.fmt(v) : v
@@ -125,7 +125,8 @@ export function render(_game, core) {
         }
         ${
           setup.mode === 'adventure'
-            ? `<div class="row card setup-note note-adventure"><p class="row-main muted"><b>Aventure</b> : de 2 à 4, ensemble contre des boss qui s'enchaînent. Chaque boss vaincu rapporte un dé pipé à chacun, à échanger contre l'un de ses dés. Dés de l'app, sans bot.</p></div>`
+            ? `<div class="stack opt" style="--gap:6px"><h3 class="hint">Dés</h3>${seg(core, setup, 'roll', ['real', 'app'], 'Qui lance les dés', ['Mes vrais dés', "Dans l'app"])}</div>
+        <div class="row card setup-note note-adventure"><p class="row-main muted"><b>Aventure</b> : de 2 à 4, ensemble contre des boss qui s'enchaînent. Chaque boss vaincu rapporte un dé pipé à chacun, à échanger contre l'un de ses dés. Sans bot.</p></div>`
             : `<div class="stack opt" style="--gap:6px"><h3 class="hint">Dés</h3>${seg(core, setup, 'roll', ['real', 'app'], 'Qui lance les dés', ['Mes vrais dés', "Dans l'app"])}</div>
         ${hasBots ? `<p class="hint setup-note">Les bots jouent avec les dés de l'app : toute la table aussi.</p>` : ''}
         <div class="stack opt" style="--gap:6px"><h3 class="hint">Objectif</h3>${seg(core, setup, 'target', G.TARGETS, 'Objectif de points')}</div>

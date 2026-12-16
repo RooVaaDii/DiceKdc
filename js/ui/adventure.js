@@ -6,6 +6,7 @@ import { STYLE_WORD, dieLook } from '../dice-styles.js';
 import { powerBadge } from './power-icons.js';
 import { dieHtml } from './die.js';
 
+const STYLE_NAME = { obsidian: 'noir (obsidienne)', marble: 'gris (marbre)', amber: 'jaune (ambre)' };
 const rarityTag = (id) => `<span class="pill pw-rarity r-${POWERS[id].rarity}">${RARITIES[POWERS[id].rarity].label}</span>`;
 
 /** Haut de l'écran de jeu, à la place de l'objectif : « Boss 2/6 · Niv. 2 ». */
@@ -48,7 +49,7 @@ export function introHtml(g, core) {
     <h3>Avancer</h3>
     <ul>
       <li>Boss vaincu : l'équipe monte d'un <b>niveau</b>.</li>
-      <li>Chacun à son tour choisit <b>un dé pipé parmi 3</b>, puis touche celui de ses 6 dés qu'il remplace (ou garde ses dés).</li>
+      <li>Chacun à son tour choisit <b>un dé pipé parmi 3</b>, puis touche celui de ses 6 dés qu'il remplace (ou garde ses dés).${g.virtual ? '' : ' Avec vos vrais dés, chaque pouvoir va sur le dé de sa couleur : noir, gris ou jaune.'}</li>
       <li>Les dés pipés restent toute l'aventure. À chaque boss, les scores repartent à zéro et les pouvoirs « 1× par partie » sont de nouveau disponibles.</li>
       <li>Les 6 boss vaincus : <b>victoire</b>.</li>
     </ul>
@@ -98,6 +99,7 @@ export function bannerHtml(g, core) {
 /** Les 6 dés d'un joueur, ses dés pipés dans leur matière, emblème en filigrane. */
 function diceRow(g, i, core, { pick = null } = {}) {
   const p = g.players[i];
+  const forced = pick ? ADV.slotFor(g, pick) : null; // vrais dés : le dé de sa matière
   const n = g.diceCount;
   const marks = Array.from({ length: n }, (_, c) => (p.powers ?? []).find((x) => x.c === c)?.id ?? null);
   return Array.from({ length: n }, (_, c) => {
@@ -105,7 +107,7 @@ function diceRow(g, i, core, { pick = null } = {}) {
     const look = dieLook(g, c, i);
     const label = id ? `Remplacer ${POWERS[id].name}` : `Remplacer un dé ordinaire`;
     const die = dieHtml(id ? 6 : 1, { color: look, mark: id, size: '46px', key: `rw${c}` });
-    if (!pick) return `<span class="rw-die">${die}<small>${id ? core.esc(POWERS[id].short) : 'ordinaire'}</small></span>`;
+    if (!pick || (forced != null && c !== forced)) return `<span class="rw-die${pick ? ' is-off' : ''}">${die}<small>${id ? core.esc(POWERS[id].short) : 'ordinaire'}</small></span>`;
     return `<button class="rw-die is-slot" type="button" data-act="adv-place" data-c="${c}" aria-label="${core.esc(label)}">${die}<small>${id ? core.esc(POWERS[id].short) : 'ordinaire'}</small></button>`;
   }).join('');
 }
@@ -136,7 +138,9 @@ export function render(g, core) {
   const hint = away
     ? `${core.esc(p.name)} choisit son dé pipé sur son appareil.`
     : r.pick
-      ? `Touchez le dé à remplacer par ${core.esc(POWERS[r.pick].name)}.`
+      ? ADV.slotFor(g, r.pick) != null
+        ? `${core.esc(POWERS[r.pick].name)} va sur votre dé ${STYLE_NAME[POWER_DIE[r.pick]]} : touchez-le pour confirmer.`
+        : `Touchez le dé à remplacer par ${core.esc(POWERS[r.pick].name)}.`
       : 'Choisissez un dé pipé, ou gardez vos dés.';
   return `
   <main class="screen draft adventure-reward ${away ? 'bot-turn' : ''}">
@@ -146,7 +150,7 @@ export function render(g, core) {
       <p class="muted draft-hint">${hint}</p>
     </header>
     <section class="stack draft-cards pw-cards" aria-label="Dés pipés proposés" style="margin-top:16px">${cards}</section>
-    <section class="rw-dice${r.pick && !away ? ' is-picking' : ''}" aria-label="Dés de ${core.esc(p.name)}">${diceRow(g, r.player, core, { pick: !away && r.pick })}</section>
+    <section class="rw-dice${r.pick && !away ? ' is-picking' : ''}" aria-label="Dés de ${core.esc(p.name)}">${diceRow(g, r.player, core, { pick: away ? null : r.pick })}</section>
     <p class="hint rw-next">Prochain boss : ${core.esc(nextBoss?.name ?? '')}</p>
     <div class="action-bar draft-actions">
       <button class="icon-btn draft-undo" type="button" data-act="undo" ${core.canUndo() ? '' : 'disabled'} aria-label="Annuler la dernière action">${core.ico('undo')}</button>

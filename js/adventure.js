@@ -9,7 +9,7 @@
 //  - Défaite : manches épuisées. Victoire : tous les boss vaincus.
 // Tout est dérivé du journal du combat (log) : « Annuler » reste juste.
 import * as G from './game.js';
-import { POWERS, POWER_IDS, drawPowers } from './powers.js';
+import { POWERS, POWER_IDS, drawPowers, powerColor } from './powers.js';
 
 export const MIN = 2;
 export const MAX = 4;
@@ -134,9 +134,9 @@ function fight(state, stage) {
  * Nouvelle aventure. names : 2 à 4 joueurs humains.
  * @returns {object} état du moteur, phase 'playing', premier boss
  */
-export function newAdventure({ names, pids = [], guests = [], rng = Math.random }) {
+export function newAdventure({ names, pids = [], guests = [], virtual = true, rng = Math.random }) {
   if (names.length < MIN || names.length > MAX) throw new RangeError(`L'aventure se joue de ${MIN} à ${MAX}.`);
-  const base = G.newGame({ names, mode: 'classic', virtual: true, pids, guests, rng });
+  const base = G.newGame({ names, mode: 'classic', virtual, pids, guests, rng });
   base.mode = 'powers';
   base.target = 1e9; // pas d'objectif : le combat finit quand le boss tombe
   base.players.forEach((p) => (p.powers = []));
@@ -198,10 +198,20 @@ export function rewardPick(state, id) {
   return s;
 }
 
+/**
+ * Dé imposé pour un dé pipé : avec les vrais dés, chaque pouvoir va sur le dé de sa matière (noir
+ * d'obsidienne, gris de marbre, jaune d'ambre), comme dans le mode Pouvoirs. Dés de l'app : libre (null).
+ */
+export function slotFor(state, id) {
+  return state.virtual ? null : powerColor(id) ?? null;
+}
+
 /** Récompense : le dé pipé choisi remplace le dé c du joueur (un pouvoir déjà là est remplacé). */
 export function rewardPlace(state, c, rng = Math.random) {
   const r = state.adventure?.reward;
   if (state.phase !== 'reward' || !r?.pick || !Number.isInteger(c) || c < 0 || c >= state.diceCount) return state;
+  const forced = slotFor(state, r.pick);
+  if (forced != null && c !== forced) return state;
   const s = clone(state);
   const p = s.players[r.player];
   const old = (p.powers ?? []).find((x) => x.c === c)?.id ?? null;
@@ -231,5 +241,5 @@ function nextReward(s, rng) {
 
 /** Même équipe, aventure recommencée au premier boss, dés ordinaires. */
 export function restart(state, rng = Math.random) {
-  return newAdventure({ names: state.players.map((p) => p.name), pids: state.players.map((p) => p.pid ?? null), guests: state.players.map((p) => !!p.guest), rng });
+  return newAdventure({ names: state.players.map((p) => p.name), pids: state.players.map((p) => p.pid ?? null), guests: state.players.map((p) => !!p.guest), virtual: !!state.virtual, rng });
 }

@@ -15,7 +15,7 @@ import * as G from '../game.js';
 import { POWERS } from '../powers.js';
 import { SCORE_TABLE } from '../rules.js';
 import * as BOT from '../bot.js';
-import { marksFor, dieLook, dieWord } from '../dice-styles.js';
+import { marksFor, dieLook, dieWord, AFFINITY } from '../dice-styles.js';
 import { dieHtml, showFace } from './die.js';
 import * as modals from './modals.js';
 import { powerBadge } from './power-icons.js';
@@ -44,7 +44,7 @@ let coreRef = null;
 /** Pouvoir porté par chaque dé du joueur courant (mode Pouvoirs), sinon null. */
 const marksOf = (g) => marksFor(g, g.current);
 /** Aspect affiché d'un dé : matière (dés de l'app) ou teinte (vrais dés) s'il porte un pouvoir, ivoire sinon. */
-const tintOf = (g, c) => (c != null && marksOf(g)[c] ? dieLook(g, c, g.current) : null);
+const tintOf = (g, c) => (c != null && (marksOf(g)[c] || (g.adventure && !g.virtual)) ? dieLook(g, c, g.current) : null);
 /** Face montrée par un dé pas encore lancé : jamais vide. */
 const idleFace = (g, c) => 1 + (c % 6);
 
@@ -137,6 +137,21 @@ function realZone(core, g) {
     const pw = G.powerOf(g, g.current, picking);
     pad = [1, 2, 3, 4, 5, 6].map((v) => dieHtml(v, { color: tintOf(g, picking), mark: marks[picking], tag: 'button', cls: 'pad-die', attrs: `data-act="game-keep" data-v="${v}" data-c="${picking}" aria-label="Face ${v}"` })).join('');
     prompt = `Dé ${dieWord(g, picking)} : quelle face ?${pw ? ` (${core.esc(POWERS[pw.id].short)})` : ''}`;
+  } else if (g.adventure) {
+    // Aventure, vrais dés : le noir, le gris et le jaune un par un (ils peuvent porter un pouvoir),
+    // les dés ordinaires par leur face
+    const free = G.handColors(g).filter((c) => !G.selectionColors(g).includes(c));
+    const special = free.filter((c) => c in AFFINITY);
+    const plain = free.filter((c) => !(c in AFFINITY));
+    pad =
+      special
+        .map((c) => {
+          const pw = G.powerOf(g, g.current, c);
+          return dieHtml(1 + (c % 6), { color: tintOf(g, c), mark: pw?.id ?? null, tag: 'button', cls: `pad-die pick${pw && G.powerSpent(g, g.current, pw.id) ? ' spent' : ''}`, attrs: `data-act="game-pick" data-c="${c}" aria-label="Dé ${dieWord(g, c)}${pw ? ` (${POWERS[pw.id].short})` : ''}"${full ? ' disabled' : ''}` });
+        })
+        .join('') +
+      (plain.length ? `<span class="pad-sep" aria-hidden="true"></span>${[1, 2, 3, 4, 5, 6].map((v) => dieHtml(v, { tag: 'button', cls: 'pad-die', attrs: `data-act="game-keep" data-v="${v}" data-c="${plain[0]}" aria-label="Garder un ${v} (dé ordinaire)"${full ? ' disabled' : ''}` })).join('')}` : '');
+    prompt = special.length && plain.length ? 'Touchez vos dés de couleur gardés, ou la face des dés ordinaires' : special.length ? 'Touchez vos dés de couleur gardés' : 'Touchez les faces gardées';
   } else {
     // seuls les dés encore sur la table : un dé gardé (ce lancer ou avant) sort du pavé
     pad = Array.from({ length: g.diceCount }, (_, c) => c).filter((c) => G.handColors(g).includes(c) && !G.selectionColors(g).includes(c)).sort(poweredFirst(marks, (c) => c)).map((c) => {
@@ -279,7 +294,7 @@ export function render(g, core) {
   const tdbAct = oral && !virtual ? `<button id="btn-tdb" class="btn btn-secondary" type="button" data-act="game-oral">Règles orales</button>` : '';
 
   return `
-  <main class="screen game n${g.players.length} ${cur.bot ? 'bot-turn' : ''} ${virtual ? 'mode-virtual' : 'mode-real'} ${powered ? 'mode-powers' : ''} ${picking !== null ? 'is-picking' : ''} ${dead ? 'is-dead' : ''}" data-dice="${g.diceCount}">
+  <main class="screen game n${g.players.length} ${cur.bot ? 'bot-turn' : ''} ${virtual ? 'mode-virtual' : 'mode-real'} ${powered ? 'mode-powers' : ''} ${picking !== null ? 'is-picking' : ''} ${dead ? 'is-dead' : ''} ${g.adventure && !virtual ? 'is-adventure-real' : ''}" data-dice="${g.diceCount}">
     <span class="table-bg" aria-hidden="true"></span>
     ${scoreboard(core, g)}
     ${g.adventure ? ADVUI.bannerHtml(g, core) : ''}

@@ -98,3 +98,20 @@ test('un vrai combat : les coups du moteur marchent avec les dés pipés de l’
   assert.equal(s.turn.roll.length, 6);
   assert.ok(G.marksFor ? true : true);
 });
+
+test('aventure avec les vrais dés : chaque dé pipé va sur le dé de sa matière', async () => {
+  const { powerColor } = await import('../js/powers.js');
+  let g = A.newAdventure({ names: ['Ana', 'Bert'], virtual: false, rng: () => 0.3 });
+  assert.ok(!g.virtual);
+  g = { ...g, log: [{ t: 'bank', r: 1, p: 0, pts: 1500 }] };
+  g = A.advance(g, () => 0.3);
+  assert.equal(g.phase, 'reward');
+  const id = g.adventure.reward.offers[0];
+  g = A.rewardPick(g, id);
+  const c = powerColor(id);
+  const wrong = c === 0 ? 2 : 0;
+  assert.equal(A.rewardPlace(g, wrong), g, 'pas sur un autre dé');
+  const n = A.rewardPlace(g, c);
+  assert.deepEqual(n.players[0].powers.map((p) => [p.id, p.c]), [[id, c]]);
+  assert.ok(!A.restart(n).virtual);
+});
