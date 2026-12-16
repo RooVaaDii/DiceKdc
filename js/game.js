@@ -58,7 +58,7 @@ export function newGame({ names, starter = 0, target = 2000, diceCount = 6, mode
     turn: freshTurn(diceCount),
     last: null, // dernier évènement, pour l'affichage { type, player, points }
     winners: null,
-    log: [], // journal des tours : { r: manche, p: joueur, t: 'bank'|'farkle', pts, total }
+    log: [], // journal des tours : { r: manche, p: joueur, t: 'bank'|'farkle'|'steal'|'tdb', pts, total }
   };
 }
 
@@ -242,6 +242,56 @@ export function farkle(state) {
   p.farkles++;
   s.last = { type: 'farkle', player: s.current, points: s.turn.points };
   (s.log ??= []).push({ r: s.round, p: s.current, t: 'farkle', pts: s.turn.points, total: p.score });
+  return endTurn(s);
+}
+
+/* ------------------------------------------------------------------ */
+/* « Trou de bite » : 2-2, 4-4, 6-6 au premier lancer des 6 dés         */
+/* ------------------------------------------------------------------ */
+// À la table, le premier qui le crie gagne. Le lanceur : il rejoue (ce lancer ne marque rien).
+// Un autre joueur : +250 à son score, et le tour du lanceur s'arrête (rien ne marque).
+
+export const TDB_BONUS = 250;
+const TDB_FACES = '224466';
+
+/**
+ * La règle peut-elle jouer maintenant ? Premier lancer du tour, 6 dés, rien de gardé.
+ * Dés de l'app : le lancer est exactement 2, 2, 4, 4, 6, 6. Vrais dés : l'app ne voit pas le lancer,
+ * on la propose tant que rien n'est gardé au premier lancer.
+ */
+export function canTdb(state) {
+  if (state?.phase !== 'playing' || state.diceCount !== 6) return false;
+  const t = state.turn;
+  if (t.rolls !== 0 || t.aside.length || t.hotDice || t.points) return false;
+  if (!state.virtual) return t.selection.length === 0;
+  if (!t.roll || t.roll.length !== 6) return false;
+  return t.roll.map((d) => d.v).sort((a, b) => a - b).join('') === TDB_FACES;
+}
+
+/** Applique la règle : `by` est le joueur qui l'a dit en premier. */
+export function tdb(state, by) {
+  if (!canTdb(state) || !Number.isInteger(by) || by < 0 || by >= state.players.length) return state;
+  const s = clone(state);
+  const roller = s.current;
+  if (by === roller) {
+    // le lanceur rejoue : nouveau premier lancer (les pouvoirs déjà joués ce tour le restent)
+    s.turn = { ...freshTurn(s.diceCount), used: s.turn.used ?? [] };
+    if (s.virtual) throwDice(s);
+    s.last = { type: 'tdb', player: roller, by, reroll: true };
+    (s.log ??= []).push({ r: s.round, p: roller, t: 'tdb', by, pts: 0, total: s.players[roller].score });
+    return s;
+  }
+  const w = s.players[by];
+  w.score += TDB_BONUS;
+  const p = s.players[roller];
+  p.turns++;
+  p.farkles++;
+  s.last = { type: 'tdb', player: roller, by, points: TDB_BONUS };
+  (s.log ??= []).push({ r: s.round, p: by, t: 'tdb', by, from: roller, pts: TDB_BONUS, total: w.score });
+  if (!s.finalRound && w.score >= s.target) {
+    s.finalRound = { by };
+    s.last.reached = true;
+  }
   return endTurn(s);
 }
 

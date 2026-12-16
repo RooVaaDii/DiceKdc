@@ -143,6 +143,31 @@ export function openRescue(core) {
   );
 }
 
+/** « Trou de bite » (2-2, 4-4, 6-6 au premier lancer) : qui l'a dit en premier ? */
+export function openTdb(core) {
+  const g = core.getGame();
+  if (!g || !G.canTdb(g)) return;
+  const roller = g.current;
+  const who = g.players
+    .map((p, i) => ({ p, i }))
+    .filter(({ p, i }) => i === roller || !p.bot)
+    .sort((a, b) => (a.i === roller ? -1 : b.i === roller ? 1 : 0));
+  core.openModal(
+    `<h2 class="sheet-title">Trou de bite !</h2>
+    <p class="sheet-text">${g.virtual ? '2, 2, 4, 4, 6, 6 au premier lancer. ' : ''}Qui l'a dit en premier ?</p>
+    <div class="sheet-actions">
+      ${who
+        .map(
+          ({ p, i }) =>
+            `<button class="btn ${i === roller ? 'btn-secondary' : 'btn-primary'} btn-block" type="button" data-act="menu-tdb" data-i="${i}">${core.esc(p.name)}<small>${i === roller ? 'rejoue' : `+${G.TDB_BONUS} points`}</small></button>`
+        )
+        .join('')}
+      <button class="btn btn-ghost btn-block" type="button" data-act="menu-resume">Personne</button>
+    </div>`,
+    'confirm tdb'
+  );
+}
+
 /** « Rien ne marque » : propose les sauvetages s'il y en a, sinon le tour est perdu. */
 export function farkleOrRescue(core) {
   const g = core.getGame();
@@ -204,6 +229,10 @@ export const actions = {
   'menu-rescue': (el, core) => {
     core.closeModal();
     core.act(G.rescue, el.dataset.id);
+  },
+  'menu-tdb': (el, core) => {
+    core.closeModal();
+    core.act(G.tdb, Number(el.dataset.i));
   },
   'menu-farkle': (_el, core) => {
     core.closeModal();

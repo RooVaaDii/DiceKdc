@@ -92,6 +92,8 @@ function botDelay(g) {
   const now = Date.now();
   const air = Math.max(0, gameView.busyUntil?.() ?? 0, bankBusyUntil()) - now;
   if (g.phase === 'draft') return Math.max(1100, draftView.busyUntil() - now + 900);
+  // 2-2, 4-4, 6-6 au premier lancer : laisser aux joueurs le temps de crier « Trou de bite »
+  if (G.canTdb(g) && g.virtual) return Math.max(4200, air + 3000);
   const type = g.last?.type;
   const base =
     type === 'bank' || type === 'farkle' || type === 'steal' || type === 'draft-done' ? 2700
@@ -180,6 +182,10 @@ function announce(ev) {
     if (ev.reached) say(`${name} atteint ${fmt(game.target)}`, { tone: 'good' });
   } else if (ev.type === 'rescue') {
     core.vibrate([30, 30, 60]);
+  } else if (ev.type === 'tdb') {
+    core.vibrate([40, 30, 40, 30, 120]);
+    const by = game.players[ev.by]?.name ?? '';
+    say('Trou de bite !', { tone: ev.reroll ? 'accent' : 'good', sub: ev.reroll ? `${name} l'a dit le premier : il rejoue` : `${by} l'a dit le premier : +${fmt(ev.points ?? 0)}${ev.reached ? `, atteint ${fmt(game.target)}` : ''}`, ms: 2400, now: true });
   } else if (ev.type === 'bank') {
     core.vibrate(ev.points >= 1500 ? [40, 30, 40, 30, 80] : 30);
     let sub = '';

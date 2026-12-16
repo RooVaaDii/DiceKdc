@@ -33,6 +33,7 @@ export function render(_game, core) {
           <li>Rien ne marque : les points du tour sont perdus.</li>
           <li>Tous les dés ont marqué : relancez-les tous !</li>
           <li>Les combinaisons comptent dans un même lancer.</li>
+          <li><b>Trou de bite</b> : 2, 2, 4, 4, 6, 6 au premier lancer des six dés. Le premier qui le crie gagne : le lanceur rejoue, un autre joueur prend 250 points.</li>
         </ul>
         <h3>La fin</h3>
         <ul>

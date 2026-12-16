@@ -108,6 +108,12 @@ function partie(core) {
       body += `<li class="log-round">Manche ${round}</li>`;
     }
     const name = esc(game.players[e.p]?.name ?? '?');
+    if (e.t === 'tdb') {
+      body += e.pts
+        ? `<li class="log-row"><span class="lg-name">${name}</span><span class="lg-what">trou de bite (${esc(game.players[e.from]?.name ?? '?')})</span><span class="lg-pts up">+${fmt(e.pts)}</span><span class="lg-total">${fmt(e.total)}</span></li>`
+        : `<li class="log-row"><span class="lg-name">${name}</span><span class="lg-what">trou de bite : rejoue</span><span class="lg-pts">0</span><span class="lg-total">${fmt(e.total)}</span></li>`;
+      continue;
+    }
     if (e.t === 'steal') {
       body += `<li class="log-row"><span class="lg-name">${name}</span><span class="lg-what">vole ${esc(game.players[e.from]?.name ?? '?')}</span><span class="lg-pts up">+${fmt(e.pts)}</span><span class="lg-total">${fmt(e.total)}</span></li>`;
       continue;

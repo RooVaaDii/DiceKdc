@@ -64,7 +64,7 @@ function audit(MIN_TAP) {
       if (r.left < -1 || r.right > W + 1 || r.top < -1 || r.bottom > H + 1) out.push(`${name(el)} hors de l'écran (${Math.round(r.left)},${Math.round(r.top)} ${Math.round(r.width)}×${Math.round(r.height)})`);
       if (!inTabs && !sheetOpen && r.bottom > tabsTop + 1) out.push(`${name(el)} sous la barre d'onglets`);
     }
-    const small = el.classList.contains('die') && el.closest('.pad, .real-tray') ? 40 : MIN_TAP; // pavé des vrais dés : 40 toléré
+    const small = el.matches('.die, .kept-pick') && el.closest('.pad, .real-tray, .kept-row') ? 40 : MIN_TAP; // pavé des vrais dés : 40 toléré
     if (el.tagName !== 'INPUT' && (r.width < small - 0.5 || r.height < small - 0.5)) out.push(`${name(el)} trop petit (${Math.round(r.width)}×${Math.round(r.height)})`);
     // texte qui déborde du bouton
     if (el.tagName === 'BUTTON' && !el.classList.contains('die')) {

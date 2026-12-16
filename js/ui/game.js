@@ -47,11 +47,19 @@ const tintOf = (g, c) => (c != null && marksOf(g)[c] ? dieLook(g, c, g.current) 
 /** Face montrée par un dé pas encore lancé : jamais vide. */
 const idleFace = (g, c) => 1 + (c % 6);
 
-/** Dés de l'app mis de côté pendant le tour. */
+/** Dés de l'app mis de côté pendant le tour, puis la sélection en cours (sortie du lancer, à retoucher pour la reprendre). */
 function keptDiceOf(g) {
   let kept = (g.turn.aside ?? []).flatMap((grp) => grp.dice.map((v, k) => ({ v, c: grp.colors ? grp.colors[k] : null })));
-  // dés en main (appui tenu) : la sélection est déjà mise de côté
-  if (hold?.active && g.turn.roll) kept = kept.concat(g.turn.selection.filter((d) => typeof d === 'object'));
+  if (g.turn.roll) {
+    const info = G.selectionInfo(g);
+    const deadVals = info.valid ? [] : info.dead.slice();
+    for (const d of g.turn.selection) {
+      if (typeof d !== 'object') continue;
+      const k = deadVals.indexOf(d.v);
+      if (k >= 0) deadVals.splice(k, 1);
+      kept.push({ v: d.v, c: d.c, pick: true, bad: k >= 0 });
+    }
+  }
   if (kept.length > g.diceCount) kept = kept.slice(kept.length - (kept.length % g.diceCount || g.diceCount));
   return kept;
 }
@@ -75,31 +83,18 @@ function appDice(core, g, interactive) {
       .map((c) => dieHtml(idleFace(g, c), { color: tintOf(g, c), mark: marks[c], cls: 'in-hand', key: `d${c}`, attrs: `data-c="${c}"` }))
       .join('');
   }
-  const info = G.selectionInfo(g);
   const chosen = new Set(G.selectionColors(g));
-  const deadVals = info.valid ? [] : info.dead.slice();
-  const bad = new Set();
-  for (const d of g.turn.selection) {
-    if (typeof d !== 'object') continue;
-    const k = deadVals.indexOf(d.v);
-    if (k >= 0) {
-      deadVals.splice(k, 1);
-      bad.add(d.c);
-    }
-  }
   return g.turn.roll
-    .map((d) => {
-      const on = chosen.has(d.c);
-      const cls = `${on ? 'is-selected' : ''}${bad.has(d.c) ? ' is-bad' : ''}`;
-      return dieHtml(d.v, {
+    .filter((d) => !chosen.has(d.c))
+    .map((d) =>
+      dieHtml(d.v, {
         color: tintOf(g, d.c),
         mark: marks[d.c],
         tag: 'button',
         key: `d${d.c}`,
-        cls,
-        attrs: `data-act="game-toggle" data-c="${d.c}" aria-pressed="${on}" aria-label="${d.v}${marks[d.c] ? ` (dé ${dieWord(g, d.c)})` : ''}"${interactive ? '' : ' disabled'}`,
-      });
-    })
+        attrs: `data-act="game-toggle" data-c="${d.c}" aria-pressed="false" aria-label="Garder ${d.v}${marks[d.c] ? ` (dé ${dieWord(g, d.c)})` : ''}"${interactive ? '' : ' disabled'}`,
+      })
+    )
     .join('');
 }
 
@@ -216,6 +211,7 @@ export function render(g, core) {
   const local = core.isLocalTurn();
   const virtual = !!g.virtual;
   const powered = G.isPowers(g);
+  const tdbOn = G.canTdb(g) && !hold?.active;
   const info = G.selectionInfo(g);
   if (picking !== null && (!powered || virtual || !G.colorFree(g, picking))) picking = null;
   const dead = virtual && t.roll && !G.rollScores(g);
@@ -234,6 +230,9 @@ export function render(g, core) {
       selText = deadMessage(info.dead);
       selCls = 'invalid';
     }
+  } else if (virtual && tdbOn) {
+    selText = '2, 2, 4, 4, 6, 6 : le premier qui le dit !';
+    selCls = 'tdb';
   } else if (cur.bot) selText = `${core.esc(cur.name)} ${t.roll ? 'réfléchit…' : 'prend les dés…'}`;
   else if (dead) {
     selText = powered && modals.hasPlayablePower(g) ? 'Rien ne marque. Un pouvoir peut vous sauver.' : `Rien ne marque. ${t.points ? `${core.fmt(t.points)} points perdus.` : 'Tour perdu.'}`;
@@ -242,19 +241,28 @@ export function render(g, core) {
   else selText = powered ? 'Touchez le dé gardé, puis sa face' : '';
 
   const marks = marksOf(g);
-  const keptRow = kept.map((d, i) => dieHtml(d.v, { color: tintOf(g, d.c), mark: d.c != null ? marks[d.c] : null, key: `k${i}`, cls: 'kept-die', attrs: d.c == null ? '' : `data-c="${d.c}"` })).join('');
+  const keptRow = kept
+    .map((d, i) =>
+      d.pick
+        ? `<button class="kept-pick${d.bad ? ' is-bad' : ''}" type="button" data-act="game-toggle" data-c="${d.c}" data-key="p${d.c}" aria-pressed="true" aria-label="Reprendre le ${d.v}"${local && !hold?.active ? '' : ' disabled'}>${dieHtml(d.v, { color: tintOf(g, d.c), mark: marks[d.c], cls: 'kept-die is-picked', attrs: `data-c="${d.c}"` })}</button>`
+        : dieHtml(d.v, { color: tintOf(g, d.c), mark: d.c != null ? marks[d.c] : null, key: `k${i}`, cls: 'kept-die', attrs: d.c == null ? '' : `data-c="${d.c}"` })
+    )
+    .join('');
   const rolling = Date.now() < rollEnd;
   const zone = virtual ? appDice(core, g, local) : realZone(core, g);
   // dés de l'app rangés en grille équilibrée : 4 -> 2 × 2, 5 et 6 -> 3 par rangée
   const nDice = virtual ? (zone.match(/class="die[ "]/g) || []).length : 3;
   const cols = [1, 1, 2, 3, 2, 3, 3][nDice] ?? 3;
   const canClear = t.selection.length > 0 && local && !(virtual && dead);
+  // « Trou de bite » : bouton en vue quand les dés de l'app font 2-2, 4-4, 6-6 ; discret avec les vrais dés
+  const tdbBtn = tdbOn ? `<button class="chip tdb-btn${virtual ? ' is-on' : ''}" type="button" data-act="game-tdb">Trou de bite !</button>` : '';
 
   return `
   <main class="screen game n${g.players.length} ${cur.bot ? 'bot-turn' : ''} ${virtual ? 'mode-virtual' : 'mode-real'} ${powered ? 'mode-powers' : ''} ${picking !== null ? 'is-picking' : ''} ${dead ? 'is-dead' : ''}" data-dice="${g.diceCount}">
     ${scoreboard(core, g)}
+    <div class="table-area">
     <section class="card tray" aria-label="Dés" data-key="tray">
-      <span class="tray-skin" aria-hidden="true"><i class="ts-top"></i><i class="ts-mid"></i><i class="ts-bot"></i></span>
+      <span class="tray-skin" aria-hidden="true"></span>
       <div class="tray-in" data-toast-anchor>
       <div class="cluster dice-zone ${virtual ? 'virtual' : 'real'}${rolling ? ' is-rolling' : ''}${hold?.active ? ' is-shaking' : ''}" data-dice-zone style="--cols:${cols}">${zone}</div>
       <div class="tray-foot">
@@ -263,8 +271,10 @@ export function render(g, core) {
       </div>
       </div>
     </section>
+    </div>
     <div class="sel-line">
       <p class="sel-text ${selCls}" aria-live="polite">${selText}</p>
+      ${tdbBtn}
       <button class="icon-btn sel-clear" type="button" data-act="game-clear" aria-label="Vider la sélection" ${canClear ? '' : 'disabled'}>${core.ico('close')}</button>
     </div>
     ${powerChips(core, g)}
@@ -317,40 +327,39 @@ function showRoll(count = true) {
 
 /* ---------- Avant / après le rendu : dés gardés qui glissent (FLIP), scores qui comptent ---------- */
 
-let flip = null; // { rects: Map(couleur -> DOMRect), kept: nombre de dés gardés affichés }
+let flip = null; // { at: Map(couleur -> { rect, face, where }) }
 const shownPts = new Map(); // clé -> points affichés au dernier rendu
 
-/** Avant le rendu (app.js) : position des dés du lancer, pour les faire glisser vers les dés gardés. */
+const DICE_SEL = '[data-dice-zone] .die[data-c], .kept-row .die[data-c]';
+const whereOf = (el) => (el.closest('.kept-row') ? 'kept' : 'zone');
+
+/** Avant le rendu (app.js) : place de chaque dé (lancer ou côté), pour les faire voler ou glisser. */
 export function before(g) {
   flip = null;
   const app = $app();
   if (!g?.virtual || !app || reduced()) return;
-  const rects = new Map();
-  const faces = new Map();
-  for (const el of app.querySelectorAll('[data-dice-zone] .die[data-c]')) {
-    rects.set(el.dataset.c, el.getBoundingClientRect());
-    faces.set(el.dataset.c, el.dataset.v);
-  }
-  flip = { rects, faces, kept: app.querySelectorAll('.kept-row .die').length };
+  const at = new Map();
+  for (const el of app.querySelectorAll(DICE_SEL)) at.set(el.dataset.c, { rect: el.getBoundingClientRect(), face: el.dataset.v, where: whereOf(el) });
+  flip = { at };
 }
 
 /** Durée de la mise de côté : les dés gardés quittent le tapis avant que les autres soient relancés. */
 const SET_MS = 460;
 
-/** Les dés gardés quittent le lancer et vont se poser de côté (en arc). Un double du dé vole au-dessus
+/** Les dés qui changent de place (lancer -> côté, ou retour) y volent en arc. Un double du dé vole au-dessus
  *  de tout (la rangée des dés gardés coupe ce qui déborde) ; le vrai dé apparaît à l'arrivée. */
 function playFlip(f) {
-  if (!f || !f.rects.size) return 0;
-  const kept = [...($app()?.querySelectorAll('.kept-row .die[data-c]') ?? [])];
-  if (kept.length <= f.kept) return 0;
+  if (!f || !f.at.size) return 0;
   let n = 0;
-  kept.slice(f.kept).forEach((el, k) => {
-    const a = f.rects.get(el.dataset.c);
-    if (!a) return;
+  for (const el of $app()?.querySelectorAll(DICE_SEL) ?? []) {
+    const was = f.at.get(el.dataset.c);
+    if (!was || was.where === whereOf(el)) continue;
+    const a = was.rect;
     const b = el.getBoundingClientRect();
-    if (!b.width) return;
+    if (!b.width || !a.width) continue;
     const ghost = el.cloneNode(true);
     ghost.removeAttribute('data-key');
+    ghost.classList.remove('is-picked');
     ghost.classList.add('die-ghost');
     Object.assign(ghost.style, { position: 'fixed', left: `${a.left}px`, top: `${a.top}px`, margin: '0', zIndex: '40', pointerEvents: 'none' });
     ghost.style.setProperty('--die', `${a.width}px`);
@@ -358,16 +367,17 @@ function playFlip(f) {
     const dx = b.left - a.left;
     const dy = b.top - a.top;
     const s = b.width / a.width;
-    const delay = k * 60;
+    const delay = n * 60;
+    const lift = dy > 0 ? -36 : -18;
     n++;
     el.style.visibility = 'hidden';
     const anim = ghost.animate(
       [
         { transform: 'none', transformOrigin: '0 0' },
-        { transform: `translate(${dx * 0.4}px, ${dy * 0.4 - 36}px) scale(${1 + (s - 1) * 0.3 + 0.08}) rotate(-10deg)`, transformOrigin: '0 0', offset: 0.45 },
+        { transform: `translate(${dx * 0.4}px, ${dy * 0.4 + lift}px) scale(${1 + (s - 1) * 0.3 + 0.08}) rotate(${dy > 0 ? -10 : 10}deg)`, transformOrigin: '0 0', offset: 0.45 },
         { transform: `translate(${dx}px, ${dy}px) scale(${s})`, transformOrigin: '0 0' },
       ],
-      { duration: SET_MS - 40, delay, easing: 'cubic-bezier(0.3, 0.6, 0.25, 1)', fill: 'both' }
+      { duration: SET_MS - 80, delay, easing: 'cubic-bezier(0.3, 0.6, 0.25, 1)', fill: 'both' }
     );
     const done = () => {
       ghost.remove();
@@ -376,19 +386,22 @@ function playFlip(f) {
     anim.onfinish = done;
     anim.oncancel = done;
     setTimeout(done, SET_MS + delay + 200);
-  });
+  }
   return n;
 }
 
-/** Pendant la mise de côté : les dés restants gardent leur ancienne face et glissent à leur nouvelle place. */
-function holdRest(f) {
-  for (const el of $app()?.querySelectorAll('[data-dice-zone] .die[data-c]') ?? []) {
-    const a = f.rects.get(el.dataset.c);
-    const old = f.faces.get(el.dataset.c);
-    if (old != null) showFace(el, old);
+/** Les dés restés à leur place glissent jusqu'à la nouvelle (la grille se resserre) ; avant un lancer
+ *  retardé, ceux du tapis gardent leur ancienne face. */
+function slideRest(f, oldFaces) {
+  if (!f) return;
+  for (const el of $app()?.querySelectorAll(DICE_SEL) ?? []) {
+    const was = f.at.get(el.dataset.c);
+    if (!was || was.where !== whereOf(el)) continue;
+    if (oldFaces && was.where === 'zone' && was.face != null) showFace(el, was.face);
+    const a = was.rect;
     const b = el.getBoundingClientRect();
-    if (!a || !b.width || (Math.abs(a.left - b.left) < 1 && Math.abs(a.top - b.top) < 1)) continue;
-    el.animate([{ transform: `translate(${a.left - b.left}px, ${a.top - b.top}px)` }, { transform: 'none' }], { duration: 260, delay: 120, easing: 'cubic-bezier(0.2, 0.7, 0.2, 1)', fill: 'backwards' });
+    if (!b.width || (Math.abs(a.left - b.left) < 1 && Math.abs(a.top - b.top) < 1)) continue;
+    el.animate([{ transform: `translate(${a.left - b.left}px, ${a.top - b.top}px)` }, { transform: 'none' }], { duration: 260, delay: oldFaces ? 120 : 40, easing: 'cubic-bezier(0.2, 0.7, 0.2, 1)', fill: 'backwards' });
   }
 }
 
@@ -437,10 +450,11 @@ export function after(g, core) {
   const f = flip;
   flip = null;
   const moved = settling ? 0 : playFlip(f);
+  if (!fresh && !settling) slideRest(f, false);
   if (fresh && sameGame && !settling) {
     if (moved && !reduced()) {
       // d'abord la mise de côté, puis seuls les dés restants roulent
-      holdRest(f);
+      slideRest(f, true);
       rollEnd = Date.now() + SET_MS + ROLL_MS;
       clearTimeout(setTimer);
       rolls++;
@@ -652,6 +666,7 @@ export const actions = {
     core.render();
   },
   'game-power': (el, core) => modals.openPower(core, el.dataset.id),
+  'game-tdb': (_el, core) => modals.openTdb(core),
   'game-bareme': (_el, core) => openBareme(core),
   'game-profile': (el, core) => openProfile(core, Number(el.dataset.i)),
 };
