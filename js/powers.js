@@ -178,6 +178,24 @@ export const POWERS = {
 };
 
 export const POWER_IDS = Object.keys(POWERS);
+
+/**
+ * Chaque pouvoir va toujours sur le même dé : obsidienne (noir, points dorés), marbre (gris) ou ambre (jaune).
+ * 7 pouvoirs par dé, raretés réparties ; on retient vite « le Dragon, c'est le noir ».
+ */
+export const POWER_DIE = {
+  // obsidienne : l'or et les ténèbres
+  dragon: 'obsidian', seigneur: 'obsidian', voleur: 'obsidian', usurier: 'obsidian', fou: 'obsidian', percepteur: 'obsidian', mendiant: 'obsidian',
+  // marbre : la pierre, l'église et la chevalerie
+  jumeau: 'marble', chevalier: 'marble', porte: 'marble', heraut: 'marble', plombe: 'marble', forgeron: 'marble', ange: 'marble',
+  // ambre : la magie et la chance
+  mage: 'amber', sorciere: 'amber', alchimiste: 'amber', tricheur: 'amber', fortune: 'amber', menestrel: 'amber', prieur: 'amber',
+};
+export const DIE_STYLES = ['obsidian', 'marble', 'amber'];
+/** Couleur de la table (indice de dé) de chaque matière : noir 0, gris 1, jaune 4. */
+export const STYLE_COLOR = { obsidian: 0, marble: 1, amber: 4 };
+/** Dé (indice de couleur) qui porte toujours ce pouvoir. */
+export const powerColor = (id) => STYLE_COLOR[POWER_DIE[id]];
 export const STEAL = 300;
 export const BEGGAR = 300;
 
@@ -185,8 +203,8 @@ export const BEGGAR = 300;
  * Tire n pouvoirs distincts, hors de ceux exclus : d'abord une rareté (selon son poids), puis un pouvoir de
  * cette rareté au hasard.
  */
-export function drawPowers(n, exclude = [], rng = Math.random) {
-  const pool = POWER_IDS.filter((id) => !exclude.includes(id));
+export function drawPowers(n, exclude = [], rng = Math.random, allow = null) {
+  const pool = POWER_IDS.filter((id) => !exclude.includes(id) && (!allow || allow(id)));
   const out = [];
   while (out.length < n && pool.length) {
     const tiers = RARITY_ORDER.filter((r) => pool.some((id) => POWERS[id].rarity === r));
@@ -206,6 +224,24 @@ export function drawPowers(n, exclude = [], rng = Math.random) {
     out.push(id);
   }
   return out;
+}
+
+/**
+ * Main du tirage : n pouvoirs, dont au moins un pour chaque dé demandé (needed), pour pouvoir garder un pouvoir
+ * par dé. Les cartes de ces dés viennent en premier (dans un ordre tiré au hasard), puis le reste.
+ */
+export function drawHand(n, exclude = [], needed = DIE_STYLES, rng = Math.random) {
+  const out = [];
+  const order = needed.slice();
+  for (let i = order.length - 1; i > 0; i--) {
+    const j = Math.floor(rng() * (i + 1));
+    [order[i], order[j]] = [order[j], order[i]];
+  }
+  for (const style of order) {
+    if (out.length >= n) break;
+    out.push(...drawPowers(1, [...exclude, ...out], rng, (id) => POWER_DIE[id] === style));
+  }
+  return out.concat(drawPowers(n - out.length, [...exclude, ...out], rng));
 }
 
 /** Points sauvés par l'Ange gardien : tout le tour. */

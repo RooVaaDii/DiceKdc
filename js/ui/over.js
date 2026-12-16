@@ -31,7 +31,7 @@ function trophyBlock(g, core, ranks, trophies) {
       const from = Number.isFinite(d.before) ? d.before : d.after - d.delta;
       return `<li class="row tr-evo ${dir}">
         <span class="row-main">${esc(p.name)}</span>
-        <span class="row-end tr-path num" aria-label="${fmt(from)} à ${fmt(d.after)} trophées">${core.ico('trophy', 'troph-ico')}<span class="tr-from">${fmt(from)}</span><span class="tr-arrow" aria-hidden="true">›</span><b class="tr-to">${fmt(d.after)}</b><span class="pill rk-delta ${dir}">${core.signed(d.delta)}</span></span>
+        <span class="row-end tr-path num" aria-label="${fmt(from)} à ${fmt(d.after)} trophées">${core.ico('trophy', 'troph-ico')}<span class="tr-from">${fmt(from)}</span><span class="tr-arrow" aria-hidden="true">›</span><b class="tr-to" data-from="${from}" data-to="${d.after}">${fmt(d.after)}</b><span class="pill rk-delta ${dir}">${core.signed(d.delta)}</span></span>
       </li>`;
     })
     .join('');
@@ -70,6 +70,42 @@ export function render(g, core) {
       <button class="btn btn-primary over-rematch" type="button" data-act="over-rematch">Revanche</button>
     </div>
   </main>`;
+}
+
+/* ---------- Trophées : chaque ligne arrive, le compteur défile de l'ancien au nouveau total ---------- */
+
+const played = new Set(); // parties dont l'animation des trophées a été jouée
+const STEP = 220;
+const COUNT_MS = 1200;
+
+export function after(g, core) {
+  const rows = [...document.querySelectorAll('#app .over-troph .tr-evo')];
+  if (!g?.id || !rows.length || played.has(g.id)) return;
+  played.add(g.id);
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  rows.forEach((row, i) => {
+    const delay = 250 + i * STEP;
+    row.animate([{ opacity: 0, transform: 'translateY(10px)' }, { opacity: 1, transform: 'none' }], { duration: 380, delay, easing: 'cubic-bezier(0.2, 0.7, 0.2, 1)', fill: 'backwards' });
+    const to = row.querySelector('.tr-to');
+    const pill = row.querySelector('.rk-delta');
+    const a = Number(to?.dataset.from);
+    const b = Number(to?.dataset.to);
+    if (!to || !Number.isFinite(a) || !Number.isFinite(b)) return;
+    to.textContent = core.fmt(a);
+    pill?.animate([{ opacity: 0, transform: 'scale(0.6)' }, { opacity: 0, transform: 'scale(0.6)' }], { duration: 1, delay: 0, fill: 'forwards' });
+    const t0 = performance.now() + delay + 200;
+    const step = (now) => {
+      if (!to.isConnected || Number(to.dataset.to) !== b) return;
+      const k = Math.max(0, Math.min(1, (now - t0) / COUNT_MS));
+      to.textContent = core.fmt(Math.round(a + (b - a) * (1 - (1 - k) ** 3)));
+      if (k < 1) return requestAnimationFrame(step);
+      to.animate([{ transform: 'scale(1.25)' }, { transform: 'none' }], { duration: 360, easing: 'cubic-bezier(0.3, 1.6, 0.5, 1)' });
+      pill?.getAnimations().forEach((x) => x.cancel());
+      pill?.animate([{ opacity: 0, transform: 'scale(0.6)' }, { opacity: 1, transform: 'scale(1.15)', offset: 0.7 }, { opacity: 1, transform: 'none' }], { duration: 380, easing: 'ease-out' });
+      row.classList.add('is-done');
+    };
+    requestAnimationFrame(step);
+  });
 }
 
 export const actions = {

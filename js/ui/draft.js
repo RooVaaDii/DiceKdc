@@ -1,15 +1,15 @@
 // Tirage des pouvoirs : 5 cartes, en garder 3, relancer deux fois ; apparition des cartes par rareté.
 // Rendu simple sur les composants de css/app.css ; la mise en page propre à l'écran va dans css/setup.css.
 import * as G from '../game.js';
-import { POWERS, COLOR_NAMES, KEEP, RARITIES } from '../powers.js';
+import { POWERS, COLOR_NAMES, KEEP, RARITIES, POWER_DIE, powerColor } from '../powers.js';
 import { powerBadge } from './power-icons.js';
-import { dieLook, dieWord } from '../dice-styles.js';
+import { dieLook, dieWord, STYLE_WORD } from '../dice-styles.js';
 import { lookClass } from './die.js';
 
 const rarityOf = (id) => POWERS[id].rarity;
 
-/** L'emblème de la carte, sur un dé : gardé, teinté de la couleur de son dé ; pas encore gardé, ivoire. */
-const cardArt = (g, id, c) => powerBadge(id, Number.isInteger(c) ? dieLook(g, c, g.draft?.player) : null, '44px', 'card-die');
+/** L'emblème de la carte, sur son dé : chaque pouvoir a toujours le même (obsidienne, marbre ou ambre). */
+const cardArt = (g, id, c) => powerBadge(id, POWER_DIE[id] ?? (Number.isInteger(c) ? dieLook(g, c, g.draft?.player) : null), '44px', 'card-die');
 const rarityTag = (id) => `<span class="pill pw-rarity r-${rarityOf(id)}">${RARITIES[rarityOf(id)].label}</span>`;
 
 // Apparition des cartes, l'une après l'autre : durée de l'animation, instant où la carte se retourne,
@@ -82,15 +82,18 @@ export function render(g, core) {
       const start = revealPlan.get(key);
       const anim = start !== undefined && now < start + R.mid + 3300;
       const flip = anim ? `style="--delay:${start - now}ms;--dur:${R.dur}ms;--mid:${R.mid}ms"` : '';
-      const full = !on && d.marks.length >= KEEP;
+      const clash = !on && G.draftClash(g, id);
+      const full = !on && (d.marks.length >= KEEP || clash);
       // Dés de l'app : la matière du dé pipé découle de la couleur, on ne la change pas ici.
       const state = on
         ? `<span class="cluster pw-state is-kept"><span class="pw-kept hint"><span class="swatch${lookClass(dieLook(g, c, d.player))}"></span> Gardé, dé ${dieWord(g, c, d.player)}</span>${
-            g.virtual ? '' : `<button class="chip pw-color" type="button" data-act="draft-color" data-id="${id}" aria-label="Changer de dé (dé ${COLOR_NAMES[c]})">Changer de dé</button>`
+            g.virtual || c === powerColor(id) ? '' : `<button class="chip pw-color" type="button" data-act="draft-color" data-id="${id}" aria-label="Changer de dé (dé ${COLOR_NAMES[c]})">Changer de dé</button>`
           }</span>`
-        : full
-          ? `<span class="pw-state hint">Rendez-en une pour prendre celle-ci</span>`
-          : '';
+        : clash
+          ? `<span class="pw-state hint">Dé ${STYLE_WORD[POWER_DIE[id]]} déjà pris : un pouvoir par dé</span>`
+          : full
+            ? `<span class="pw-state hint">Rendez-en une pour prendre celle-ci</span>`
+            : `<span class="pw-state hint pw-die-of">Dé ${STYLE_WORD[POWER_DIE[id]] ?? ''}</span>`;
       return `<div class="card row pw-card r-${P.rarity} ${on ? 'on' : ''} ${full ? 'full' : ''} ${anim ? 'flip' : ''}" ${flip} data-key="${id}" data-act="draft-mark" data-id="${id}" role="button" tabindex="0" aria-pressed="${on}"${full ? ' aria-disabled="true"' : ''}>
         <span class="pw-art">${cardArt(g, id, on ? c : null)}</span>
         <span class="row-main stack pw-body" style="--gap:4px">

@@ -1,7 +1,9 @@
 // Onglet Règles : le tour, la fin, le barème, puis les pouvoirs par rareté (avec leur part des tirages).
 import { SCORE_TABLE } from '../rules.js';
-import { POWERS, RARITIES, RARITY_ORDER } from '../powers.js';
-import { powerIcon } from './power-icons.js';
+import { POWERS, RARITIES, RARITY_ORDER, POWER_DIE, DIE_STYLES } from '../powers.js';
+import { powerBadge } from './power-icons.js';
+
+const DIE_TITLE = { obsidian: 'Dé d’obsidienne (noir)', marble: 'Dé de marbre (gris)', amber: 'Dé d’ambre (jaune)' };
 
 export const title = 'Règles';
 
@@ -11,13 +13,18 @@ export function powersRulesHtml(core) {
     <ul>
       <li>En début de partie, chaque joueur tire 5 pouvoirs et en garde 3. Plus un pouvoir est rare, moins il sort.</li>
       <li>Deux fois, il peut verrouiller 1 ou 2 pouvoirs et relancer les autres.</li>
-      <li>Chaque pouvoir gardé est attaché à un vrai dé de couleur : c'est votre dé pipé.</li>
+      <li>Chaque pouvoir va toujours sur le même dé : obsidienne (noir), marbre (gris) ou ambre (jaune). On garde un pouvoir par dé.</li>
       <li>En jeu, touchez le dé de la bonne couleur, puis sa face : l'app applique le pouvoir.</li>
     </ul>
-    ${RARITY_ORDER.map((r) => {
-      const ids = Object.keys(POWERS).filter((id) => POWERS[id].rarity === r);
-      return `<h4 class="pw-tier r-${r}">${RARITIES[r].label} <small class="muted">(${Math.round((RARITIES[r].weight / total) * 100)} % des tirages)</small></h4>
-      <ul class="pw-rules">${ids.map((id) => `<li>${powerIcon(id)}<span><b>${core.esc(POWERS[id].name)}</b> : ${core.esc(POWERS[id].desc)}</span></li>`).join('')}</ul>`;
+    <p class="muted pw-odds">Tirages : ${RARITY_ORDER.map((r) => `${RARITIES[r].label} ${Math.round((RARITIES[r].weight / total) * 100)} %`).join(' · ')}</p>
+    ${DIE_STYLES.map((st) => {
+      const ids = Object.keys(POWERS)
+        .filter((id) => POWER_DIE[id] === st)
+        .sort((a, b) => RARITY_ORDER.indexOf(POWERS[b].rarity) - RARITY_ORDER.indexOf(POWERS[a].rarity));
+      return `<h4 class="pw-tier">${DIE_TITLE[st]}</h4>
+      <ul class="pw-rules">${ids
+        .map((id) => `<li>${powerBadge(id, st, '28px')}<span><b>${core.esc(POWERS[id].name)}</b> <small class="r-${POWERS[id].rarity} pw-rarity-t">${RARITIES[POWERS[id].rarity].label}</small> : ${core.esc(POWERS[id].desc)}</span></li>`)
+        .join('')}</ul>`;
     }).join('')}`;
 }
 

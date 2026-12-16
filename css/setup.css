@@ -87,7 +87,9 @@
 .tr-evo { min-height: 52px; }
 .tr-path { gap: 6px; color: var(--muted); }
 .tr-path .troph-ico { width: 16px; height: 16px; }
-.tr-to { font: 600 20px / 1 var(--font-display); color: var(--ink); }
+.tr-to { display: inline-block; min-width: 2.6ch; text-align: right; font: 600 26px / 1 var(--font-display); color: var(--ink); font-variant-numeric: tabular-nums; transform-origin: 100% 60%; }
+.tr-evo.up.is-done .tr-to { color: var(--good); transition: color 0.4s; }
+.tr-evo.down.is-done .tr-to { color: var(--bad); transition: color 0.4s; }
 .tr-arrow { color: var(--gold); font-size: 18px; }
 .tr-path .rk-delta { margin-left: 4px; }
 .over-note { margin-top: 8px; }

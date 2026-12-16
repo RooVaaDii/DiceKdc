@@ -331,7 +331,7 @@ def(4, 'Pouvoirs avec un bot : tirage complet ; note de pouvoir', ['F12', 'F13',
   for (let k = 0; k < 3; k++) {
     // les pouvoirs manuels d'abord (pour jouer une fiche plus bas)
     const id = await page.evaluate(() => {
-      const free = [...document.querySelectorAll('.pw-card:not(.on)')];
+      const free = [...document.querySelectorAll('.pw-card:not(.on):not(.full)')];
       return (free.find((c) => ['tricheur', 'heraut', 'plombe', 'fortune'].includes(c.dataset.id)) ?? free[0]).dataset.id;
     });
     await tap(page, `.pw-card[data-id="${id}"]`);
@@ -442,14 +442,14 @@ def(5, 'Vrais dés : pas de toile, pavé ; garder / relancer / rien ne marque ; 
   for (let player = 0; player < 2; player++) {
     await page.evaluate(() => document.querySelector('#app .draft')?.click());
     for (let k = 0; k < 3; k++) {
-      const id = await page.evaluate(() => [...document.querySelectorAll('.pw-card:not(.on)')][0].dataset.id);
+      const id = await page.evaluate(() => [...document.querySelectorAll('.pw-card:not(.on):not(.full)')][0].dataset.id);
       await tap(page, `.pw-card[data-id="${id}"]`);
     }
     if (player === 0) {
-      const id = await page.evaluate(() => document.querySelector('[data-act="draft-color"]').dataset.id);
-      const before = (await game(page)).draft.colors[id];
-      await tap(page, `[data-act="draft-color"][data-id="${id}"]`);
-      assert((await game(page)).draft.colors[id] !== before, 'changer de dé');
+      // chaque pouvoir a son dé : un par dé (noir, gris, jaune), sans « changer de dé »
+      const d = (await game(page)).draft;
+      assert(Object.values(d.colors).sort().join() === '0,1,4', `un pouvoir par dé : ${Object.values(d.colors)}`);
+      assert(!(await has(page, '[data-act="draft-color"]')), 'vrais dés : pas de « changer de dé »');
     }
     await tap(page, '[data-act="draft-ok"]');
   }

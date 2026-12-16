@@ -1,6 +1,6 @@
 // Logique de partie — fonctions pures : (état, …) -> nouvel état. Aucune dépendance au DOM.
 import { scoreDice } from './rules.js';
-import { POWERS, HAND, KEEP, REROLLS, STEAL, BEGGAR, drawPowers, scorePowered, angelSave, usuryBonus } from './powers.js';
+import { POWERS, HAND, KEEP, REROLLS, STEAL, BEGGAR, drawHand, DIE_STYLES, POWER_DIE, powerColor, scorePowered, angelSave, usuryBonus } from './powers.js';
 
 export const TARGETS = [1500, 2000, 3000, 4000, 6000, 10000];
 export const DICE_COUNTS = [5, 6];
@@ -362,7 +362,7 @@ export function average(p) {
 /* ------------------------------------------------------------------ */
 
 function draftFor(player, rng) {
-  return { player, hand: drawPowers(HAND, [], rng), marks: [], colors: {}, rerolls: 0 };
+  return { player, hand: drawHand(HAND, [], DIE_STYLES, rng), marks: [], colors: {}, rerolls: 0 };
 }
 
 // Couleurs préférées au tirage : noir (0), gris (1), jaune (4), les dés spéciaux de la table.
@@ -385,7 +385,18 @@ function freeColor(state, exceptId, rng, from = null) {
   return from;
 }
 
-/** Garde / rend un pouvoir du tirage (3 au plus). Un pouvoir gardé reçoit un dé de couleur libre. */
+/** Le pouvoir ne peut pas être gardé : son dé (sa matière) porte déjà un pouvoir gardé. Une main d'avant
+ *  cette règle, où l'on ne pourrait plus finir, reste permise (dé libre). */
+export function draftClash(state, id) {
+  const d = state?.draft;
+  if (!d || d.marks.includes(id) || !POWER_DIE[id]) return false;
+  const taken = new Set(d.marks.map((m) => POWER_DIE[m]));
+  if (!taken.has(POWER_DIE[id])) return false;
+  const open = new Set(d.hand.filter((h) => !d.marks.includes(h) && POWER_DIE[h] && !taken.has(POWER_DIE[h])).map((h) => POWER_DIE[h]));
+  return open.size >= KEEP - d.marks.length;
+}
+
+/** Garde / rend un pouvoir du tirage (3 au plus). Un pouvoir gardé va sur son dé (POWER_DIE) : un par dé. */
 export function draftToggle(state, id, rng = Math.random) {
   const d = state.draft;
   if (state.phase !== 'draft' || !d.hand.includes(id)) return state;
@@ -395,18 +406,20 @@ export function draftToggle(state, id, rng = Math.random) {
     sd.marks = sd.marks.filter((m) => m !== id);
     delete sd.colors[id];
   } else {
-    if (sd.marks.length >= KEEP) return state;
+    if (sd.marks.length >= KEEP || draftClash(state, id)) return state;
     sd.marks.push(id);
-    sd.colors[id] = freeColor(s, id, rng);
+    const c = powerColor(id);
+    sd.colors[id] = Number.isInteger(c) && c < s.diceCount && !Object.values(sd.colors).includes(c) ? c : freeColor(s, id, rng);
   }
   s.last = null;
   return s;
 }
 
-/** Passe le pouvoir gardé au dé de couleur libre suivant. */
+/** Passe le pouvoir gardé au dé de couleur libre suivant (anciennes mains seulement : sinon chaque pouvoir a son dé). */
 export function draftColor(state, id) {
   const d = state.draft;
   if (state.phase !== 'draft' || !d.marks.includes(id)) return state;
+  if (d.colors[id] === powerColor(id)) return state;
   const s = clone(state);
   s.draft.colors[id] = freeColor(s, id, Math.random, d.colors[id]);
   s.last = null;
@@ -430,7 +443,8 @@ export function draftReroll(state, rng = Math.random) {
   if (!canDraftReroll(state)) return state;
   const s = clone(state);
   const d = s.draft;
-  const fresh = drawPowers(HAND - d.marks.length, d.hand, rng);
+  const taken = new Set(d.marks.map((m) => POWER_DIE[m]));
+  const fresh = drawHand(HAND - d.marks.length, d.hand, DIE_STYLES.filter((x) => !taken.has(x)), rng);
   d.hand = d.hand.map((id) => (d.marks.includes(id) ? id : fresh.shift() ?? id));
   d.rerolls = (d.rerolls ?? 0) + 1;
   s.last = { type: 'draft-reroll', player: d.player };

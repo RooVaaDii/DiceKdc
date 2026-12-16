@@ -131,7 +131,7 @@ function draftMove(state) {
   const d = state.draft;
   if (d.marks.length < KEEP) {
     const rank = (id) => RARITY_ORDER.indexOf(POWERS[id].rarity);
-    const best = d.hand.filter((id) => !d.marks.includes(id)).sort((a, b) => rank(b) - rank(a))[0];
+    const best = d.hand.filter((id) => !d.marks.includes(id) && !G.draftClash(state, id)).sort((a, b) => rank(b) - rank(a))[0];
     return { fn: 'draftToggle', args: [best] };
   }
   return { fn: 'draftConfirm', args: [] };

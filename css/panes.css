@@ -84,3 +84,8 @@
 .avg-val b { font: 600 22px / 1 var(--font-display); }
 .avg-val small { color: var(--muted); font-size: var(--fs-13); }
 .rank-tabs > button { padding: 0 6px; }
+.pw-rules .pw-badge { flex: none; }
+.pw-rarity-t { font-size: var(--fs-13); color: var(--muted); }
+.pw-rarity-t.r-rare { color: #86b3e8; }
+.pw-rarity-t.r-legend { color: var(--gold); }
+.pw-odds { font-size: var(--fs-13); margin: 8px 0 4px; }
