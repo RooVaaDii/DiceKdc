@@ -2,12 +2,14 @@
 // Rendu simple sur les composants de css/app.css ; la mise en page propre à l'écran va dans css/setup.css.
 import * as G from '../game.js';
 import { POWERS, COLOR_NAMES, KEEP, RARITIES } from '../powers.js';
-import { powerBadge } from './power-icons.js';
+import { dieHtml } from './die.js';
 
 const rarityOf = (id) => POWERS[id].rarity;
 
-/** L'emblème de la carte, sur un dé : gardé, teinté de la couleur de son dé ; pas encore gardé, ivoire. */
-const cardArt = (id, c) => powerBadge(id, Number.isInteger(c) ? c : null, '44px', 'card-die');
+/** Le dé pipé de la carte : gardé, teinté de sa couleur et marqué ; pas encore gardé, ivoire. */
+function loadedDie(id, c) {
+  return dieHtml(1, { color: Number.isInteger(c) ? c : null, mark: Number.isInteger(c), size: '40px', cls: 'card-die' });
+}
 const rarityTag = (id) => `<span class="pill pw-rarity r-${rarityOf(id)}">${RARITIES[rarityOf(id)].label}</span>`;
 
 // Apparition des cartes, l'une après l'autre : durée de l'animation, instant où la carte se retourne,
@@ -90,7 +92,7 @@ export function render(g, core) {
           ? `<span class="pw-state hint">Rendez-en une pour prendre celle-ci</span>`
           : '';
       return `<div class="card row pw-card r-${P.rarity} ${on ? 'on' : ''} ${full ? 'full' : ''} ${anim ? 'flip' : ''}" ${flip} data-key="${id}" data-act="draft-mark" data-id="${id}" role="button" tabindex="0" aria-pressed="${on}"${full ? ' aria-disabled="true"' : ''}>
-        <span class="pw-art">${cardArt(id, on ? c : null)}</span>
+        <span class="pw-art">${loadedDie(id, on ? c : null)}</span>
         <span class="row-main stack pw-body" style="--gap:4px">
           <span class="cluster pw-top"><span class="t-17 pw-name">${core.esc(P.name)}</span>${rarityTag(id)}</span>
           <span class="pw-desc muted">${core.esc(P.desc)}</span>

@@ -97,7 +97,7 @@ Repo `/Users/vadillo_r/Documents/Perso/Dev/DiceKdc`, branch **`minimal`** (cut f
 - **No full re-render flash**: `setApp` morphs the DOM (move `panel.morph`/`morphHtml` from G's work into `js/ui/morph.js` and use it for every screen).
 - **Keep contracts**: keep the `data-act` names and `window.__dk` (`?test=1`), so that `tools/check/flows.cjs` keeps working. Adapt flows.cjs selectors where the DOM changed; never weaken what a scenario asserts. S10 becomes "hold to roll: hold → dice in hand shake → release → roll = state; Escape cancels".
 - **The iOS PWA bottom-gap fix in `css/base.css` and `js/app.js` must survive into the new CSS**: `html, body { height: 100%; height: 100dvh }`, and `@media (display-mode: standalone), (display-mode: fullscreen) { html, body { height: 100vh; height: 100lvh } }`, plus the same for the full-height variable. Never pin a height from innerHeight in installed mode. Apply each safe-area inset exactly once.
-- **Service worker**: CACHE is `des-de-taverne-v43-min` (bump on every release), regenerate the precache (`tools/assets/gen-precache.cjs` may need its sprite checks loosened since sprites are gone), `--check` green. HTML is never cached under asset names.
+- **Service worker**: CACHE is `des-de-taverne-v44-min` (bump on every release), regenerate the precache (`tools/assets/gen-precache.cjs` may need its sprite checks loosened since sprites are gone), `--check` green. HTML is never cached under asset names.
 - `localStorage` keys are unchanged.
 - **Romain's global rules for sub-agents**: headless only, never `open`, never a visible window. Serve with `python3 -m http.server <port> --bind 127.0.0.1` (record the PID, kill it, confirm the port is free). No `npm run build`, no wrangler, no git commit: the coordinator builds, deploys and commits. playwright-core via `NODE_PATH=<dossier node_modules contenant playwright-core>`, Chromium `<chrome-headless-shell>`.
 - **Checks**:
@@ -141,10 +141,7 @@ Done in the second session (2026-12-16):
 - Stale comments fixed (`js/powers.js`, `js/dice-styles.js`).
 
 Done in the third session (2026-12-16):
-- Worn look, still minimal: dark-brown wood background (`img/wood.webp`, tiled 384 px), grain multiplied on flat surfaces (`img/grain.webp`), torn edges on buttons and chips (`--torn`, `img/torn.svg`) and softer worn edges on cards, lists, segments and toasts (`--worn`, `img/worn.svg`), as SVG 9-slice masks (`-webkit-mask-box-image` / `mask-border`, `fill` keyword needed by Safari). Theme colour `#140e0a`.
-- Gothic icons: app icons are filled woodcut silhouettes (js/ui/icons.js `FILLED`), utility pictos stay as thick strokes (`STROKED`). The tab SVGs in index.html are generated from icons.js (order dice, table, crown, book).
-- Power emblems: js/ui/power-icons.js, one silhouette per power (21), `powerIcon(id)` and `powerBadge(id, c, size)` (a die-like square tinted with the die colour). Used in the draft cards, the power sheet, the table powers list, the game power chips and the rules.
 - Ranking: the in-game tab is "En cours" (the four tabs fit on a 375 px phone); averages are a styled list. `ui.cjs` now checks the in-game ranking.
 - End screen: the trophy change is its own "Trophées" block (before › after, ±delta), no longer next to the score.
-- `img/` is built, long-cached and precached. CACHE `des-de-taverne-v43-min`.
-- Checks: `npm test`, `ui.cjs` (five viewports), flows S1–S10, `api.cjs` (62 ok) and `refs.cjs` against `wrangler dev -c wrangler.embed.jsonc`.
+- A worn look (wood background, grain, torn/worn SVG masks on buttons and cards) and filled gothic icons with power emblems were tried (56319b3), then removed at Romain's request: back to the plain minimal look of 6129775. Romain saw no card reveal in the draft on iPhone with that look; Chromium played it normally, so the likely cause is the masks (`-webkit-mask-box-image` / `mask-border`) on the animated 3D cards in Safari (not verifiable here, no WebKit); do not put masks on animated elements, and check animations on a real iPhone.
+- CACHE `des-de-taverne-v44-min`.
