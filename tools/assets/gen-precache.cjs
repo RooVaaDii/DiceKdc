@@ -39,7 +39,7 @@ function collect() {
     walk('js', (f) => /\.(m?js)$/.test(f) && !/\.test\.m?js$/.test(f)),
     flat('icons', /\.(png|svg|webp|ico)$/),
     flat('fonts', /\.woff2$/),
-    flat('img', /\.(webp|svg|png)$/),
+    walk('img', (f) => /\.(webp|svg|png)$/.test(f)),
   ];
   return ['./', ...groups.flat()];
 }

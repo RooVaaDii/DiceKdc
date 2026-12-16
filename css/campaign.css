@@ -401,3 +401,178 @@ button.node-boss { background: radial-gradient(120% 80% at 30% 0%, rgba(255, 200
   .legend-crest .seal-ico { width: 60px; height: 60px; }
   .scroll-card { padding: 14px 16px; gap: 6px; }
 }
+
+/* ================================================================== */
+/* DA enluminure (v62) : pages de parchemin, encre noire, bande bleue, */
+/* rouge vermillon et or. Portée : campagne seulement (.screen.camp,   */
+/* .sheet.camp-sheet, haut du combat). Rien hors campagne.             */
+/* ================================================================== */
+
+:is(.screen.camp, .sheet.camp-sheet) {
+  --ink: #2a1a0e;
+  --muted: #6b4f2c;
+  --line: rgba(42, 26, 14, 0.28);
+  --surface: rgba(255, 246, 222, 0.5);
+  --surface-2: rgba(42, 26, 14, 0.08);
+  --gold: #9a6516;
+  --gold-line: rgba(42, 26, 14, 0.4);
+  --accent: #a8321f;
+  --on-accent: #fbecc8;
+  --illum-blue: #2f4f86;
+  --illum-gold: #e8b84a;
+  --illum-red: #a8321f;
+  color: var(--ink);
+}
+.screen.camp::before {
+  background:
+    radial-gradient(130% 90% at 50% 45%, transparent 55%, rgba(74, 44, 16, 0.38) 100%),
+    #e6d4ac url("../img/camp/parchemin.webp") center / cover no-repeat;
+}
+.sheet.camp-sheet {
+  background:
+    radial-gradient(130% 90% at 50% 40%, transparent 60%, rgba(74, 44, 16, 0.3) 100%),
+    #e6d4ac url("../img/camp/parchemin.webp") center / cover no-repeat;
+  box-shadow: inset 0 0 0 2px var(--ink), inset 0 0 0 5px var(--illum-blue), inset 0 0 0 6px var(--illum-gold), 0 -6px 24px rgba(0, 0, 0, 0.5);
+}
+.sheet.camp-sheet .sheet-title { color: var(--ink); }
+.sheet.camp-sheet .sheet-grab { background: var(--line); }
+
+/* titres : gothique à l'encre, surtitre vermillon */
+.camp .camp-kicker, .act-roman { color: var(--illum-red); }
+.camp .camp-title, .act-name { color: var(--ink); text-shadow: none; }
+.camp .camp-sub, .act-boss-name, .ph-chosen { color: var(--illum-red); }
+.camp-head.center .camp-title::after, .act-name::after {
+  width: 132px; height: 12px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 132 12'%3E%3Cpath d='M0 6h52M80 6h52' stroke='%232a1a0e' stroke-width='1.2'/%3E%3Cpath d='M66 1l5 5-5 5-5-5z' fill='%23a8321f' stroke='%232a1a0e'/%3E%3Ccircle cx='55' cy='6' r='2' fill='%232f4f86'/%3E%3Ccircle cx='77' cy='6' r='2' fill='%232f4f86'/%3E%3C/svg%3E");
+}
+
+/* boutons : vermillon cerné d'encre ; secondaires à l'encre sur parchemin */
+:is(.camp, .camp-sheet, .game.is-campaign) .btn-primary:not(:disabled) {
+  color: #fbecc8;
+  background: linear-gradient(#bb3d28, #8e2716);
+  box-shadow: inset 0 0 0 2px #2a1a0e, inset 0 0 0 3.5px #e8b84a, 0 3px 0 #2a1a0e;
+  text-shadow: 0 1px 0 rgba(0, 0, 0, 0.4);
+}
+:is(.camp, .camp-sheet) .btn-secondary:not(:disabled), :is(.camp, .camp-sheet) .btn-ghost, :is(.camp, .camp-sheet) .chip {
+  color: var(--ink);
+  background: rgba(255, 246, 222, 0.55);
+  box-shadow: inset 0 0 0 2px var(--ink);
+  border-color: transparent;
+}
+:is(.camp, .camp-sheet) .chip[aria-pressed="true"] { color: #fbecc8; background: var(--illum-blue); }
+:is(.camp, .camp-sheet) .btn:disabled { opacity: 0.45; }
+.camp .action-bar {
+  background: none;
+  border-image: linear-gradient(rgba(240, 196, 118, 0), rgba(240, 196, 118, 0.95) 34%) fill 0 / 0 / 0 100vw;
+}
+/* le parchemin fixe passerait sur la barre d'onglets : on la remonte (campagne seulement) */
+body:has(.screen.camp) #tabs { position: relative; z-index: 1; }
+
+/* panneaux : parchemin clair, filet d'encre */
+.camp :is(.party, .vic-heroes, .tav-heroes, .card, .list, .seal-break),
+.camp-sheet :is(.card, .list, .al-sum) {
+  background: rgba(255, 246, 222, 0.55);
+  box-shadow: inset 0 0 0 2px var(--ink);
+  border-radius: 8px;
+}
+.camp :is(.class-card, .talent-card, .relic-card, button.node, .scroll-card, .chronicle) {
+  color: var(--ink);
+  background: rgba(255, 248, 228, 0.72);
+  box-shadow: inset 0 0 0 2px var(--ink), 0 3px 0 rgba(42, 26, 14, 0.35);
+  border-radius: 8px;
+}
+.camp .class-card.on { box-shadow: inset 0 0 0 2px var(--ink), inset 0 0 0 5px var(--illum-gold), 0 0 0 2px var(--illum-red), 0 4px 0 rgba(42, 26, 14, 0.4); }
+.camp .class-card.on::after { color: var(--illum-red); }
+.camp button.node-boss { background: rgba(244, 214, 190, 0.8); box-shadow: inset 0 0 0 2px var(--ink), inset 0 0 0 4px var(--illum-red), 0 3px 0 rgba(42, 26, 14, 0.35); }
+@keyframes node-bob { 50% { transform: translateY(-2px); } }
+.camp :is(.cc-hearts, .cc-motto, .talent-card span, .relic-card span), .camp button.node small { color: var(--muted); }
+.scroll-card::before, .scroll-card::after { background: linear-gradient(var(--illum-blue), #1d3359); box-shadow: inset 0 0 0 1.5px var(--ink); }
+.scroll-card .node-ico.big, .camp .node-ico.big { color: var(--illum-red); }
+
+/* cœurs vides, xp, pastilles */
+:is(.camp, .camp-sheet) .hearts .ht { color: rgba(42, 26, 14, 0.22); }
+:is(.camp, .camp-sheet) .hearts .ht.on { color: var(--heart); filter: none; }
+:is(.camp, .camp-sheet) .xp { background: rgba(42, 26, 14, 0.15); box-shadow: inset 0 0 0 1px var(--line); }
+.camp .relic-chip { color: var(--illum-gold); background: var(--illum-blue); box-shadow: inset 0 0 0 1.5px var(--ink); }
+.camp .lvl-up { color: #fbecc8; background: var(--illum-red); }
+.camp .lvl-burst { box-shadow: 0 0 0 3px var(--ink), 0 0 0 6px var(--illum-blue), 0 0 0 7px var(--illum-gold); }
+.camp .seal:not(.on) .seal-ico { filter: grayscale(1) opacity(0.45); }
+
+/* route, actes */
+.route::before { border-left-color: rgba(42, 26, 14, 0.4); }
+.step-n, .acts-track li { color: var(--ink); background: rgba(255, 246, 222, 0.7); box-shadow: inset 0 0 0 1.5px var(--ink); }
+.step.done .step-n, .acts-track li.done { color: #fbecc8; background: var(--illum-blue); }
+.step.now .step-n, .acts-track li.now { color: var(--illum-red); box-shadow: inset 0 0 0 2.5px var(--illum-red); }
+@keyframes camp-glow { to { box-shadow: inset 0 0 0 2.5px var(--illum-red), 0 0 10px rgba(168, 50, 31, 0.5); } }
+.camp .node:not(button) { color: var(--muted); background: rgba(255, 246, 222, 0.55); box-shadow: inset 0 0 0 1.5px var(--line); }
+.camp .node.chosen:not(button) { color: #fbecc8; background: var(--illum-blue); box-shadow: inset 0 0 0 1.5px var(--ink); }
+.camp .act-intro { color: var(--muted); }
+
+/* ---------- Illustrations peintes ---------- */
+
+.painted { display: block; width: 100%; height: auto; -webkit-user-drag: none; user-select: none; }
+.class-art, .enemy-art { display: block; width: 100%; height: auto; }
+img.enemy-art, img.class-art { filter: drop-shadow(0 3px 4px rgba(42, 26, 14, 0.45)); }
+img.enemy-card { display: block; width: 100%; height: auto; filter: drop-shadow(0 6px 10px rgba(42, 26, 14, 0.45)); }
+.cc-ico { width: min(96px, 70%); font-size: 0; filter: none; }
+.hl-cls { width: 42px; height: 42px; border-radius: 0; background: none; box-shadow: none; font-size: 0; }
+.hl-cls .class-art { width: 42px; }
+.fh-cls { width: 24px; font-size: 0; }
+.fh-cls .class-art { width: 24px; filter: none; }
+.hs-ico { width: 72px; flex: none; font-size: 0; }
+.act-boss .enemy-card, .act-boss svg { width: min(56vw, 230px); }
+.vic-art { width: min(40vw, 150px); }
+.foe-art { border-radius: 0; width: clamp(68px, 20vw, 96px); }
+.foe-sheet .enemy-art { width: 96px; }
+
+/* ---------- Combat : ennemi et héros en cartouches de parchemin sur la table ---------- */
+
+.game.is-campaign .foe {
+  color: #2a1a0e;
+  background: #e6d4ac url("../img/camp/parchemin.webp") center / 600px auto;
+  box-shadow: inset 0 0 0 2px #2a1a0e, inset 0 0 0 4px #2f4f86, inset 0 0 0 5px #e8b84a, 0 6px 16px rgba(0, 0, 0, 0.55);
+  border-radius: 10px;
+  padding: 8px 12px 8px 8px;
+}
+.game.is-campaign .foe.tier-boss { box-shadow: inset 0 0 0 2px #2a1a0e, inset 0 0 0 4px #a8321f, inset 0 0 0 5px #e8b84a, 0 6px 20px rgba(0, 0, 0, 0.6); }
+@keyframes foe-fury { to { box-shadow: inset 0 0 0 2px #2a1a0e, inset 0 0 0 4px #d8401f, inset 0 0 0 5px #e8b84a, 0 0 22px rgba(255, 60, 30, 0.45); } }
+.game.is-campaign .foe-name b, .game.is-campaign .tier-boss .foe-name b { color: #2a1a0e; }
+.game.is-campaign .foe-tags span { color: #fbecc8; background: #2f4f86; }
+.game.is-campaign .foe-bar { background: rgba(42, 26, 14, 0.25); box-shadow: inset 0 0 0 1.5px #2a1a0e; }
+.game.is-campaign .foe-fill { background: linear-gradient(#c4402a, #8a2414); }
+.game.is-campaign .foe-ghost { background: #f7e3b4; }
+.game.is-campaign .foe-hp { color: #fff6e0; text-shadow: 0 1px 2px #2a1a0e, 0 0 2px #2a1a0e; }
+.game.is-campaign .intent { color: #2a1a0e; background: rgba(168, 50, 31, 0.12); box-shadow: inset 0 0 0 1.5px rgba(168, 50, 31, 0.6); }
+.game.is-campaign .intent .int-txt b { color: #a8321f; }
+.game.is-campaign .intent .int-when { color: #6b4f2c; }
+.game.is-campaign .intent:is(.k-armor, .k-min, .k-guard, .k-heal) { background: rgba(47, 79, 134, 0.12); box-shadow: inset 0 0 0 1.5px rgba(47, 79, 134, 0.6); }
+.game.is-campaign .intent:is(.k-armor, .k-min, .k-guard, .k-heal) .int-txt b { color: #2f4f86; }
+@keyframes intent-pulse { to { background: rgba(168, 50, 31, 0.28); } }
+.game.is-campaign .fh {
+  color: #2a1a0e;
+  background: rgba(236, 222, 186, 0.94);
+  box-shadow: inset 0 0 0 1.5px rgba(42, 26, 14, 0.7);
+  border-radius: 8px;
+}
+.game.is-campaign .fh.is-current { background: #f4e6c0; box-shadow: inset 0 0 0 2px #2a1a0e, inset 0 0 0 4px #e8b84a; }
+.game.is-campaign .fh .hearts .ht { color: rgba(42, 26, 14, 0.22); }
+.game.is-campaign .fh .hearts .ht.on { color: var(--heart); filter: none; }
+.game.is-campaign .fh-insp { color: #9a6516; }
+.game.is-campaign .fh .score-me { color: #fbecc8; background: #2f4f86; }
+
+/* feuilles de campagne */
+.camp-sheet .al-sum b { color: var(--illum-red); }
+.camp-sheet :is(.hs-talents, .foe-deck) b { color: var(--illum-red); }
+.camp-sheet .icon-btn { color: var(--ink); box-shadow: inset 0 0 0 1.5px var(--line); }
+.camp-sheet .sheet-x { box-shadow: none; }
+.camp .price { color: var(--gold); }
+.camp .spoil { color: var(--illum-red); }
+.camp .spoil b { color: var(--ink); }
+.camp .seal-break b { color: var(--illum-red); }
+.camp .grave { color: var(--muted); }
+
+@media (max-height: 520px) {
+  .vic-art { width: 90px; }
+  .act-boss .enemy-card, .act-boss svg { width: 130px; }
+  .cc-ico { width: 60px; }
+}

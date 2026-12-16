@@ -9,7 +9,7 @@ import { POWERS, RARITIES, POWER_DIE } from '../powers.js';
 import { STYLE_WORD, dieLook } from '../dice-styles.js';
 import { powerBadge } from './power-icons.js';
 import { dieHtml } from './die.js';
-import { enemyArt, classIcon, placeIcon, relicIcon, heartIcon, shieldIcon, sealIcon } from './camp-art.js';
+import { enemyArt, enemyCard, classArt, classIcon, placeIcon, relicIcon, heartIcon, shieldIcon, sealIcon } from './camp-art.js';
 
 const ROMAN = ['I', 'II', 'III', 'IV', 'V'];
 const reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -37,7 +37,7 @@ function heroLine(g, i, core, { xp = true } = {}) {
   const c = g.campaign;
   const h = c.heroes[i];
   return `<li class="hero-line${h.down ? ' is-down' : ''}" data-key="hl${i}">
-    <span class="hl-cls">${h.cls ? classIcon(h.cls) : ''}</span>
+    <span class="hl-cls">${h.cls ? classArt(h.cls) : ''}</span>
     <span class="hl-main"><span class="hl-top"><b>${core.esc(g.players[i].name)}</b><span class="hl-lvl">${h.cls ? `${D.CLASSES[h.cls].name} · niv. ${h.level}` : '—'}</span>${h.scars ? `<span class="hl-scar" title="Cicatrices">${'✕'.repeat(h.scars)}</span>` : ''}</span>
     ${h.cls ? heartsHtml(c, h, { small: true }) : ''}${xp && h.cls ? xpBar(h) : ''}</span>
   </li>`;
@@ -127,7 +127,7 @@ const SCREENS = {
               const K = D.CLASSES[id];
               const on = h.cls === id;
               return `<button class="class-card${on ? ' on' : ''}" type="button" data-act="camp-class" data-i="${i}" data-cls="${id}" aria-pressed="${on}" ${mine ? '' : 'disabled'}>
-                <span class="cc-ico">${classIcon(id)}</span>
+                <span class="cc-ico">${classArt(id)}</span>
                 <span class="cc-name">${K.name}</span>
                 <span class="cc-hearts">${heartIcon()}<b>${K.hearts + (c.solo ? D.SOLO_HEARTS : 0)}</b>${K.slots > 1 ? ` · ${K.slots} dés pipés` : ''}</span>
                 <span class="cc-motto">${core.esc(K.passive)}</span>
@@ -160,7 +160,7 @@ const SCREENS = {
         <p class="act-roman">Acte ${ROMAN[c.act]}</p>
         <h1 class="act-name">${core.esc(act.name)}</h1>
         <p class="act-intro">${core.esc(act.intro)}</p>
-        <div class="act-boss">${enemyArt(act.boss)}<span class="act-boss-name">${core.esc(D.ENEMIES[act.boss].name)}<small>${core.esc(D.ENEMIES[act.boss].title)}</small></span></div>
+        <div class="act-boss">${enemyCard(act.boss)}<span class="act-boss-name">${core.esc(D.ENEMIES[act.boss].name)}<small>${core.esc(D.ENEMIES[act.boss].title)}</small></span></div>
         <ol class="acts-track">${Array.from({ length: n }, (_, k) => `<li class="${k < c.act ? 'done' : k === c.act ? 'now' : ''}">${ROMAN[k]}</li>`).join('')}</ol>
       </div>
       <div class="action-bar camp-actions"><button class="btn btn-primary" type="button" data-act="camp-tomap">En route</button></div>`
@@ -213,7 +213,7 @@ const SCREENS = {
         const up = h.level > b.level;
         const dead = sp.deaths?.includes(i);
         return `<li class="vic-hero" data-key="vh${i}" style="--i:${i}" data-before-lvl="${b.level}" data-before-xp="${b.xp}">
-          <span class="hl-cls">${h.cls ? classIcon(h.cls) : '✝'}</span>
+          <span class="hl-cls">${h.cls ? classArt(h.cls) : '✝'}</span>
           <span class="hl-main"><span class="hl-top"><b>${core.esc(p.name)}</b>${dead ? '<span class="vic-dead">mort au combat</span>' : `<span class="hl-lvl">niv. <b class="lvl num">${h.level}</b></span>${up ? '<span class="lvl-up">Niveau supérieur !</span>' : ''}`}</span>
           ${dead ? '' : xpBar(h)}
           <small class="muted">${core.fmt(sp.dealtBy?.[i] ?? 0)} dégâts</small></span>
@@ -224,7 +224,7 @@ const SCREENS = {
     return screen(
       'victory',
       `<div class="vic-banner">
-        <div class="vic-art slain">${enemyArt(sp.enemy)}</div>
+        <div class="vic-art slain">${enemyCard(sp.enemy)}</div>
         <p class="camp-kicker">${sp.tier === 'boss' ? 'Boss vaincu' : sp.tier === 'elite' ? 'Élite vaincue' : 'Victoire'}</p>
         <h1 class="camp-title">${core.esc(e.name)}</h1>
         <p class="muted">en ${sp.rounds} manche${sp.rounds > 1 ? 's' : ''}</p>
@@ -242,7 +242,7 @@ const SCREENS = {
     return screen(
       'defeat',
       `<div class="vic-banner defeat">
-        <div class="vic-art">${enemyArt(sp.enemy)}</div>
+        <div class="vic-art">${enemyCard(sp.enemy)}</div>
         <p class="camp-kicker">Défaite</p>
         <h1 class="camp-title">La compagnie bat en retraite</h1>
         <p class="muted">${core.esc(D.ENEMIES[sp.enemy].name)} vous a vaincus. Vous perdez ${sp.lost} pièces d’or et chacun garde une cicatrice (−1 ♥ maximum). Au bout de ${D.SCARS_TO_DIE} cicatrices, un héros meurt.</p>
@@ -326,7 +326,7 @@ const SCREENS = {
         <p class="muted">Le ${core.esc(h.heirOf ?? 'héros').toLowerCase()} est mort. Son héritier reprend ses dés pipés et repart du niveau 1.</p>
       </header>
       <div class="class-cards wide">${classes
-        .map((id) => `<button class="class-card${h.cls === id ? ' on' : ''}" type="button" data-act="camp-heir" data-cls="${id}" ${away ? 'disabled' : ''}><span class="cc-ico">${classIcon(id)}</span><span class="cc-name">${D.CLASSES[id].name}</span><span class="cc-hearts">${heartIcon()}<b>${D.CLASSES[id].hearts + (c.solo ? D.SOLO_HEARTS : 0)}</b></span><span class="cc-motto">${core.esc(D.CLASSES[id].passive)}</span></button>`)
+        .map((id) => `<button class="class-card${h.cls === id ? ' on' : ''}" type="button" data-act="camp-heir" data-cls="${id}" ${away ? 'disabled' : ''}><span class="cc-ico">${classArt(id)}</span><span class="cc-name">${D.CLASSES[id].name}</span><span class="cc-hearts">${heartIcon()}<b>${D.CLASSES[id].hearts + (c.solo ? D.SOLO_HEARTS : 0)}</b></span><span class="cc-motto">${core.esc(D.CLASSES[id].passive)}</span></button>`)
         .join('')}</div>
       <div class="action-bar camp-actions"><button class="btn btn-primary" type="button" data-act="camp-proceed" ${h.cls && !away ? '' : 'disabled'}>Continuer</button></div>`
     );
@@ -486,7 +486,7 @@ export function fightTop(g, core) {
       const h = c.heroes[i];
       const on = i === g.current;
       return `<button class="fh${on ? ' is-current' : ''}${h.down ? ' is-down' : ''}" type="button" data-key="fh${i}" data-hero="${i}" data-act="camp-hero" data-i="${i}" aria-label="${core.esc(p.name)}">
-        <span class="fh-top"><span class="fh-cls">${classIcon(h.cls)}</span><span class="fh-name">${core.esc(p.name)}</span>${i === core.mySeat() ? '<span class="score-me">vous</span>' : ''}${f.inspire?.to === i ? '<span class="fh-insp" title="Inspiré">♪</span>' : ''}</span>
+        <span class="fh-top"><span class="fh-cls">${classArt(h.cls)}</span><span class="fh-name">${core.esc(p.name)}</span>${i === core.mySeat() ? '<span class="score-me">vous</span>' : ''}${f.inspire?.to === i ? '<span class="fh-insp" title="Inspiré">♪</span>' : ''}</span>
         ${h.down ? '<span class="fh-down">À terre</span>' : heartsHtml(c, h, { small: true })}
       </button>`;
     })
@@ -565,7 +565,7 @@ function drawBank(core) {
       <button class="btn btn-primary btn-block" type="button" data-act="camp-bank-go">${pv.dmg ? `Frapper : ${core.fmt(pv.dmg)} dégâts` : 'Valider'}</button>
       <button class="btn btn-ghost btn-block" type="button" data-act="close">Continuer le tour</button>
     </div>`,
-    'confirm camp-bank'
+    'confirm camp-bank camp-sheet'
   );
 }
 
@@ -582,7 +582,7 @@ export function openCry(core, rule) {
         <button class="btn btn-primary btn-block" type="button" data-act="camp-cry-rule" data-r="fion">Fion<small>une paire sur les 3 derniers dés</small></button>
         <button class="btn btn-ghost btn-block" type="button" data-act="close">Annuler</button>
       </div>`,
-      'confirm tdb'
+      'confirm tdb camp-sheet'
     );
   }
   const me = core.mySeat();
@@ -600,7 +600,7 @@ export function openCry(core, rule) {
         return `<button class="btn ${i === roller ? 'btn-primary' : 'btn-secondary'} btn-block" type="button" data-act="camp-cry" data-rule="${rule}" data-i="${i}">${core.esc(p.name)}<small>${i === roller ? 'le lanceur' : '+1 bouclier'}</small></button>`;
       })
       .join('')}<button class="btn btn-ghost btn-block" type="button" data-act="close">Personne</button></div>`,
-    'confirm tdb'
+    'confirm tdb camp-sheet'
   );
 }
 
@@ -612,7 +612,7 @@ function openCryFace(core, by) {
     ${by == null ? `<div class="cluster cry-who">${g.players.map((p, i) => `<button class="chip${i === g.current ? ' on' : ''}" type="button" data-act="camp-cry-by" data-i="${i}">${core.esc(p.name)}</button>`).join('')}</div>` : ''}
     <div class="fion-faces">${[1, 2, 3, 4, 5, 6].map((v) => `<button class="fion-face" type="button" data-act="camp-cry-face" data-v="${v}" aria-label="Paire de ${v}">${dieHtml(v, { size: '44px' })}</button>`).join('')}</div>
     <div class="sheet-actions"><button class="btn btn-ghost btn-block" type="button" data-act="close">Annuler</button></div>`,
-    'confirm tdb'
+    'confirm tdb camp-sheet'
   );
   cryBy = by ?? g.current;
 }
@@ -625,7 +625,7 @@ function openHero(core, i) {
   const K = D.CLASSES[h.cls];
   const canPotion = c.potions > 0 && !h.down && h.hearts < C.maxHearts(c, h);
   core.openModal(
-    `<div class="hero-sheet"><span class="hs-ico">${classIcon(h.cls)}</span><div><h2 class="sheet-title">${core.esc(g.players[i].name)}</h2><p class="sheet-text">${K.name} · niveau ${h.level}${h.gen > 1 ? ` · génération ${h.gen}` : ''}</p></div></div>
+    `<div class="hero-sheet"><span class="hs-ico">${classArt(h.cls)}</span><div><h2 class="sheet-title">${core.esc(g.players[i].name)}</h2><p class="sheet-text">${K.name} · niveau ${h.level}${h.gen > 1 ? ` · génération ${h.gen}` : ''}</p></div></div>
     ${heartsHtml(c, h)}
     ${xpBar(h)}
     <p class="hint">${core.esc(K.passive)}</p>
@@ -635,7 +635,7 @@ function openHero(core, i) {
       ${C.inFight(g) ? `<button class="btn btn-primary btn-block" type="button" data-act="camp-potion" data-i="${i}" ${canPotion ? '' : 'disabled'}>Boire une potion<small>${c.potions} en réserve · +${D.POTION_HEAL} ♥</small></button>` : ''}
       <button class="btn btn-ghost btn-block" type="button" data-act="close">Fermer</button>
     </div>`,
-    'camp-hero-sheet'
+    'camp-hero-sheet camp-sheet'
   );
 }
 
@@ -650,7 +650,7 @@ function openFoe(core) {
     <h3 class="camp-sub">Ses coups</h3><ul class="foe-deck">${deck(e.intents)}</ul>
     ${e.phase2 ? `<h3 class="camp-sub">Sous la moitié de ses PV</h3><ul class="foe-deck">${deck(e.phase2.intents)}</ul>` : ''}
     <div class="sheet-actions"><button class="btn btn-ghost btn-block" type="button" data-act="close">Fermer</button></div>`,
-    'camp-foe-sheet'
+    'camp-foe-sheet camp-sheet'
   );
 }
 
@@ -667,7 +667,7 @@ function openJournal(core) {
     <p class="sheet-text">${core.esc(c.name)}</p>
     <div class="chronicle-book">${acts.map((x) => `<h3 class="camp-sub">Acte ${ROMAN[x.a]}</h3><ol class="chronicle">${x.items.map((e) => `<li>${core.esc(e.text)}</li>`).join('')}</ol>`).join('')}</div>
     <div class="sheet-actions"><button class="btn btn-ghost btn-block" type="button" data-act="close">Fermer</button></div>`,
-    'camp-journal-sheet'
+    'camp-journal-sheet camp-sheet'
   );
 }
 
@@ -725,7 +725,7 @@ export function maybeIntro(g, core) {
   } catch {
     /* rien */
   }
-  core.openModal(introHtml(), 'adv-intro');
+  core.openModal(introHtml(), 'adv-intro camp-sheet');
 }
 
 /* ------------------------------------------------------------------ */
@@ -1106,6 +1106,6 @@ function openEventFace(core, k) {
     <p class="sheet-text">Un de vos vrais dés : quelle face ?</p>
     <div class="fion-faces">${[1, 2, 3, 4, 5, 6].map((v) => `<button class="fion-face" type="button" data-act="camp-event-face" data-k="${k}" data-v="${v}" aria-label="Face ${v}">${dieHtml(v, { size: '44px' })}</button>`).join('')}</div>
     <div class="sheet-actions"><button class="btn btn-ghost btn-block" type="button" data-act="close">Annuler</button></div>`,
-    'confirm tdb'
+    'confirm tdb camp-sheet'
   );
 }

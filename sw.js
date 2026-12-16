@@ -1,5 +1,5 @@
 // Service worker : tout est mis en cache pour jouer hors ligne.
-const CACHE = 'des-de-taverne-v61-min';
+const CACHE = 'des-de-taverne-v62-min';
 // Liste générée depuis le disque par tools/assets/gen-precache.cjs : ne pas éditer à la main.
 // precache:start
 const ASSETS = [
@@ -52,6 +52,21 @@ const ASSETS = [
   'icons/icon-v4.svg',
   'fonts/alegreya-sc-500.woff2',
   'fonts/grenze-gotisch-600.woff2',
+  'img/camp/brigands-card.webp',
+  'img/camp/brigands.webp',
+  'img/camp/chevalier_noir-card.webp',
+  'img/camp/chevalier_noir.webp',
+  'img/camp/cls-chevalier.webp',
+  'img/camp/cls-mage.webp',
+  'img/camp/cls-pretre.webp',
+  'img/camp/cls-voleur.webp',
+  'img/camp/loups-card.webp',
+  'img/camp/loups.webp',
+  'img/camp/parchemin.webp',
+  'img/camp/sanglier-card.webp',
+  'img/camp/sanglier.webp',
+  'img/camp/seigneur_brigand-card.webp',
+  'img/camp/seigneur_brigand.webp',
   'img/table-v2.webp',
 ];
 // precache:end

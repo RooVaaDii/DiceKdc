@@ -3,20 +3,6 @@
 
 let uid = 0;
 
-/** Fond de chaque acte (champ de l'enluminure) : [fond, losanges, points]. */
-const FIELDS = {
-  foret: ['#1f4a2c', '#2c6a3d', '#d9b45a'],
-  marais: ['#17414a', '#215b66', '#c9b45e'],
-  pic: ['#5a1712', '#7d251b', '#e2b44c'],
-  crypte: ['#2c1d45', '#40295f', '#c8a64c'],
-};
-const ACT_OF = {
-  loups: 'foret', brigands: 'foret', sanglier: 'foret', chevalier_noir: 'foret', seigneur_brigand: 'foret',
-  goules: 'marais', feux_follets: 'marais', troll: 'marais', sorciere: 'marais',
-  gargouilles: 'pic', cultistes: 'pic', liche: 'pic', dragon: 'pic',
-  spectres: 'crypte', roi_mort: 'crypte',
-};
-
 const INK = '#16110d';
 const HI = '#e9dcbc'; // rehauts (parchemin)
 const RED = '#c0392b';
@@ -145,29 +131,51 @@ const BEASTS = {
     <path d="M94 30l4 62h-4l-4-62z" fill="${STEEL}"/><path d="M86 92h16v4H86z" fill="${GOLD}"/>`,
 };
 
-/** Médaillon d'enluminure : cadre doré, champ losangé de l'acte, la créature. */
-export function enemyArt(id, cls = '') {
-  const [bg, lz, dot] = FIELDS[ACT_OF[id]] ?? FIELDS.foret;
+/** Illustrations peintes (img/camp/, tools/art/camp-tiles.py) : vignette carrée et carte avec le nom. */
+const PAINTED = new Set(['loups', 'brigands', 'sanglier', 'chevalier_noir', 'seigneur_brigand']);
+const PAINTED_CLASS = new Set(['chevalier', 'pretre', 'mage', 'voleur']);
+const img = (src, cls) => `<img class="${cls}" src="${src}" alt="" decoding="async" draggable="false">`;
+
+/** Quadrilobe rouge des coins (cx, cy : centre). */
+const quatre = (x, y) =>
+  `<g transform="translate(${x} ${y})" stroke="#1a120b" stroke-width="1.2"><circle cx="-3.6" cy="0" r="3.8" fill="#b8392e"/><circle cx="3.6" cy="0" r="3.8" fill="#b8392e"/><circle cx="0" cy="-3.6" r="3.8" fill="#b8392e"/><circle cx="0" cy="3.6" r="3.8" fill="#b8392e"/><circle r="2" fill="#e8b84a"/></g>`;
+
+/** Cadre carré d'enluminure (encre, bande bleue, filets d'or, quadrilobes) autour d'un dessin 120 × 120. */
+function framed(inner, cls) {
   const k = ++uid;
-  const beast = BEASTS[id] ?? BEASTS.loups;
-  const studs = Array.from({ length: 16 }, (_, i) => {
-    const a = (i / 16) * Math.PI * 2;
-    return `<circle cx="${(60 + Math.cos(a) * 55).toFixed(1)}" cy="${(60 + Math.sin(a) * 55).toFixed(1)}" r="1.6" fill="#fff3c4"/>`;
-  }).join('');
-  return `<svg class="enemy-art${cls ? ` ${cls}` : ''}" viewBox="0 0 120 120" role="img" aria-hidden="true">
+  return `<svg class="${cls}" viewBox="0 0 120 120" role="img" aria-hidden="true">
     <defs>
-      <pattern id="dz${k}" width="12" height="12" patternUnits="userSpaceOnUse"><rect width="12" height="12" fill="${bg}"/><path d="M6 0l6 6-6 6-6-6z" fill="${lz}"/><circle cx="6" cy="6" r=".9" fill="${dot}"/></pattern>
-      <radialGradient id="vg${k}" cx="50%" cy="45%" r="60%"><stop offset="60%" stop-color="#000" stop-opacity="0"/><stop offset="100%" stop-color="#000" stop-opacity=".55"/></radialGradient>
-      <linearGradient id="gd${k}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fbe7a1"/><stop offset=".45" stop-color="#c89434"/><stop offset=".55" stop-color="#e9c46a"/><stop offset="1" stop-color="#8a5a16"/></linearGradient>
-      <clipPath id="cl${k}"><circle cx="60" cy="60" r="50"/></clipPath>
+      <radialGradient id="gf${k}" cx="45%" cy="40%" r="75%"><stop offset="0" stop-color="#f1c867"/><stop offset=".7" stop-color="#d9a441"/><stop offset="1" stop-color="#b98428"/></radialGradient>
+      <clipPath id="cl${k}"><rect x="12" y="12" width="96" height="96"/></clipPath>
     </defs>
-    <circle cx="60" cy="60" r="59" fill="#2a1a0e"/>
-    <circle cx="60" cy="60" r="57" fill="url(#gd${k})"/>
-    ${studs}
-    <circle cx="60" cy="60" r="51.5" fill="#2a1a0e"/>
-    <g clip-path="url(#cl${k})"><rect width="120" height="120" fill="url(#dz${k})"/>${beast}<rect width="120" height="120" fill="url(#vg${k})"/></g>
-    <circle cx="60" cy="60" r="50.5" fill="none" stroke="url(#gd${k})" stroke-width="1.6"/>
+    <rect x="1" y="1" width="118" height="118" rx="7" fill="#1a120b"/>
+    <rect x="3.5" y="3.5" width="113" height="113" rx="5" fill="#2f4f86"/>
+    <rect x="7" y="7" width="106" height="106" fill="none" stroke="#e8b84a" stroke-width="1.4"/>
+    <rect x="11" y="11" width="98" height="98" fill="#1a120b"/>
+    <g clip-path="url(#cl${k})"><rect x="12" y="12" width="96" height="96" fill="url(#gf${k})"/>
+      <g transform="translate(12 12) scale(.8)">${inner}</g></g>
+    ${quatre(9, 9)}${quatre(111, 9)}${quatre(9, 111)}${quatre(111, 111)}
   </svg>`;
+}
+
+/** Portrait d'un ennemi, vignette carrée encadrée. */
+export function enemyArt(id, cls = '') {
+  const c = `enemy-art${cls ? ` ${cls}` : ''}`;
+  if (PAINTED.has(id)) return img(`img/camp/${id}.webp`, `${c} painted`);
+  return framed(BEASTS[id] ?? BEASTS.loups, c);
+}
+
+/** Carte d'un ennemi avec son nom (grands écrans) ; la vignette s'il n'a pas de carte peinte. */
+export function enemyCard(id, cls = '') {
+  if (PAINTED.has(id)) return img(`img/camp/${id}-card.webp`, `enemy-card painted${cls ? ` ${cls}` : ''}`);
+  return enemyArt(id, cls);
+}
+
+/** Portrait d'une classe (cartes de choix, compagnie). */
+export function classArt(id, cls = '') {
+  const c = `class-art${cls ? ` ${cls}` : ''}`;
+  if (PAINTED_CLASS.has(id)) return img(`img/camp/cls-${id}.webp`, `${c} painted`);
+  return framed(`<g transform="translate(20 18) scale(3.4)" fill="#1a120b">${(CLASS_ICONS[id] ?? '').replaceAll('fill="currentColor"', '')}</g>`, c);
 }
 
 /* ------------------------------------------------------------------ */
