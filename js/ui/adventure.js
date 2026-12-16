@@ -14,6 +14,72 @@ export function goalHtml(g) {
   return `<span class="goal-k">Boss</span> <span class="goal-v num">${a.stage + 1}/${ADV.BOSSES.length}</span> <span class="goal-k">· Niv.</span> <span class="goal-v num">${a.level}</span>`;
 }
 
+/* ---------- Explication du mode, au début de l'aventure (chaque appareil, une fois) ---------- */
+
+const RULE_HELP = {
+  armor: (n) => `<b>Armure</b> : chaque encaissement lui fait ${n} de moins.`,
+  shield: (n) => `<b>Bouclier</b> : un encaissement de moins de ${n} ne le blesse pas.`,
+  rage: (n) => `<b>Rage</b> : chaque « rien ne marque » le soigne de ${n}.`,
+  regen: (n) => `<b>Régénération</b> : il regagne ${n} PV au début de chaque manche.`,
+};
+
+/** Contenu de la fenêtre « Le mode Aventure ». */
+export function introHtml(g, core) {
+  const n = g.players.length;
+  const bosses = ADV.BOSSES.map((b, i) => {
+    const hp = Math.round((b.hp * n) / 2 / 50) * 50;
+    const rules = b.rules.map((r) => RULE_HELP[r.type](r.n)).join(' ');
+    return `<li><span class="advi-k num">${i + 1}</span><span><b>${core.esc(b.name)}</b> · ${core.fmt(hp)} PV · ${b.rounds} manches${rules ? `<br><small>${rules}</small>` : ''}</span></li>`;
+  }).join('');
+  return `<h2 class="sheet-title">Le mode Aventure</h2>
+  <div class="advi">
+    <p class="advi-lead">Vous jouez <b>ensemble</b>, contre une suite de 6 boss. Vous gagnez ou perdez tous ensemble.</p>
+    <h3>Comment jouer</h3>
+    <ul>
+      <li>Les tours se jouent comme d'habitude : on lance, on garde ce qui marque, on relance ou on encaisse.</li>
+      <li><b>Chaque point encaissé blesse le boss</b>, quel que soit le joueur. Sa barre rouge descend.</li>
+      <li>« Rien ne marque » ne le blesse pas. Les pouvoirs et les règles orales comptent comme d'habitude.</li>
+    </ul>
+    <h3>Le temps</h3>
+    <ul>
+      <li>Chaque boss doit tomber en un nombre de <b>manches</b> (une manche = un tour de chacun).</li>
+      <li>S'il tient encore après sa dernière manche : <b>défaite</b>, l'aventure est finie.</li>
+    </ul>
+    <h3>Avancer</h3>
+    <ul>
+      <li>Boss vaincu : l'équipe monte d'un <b>niveau</b>.</li>
+      <li>Chacun à son tour choisit <b>un dé pipé parmi 3</b>, puis touche celui de ses 6 dés qu'il remplace (ou garde ses dés).</li>
+      <li>Les dés pipés restent toute l'aventure. À chaque boss, les scores repartent à zéro et les pouvoirs « 1× par partie » sont de nouveau disponibles.</li>
+      <li>Les 6 boss vaincus : <b>victoire</b>.</li>
+    </ul>
+    <h3>Les boss (à ${n})</h3>
+    <ol class="advi-boss">${bosses}</ol>
+  </div>
+  <div class="sheet-actions"><button class="btn btn-primary btn-block" type="button" data-act="close">En route !</button></div>`;
+}
+
+const SEEN_KEY = 'dk-adv-intro';
+function seen() {
+  try {
+    return JSON.parse(localStorage.getItem(SEEN_KEY) || '[]');
+  } catch {
+    return [];
+  }
+}
+
+/** Au début d'une aventure, sur chaque appareil : la fenêtre d'explication (une fois par aventure). */
+export function maybeIntro(g, core) {
+  if (!g?.adventure || g.phase !== 'playing' || g.adventure.stage !== 0 || core.windowOpen()) return;
+  const list = seen();
+  if (list.includes(g.id)) return;
+  try {
+    localStorage.setItem(SEEN_KEY, JSON.stringify([g.id, ...list].slice(0, 20)));
+  } catch {
+    /* stockage plein ou bloqué */
+  }
+  core.openModal(introHtml(g, core), 'adv-intro');
+}
+
 /** Bandeau du boss : nom, manche, barre de vie, règles. */
 export function bannerHtml(g, core) {
   const f = ADV.fightOf(g);
@@ -23,7 +89,7 @@ export function bannerHtml(g, core) {
   const last = f.roundsLeft <= 1;
   const rules = boss.rules.map((r) => `<span class="boss-rule">${core.esc(ADV.ruleText(r))}</span>`).join('');
   return `<section class="boss" data-key="boss" aria-label="${core.esc(boss.name)}, ${core.fmt(f.hp)} points de vie sur ${core.fmt(boss.maxHp)}">
-    <div class="boss-top"><span class="boss-name">${core.esc(boss.name)}</span><span class="boss-round${last ? ' is-last' : ''}">${last ? 'Dernière manche' : `Manche ${f.round}/${boss.rounds}`}</span></div>
+    <div class="boss-top"><span class="boss-name">${core.esc(boss.name)}</span><button class="boss-help" type="button" data-act="adv-help" aria-label="Le mode Aventure : explications">?</button><span class="boss-round${last ? ' is-last' : ''}">${last ? 'Dernière manche' : `Manche ${f.round}/${boss.rounds}`}</span></div>
     <div class="boss-bar" style="--hp:${pct}%"><span class="boss-fill"></span><span class="boss-hp num">${core.fmt(f.hp)} / ${core.fmt(boss.maxHp)}</span></div>
     ${rules ? `<div class="boss-rules">${rules}</div>` : ''}
   </section>`;
@@ -122,6 +188,7 @@ export function overHtml(g, core) {
 }
 
 export const actions = {
+  'adv-help': (_el, core) => core.openModal(introHtml(core.getGame(), core), 'adv-intro'),
   'adv-pick': (el, core) => core.act((s) => ADV.rewardPick(s, el.dataset.id)),
   'adv-place': (el, core) => core.act((s) => ADV.rewardPlace(s, Number(el.dataset.c))),
   'adv-skip': (_el, core) => core.act((s) => ADV.rewardSkip(s)),

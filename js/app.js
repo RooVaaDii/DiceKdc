@@ -81,6 +81,7 @@ function render() {
   keepAwake(!!g && g.phase !== 'over');
   scheduleBot();
   askSeat();
+  advView.maybeIntro(g, core);
 }
 
 /** Table partagée : dès qu'un autre appareil est là, celui-ci choisit son joueur (une fois). */
