@@ -172,8 +172,60 @@ function bayRight(core, game) {
     ${img('score-herald', 'score-herald', 193, 222)}`;
 }
 
+/* ------------------------------------------------------------------ */
+/* Mise à jour sur place (bug 2 : pas de nœud recréé, pas d'image redécodée) */
+/* ------------------------------------------------------------------ */
+
+const keyOf = (n) => (n.nodeType === 1 ? `${n.tagName}#${n.id}|${n.dataset?.key ?? ''}` : n.nodeType);
+
+function syncAttrs(a, b) {
+  for (const at of [...a.attributes]) if (!b.hasAttributeNS(at.namespaceURI, at.localName)) a.removeAttributeNS(at.namespaceURI, at.localName);
+  for (const at of b.attributes) {
+    if (a.getAttributeNS(at.namespaceURI, at.localName) === at.value) continue;
+    if (at.namespaceURI) a.setAttributeNS(at.namespaceURI, at.name, at.value);
+    else a.setAttribute(at.name, at.value);
+  }
+  // propriétés que l'attribut ne suit plus une fois touchées
+  if (a.tagName === 'INPUT' && a.value !== b.value) a.value = b.value;
+}
+
+/**
+ * Met le nœud vivant `a` à l'image de `b` (même balise) : attributs, texte, enfants (par position et
+ * par balise / id / data-key). Les nœuds qui correspondent sont gardés tels quels ; seuls les
+ * différents sont remplacés. `b` est consommé.
+ */
+export function morph(a, b) {
+  syncAttrs(a, b);
+  morphChildren(a, b);
+}
+
+function morphChildren(a, b) {
+  const ac = [...a.childNodes];
+  const bc = [...b.childNodes];
+  let i = 0;
+  for (; i < bc.length; i++) {
+    const bn = bc[i];
+    const an = ac[i];
+    if (an && keyOf(an) === keyOf(bn)) {
+      if (an.nodeType === 1) morph(an, bn);
+      else if (an.nodeValue !== bn.nodeValue) an.nodeValue = bn.nodeValue;
+    } else if (an) a.replaceChild(bn, an);
+    else a.appendChild(bn);
+  }
+  for (; i < ac.length; i++) ac[i].remove();
+}
+
+/** Remplace le contenu d'un conteneur par du HTML, en gardant les nœuds inchangés. */
+export function morphHtml(el, html) {
+  const t = document.createElement('template');
+  t.innerHTML = html;
+  const ghost = document.createElement(el.tagName);
+  ghost.append(t.content);
+  morphChildren(el, ghost);
+}
+
 const lastHtml = { l: '', r: '' };
-/** Remplit les travées (sans toucher au DOM si rien n'a changé : pas de clignement des images). */
+/** Remplit les travées sur place (barème surligné à chaque sélection : images gardées). */
 export function updateBays(core) {
   const l = document.getElementById('bay-l');
   const r = document.getElementById('bay-r');
@@ -182,11 +234,11 @@ export function updateBays(core) {
   const hl = bayLeft(core, game);
   const hr = bayRight(core, game);
   if (hl !== lastHtml.l) {
-    l.innerHTML = hl;
+    morphHtml(l, hl);
     lastHtml.l = hl;
   }
   if (hr !== lastHtml.r) {
-    r.innerHTML = hr;
+    morphHtml(r, hr);
     lastHtml.r = hr;
   }
 }

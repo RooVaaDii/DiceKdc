@@ -47,6 +47,13 @@ function stylesOf(g) {
   return Array.from({ length: n }, () => 'bone');
 }
 
+/** Pouvoir porté par chaque dé (mode Pouvoirs) : icône sur sa face 1 (dice-styles.js marksFor). */
+function marksOf(g) {
+  const m = DS?.marksFor ? safe(() => DS.marksFor(g, g.current), null) : null;
+  return Array.isArray(m) ? m : [];
+}
+const markOpt = (marks, c) => (c != null && marks[c] ? { mark: marks[c] } : {});
+
 /** Dé 2D : sprite peint (dice2d.js, agent C) ou dessin vectoriel de repli. */
 function die2d(v, style = 'bone', cls = '', opts = {}) {
   if (D2?.dieHtml) {
@@ -90,6 +97,11 @@ function badgeOf(g, i, queue) {
   return '';
 }
 
+/** Menu de la partie (portrait, low) : remplace les onglets pendant la partie (bug 11). */
+function burger() {
+  return `<button id="game-burger" class="burger" type="button" data-act="menu-open" aria-haspopup="dialog" aria-label="Menu : table, classement, règles, abandon"><span class="burger-bars" aria-hidden="true"><i></i><i></i><i></i></span></button>`;
+}
+
 function scoreboard(core, g) {
   const n = g.players.length;
   const queue = G.lastTurnQueue(g);
@@ -100,25 +112,28 @@ function scoreboard(core, g) {
   const sel = t.selection.length ? (info.valid ? `+ ${core.fmt(info.points)}` : '+ —') : '';
   const ribbonMain = cur.bot ? (t.points ? `${core.esc(cur.name)} : ${core.fmt(t.points)}` : `${core.esc(cur.name)} réfléchit…`) : `Tour : ${core.fmt(t.points)}`;
   const long = (ribbonMain + sel).length > 16;
-  const ribbon = `<div class="ribbon abs ${long ? 'long' : ''}" aria-label="Points du tour"><div class="turn-text"><span class="ink">${ribbonMain}</span>${
+  const ribbon = `<div class="ribbon abs ${long ? 'long' : ''}" aria-label="Points du tour"><div class="turn-text" data-fit="11"><span class="ink">${ribbonMain}</span>${
     sel ? `<span class="sel ink ${info.valid ? '' : 'bad'}">${sel}</span>` : ''
   }</div></div>`;
   const goal = `<div class="goal" aria-label="Objectif : ${core.fmt(g.target)} points"><span class="goal-label ink">${g.finalRound ? 'Dernier tour' : 'Objectif'}</span><span class="goal-value ink">${core.fmt(g.target)}</span></div>`;
+  // portrait : l'objectif et la manche encadrent le ruban (le centre du bandeau porte le menu)
+  const caps = `<p class="hd-cap hd-goal" data-fit="9"><span class="ink">Objectif ${core.fmt(g.target)}</span></p><p class="hd-cap hd-round ${g.finalRound ? 'final' : ''}" data-fit="9"><span class="ink">${g.finalRound ? 'Dernier tour !' : `Manche ${g.round}`}</span></p>`;
+  const name = (p) => `<span class="pl-name ink" data-fit="9">${p.bot ? A.botIcon('pl-bot') : ''}${core.esc(p.name)}</span>`;
 
   if (n === 2) {
     const side = (i) => {
       const p = g.players[i];
       return `<div class="pl pl-${i} ${i === g.current ? 'on' : ''} ${p.score >= g.target ? 'reached' : ''}" data-i="${i}" ${i === g.current ? 'aria-current="true"' : ''}>
         ${crestBtn(core, g, i, infos[i])}
-        <span class="who abs"><span class="pl-name ink">${p.bot ? A.botIcon('pl-bot') : ''}${core.esc(p.name)}</span><span class="pl-total ink" data-score="${p.score}">${core.fmt(p.score)}</span>${badgeOf(g, i, queue)}</span>
+        <span class="who abs">${name(p)}<span class="pl-total ink" data-score="${p.score}" data-fit="11">${core.fmt(p.score)}</span>${badgeOf(g, i, queue)}</span>
       </div>`;
     };
     return `<section class="scoreboard duo" aria-label="Scores">
       <div class="band abs" aria-hidden="true"></div>
-      ${side(0)}${goal}${side(1)}
+      ${side(0)}${goal}${burger()}${side(1)}
       <img class="star star-l abs" src="${DIR}ornament-star.webp" alt="" width="34" height="35" draggable="false">
       <img class="star star-r abs" src="${DIR}ornament-star.webp" alt="" width="34" height="35" draggable="false">
-      ${ribbon}
+      <div class="turn-row">${caps}${ribbon}</div>
     </section>`;
   }
   const items = g.players
@@ -126,7 +141,7 @@ function scoreboard(core, g) {
       const pct = Math.min(100, (p.score / g.target) * 100).toFixed(1);
       return `<li class="pl ${i === g.current ? 'on' : ''} ${p.score >= g.target ? 'reached' : ''}" data-i="${i}" ${i === g.current ? 'aria-current="true"' : ''}>
         ${crestBtn(core, g, i, infos[i])}
-        <span class="who"><span class="pl-name ink">${p.bot ? A.botIcon('pl-bot') : ''}${core.esc(p.name)}</span><span class="pl-total ink" data-score="${p.score}">${core.fmt(p.score)}</span></span>
+        <span class="who">${name(p)}<span class="pl-total ink" data-score="${p.score}" data-fit="10">${core.fmt(p.score)}</span></span>
         <span class="gauge" aria-hidden="true"><i style="width:${pct}%"></i></span>
         ${badgeOf(g, i, queue)}
       </li>`;
@@ -135,19 +150,24 @@ function scoreboard(core, g) {
   return `<section class="scoreboard crowd n${n}" aria-label="Scores">
     <div class="band abs" aria-hidden="true"></div>
     <p class="goal-line">Objectif ${core.fmt(g.target)} · ${g.finalRound ? '<b>Dernier tour !</b>' : `Manche ${g.round}`}</p>
+    ${burger()}
     <ol class="crests">${items}</ol>
-    ${ribbon}
+    <div class="turn-row">${caps}${ribbon}</div>
   </section>`;
 }
 
+/** Puce d'un pouvoir : couleur de la matière de son dé (obsidienne, marbre, ambre), rareté en gemme. */
 function powerChips(core, g) {
   if (!G.isPowers(g)) return '';
   const list = g.players[g.current].powers ?? [];
   if (!list.length) return '';
+  const styles = stylesOf(g);
   return `<section class="powers abs" aria-label="Pouvoirs de ${core.esc(g.players[g.current].name)}">${list
     .map((pw) => {
       const spent = G.powerSpent(g, g.current, pw.id);
-      return `<button class="pw-chip r-${rarityOf(pw.id)} ${spent ? 'spent' : ''}" type="button" data-act="game-power" data-id="${pw.id}" aria-label="${core.esc(POWERS[pw.id].name)}, dé ${COLOR_NAMES[pw.c]}${spent ? ', utilisé' : ''}">${A.blankDie(pw.c, 'chip-die', A.powerGlyph(pw.id))}<span class="chip-name">${core.esc(POWERS[pw.id].short)}</span></button>`;
+      const m = styles[pw.c] ?? 'bone';
+      const ready = !spent && g.virtual && core.isLocalTurn() && g.turn.roll && (pw.id === 'fortune' || (['tricheur', 'heraut', 'plombe'].includes(pw.id) && !!G.rolledDieOf(g, pw.id)));
+      return `<button class="pw-chip m-${m} r-${rarityOf(pw.id)} ${spent ? 'spent' : ''} ${ready ? 'ready' : ''}" type="button" data-act="game-power" data-id="${pw.id}" aria-label="${core.esc(POWERS[pw.id].name)}, dé ${COLOR_NAMES[pw.c]}${spent ? ', utilisé' : ''}">${modals.powerDie(m, pw.id, 'chip-die')}<span class="chip-name ink" data-fit="10">${core.esc(POWERS[pw.id].short)}</span><i class="chip-gem" aria-hidden="true"></i></button>`;
     })
     .join('')}</section>`;
 }
@@ -180,7 +200,7 @@ function realZone(core, g, styles) {
       const k = dead.indexOf(v);
       const bad = !info.valid && k >= 0;
       if (bad) dead.splice(k, 1);
-      return `<button class="kept ${bad ? 'bad' : ''}" type="button" data-act="game-unkeep" data-i="${i}" aria-label="Retirer le ${v}${c == null ? '' : ` ${COLOR_NAMES[c]}`}">${die2d(v, c == null ? 'bone' : styles[c] ?? 'bone', 'tray-die', c == null ? {} : { tint: c })}</button>`;
+      return `<button class="kept ${bad ? 'bad' : ''}" type="button" data-act="game-unkeep" data-i="${i}" aria-label="Retirer le ${v}${c == null ? '' : ` ${COLOR_NAMES[c]}`}">${die2d(v, c == null ? 'bone' : styles[c] ?? 'bone', 'tray-die', c == null ? {} : { tint: c, ...markOpt(marksOf(g), c) })}</button>`;
     })
     .join('');
   let pad;
@@ -196,7 +216,7 @@ function realZone(core, g, styles) {
     pad = Array.from({ length: g.diceCount }, (_, c) => {
       const pw = G.powerOf(g, g.current, c);
       const spent = pw && G.powerSpent(g, g.current, pw.id);
-      return `<button class="pad-die pick ${pw ? 'has-pw' : ''} ${spent ? 'spent' : ''}" type="button" data-act="game-pick" data-c="${c}"${tint(c)} ${G.colorFree(g, c) ? '' : 'disabled'} aria-label="Dé ${COLOR_NAMES[c]}${pw ? ` (${POWERS[pw.id].short})` : ''}">${A.blankDie(c, 'pad-face', pw ? A.powerGlyph(pw.id) : '')}<span class="pad-name">${COLOR_NAMES[c]}</span></button>`;
+      return `<button class="pad-die pick ${pw ? 'has-pw' : ''} ${spent ? 'spent' : ''}" type="button" data-act="game-pick" data-c="${c}"${tint(c)} ${G.colorFree(g, c) ? '' : 'disabled'} aria-label="Dé ${COLOR_NAMES[c]}${pw ? ` (${POWERS[pw.id].short})` : ''}"><span class="pad-face-wrap">${A.blankDie(c, 'pad-face')}${pw ? modals.powerIconHtml(pw.id, 'pad-ico') : ''}</span><span class="pad-name">${COLOR_NAMES[c]}</span></button>`;
     }).join('');
     prompt = 'Touchez la couleur de chaque dé gardé';
   }
@@ -264,17 +284,18 @@ export function render(g, core) {
     }
   } else if (cur.bot) selText = `${core.esc(cur.name)} ${t.roll ? 'réfléchit…' : 'prend le cornet…'}`;
   else if (dead) {
-    selText = powered && modals.hasPlayablePower(g) ? '<b>Rien ne marque !</b> Un pouvoir peut encore vous sauver.' : `<b>Rien ne marque !</b> ${t.points ? `${core.fmt(t.points)} points s'envolent.` : 'Le tour est perdu.'}`;
+    selText = powered && modals.hasPlayablePower(g) ? '<b>Rien ne marque !</b> Un pouvoir peut vous sauver.' : `<b>Rien ne marque !</b> ${t.points ? `${core.fmt(t.points)} points s'envolent.` : 'Tour perdu.'}`;
     selCls = 'invalid';
-  } else if (virtual) selText = !t.roll ? 'Lancez les dés, ou maintenez pour les prendre en main' : t.rolls === 0 ? 'Touchez les dés à garder : un 1, un 5, ou une combinaison' : 'Touchez les dés à garder, puis relancez ou encaissez';
-  else selText = powered ? 'Touchez la couleur, puis la face de chaque dé gardé' : 'Touchez les faces des dés que vous gardez';
+  } else if (virtual) selText = !t.roll ? 'Lancez, ou maintenez pour secouer les dés' : t.rolls === 0 ? 'Gardez un 1, un 5 ou une combinaison' : 'Gardez des dés, puis relancez ou encaissez';
+  else selText = powered ? 'Touchez la couleur, puis la face' : 'Touchez les faces des dés gardés';
 
   const slots = Array.from({ length: g.diceCount }, (_, i) => {
     const d = kept[i];
-    return `<span class="slot ${d ? 'filled' : ''}" data-i="${i}">${d ? die2d(d.v, d.c == null ? 'bone' : styles[d.c] ?? 'bone', 'slot-die in-slot') : ''}</span>`;
+    return `<span class="slot ${d ? 'filled' : ''}" data-i="${i}">${d ? die2d(d.v, d.c == null ? 'bone' : styles[d.c] ?? 'bone', 'slot-die in-slot', markOpt(marksOf(g), d.c)) : ''}</span>`;
   }).join('');
 
   const zone = virtual ? (DV ? '' : fallbackDice(g, styles, local)) : realZone(core, g, styles);
+  const canClear = t.selection.length > 0 && local && !(virtual && dead);
 
   return `
   <main class="screen game n${n} ${n === 2 ? 'duo' : 'crowd'} ${cur.bot ? 'bot-turn' : ''} ${virtual ? 'mode-virtual' : 'mode-real'} ${powered ? 'mode-powers' : ''} ${picking !== null ? 'is-picking' : ''} ${dead ? 'is-dead' : ''}" data-dice="${g.diceCount}">
@@ -287,23 +308,25 @@ export function render(g, core) {
         <div class="dice-zone ${virtual ? 'virtual' : 'real'}" data-dice-zone>${zone}</div>
       </div>
     </section>
-    <div class="slots abs" aria-label="${core.plural(kept.length, 'dé')} mis de côté">${slots}</div>
     <div class="selbar abs">
-      <p class="sel-text ${selCls}" aria-live="polite">${selText}</p>
-      ${t.selection.length && local && !(virtual && dead) ? `<button class="sel-clear" type="button" data-act="game-clear" aria-label="Vider la sélection">${core.ico('close')}</button>` : ''}
-      <button class="sel-open" type="button" data-act="game-bareme" aria-haspopup="dialog"><img src="${DIR}ico-scroll.webp" alt="" width="95" height="99" draggable="false"><span class="ink">Barème</span></button>
+      <p class="sel-text ${selCls}" aria-live="polite" data-fit="10.5">${selText}</p>
+    </div>
+    <div class="keep-row">
+      <button class="sel-clear ${canClear ? '' : 'is-off'}" type="button" data-act="game-clear" aria-label="Vider la sélection" ${canClear ? '' : 'disabled tabindex="-1"'}>${core.ico('close')}</button>
+      <div class="slots abs" aria-label="${core.plural(kept.length, 'dé')} mis de côté">${slots}</div>
+      <button class="sel-open" type="button" data-act="game-bareme" aria-haspopup="dialog" aria-label="Barème des points"><img src="${DIR}ico-scroll.webp" alt="" width="95" height="99" draggable="false"><span class="ink">Barème</span></button>
     </div>
     <div class="actions ${virtual ? 'is-virtual' : 'is-real'}">
-      <button id="btn-undo" class="plate brown side abs" type="button" data-act="undo" ${core.canUndo() ? '' : 'disabled'} aria-label="Reprendre : annuler la dernière action">
-        <img src="${DIR}ico-undo.webp" alt="" width="81" height="82" draggable="false"><span class="ink">Reprendre</span>
+      <button id="btn-undo" class="plate brown side abs" type="button" data-act="undo" ${core.canUndo() ? '' : 'disabled'} aria-label="Reprendre : annuler la dernière action" title="Reprendre">
+        <img src="${DIR}ico-undo.webp" alt="" width="81" height="82" draggable="false"><span class="lbl"><span class="ink" data-fit="11">Reprendre</span></span>
       </button>
       <button id="btn-roll" class="plate ${c.cls} long roll abs ${c.fn ? 'can-hold' : ''}" type="button" data-act="${c.act}" ${c.on ? '' : 'disabled'}>
-        <span class="ink">${c.label}</span>${c.sub ? `<small>${c.sub.replace(/(\d+)/, (m) => core.fmt(+m))}</small>` : ''}
+        <span class="lbl"><span class="ink" data-fit="12">${c.label}</span>${c.sub ? `<small class="cap" data-fit="10">${c.sub.replace(/(\d+)/, (m) => core.fmt(+m))}</small>` : ''}</span>
       </button>
       <button id="btn-bank" class="plate gray side abs" type="button" data-act="game-bank" ${local && info.valid ? '' : 'disabled'}>
-        <img src="${DIR}ico-check.webp" alt="" width="93" height="75" draggable="false"><span class="ink">Encaisser</span><small>${info.valid ? `+${core.fmt(pending)}` : '—'}</small>
+        <img src="${DIR}ico-check.webp" alt="" width="93" height="75" draggable="false"><span class="lbl"><span class="ink" data-fit="11">Encaisser</span><small class="cap" data-fit="10">${info.valid ? `+${core.fmt(pending)}` : '—'}</small></span>
       </button>
-      ${virtual ? '' : `<button id="btn-farkle" class="plate gray farkle abs" type="button" data-act="game-farkle" ${local ? '' : 'disabled'}><span class="ink">Rien ne marque</span><small>${t.points ? `perd ${core.fmt(t.points)}` : 'tour perdu'}</small></button>`}
+      ${virtual ? '' : `<button id="btn-farkle" class="plate gray farkle abs" type="button" data-act="game-farkle" ${local ? '' : 'disabled'}><span class="lbl"><span class="ink" data-fit="10">Rien ne marque</span><small class="cap" data-fit="9">${t.points ? `perd ${core.fmt(t.points)}` : 'tour perdu'}</small></span></button>`}
     </div>
   </main>`;
 }
@@ -319,6 +342,8 @@ function rollKey(g) {
 function viewOf(g, core) {
   const zoneEl = $app()?.querySelector('[data-dice-zone]');
   const styles = stylesOf(g);
+  // dés à pouvoir du joueur qui lance (mode Pouvoirs) : icône du pouvoir sur la face 1 (null ailleurs)
+  const marks = (DS?.marksFor && safe(() => DS.marksFor(g, g.current), null)) || [];
   const info = G.selectionInfo(g);
   const chosen = new Set(G.selectionColors(g));
   const deadVals = info.valid ? [] : info.dead.slice();
@@ -332,8 +357,11 @@ function viewOf(g, core) {
     }
   }
   return {
-    key: rollKey(g),
-    dice: (g.turn.roll ?? []).map((d) => ({ c: d.c, v: d.v, style: styles[d.c] ?? 'bone', selected: chosen.has(d.c), bad: bad.has(d.c) })),
+    // clé du lancer : change à chaque jet. turn.rolls ne compte que les relances : le premier jet du tour
+    // (« Lancer », celui du bot) garde rolls = 0, d'où la marque « dés en main / dés jetés » en fin de clé.
+    // Sans elle, ce jet avait la clé de l'état « dés en main » et DiceView le posait sans animation.
+    key: `${rollKey(g)}:${g.turn.roll ? 'r' : 'h'}`,
+    dice: (g.turn.roll ?? []).map((d) => ({ c: d.c, v: d.v, style: styles[d.c] ?? 'bone', mark: marks[d.c] ?? null, selected: chosen.has(d.c), bad: bad.has(d.c) })),
     zoneEl,
     interactive: core.isLocalTurn(),
     invalid: g.turn.selection.length > 0 && !info.valid,
@@ -449,8 +477,67 @@ function animateScores(g, prev) {
   });
 }
 
+/* Bug 2 : app.js redessine #app par innerHTML à chaque coup ; images (écus, puces, plaques) et fonds
+   étaient recréés puis décodés de nouveau (clignement, surtout sur WebKit). Le rendu frais sert de
+   modèle : l'écran déjà affiché est mis à jour sur place (panel.morph) puis remis dans #app, dans la
+   même tâche (aucune image peinte entre les deux). Les nœuds inchangés restent les mêmes. */
+let liveMain = null;
+function adopt() {
+  const app = $app();
+  const fresh = app?.firstElementChild;
+  if (!fresh || !fresh.classList.contains('game')) {
+    liveMain = null;
+    return;
+  }
+  if (liveMain && liveMain !== fresh && !liveMain.isConnected) {
+    try {
+      panel.morph(liveMain, fresh);
+      app.replaceChild(liveMain, fresh);
+    } catch (e) {
+      console.warn('[jeu] morph', e);
+      liveMain = fresh;
+      return;
+    }
+  }
+  liveMain = app.firstElementChild;
+}
+
+/* Aucun texte ne déborde (pas d'ellipse) : un texte trop long pour sa boîte est réduit jusqu'à
+   data-fit (px), puis passe à la ligne s'il le faut encore. */
+function fitText(root = liveMain) {
+  if (!root) return;
+  const els = [...root.querySelectorAll('[data-fit]')];
+  for (const el of els) {
+    el.style.fontSize = '';
+    el.style.whiteSpace = '';
+    el.style.overflowWrap = '';
+  }
+  for (const el of els) {
+    if (!el.clientWidth) continue;
+    const min = parseFloat(el.dataset.fit) || 10;
+    for (let k = 0; k < 4 && el.scrollWidth > el.clientWidth + 0.5; k++) {
+      const fs = parseFloat(getComputedStyle(el).fontSize);
+      if (fs <= min) {
+        el.style.whiteSpace = 'normal';
+        el.style.overflowWrap = 'anywhere';
+        break;
+      }
+      el.style.fontSize = `${Math.max(min, Math.floor(fs * (el.clientWidth / el.scrollWidth) * 4) / 4 - 0.25)}px`;
+    }
+  }
+}
+let fitT = 0;
+addEventListener('resize', () => {
+  clearTimeout(fitT);
+  fitT = setTimeout(() => document.body.dataset.screen === 'game' && fitText(), 60);
+});
+addEventListener('dk:layout', () => requestAnimationFrame(() => fitText()));
+document.fonts?.addEventListener?.('loadingdone', () => document.body.dataset.screen === 'game' && fitText());
+
 export function after(g, core) {
   coreRef = core;
+  adopt();
+  fitText();
   const prev = seen && seen.id === g.id ? seen : null;
   syncDice(g, core);
   animateScores(g, prev);
@@ -481,6 +568,7 @@ export function settle() {
 }
 
 export function leave() {
+  liveMain = null;
   if (hold) cancelHold(false);
   if (dvReady) safe(() => DV.sync(null));
   lastKey = null;
@@ -546,7 +634,8 @@ function predictNext(g) {
     colors = colors.filter((c) => !sel.has(c));
     if (!colors.length) colors = Array.from({ length: g.diceCount }, (_, c) => c);
   }
-  return { count: colors.length, styles: colors.map((c) => styles[c] ?? 'bone') };
+  const marks = marksOf(g);
+  return { count: colors.length, styles: colors.map((c) => styles[c] ?? 'bone'), marks: colors.map((c) => marks[c] ?? null) };
 }
 
 /** Aperçu : les dés choisis rejoignent les cases pendant la prise. */
@@ -558,7 +647,7 @@ function previewSlots(g) {
     const slot = empty[k];
     if (!slot || typeof d !== 'object') return;
     slot.classList.add('filled', 'preview');
-    slot.innerHTML = die2d(d.v, styles[d.c] ?? 'bone', 'slot-die in-slot');
+    slot.innerHTML = die2d(d.v, styles[d.c] ?? 'bone', 'slot-die in-slot', markOpt(marksOf(g), d.c));
   });
 }
 
@@ -576,7 +665,7 @@ function enterHand() {
   const g = core.getGame();
   onAct(); // positions des dés choisis, pour le vol vers les cases au lâcher
   const nx = predictNext(g);
-  hold.grabbed = !!safe(() => DV.grab({ count: nx.count, styles: nx.styles, x: hold.x, y: hold.y }), false);
+  hold.grabbed = !!safe(() => DV.grab({ count: nx.count, styles: nx.styles, marks: nx.marks, x: hold.x, y: hold.y }), false);
   if (hold.grabbed) {
     previewSlots(g);
     try {

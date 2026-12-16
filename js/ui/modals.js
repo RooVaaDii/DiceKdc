@@ -3,9 +3,41 @@
 import * as G from '../game.js';
 import * as A from '../art.js';
 import { POWERS, COLOR_NAMES, RARITIES, STEAL } from '../powers.js';
+import * as SP from '../sprites.js';
+import { stylesFor } from '../dice-styles.js';
 
 const rarityOf = (id) => POWERS[id].rarity;
 const rarityTag = (id) => `<em class="pw-rarity r-${rarityOf(id)}">${RARITIES[rarityOf(id)].label}</em>`;
+
+/* ---------- Visuel d'un pouvoir : icône (agent C) posée sur la face du dé de sa matière ---------- */
+
+const MATERIALS = new Set(['bone', 'marble', 'obsidian', 'amber']);
+/** URL de l'icône d'un pouvoir (img/v2/pw-<id>.webp, sprites.js). */
+export const powerIconSrc = (id) => (typeof SP.powerIcon === 'function' ? SP.powerIcon(id) : `${SP.DIR}pw-${id}.webp`);
+function iconSize(id) {
+  const z = typeof SP.powerIconSize === 'function' ? SP.powerIconSize(id) : SP.powerIconSize;
+  const v = typeof z === 'number' ? z : z?.[id] ?? z?.w ?? z;
+  const w = Number(typeof v === 'object' ? v?.w : v) || 128;
+  return { w, h: Number(typeof v === 'object' ? v?.h : v) || w };
+}
+export function powerIconHtml(id, cls = '') {
+  const { w, h } = iconSize(id);
+  return `<img class="pw-ico ${cls}" src="${powerIconSrc(id)}" alt="" width="${w}" height="${h}" draggable="false" decoding="async">`;
+}
+/** Matière du dé d'un pouvoir (obsidienne, marbre, ambre ; os par défaut). */
+export function materialOf(g, player, c) {
+  try {
+    const m = stylesFor(g, player)[c];
+    return MATERIALS.has(m) ? m : 'bone';
+  } catch {
+    return 'bone';
+  }
+}
+/** Dé vierge de la matière (face peinte, 192 px natifs, posée à <= 96 px) et l'icône du pouvoir dessus. */
+export function powerDie(material, id, cls = '') {
+  const m = MATERIALS.has(material) ? material : 'bone';
+  return `<span class="pw-die m-${m} ${cls}" aria-hidden="true"><img class="pw-face" src="${SP.DIR}die-face-${m}.webp" alt="" width="192" height="192" draggable="false" decoding="async">${powerIconHtml(id)}</span>`;
+}
 
 /* ---------- Menu (F27) ---------- */
 
@@ -19,7 +51,7 @@ export function openMenu(core) {
       <button class="plate blue long" data-act="menu-resume"><span class="ink">Reprendre la partie</span></button>
       <button class="plate parch long" data-act="menu-table">${core.ico('people')}<span class="ink">${live.active ? `Table ${live.code}` : 'Inviter des joueurs'}</span></button>
       <button class="plate parch long" data-act="menu-history">${core.ico('scroll')}<span class="ink">Classement et historique</span></button>
-      ${game && G.isPowers(game) && game.phase === 'playing' ? `<button class="plate parch long" data-act="menu-powers">${A.powerIcon('seigneur', 'ico')}<span class="ink">Pouvoirs de la table</span></button>` : ''}
+      ${game && G.isPowers(game) && game.phase === 'playing' ? `<button class="plate parch long" data-act="menu-powers">${powerIconHtml('seigneur', 'ico')}<span class="ink">Pouvoirs de la table</span></button>` : ''}
       <button class="plate parch long" data-act="menu-rules">${core.ico('book')}<span class="ink">Règles et barème</span></button>
       ${canFull ? `<button class="plate parch long" data-act="menu-fullscreen">${core.ico('full')}<span class="ink">Plein écran</span></button>` : ''}
       ${game ? `<button class="plate crimson long" data-act="menu-quit"><span class="ink">Abandonner la partie</span></button>` : ''}
@@ -101,9 +133,9 @@ export function openPower(core, id) {
   }
   core.openModal(
     `<div class="pw-detail">
-      ${A.blankDie(pw.c, 'pw-big', A.powerGlyph(id))}
+      ${powerDie(materialOf(g, g.current, pw.c), id, 'pw-big')}
       <div>
-        <h2 class="sheet-title">${core.esc(P.name)}</h2>${rarityTag(id)}
+        <h2 class="sheet-title pw-title">${core.esc(P.name)}</h2>${rarityTag(id)}
         <p class="pw-of">Dé ${COLOR_NAMES[pw.c]} de ${core.esc(g.players[g.current].name)}</p>
         <p class="sheet-text">${core.esc(P.desc)}</p>
         <p class="pw-note">${g.virtual && manual ? '' : powerKindNote(P.kind)}${spent ? ' <b>Déjà utilisé.</b>' : ''}</p>
@@ -130,8 +162,8 @@ export function openRescue(core) {
     <div class="menu-list">
       ${list
         .map(
-          (r) => `<button class="plate ${r.save ? 'blue' : 'parch'} long rescue-btn" data-act="menu-rescue" data-id="${r.id}">${A.blankDie(r.c, 'chip-die', A.powerGlyph(r.id))}
-            <span class="ink">${core.esc(POWERS[r.id].name)}</span><small>${r.save ? `encaisser ${core.fmt(r.save)}` : 'relancer tous les dés'}</small></button>`
+          (r) => `<button class="plate ${r.save ? 'blue' : 'parch'} long rescue-btn" data-act="menu-rescue" data-id="${r.id}">${powerDie(materialOf(g, g.current, r.c), r.id, 'chip-die')}
+            <span class="rescue-txt"><span class="ink pw-name">${core.esc(POWERS[r.id].name)}</span><small>${r.save ? `encaisser ${core.fmt(r.save)}` : 'relancer tous les dés'}</small></span></button>`
         )
         .join('')}
       <button class="plate crimson long" data-act="menu-farkle"><span class="ink">Perdre le tour</span></button>
@@ -159,7 +191,7 @@ export function openAllPowers(core) {
         (p, i) => `<li><span class="pw-who">${core.esc(p.name)}</span><span class="pw-list">${(p.powers ?? [])
           .map(
             (pw) =>
-              `<span class="pw-item r-${rarityOf(pw.id)} ${G.powerSpent(g, i, pw.id) ? 'spent' : ''}">${A.blankDie(pw.c, 'chip-die', A.powerGlyph(pw.id))}${core.esc(POWERS[pw.id].short)}<small>${COLOR_NAMES[pw.c]}</small></span>`
+              `<span class="pw-item m-${materialOf(g, i, pw.c)} r-${rarityOf(pw.id)} ${G.powerSpent(g, i, pw.id) ? 'spent' : ''}">${powerDie(materialOf(g, i, pw.c), pw.id, 'chip-die')}<span class="pw-item-txt"><span class="pw-name">${core.esc(POWERS[pw.id].short)}</span><small>${COLOR_NAMES[pw.c]}</small></span></span>`
           )
           .join('')}</span></li>`
       )

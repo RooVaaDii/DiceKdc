@@ -121,6 +121,13 @@ function scheduleBot() {
       botTimer = setTimeout(scheduleBot, fast ? 60 : 800);
       return;
     }
+    // dés encore en vol, ou posés il y a moins de 650 ms (lancer plus long que prévu : image en retard) :
+    // le bot attend qu'ils soient posés, plus un temps, avant de choisir
+    const wait = (gameView.busyUntil?.() ?? 0) + 650 - Date.now();
+    if (!fast && wait > 0) {
+      botTimer = setTimeout(scheduleBot, wait);
+      return;
+    }
     const m = BOT.nextMove(now);
     if (!m) return;
     const args = m.fn.startsWith('draft') ? [...m.args, Math.random] : m.args;
@@ -336,18 +343,21 @@ document.addEventListener('visibilitychange', () => {
 /* ------------------------------------------------------------------ */
 
 /*
- * iPhone, app installée (barre d'état superposée) : iOS lance l'app en portrait avec une fenêtre trop
- * courte de la hauteur de la barre d'état, et peint la bande restante en bas avec le fond de la page.
- * Il ne l'agrandit que si la racine de la page mesure 100vh (display-mode: standalone) : la fenêtre
- * grandit alors en moins d'une seconde et un « resize » arrive. Ici on suit simplement la hauteur
- * réelle de la fenêtre, à chaque changement. (Ne jamais forcer une hauteur plus grande : tout ce qui
- * dépasse la fenêtre est coupé.)
+ * Hauteur utile. Onglet de navigateur : innerHeight (suit le clavier et les barres). App installée :
+ * rien en JS, le CSS donne 100vh / 100lvh (voir base.css, bande vide iOS).
  */
+const installed = () =>
+  navigator.standalone === true || matchMedia('(display-mode: standalone), (display-mode: fullscreen)').matches;
 function fitViewport() {
   const root = document.documentElement;
-  const h = navigator.standalone === true ? window.innerHeight : Math.max(window.innerHeight, root.clientHeight);
   root.style.setProperty('--app-w', `${window.innerWidth}px`);
-  root.style.setProperty('--app-h', `${h}px`);
+  // App installée : la hauteur vient du CSS (100vh / 100lvh, voir base.css). innerHeight y est trop
+  // court de la barre d'état au lancement : le figer ici recréait la bande vide en bas.
+  if (installed()) {
+    root.style.removeProperty('--app-h');
+    return;
+  }
+  root.style.setProperty('--app-h', `${Math.max(window.innerHeight, root.clientHeight)}px`);
 }
 for (const ev of ['resize', 'orientationchange', 'pageshow']) addEventListener(ev, () => requestAnimationFrame(fitViewport));
 document.addEventListener('focusout', () => setTimeout(fitViewport, 300));

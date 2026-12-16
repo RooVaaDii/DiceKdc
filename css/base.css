@@ -24,6 +24,13 @@
   font-style: italic;
   font-display: swap;
 }
+@font-face {
+  font-family: "Grenze Gotisch";
+  src: url("../fonts/grenze-gotisch.woff2") format("woff2");
+  font-weight: 100 900;
+  font-style: normal;
+  font-display: swap;
+}
 
 /* 1 px de scène (wide) : calculé une fois sur les enfants de #shell, puis hérité en px. */
 @property --px { syntax: '<length>'; inherits: true; initial-value: 1px; }
@@ -39,6 +46,8 @@
   --night: #140b06;
   --lapis: #1b2550;
   --font: "EB Garamond", "Cormorant Garamond", Garamond, "Adobe Garamond Pro", "Iowan Old Style", "Palatino Linotype", "Book Antiqua", Georgia, serif;
+  /* Gothique (Grenze Gotisch, OFL) : titres et noms propres seulement, jamais le texte courant. */
+  --font-gothic: "Grenze Gotisch", "UnifrakturMaguntia", var(--font);
   --safe-t: env(safe-area-inset-top, 0px);
   --safe-b: env(safe-area-inset-bottom, 0px);
   --safe-l: env(safe-area-inset-left, 0px);
@@ -57,7 +66,18 @@
 }
 
 *, *::before, *::after { box-sizing: border-box; }
-html, body { margin: 0; height: 100%; }
+html, body { margin: 0; height: 100%; height: 100dvh; }
+/*
+ * App installée sur iPhone (barre d'état superposée, viewport-fit=cover) : au lancement, iOS rend
+ * 100dvh, 100svh, 100% et innerHeight trop courts de la hauteur de la barre d'état, et peint une bande
+ * vide en bas. Seuls 100vh / 100lvh valent la hauteur réelle de l'écran ; la racine doit les utiliser
+ * pour que la fenêtre s'agrandisse. Ne jamais figer une hauteur sur innerHeight dans ce mode.
+ * Réf. github.com/LivingSparks10/ios-pwa-status-bar-gap (MIT).
+ */
+@media (display-mode: standalone), (display-mode: fullscreen) {
+  html, body { height: 100vh; height: 100lvh; }
+  :root { --app-h: 100vh; --app-h: 100lvh; }
+}
 html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
 body {
   min-height: 100%;
@@ -456,6 +476,102 @@ svg.die { display: block; }
 #toast .t-main { margin: 0; font-size: 19px; font-weight: 600; line-height: 1.15; color: var(--ink-red); }
 #toast .t-sub { margin: 0; font-size: 15px; line-height: 1.25; }
 #toast .toast-ico, #toast svg { width: 34px; height: 34px; }
+
+/* ------------------------------------------------------------------ */
+/* Écran de jeu, éléments communs aux trois dispositions (agent G, r4)  */
+/* ------------------------------------------------------------------ */
+
+/* Menu en burger (portrait, low, partie en cours) : plaque usée swatch-brown (115×116, slice 24 ->
+   bord 9 <= 12), trois barres d'or. Caché en wide (les onglets compacts restent). */
+.burger {
+  appearance: none; margin: 0; padding: 0; cursor: pointer;
+  position: relative; z-index: 2; flex: none;
+  width: 44px; height: 44px;
+  display: none; place-items: center;
+  border: 9px solid transparent;
+  border-image: url("../img/v2/swatch-brown.webp") 24 fill / 9px stretch;
+  background: none;
+  filter: drop-shadow(0 2px 3px rgba(0, 0, 0, .6));
+}
+.burger-bars { display: grid; gap: 3.5px; width: 18px; }
+.burger-bars i {
+  display: block; height: 3px; border-radius: 1.5px;
+  background: linear-gradient(180deg, #fff0b0, #e8bf52 45%, #9a6c1e);
+  box-shadow: 0 1px 1px rgba(0, 0, 0, .85);
+}
+.burger:active { transform: translateY(1px); filter: brightness(.9) drop-shadow(0 1px 2px rgba(0, 0, 0, .6)); }
+.burger:focus { outline: none; }
+.burger:focus-visible { outline: 2px solid var(--gold-hi); outline-offset: 2px; border-radius: 6px; }
+@media (hover: hover) { .burger:hover { filter: brightness(1.15) drop-shadow(0 2px 3px rgba(0, 0, 0, .6)); } }
+
+/* Dé d'un pouvoir : face vierge de la matière (die-face-*, 192 px, <= 96 px ici) et icône dessus */
+.pw-die { position: relative; display: inline-block; flex: none; width: 32px; height: 32px; }
+.pw-die .pw-face { position: absolute; inset: 0; width: 100%; height: 100%; display: block; filter: drop-shadow(0 1px 2px rgba(0, 0, 0, .55)); }
+.pw-die .pw-ico { position: absolute; left: 14%; top: 14%; width: 72%; height: 72%; object-fit: contain; display: block; }
+.pw-die.m-obsidian .pw-ico { filter: drop-shadow(0 0 1.5px rgba(255, 214, 140, .55)); }
+.pw-die.m-marble .pw-ico, .pw-die.m-amber .pw-ico, .pw-die.m-bone .pw-ico { filter: drop-shadow(0 .5px .5px rgba(255, 255, 255, .6)); }
+
+/* Puces des pouvoirs : la couleur est celle de la matière du dé (obsidienne, marbre, ambre) ;
+   la rareté n'est plus qu'une gemme en coin. */
+.pw-chip { position: relative; overflow: visible; text-shadow: none; }
+.pw-chip .chip-name { white-space: nowrap; min-width: 0; }
+.pw-chip.m-obsidian {
+  background: radial-gradient(ellipse 90% 70% at 30% 20%, rgba(255, 255, 255, .14), transparent 60%), linear-gradient(160deg, #3d3733, #171311 55%, #070605);
+  border-color: rgba(214, 168, 92, .8);
+  color: #f6dcab;
+  text-shadow: 0 1px 1px #000;
+}
+.pw-chip.m-marble {
+  background:
+    linear-gradient(118deg, transparent 38%, rgba(70, 72, 76, .28) 40%, transparent 43%, transparent 66%, rgba(70, 72, 76, .18) 67.5%, transparent 70%),
+    radial-gradient(ellipse 90% 70% at 30% 20%, #ffffff, transparent 65%),
+    linear-gradient(160deg, #f6f5f1, #d9d8d3 55%, #b4b3ad);
+  border-color: rgba(96, 94, 88, .85);
+  color: #2b2620;
+  text-shadow: 0 1px 0 rgba(255, 255, 255, .6);
+}
+.pw-chip.m-amber {
+  background: radial-gradient(ellipse 90% 70% at 30% 20%, rgba(255, 246, 200, .7), transparent 60%), linear-gradient(160deg, #ffd66e, #e5a524 50%, #a86c0a);
+  border-color: rgba(110, 66, 8, .9);
+  color: #2e1806;
+  text-shadow: 0 1px 0 rgba(255, 236, 180, .55);
+}
+.pw-chip.m-bone {
+  background: linear-gradient(160deg, #f8efd9, #dcc89f 60%, #b9a274);
+  border-color: rgba(110, 80, 40, .8);
+  color: var(--ink);
+}
+.chip-gem {
+  position: absolute; top: -3px; right: 6px; width: 8px; height: 8px;
+  transform: rotate(45deg);
+  background: var(--r, var(--r-commun));
+  border: 1px solid rgba(255, 240, 210, .85);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, .6);
+  pointer-events: none;
+}
+.pw-chip.r-legend .chip-gem { background: linear-gradient(135deg, #fff0b0, #c08a12); }
+/* utilisé : terne et barré, toujours lisible ; prêt (pouvoir jouable sur ce lancer) : liseré d'or */
+.pw-chip.spent { filter: saturate(.35) brightness(.78); opacity: .78; }
+.pw-chip.spent .chip-name { text-decoration: line-through; text-decoration-thickness: 1.5px; }
+.pw-chip.spent .pw-die { opacity: .7; }
+.pw-chip.ready { box-shadow: 0 0 0 2px rgba(255, 214, 120, .9), 0 0 10px 2px rgba(255, 190, 80, .55), 0 2px 4px rgba(0, 0, 0, .55); }
+
+/* Feuilles des pouvoirs (modals.js) : dé de la matière + icône, nom en gothique */
+#modal .pw-detail { grid-template-columns: 76px minmax(0, 1fr); }
+#modal .pw-detail .pw-big { width: 76px; height: 76px; }
+#modal .pw-title, #modal .rescue-btn .pw-name {
+  font-family: var(--font-gothic); font-weight: 500; letter-spacing: .01em;
+}
+#modal .pw-title { font-size: 1.75rem; line-height: 1.05; margin-bottom: 2px; overflow-wrap: anywhere; }
+#modal .rescue-btn { justify-content: flex-start; gap: 10px; text-align: left; }
+#modal .rescue-btn .chip-die { width: 34px; height: 34px; }
+#modal .rescue-txt { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; min-width: 0; }
+#modal .rescue-btn .pw-name { font-size: 21px; white-space: normal; }
+#modal .rescue-btn small { margin: 0; white-space: normal; }
+#modal .pw-item { gap: 6px; align-items: center; }
+#modal .pw-item .chip-die { width: 30px; height: 30px; }
+#modal .pw-item-txt { display: inline-flex; align-items: baseline; gap: 4px; }
+#modal .menu-list .plate .pw-ico.ico { width: 22px; height: 22px; object-fit: contain; }
 
 /* ------------------------------------------------------------------ */
 /* Mouvement réduit                                                    */
