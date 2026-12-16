@@ -97,7 +97,7 @@ Repo `/Users/vadillo_r/Documents/Perso/Dev/DiceKdc`, branch **`minimal`** (cut f
 - **No full re-render flash**: `setApp` morphs the DOM (move `panel.morph`/`morphHtml` from G's work into `js/ui/morph.js` and use it for every screen).
 - **Keep contracts**: keep the `data-act` names and `window.__dk` (`?test=1`), so that `tools/check/flows.cjs` keeps working. Adapt flows.cjs selectors where the DOM changed; never weaken what a scenario asserts. S10 becomes "hold to roll: hold → dice in hand shake → release → roll = state; Escape cancels".
 - **The iOS PWA bottom-gap fix in `css/base.css` and `js/app.js` must survive into the new CSS**: `html, body { height: 100%; height: 100dvh }`, and `@media (display-mode: standalone), (display-mode: fullscreen) { html, body { height: 100vh; height: 100lvh } }`, plus the same for the full-height variable. Never pin a height from innerHeight in installed mode. Apply each safe-area inset exactly once.
-- **Service worker**: CACHE is `des-de-taverne-v41-min` (bump on every release), regenerate the precache (`tools/assets/gen-precache.cjs` may need its sprite checks loosened since sprites are gone), `--check` green. HTML is never cached under asset names.
+- **Service worker**: CACHE is `des-de-taverne-v42-min` (bump on every release), regenerate the precache (`tools/assets/gen-precache.cjs` may need its sprite checks loosened since sprites are gone), `--check` green. HTML is never cached under asset names.
 - `localStorage` keys are unchanged.
 - **Romain's global rules for sub-agents**: headless only, never `open`, never a visible window. Serve with `python3 -m http.server <port> --bind 127.0.0.1` (record the PID, kill it, confirm the port is free). No `npm run build`, no wrangler, no git commit: the coordinator builds, deploys and commits. playwright-core via `NODE_PATH=<dossier node_modules contenant playwright-core>`, Chromium `<chrome-headless-shell>`.
 - **Checks**:
@@ -132,7 +132,7 @@ Done in the second session (2026-12-16):
   - scores: one case per player (name above points); 5–6 players get two rows of three in portrait; a grid in landscape;
   - tray with a thin gold rule; dice in a balanced grid (4 = 2 × 2, 5–6 = rows of 3) sized from the tray; kept dice and "Ce tour" in its footer;
   - help line with the clear-selection button at its end;
-  - actions: [Rien ne marque] full width above (real dice only), then [Encaisser] [Relancer] at 56 px.
+  - actions: [Encaisser] [Relancer] at 56 px, then [Rien ne marque] full width below (real dice only).
 - `--die` is now inherited (it was pinned to 48 px on every die, so tray sizes never applied).
 - Motion: FLIP of kept dice (220 ms, `before()` hook called by app.js before each re-render of the same screen), faces cycling during a roll (pips only, `data-v` stays the real face: `showFace` in die.js), score and turn-points count-up, current player's case scrolled into view.
 - Setup, draft (card reveal by rarity), end screen and panes styled; pane close button hidden in tab mode; QR capped at 220 px; the target picker wraps 3 × 2 on phones.

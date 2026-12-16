@@ -112,12 +112,12 @@
 .game .pw-chip.spent { opacity: 0.45; }
 .game .pw-chip.ready { border-color: var(--accent); }
 
-/* ---------- Actions : [Rien ne marque] (vrais dés) au-dessus, puis [Encaisser] [Relancer] ---------- */
+/* ---------- Actions : [Encaisser] [Relancer], puis [Rien ne marque] (vrais dés) en dessous ---------- */
 
 .game .actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; flex: none; }
 .game .actions .btn { min-width: 0; padding: 4px 12px; }
 .game .actions .btn-lg { min-height: 56px; }
-.game .actions #btn-farkle { grid-column: 1 / -1; flex-direction: row; gap: 8px; min-height: 44px; }
+.game .actions #btn-farkle { grid-column: 1 / -1; grid-row: 2; flex-direction: row; gap: 8px; min-height: 44px; }
 .game .actions #btn-farkle small { opacity: 0.85; }
 .game .actions .btn small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
 
