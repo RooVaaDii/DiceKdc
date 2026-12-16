@@ -76,7 +76,7 @@ export function normaliseSetup(s) {
     starter: Math.min(Math.max(0, s.starter | 0), names.length - 1),
     target: G.TARGETS.includes(s.target) ? s.target : base.target,
     diceCount: G.DICE_COUNTS.includes(s.diceCount) ? s.diceCount : base.diceCount,
-    mode: G.MODES.includes(s.mode) || (s.mode === 'adventure' && proto) ? s.mode : base.mode,
+    mode: G.MODES.includes(s.mode) || s.mode === 'adventure' ? s.mode : base.mode,
     roll: s.roll === 'app' ? 'app' : 'real',
   };
 }
