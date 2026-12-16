@@ -1,38 +1,21 @@
 // Worker Cloudflare :
-//  - sert les fichiers de l'app embarqués par scripts/build.mjs ;
+//  - les fichiers de l'app sont servis par Workers Static Assets (dist/, voir wrangler.jsonc) ;
+//    le Worker ne s'exécute d'abord que pour /api/* ;
 //  - /api/table/CODE : une « table » partagée (Durable Object + WebSocket) pour jouer en direct
-//    à plusieurs appareils sur la même partie.
+//    à plusieurs appareils sur la même partie ;
+//  - /api/profiles, /api/results : profils partagés et trophées (Durable Object SQLite « Profiles »).
 import { DurableObject } from 'cloudflare:workers';
-import { FILES } from './files.js';
+import { rate, ranks, nameKey, cleanProfileName, START } from './elo.js';
 
 const CODE_RE = /^[A-HJ-NP-Z2-9]{5}$/; // pas de I, O, 0, 1 : codes lisibles à voix haute
 const MAX_HISTORY = 200;
 const MAX_STATE = 256 * 1024;
 
-const decoded = new Map();
-function body(path) {
-  if (!decoded.has(path)) {
-    const bin = atob(FILES[path].b64);
-    const bytes = new Uint8Array(bin.length);
-    for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
-    decoded.set(path, bytes);
-  }
-  return decoded.get(path);
-}
-
-function serveFile(request) {
-  if (request.method !== 'GET' && request.method !== 'HEAD') return new Response(null, { status: 405 });
-  let path = decodeURIComponent(new URL(request.url).pathname);
-  if (path.endsWith('/')) path += 'index.html';
-  if (!FILES[path]) {
-    if (!(request.headers.get('accept') || '').includes('text/html')) return new Response('Introuvable', { status: 404 });
-    path = '/index.html';
-  }
-  const f = FILES[path];
-  return new Response(request.method === 'HEAD' ? null : body(path), {
-    headers: { 'content-type': f.type, 'cache-control': f.cache, 'x-content-type-options': 'nosniff' },
+const json = (data, status = 200) =>
+  new Response(JSON.stringify(data), {
+    status,
+    headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' },
   });
-}
 
 export default {
   fetch(request, env) {
@@ -44,7 +27,15 @@ export default {
       if (request.headers.get('upgrade') !== 'websocket') return new Response('WebSocket attendu', { status: 426 });
       return env.TABLES.get(env.TABLES.idFromName(code)).fetch(request);
     }
-    return serveFile(request);
+    if (url.pathname === '/api/health') {
+      if (request.method !== 'GET' && request.method !== 'HEAD') return json({ error: 'method' }, 405);
+      return json({ ok: true, v: 2 });
+    }
+    if (/^\/api\/(profiles|results)(\/|$)/.test(url.pathname)) {
+      return env.PROFILES.get(env.PROFILES.idFromName('global')).fetch(request);
+    }
+    if (url.pathname.startsWith('/api/')) return json({ error: 'not_found' }, 404);
+    return env.ASSETS.fetch(request);
   },
 };
 
@@ -153,5 +144,313 @@ export class Table extends DurableObject {
 
   webSocketError(ws) {
     this.broadcastPeers(ws);
+  }
+}
+
+/* ---------- Profils partagés et trophées ---------- */
+
+const MAX_PROFILES = 500;
+const MAX_BODY = 16 * 1024;
+const MAX_SCORE = 1_000_000;
+const CRESTS = 6; // écus 0 à 5
+const MAX_NAMES = 50;
+
+class HttpError extends Error {
+  constructor(status, error, extra) {
+    super(error);
+    this.status = status;
+    this.extra = extra;
+  }
+}
+const bad = (error, extra) => new HttpError(400, error, extra);
+
+const isInt = (n, min, max) => Number.isInteger(n) && n >= min && n <= max;
+
+function checkCrest(crest) {
+  if (crest === undefined) return undefined;
+  if (!isInt(crest, 0, CRESTS - 1)) throw bad('crest');
+  return crest;
+}
+
+function checkName(name) {
+  if (typeof name !== 'string') throw bad('name');
+  const clean = cleanProfileName(name);
+  if (!clean || !nameKey(clean)) throw bad('name');
+  return clean;
+}
+
+/** Corps d'un résultat de partie, validé et réduit aux champs utiles. */
+function checkResult(b) {
+  if (!b || typeof b !== 'object' || Array.isArray(b) || b.v !== 1) throw bad('v');
+  if (typeof b.gameId !== 'string' || !/^[\w.:-]{1,100}$/.test(b.gameId)) throw bad('gameId');
+  if (!Array.isArray(b.players) || b.players.length < 2 || b.players.length > 6) throw bad('players');
+  const players = b.players.map((p) => {
+    if (!p || typeof p !== 'object') throw bad('players');
+    if (!isInt(p.score, 0, MAX_SCORE)) throw bad('score');
+    if (p.pid !== undefined && p.pid !== null && (typeof p.pid !== 'string' || p.pid.length > 64)) throw bad('pid');
+    const bot = !!p.bot;
+    const name = cleanProfileName(typeof p.name === 'string' ? p.name : '');
+    const guest = !!p.guest || (!bot && !nameKey(name));
+    return { ...(p.pid ? { pid: p.pid } : {}), name, bot, guest, score: p.score };
+  });
+  const num = (x) => (Number.isFinite(x) ? Math.round(x) : null);
+  return {
+    v: 1,
+    gameId: b.gameId,
+    endedAt: num(b.endedAt) ?? Date.now(),
+    mode: typeof b.mode === 'string' ? b.mode.slice(0, 20) : 'classic',
+    target: num(b.target),
+    diceCount: num(b.diceCount),
+    rounds: num(b.rounds),
+    players,
+  };
+}
+
+const publicProfile = (r) => ({
+  id: r.id,
+  name: r.name,
+  crest: r.crest,
+  trophies: r.trophies,
+  games: r.games,
+  wins: r.wins,
+  updatedAt: r.updated_at,
+});
+
+/**
+ * Un seul objet (idFromName('global')) : il traite les requêtes une à une, et chaque écriture
+ * se fait dans une transaction (transactionSync). Un résultat est identifié par l'id de la partie :
+ * le premier envoi compte, les suivants reçoivent les mêmes deltas (duplicate:true).
+ */
+export class Profiles extends DurableObject {
+  constructor(ctx, env) {
+    super(ctx, env);
+    this.sql = ctx.storage.sql;
+    this.sql.exec(`
+      CREATE TABLE IF NOT EXISTS profiles(
+        id TEXT PRIMARY KEY, name TEXT NOT NULL, name_key TEXT NOT NULL UNIQUE,
+        crest INTEGER NOT NULL DEFAULT 0, trophies INTEGER NOT NULL DEFAULT ${START},
+        games INTEGER NOT NULL DEFAULT 0, wins INTEGER NOT NULL DEFAULT 0,
+        created_at INTEGER, updated_at INTEGER);
+      CREATE TABLE IF NOT EXISTS results(
+        game_id TEXT PRIMARY KEY, ended_at INTEGER, rated INTEGER, body TEXT, deltas TEXT, created_at INTEGER);
+      CREATE INDEX IF NOT EXISTS results_ended ON results(ended_at);
+      CREATE TABLE IF NOT EXISTS meta(k TEXT PRIMARY KEY, v TEXT);
+      INSERT OR IGNORE INTO meta(k, v) VALUES('rev', '0');
+    `);
+  }
+
+  /* --- accès SQL --- */
+
+  rows(q, ...args) {
+    return this.sql.exec(q, ...args).toArray();
+  }
+  row(q, ...args) {
+    return this.rows(q, ...args)[0] ?? null;
+  }
+  rev() {
+    return Number(this.row(`SELECT v FROM meta WHERE k = 'rev'`).v);
+  }
+  bump() {
+    this.sql.exec(`UPDATE meta SET v = CAST(CAST(v AS INTEGER) + 1 AS TEXT) WHERE k = 'rev'`);
+  }
+  byId(id) {
+    return this.row(`SELECT * FROM profiles WHERE id = ?`, id);
+  }
+  byKey(key) {
+    return this.row(`SELECT * FROM profiles WHERE name_key = ?`, key);
+  }
+  count() {
+    return this.row(`SELECT COUNT(*) AS n FROM profiles`).n;
+  }
+  insertProfile(name, crest = 0) {
+    const now = Date.now();
+    const p = { id: crypto.randomUUID(), name, name_key: nameKey(name), crest, trophies: START, games: 0, wins: 0, created_at: now, updated_at: now };
+    this.sql.exec(
+      `INSERT INTO profiles(id, name, name_key, crest, trophies, games, wins, created_at, updated_at) VALUES(?, ?, ?, ?, ?, 0, 0, ?, ?)`,
+      p.id, p.name, p.name_key, p.crest, p.trophies, now, now,
+    );
+    return p;
+  }
+
+  /* --- requêtes --- */
+
+  async fetch(request) {
+    try {
+      return await this.route(request);
+    } catch (e) {
+      if (e instanceof HttpError) return json({ error: e.message, ...(e.extra ?? {}) }, e.status);
+      console.error(e);
+      return json({ error: 'server' }, 500);
+    }
+  }
+
+  async readBody(request) {
+    const len = Number(request.headers.get('content-length') || 0);
+    if (len > MAX_BODY) throw new HttpError(413, 'too_large');
+    const text = await request.text();
+    if (text.length > MAX_BODY) throw new HttpError(413, 'too_large');
+    try {
+      return JSON.parse(text);
+    } catch {
+      throw bad('json');
+    }
+  }
+
+  async route(request) {
+    const url = new URL(request.url);
+    const path = url.pathname.replace(/\/+$/, '');
+    const method = request.method;
+
+    if (path === '/api/profiles') {
+      if (method === 'GET') return this.listProfiles(url);
+      if (method === 'POST') return this.createProfiles(await this.readBody(request));
+      throw new HttpError(405, 'method');
+    }
+    const pm = path.match(/^\/api\/profiles\/([^/]+)$/);
+    if (pm) {
+      if (method !== 'PATCH') throw new HttpError(405, 'method');
+      return this.patchProfile(decodeURIComponent(pm[1]), await this.readBody(request));
+    }
+    if (path === '/api/results') {
+      if (method === 'GET') return this.listResults(url);
+      if (method === 'POST') return this.postResult(await this.readBody(request), url.searchParams.get('dry') === '1');
+      throw new HttpError(405, 'method');
+    }
+    throw new HttpError(404, 'not_found');
+  }
+
+  listProfiles(url) {
+    const rev = this.rev();
+    const asked = url.searchParams.get('rev');
+    if (asked !== null && Number(asked) === rev) return json({ v: 1, rev, unchanged: true });
+    const profiles = this.rows(`SELECT * FROM profiles ORDER BY trophies DESC, name_key ASC`).map(publicProfile);
+    return json({ v: 1, rev, profiles });
+  }
+
+  createProfiles(b) {
+    if (!b || typeof b !== 'object' || Array.isArray(b)) throw bad('body');
+    let items;
+    if (Array.isArray(b.names)) {
+      if (b.names.length > MAX_NAMES) throw bad('names');
+      items = b.names
+        .filter((n) => typeof n === 'string' && nameKey(cleanProfileName(n)))
+        .map((n) => ({ name: cleanProfileName(n) }));
+    } else if (typeof b.name === 'string') {
+      items = [{ name: checkName(b.name), crest: checkCrest(b.crest) }];
+    } else throw bad('names');
+
+    return this.ctx.storage.transactionSync(() => {
+      let created = 0;
+      const out = items.map(({ name, crest }) => {
+        const found = this.byKey(nameKey(name));
+        if (found) return { ...publicProfile(found), existing: true };
+        if (this.count() >= MAX_PROFILES) throw new HttpError(409, 'profile_limit');
+        created++;
+        return { ...publicProfile(this.insertProfile(name, crest ?? 0)), existing: false };
+      });
+      if (created) this.bump();
+      return json({ rev: this.rev(), profiles: out });
+    });
+  }
+
+  patchProfile(id, b) {
+    if (!b || typeof b !== 'object' || Array.isArray(b)) throw bad('body');
+    const name = b.name === undefined ? undefined : checkName(b.name);
+    const crest = checkCrest(b.crest);
+    return this.ctx.storage.transactionSync(() => {
+      const p = this.byId(id);
+      if (!p) throw new HttpError(404, 'not_found');
+      if (name !== undefined) {
+        const other = this.byKey(nameKey(name));
+        if (other && other.id !== id) throw new HttpError(409, 'name_taken', { profile: publicProfile(other) });
+      }
+      const next = { ...p, ...(name !== undefined ? { name, name_key: nameKey(name) } : {}), ...(crest !== undefined ? { crest } : {}) };
+      if (next.name !== p.name || next.crest !== p.crest) {
+        next.updated_at = Date.now();
+        this.sql.exec(`UPDATE profiles SET name = ?, name_key = ?, crest = ?, updated_at = ? WHERE id = ?`, next.name, next.name_key, next.crest, next.updated_at, id);
+        this.bump();
+      }
+      return json({ profile: publicProfile(next), rev: this.rev() });
+    });
+  }
+
+  storedResult(gameId) {
+    const r = this.row(`SELECT * FROM results WHERE game_id = ?`, gameId);
+    return r && { gameId: r.game_id, endedAt: r.ended_at, rated: !!r.rated, body: JSON.parse(r.body), deltas: JSON.parse(r.deltas) };
+  }
+
+  postResult(raw, dry) {
+    const body = checkResult(raw);
+    const run = () => {
+      // 1. Partie déjà comptée : on renvoie le résultat enregistré.
+      const done = this.storedResult(body.gameId);
+      if (done) return { gameId: done.gameId, rated: done.rated, duplicate: true, deltas: done.deltas, rev: this.rev() };
+
+      // 2. Joueurs notés : humains non invités, résolus par pid, sinon par nom, sinon créés.
+      let created = 0;
+      let count = this.count();
+      const seen = new Set();
+      const rated = [];
+      for (const p of body.players) {
+        if (p.bot || p.guest) continue;
+        const key = nameKey(p.name);
+        let prof = (p.pid && this.byId(p.pid)) || this.byKey(key);
+        if (!prof) {
+          if (seen.has(`k:${key}`) || count >= MAX_PROFILES) continue;
+          if (dry) prof = { id: null, name: p.name, name_key: key, trophies: START, games: 0, wins: 0 };
+          else prof = this.insertProfile(p.name);
+          count++;
+          created++;
+        }
+        const tag = prof.id ? `i:${prof.id}` : `k:${key}`;
+        if (seen.has(tag)) continue; // même profil deux fois dans la partie : seul le premier compte
+        seen.add(tag);
+        seen.add(`k:${prof.name_key}`);
+        rated.push({ p, prof });
+      }
+
+      // 3. Ratings et rangs recalculés par le serveur, à partir de ses propres trophées.
+      const isRated = rated.length >= 2;
+      let deltas = [];
+      if (isRated) {
+        const out = rate(rated.map(({ p, prof }, i) => ({ id: i, rating: prof.trophies, score: p.score })));
+        const rk = ranks(rated.map(({ p }) => p.score));
+        deltas = out.map((d, i) => ({ pid: rated[i].prof.id, name: rated[i].p.name, before: d.before, after: d.after, delta: d.delta }));
+        if (!dry) {
+          const now = Date.now();
+          rated.forEach(({ prof }, i) => {
+            this.sql.exec(
+              `UPDATE profiles SET trophies = ?, games = games + 1, wins = wins + ?, updated_at = ? WHERE id = ?`,
+              out[i].after, rk[i] === 1 ? 1 : 0, now, prof.id,
+            );
+          });
+        }
+      }
+
+      // 4. Résultat enregistré (même non noté, pour que les envois suivants soient des doublons).
+      if (!dry) {
+        this.sql.exec(
+          `INSERT INTO results(game_id, ended_at, rated, body, deltas, created_at) VALUES(?, ?, ?, ?, ?, ?)`,
+          body.gameId, body.endedAt, isRated ? 1 : 0, JSON.stringify(body), JSON.stringify(deltas), Date.now(),
+        );
+        if (created || isRated) this.bump();
+      }
+      return { gameId: body.gameId, rated: isRated, duplicate: false, deltas, rev: this.rev() };
+    };
+    // dry=1 : aucune écriture n'est faite (et aucune transaction n'est ouverte).
+    return json(dry ? run() : this.ctx.storage.transactionSync(run));
+  }
+
+  listResults(url) {
+    const n = Number(url.searchParams.get('limit') ?? 50);
+    const limit = Number.isInteger(n) && n > 0 ? Math.min(n, 200) : 50;
+    const results = this.rows(`SELECT * FROM results ORDER BY ended_at DESC, created_at DESC LIMIT ?`, limit).map((r) => ({
+      gameId: r.game_id,
+      endedAt: r.ended_at,
+      rated: !!r.rated,
+      players: JSON.parse(r.body).players,
+      deltas: JSON.parse(r.deltas),
+    }));
+    return json({ results });
   }
 }

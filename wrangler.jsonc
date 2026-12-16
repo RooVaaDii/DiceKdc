@@ -1,13 +1,29 @@
-// Déploiement Cloudflare : npm run deploy (le build génère worker/ à partir des fichiers de l'app)
+// Déploiement Cloudflare : npm run deploy (le build prépare dist/ et worker/)
 {
   "name": "dicekdc",
   "main": "worker/index.js",
   "compatibility_date": "2026-11-01",
   "workers_dev": true,
   "preview_urls": false,
-  // Tables partagées pour jouer en direct à plusieurs appareils
-  "durable_objects": {
-    "bindings": [{ "name": "TABLES", "class_name": "Table" }]
+  // Fichiers de l'app servis par Workers Static Assets ; le Worker passe d'abord pour /api/*.
+  // Chemin inconnu : index.html (application d'une seule page). html_handling "none" : /index.html est servi
+  // tel quel (200, pas de redirection vers /), comme avant ; le service worker le met en cache sous ce nom.
+  "assets": {
+    "directory": "./dist",
+    "binding": "ASSETS",
+    "html_handling": "none",
+    "not_found_handling": "single-page-application",
+    "run_worker_first": ["/api/*"]
   },
-  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Table"] }]
+  // Tables partagées pour jouer en direct à plusieurs appareils ; profils partagés et trophées
+  "durable_objects": {
+    "bindings": [
+      { "name": "TABLES", "class_name": "Table" },
+      { "name": "PROFILES", "class_name": "Profiles" }
+    ]
+  },
+  "migrations": [
+    { "tag": "v1", "new_sqlite_classes": ["Table"] },
+    { "tag": "v2", "new_sqlite_classes": ["Profiles"] }
+  ]
 }

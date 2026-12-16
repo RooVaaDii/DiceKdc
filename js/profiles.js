@@ -1,0 +1,392 @@
+// Profils partagés et trophées, côté app (module ES du navigateur).
+//  - cache local des profils : des-de-taverne.profils.v1 = {rev, at, profiles, results} ;
+//  - file d'envoi hors ligne : des-de-taverne.envois.v1 = [{op:'ensure', names} | {op:'result', gameId, body, notBefore}] ;
+//  - un résultat part 60 s après la fin de partie (ou plus tôt avec flush({force:true})), pour qu'annuler
+//    le dernier coup juste après la fin ne compte pas de trophées ; cancelResult le retire tant qu'il n'est pas parti ;
+//  - échec réseau : l'envoi est gardé et retenté (délai croissant) ; réponse 4xx : l'envoi est abandonné.
+// Ce module ne dépend pas de app.js : il lit et écrit localStorage lui-même.
+import { nameKey } from './elo.js';
+
+export const CACHE_KEY = 'des-de-taverne.profils.v1';
+export const OUTBOX_KEY = 'des-de-taverne.envois.v1';
+export const MIGRATED_KEY = 'des-de-taverne.migre.v1';
+export const ROSTER_KEY = 'des-de-taverne.joueurs.v1';
+export const RESULT_DELAY = 60_000;
+const SYNC_EVERY = 60_000;
+const RETRY_MIN = 5_000;
+const RETRY_MAX = 5 * 60_000;
+const MAX_RESULTS = 100;
+
+let opts = {};
+let cache = { rev: null, at: 0, profiles: [], results: {} };
+let outbox = [];
+let flushing = null;
+let retryDelay = 0;
+let retryTimer = null;
+let dueTimer = null;
+let syncTimer = null;
+let listeners = null;
+
+const now = () => (opts.now ? opts.now() : Date.now());
+const store = () => opts.storage ?? globalThis.localStorage;
+
+function read(key) {
+  try {
+    const raw = store()?.getItem(key);
+    return raw ? JSON.parse(raw) : null;
+  } catch {
+    return null;
+  }
+}
+
+function write(key, value) {
+  try {
+    if (value == null) store()?.removeItem(key);
+    else store()?.setItem(key, JSON.stringify(value));
+  } catch {
+    /* stockage plein ou indisponible : on continue en mémoire */
+  }
+}
+
+function changed(kind) {
+  try {
+    opts.onChange?.(kind);
+  } catch (e) {
+    console.error(e);
+  }
+}
+
+const saveCache = () => write(CACHE_KEY, cache);
+const saveOutbox = () => write(OUTBOX_KEY, outbox);
+
+async function api(method, path, body) {
+  const f = opts.fetch ?? globalThis.fetch;
+  const res = await f(`${opts.base ?? ''}${path}`, {
+    method,
+    headers: body === undefined ? {} : { 'content-type': 'application/json' },
+    body: body === undefined ? undefined : JSON.stringify(body),
+  });
+  let data = null;
+  try {
+    data = await res.json();
+  } catch {
+    /* corps vide ou non JSON */
+  }
+  return { status: res.status, ok: res.ok, data };
+}
+
+/** Fusionne des profils renvoyés par le serveur dans le cache. */
+function mergeProfiles(list) {
+  if (!Array.isArray(list) || !list.length) return;
+  const byId = new Map(cache.profiles.map((p) => [p.id, p]));
+  for (const p of list) {
+    if (!p || !p.id) continue;
+    const { existing, ...clean } = p;
+    byId.set(p.id, { ...byId.get(p.id), ...clean });
+  }
+  cache.profiles = [...byId.values()];
+}
+
+function rememberResult(gameId, result) {
+  cache.results = { ...cache.results, [gameId]: result };
+  const ids = Object.keys(cache.results);
+  if (ids.length > MAX_RESULTS) for (const id of ids.slice(0, ids.length - MAX_RESULTS)) delete cache.results[id];
+}
+
+/* ---------- Démarrage et synchronisation ---------- */
+
+/**
+ * @param {{onChange?:(kind:string)=>void, fetch?:Function, storage?:Storage, now?:()=>number,
+ *          base?:string, auto?:boolean}} [o] auto:false = ni minuterie ni écouteurs (tests)
+ */
+export function init(o = {}) {
+  stop();
+  opts = { auto: true, ...o };
+  const c = read(CACHE_KEY);
+  cache = {
+    rev: c && Number.isFinite(c.rev) ? c.rev : null,
+    at: c?.at ?? 0,
+    profiles: Array.isArray(c?.profiles) ? c.profiles : [],
+    results: c && c.results && typeof c.results === 'object' ? c.results : {},
+  };
+  const ob = read(OUTBOX_KEY);
+  outbox = Array.isArray(ob) ? ob.filter((it) => it && (it.op === 'ensure' || it.op === 'result')) : [];
+  flushing = null;
+  retryDelay = 0;
+  if (opts.auto && typeof window !== 'undefined') {
+    const wake = () => sync();
+    const vis = () => document.visibilityState === 'visible' && sync();
+    window.addEventListener('online', wake);
+    document.addEventListener('visibilitychange', vis);
+    listeners = () => {
+      window.removeEventListener('online', wake);
+      document.removeEventListener('visibilitychange', vis);
+    };
+    syncTimer = setInterval(sync, SYNC_EVERY);
+    scheduleDue();
+    sync();
+  }
+}
+
+/** Arrête minuteries et écouteurs (utile aux tests). */
+export function stop() {
+  clearTimeout(retryTimer);
+  clearTimeout(dueTimer);
+  clearInterval(syncTimer);
+  retryTimer = dueTimer = syncTimer = null;
+  listeners?.();
+  listeners = null;
+}
+
+function sync() {
+  return flush()
+    .then(() => refresh())
+    .catch(() => {});
+}
+
+function scheduleDue() {
+  if (!opts.auto) return;
+  clearTimeout(dueTimer);
+  const next = Math.min(...outbox.filter((it) => it.op === 'result').map((it) => it.notBefore ?? 0));
+  if (Number.isFinite(next)) dueTimer = setTimeout(() => flush(), Math.max(0, next - now()) + 50);
+}
+
+function scheduleRetry() {
+  retryDelay = Math.min(RETRY_MAX, retryDelay ? retryDelay * 2 : RETRY_MIN);
+  if (!opts.auto) return;
+  clearTimeout(retryTimer);
+  retryTimer = setTimeout(() => flush(), retryDelay);
+}
+
+/* ---------- Lecture ---------- */
+
+/** Profils en cache, trophées décroissants. */
+export function list() {
+  return [...cache.profiles].sort((a, b) => b.trophies - a.trophies || nameKey(a.name).localeCompare(nameKey(b.name)));
+}
+
+export function get(id) {
+  return cache.profiles.find((p) => p.id === id) ?? null;
+}
+
+/** Profil dont le nom correspond (même normalisation que le serveur : sans accents, sans casse). */
+export function byName(name) {
+  const k = nameKey(name);
+  return (k && cache.profiles.find((p) => nameKey(p.name) === k)) || null;
+}
+
+/** Nombre d'envois en attente. */
+export function pending() {
+  return outbox.length;
+}
+
+/** {rated, deltas, duplicate?} une fois le résultat connu, sinon null. */
+export function resultFor(gameId) {
+  return cache.results[gameId] ?? null;
+}
+
+/** Dernière synchronisation réussie (ms) et révision du cache. */
+export function syncInfo() {
+  return { at: cache.at, rev: cache.rev };
+}
+
+/* ---------- Réseau ---------- */
+
+/** Recharge les profils (seulement s'ils ont changé depuis la révision en cache). */
+export async function refresh() {
+  const q = cache.rev == null ? '' : `?rev=${encodeURIComponent(cache.rev)}`;
+  const r = await api('GET', `/api/profiles${q}`);
+  if (!r.ok || !r.data) throw new Error(`profils : ${r.status}`);
+  cache.at = now();
+  if (!r.data.unchanged && Array.isArray(r.data.profiles)) {
+    cache.profiles = r.data.profiles;
+    cache.rev = r.data.rev;
+    saveCache();
+    changed('profiles');
+  } else {
+    cache.rev = r.data.rev;
+    saveCache();
+  }
+  return list();
+}
+
+/**
+ * Crée ou relie des profils par nom. Hors ligne, la demande attend dans la file d'envoi.
+ * @returns {Promise<(object|null)[]>} les profils connus pour ces noms après l'envoi (null si inconnu)
+ */
+export async function ensure(names) {
+  const clean = [...new Set((names ?? []).filter((n) => typeof n === 'string' && nameKey(n)))];
+  if (clean.length) {
+    outbox.push({ op: 'ensure', names: clean });
+    saveOutbox();
+    changed('outbox');
+    await flush();
+  }
+  return clean.map((n) => byName(n));
+}
+
+/**
+ * Renomme un profil ou change son écu (en ligne uniquement).
+ * @returns {Promise<{ok:boolean, status:number, profile?:object, error?:string}>}
+ *          409 : {ok:false, error:'name_taken', profile: le profil qui porte déjà ce nom}
+ */
+export async function patch(id, change) {
+  const r = await api('PATCH', `/api/profiles/${encodeURIComponent(id)}`, change ?? {});
+  if (r.ok && r.data?.profile) {
+    mergeProfiles([r.data.profile]);
+    saveCache();
+    changed('profiles');
+    return { ok: true, status: r.status, profile: r.data.profile };
+  }
+  if (r.status === 409 && r.data?.profile) mergeProfiles([r.data.profile]);
+  return { ok: false, status: r.status, error: r.data?.error ?? 'error', profile: r.data?.profile };
+}
+
+/** Corps envoyé au serveur pour une partie terminée. */
+export function resultBody(game, endedAt = now()) {
+  return {
+    v: 1,
+    gameId: game.id,
+    endedAt,
+    mode: game.mode ?? 'classic',
+    target: game.target,
+    diceCount: game.diceCount,
+    rounds: game.round,
+    players: game.players.map((p) => ({
+      ...(p.pid ? { pid: p.pid } : {}),
+      name: p.name,
+      bot: !!p.bot,
+      ...(p.guest ? { guest: true } : {}),
+      score: p.score,
+    })),
+  };
+}
+
+/**
+ * Met en file le résultat d'une partie terminée (envoi 60 s plus tard).
+ * @returns {boolean} false si la partie n'est pas finie, ou si son résultat est déjà connu
+ *          (il est alors marqué duplicate:true : « Trophées déjà comptés »).
+ */
+export function queueResult(game) {
+  if (!game || game.phase !== 'over' || !game.id) return false;
+  const known = cache.results[game.id];
+  if (known) {
+    if (!known.duplicate) {
+      rememberResult(game.id, { ...known, duplicate: true });
+      saveCache();
+      changed('result');
+    }
+    return false;
+  }
+  const item = { op: 'result', gameId: game.id, body: resultBody(game), notBefore: now() + RESULT_DELAY };
+  const i = outbox.findIndex((it) => it.op === 'result' && it.gameId === game.id);
+  if (i >= 0) outbox[i] = item;
+  else outbox.push(item);
+  saveOutbox();
+  changed('outbox');
+  scheduleDue();
+  return true;
+}
+
+/** La fin de partie a été annulée avant l'envoi : retire le résultat. @returns {boolean} retiré */
+export function cancelResult(gameId) {
+  const before = outbox.length;
+  outbox = outbox.filter((it) => !(it.op === 'result' && it.gameId === gameId));
+  if (outbox.length === before) return false;
+  saveOutbox();
+  changed('outbox');
+  scheduleDue();
+  return true;
+}
+
+/**
+ * Envoie la file dans l'ordre. Les résultats pas encore dus (notBefore) attendent, sauf avec force.
+ * Échec réseau ou 5xx : arrêt, l'envoi reste en file et sera retenté. 4xx : l'envoi est abandonné.
+ */
+export function flush({ force = false } = {}) {
+  if (flushing) {
+    // Un envoi est déjà en cours : on le laisse finir, puis on repasse si on force.
+    return force ? flushing.then(() => flush({ force })) : flushing;
+  }
+  flushing = run(force).finally(() => {
+    flushing = null;
+  });
+  return flushing;
+}
+
+async function run(force) {
+  let sentResult = false;
+  let i = 0;
+  while (i < outbox.length) {
+    const it = outbox[i];
+    if (it.op === 'result' && !force && (it.notBefore ?? 0) > now()) {
+      i++;
+      continue;
+    }
+    let r;
+    try {
+      r =
+        it.op === 'ensure'
+          ? await api('POST', '/api/profiles', { names: it.names })
+          : await api('POST', '/api/results', it.body);
+    } catch {
+      scheduleRetry();
+      return false;
+    }
+    if (r.status >= 500 || r.status === 0) {
+      scheduleRetry();
+      return false;
+    }
+    // Retire l'élément traité (la file a pu changer pendant l'attente).
+    const at = outbox.indexOf(it);
+    if (at >= 0) outbox.splice(at, 1);
+    if (!r.ok) {
+      console.warn(`Envoi abandonné (${r.status})`, it, r.data);
+    } else if (it.op === 'ensure') {
+      mergeProfiles(r.data?.profiles);
+      if (Number.isFinite(r.data?.rev) && r.data.rev !== cache.rev) cache.rev = null; // forcer un rechargement complet
+      saveCache();
+      changed('profiles');
+    } else {
+      const d = r.data ?? {};
+      rememberResult(it.gameId, { rated: !!d.rated, deltas: Array.isArray(d.deltas) ? d.deltas : [], duplicate: !!d.duplicate });
+      for (const x of d.deltas ?? []) {
+        const p = x.pid && get(x.pid);
+        if (p) p.trophies = x.after;
+      }
+      cache.rev = null;
+      saveCache();
+      sentResult = true;
+      changed('result');
+    }
+    saveOutbox();
+    changed('outbox');
+  }
+  retryDelay = 0;
+  if (sentResult) await refresh().catch(() => {});
+  scheduleDue();
+  return true;
+}
+
+/* ---------- Migration des habitués de l'appareil ---------- */
+
+/**
+ * Une fois par appareil : les joueurs habitués locaux deviennent des profils partagés
+ * (un nom déjà pris est le même profil). La liste locale n'est pas modifiée.
+ * @param {string[]} [roster] par défaut, lue dans des-de-taverne.joueurs.v1
+ * @returns {Promise<boolean>} true si la migration a été lancée maintenant
+ */
+export async function migrateRoster(roster) {
+  if (read(MIGRATED_KEY)?.roster) return false;
+  const names = Array.isArray(roster) ? roster : read(ROSTER_KEY);
+  const clean = Array.isArray(names) ? names.filter((n) => typeof n === 'string' && nameKey(n)) : [];
+  if (clean.length) {
+    outbox.push({ op: 'ensure', names: [...new Set(clean)].slice(0, 50) });
+    saveOutbox();
+    changed('outbox');
+  }
+  // La file est conservée : marquer la migration dès la mise en file suffit (elle partira au retour du réseau).
+  write(MIGRATED_KEY, { roster: true });
+  if (clean.length) await flush().catch(() => {});
+  return true;
+}
