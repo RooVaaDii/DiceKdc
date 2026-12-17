@@ -47,6 +47,7 @@ function add(p, from) {
 }
 const rel = (file) => path.relative(ROOT, file).split(path.sep).join('/');
 function resolveFrom(file, spec) {
+  if (/^(data:|https?:|blob:|mailto:)/.test(spec)) return spec;
   if (spec.startsWith('/')) return spec.slice(1);
   return rel(path.resolve(path.dirname(path.join(ROOT, file)), spec));
 }
@@ -152,8 +153,8 @@ async function checkRuntime() {
         }
         await page.evaluate(async (scenario) => {
           const q = (s) => document.querySelector(s);
+          q(`[data-act="setup-opt"][data-key="mode"][data-v="${scenario === 'powers' ? 'powers' : 'classic'}"]`)?.click();
           q(`[data-act="setup-opt"][data-key="roll"][data-v="${scenario === 'real' ? 'real' : 'app'}"]`)?.click();
-          if (scenario === 'powers') q('[data-act="setup-opt"][data-key="mode"][data-v="powers"]')?.click();
           q('[data-act="setup-start"]')?.click();
         }, scenario);
         await step(400);

@@ -1,5 +1,5 @@
 // Service worker : tout est mis en cache pour jouer hors ligne.
-const CACHE = 'des-de-taverne-v72-min';
+const CACHE = 'des-de-taverne-v73-min';
 // Liste générée depuis le disque par tools/assets/gen-precache.cjs : ne pas éditer à la main.
 // precache:start
 const ASSETS = [
@@ -48,7 +48,7 @@ const ASSETS = [
   'js/ui/setup.js',
   'js/ui/shell.js',
   'js/ui/table.js',
-  'js/vendor/dice3d.bundle.js',
+  'js/vendor/dice3d-lib.js',
   'js/vendor/qrcode.mjs',
   'icons/apple-touch-icon-v6.png',
   'icons/icon-192-v6.png',
@@ -94,6 +94,9 @@ const ASSETS = [
   'img/heads/roi.webp',
   'img/heads/troubadour.webp',
   'img/heads/viking.webp',
+  'img/modes/adventure.webp',
+  'img/modes/classic.webp',
+  'img/modes/powers.webp',
   'img/table-v2.webp',
 ];
 // precache:end

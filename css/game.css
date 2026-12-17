@@ -73,10 +73,11 @@
 .game .scores.is-duel .score.is-last .score-name::after { content: none; }
 .game .scores.is-duel .score.is-last .score-pts::after { content: " · dernier tour"; font: 600 12px / 1 var(--font); color: var(--accent); }
 .duel-vs { align-self: stretch; display: flex; flex-direction: column; align-items: center; margin-bottom: -12px; pointer-events: none; }
-.duel-vs .pennant { width: 60px; height: auto; flex: none; margin-top: -8px; }
-.duel-vs::after { content: ""; flex: 1 1 auto; width: 2.2px; background: var(--ink); }
+.duel-vs .pennant { position: relative; z-index: 1; width: 60px; height: auto; flex: none; margin-top: -8px; }
+/* la tige sous la bannière : un seul trait, de la pointe (cachée dessous) jusqu'au lys du tapis, même épaisseur que l'attache */
+.duel-vs::after { content: ""; flex: 1 1 auto; width: calc(60px / 36); margin-top: -18px; background: var(--ink); }
 .game.mode-powers .duel-vs { margin-bottom: 0; }
-.game.mode-powers .duel-vs::after { display: none; }
+.game.mode-powers .duel-vs::after { flex: none; height: 18px; }
 
 /* 5 ou 6 joueurs en portrait : deux rangées de trois cases compactes */
 @media (orientation: portrait), (max-aspect-ratio: 5/4) {
@@ -203,7 +204,7 @@
   .game .scores.is-duel .score { gap: 6px; padding: 5px 6px; }
   .game .scores.is-duel .score-crest { width: 44px; height: 44px; }
   .duel-vs { margin-bottom: 0; }
-  .duel-vs::after { display: none; }
+  .duel-vs::after { flex: none; height: 18px; }
   .duel-vs .pennant { margin-top: -10px; }
   .game .powers { grid-row: 3; }
   .game .sel-line { grid-row: 4; align-self: start; }

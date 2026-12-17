@@ -3,9 +3,12 @@
 //  - summarize(rows) : agrégat de plusieurs parties (moyennes, taux) et style de jeu.
 // Champs de st (tous des entiers) :
 //   t tours, b tours encaissés, f tours à vide, bt meilleur tour, bp points encaissés,
-//   k relances (tous tours), lf dés restants au moment d'encaisser (somme), h mains pleines.
+//   k relances (tous tours), lf dés restants au moment d'encaisser (somme), h mains pleines ;
+//   règles orales (facultatifs, absents des anciens résultats) : ot « Trou de bite » dit le premier,
+//   os subi sur son lancer, of « Fion » dit le premier, ofs subi, ofw crié à tort.
 
 const KEYS = ['t', 'b', 'f', 'bt', 'bp', 'k', 'lf', 'h'];
+const ORAL = ['ot', 'os', 'of', 'ofs', 'ofw'];
 const MAX = 1e6;
 
 /** Résumé d'un joueur dans une partie, d'après le journal des tours (null si le journal n'a pas ces données). */
@@ -24,6 +27,21 @@ export function gameStats(game, i) {
       st.lf += e.left | 0;
     } else st.f++;
   }
+  const o = { ot: 0, os: 0, of: 0, ofs: 0, ofw: 0 };
+  for (const e of game.log) {
+    if (e.t === 'tdb') {
+      if (e.by === i) o.ot++;
+      if (e.from === i) o.os++;
+    } else if (e.t === 'fion' && e.by === i) o.of++;
+    else if (e.t === 'fion-wrong' && e.p === i) o.ofw++;
+    else if (e.t === 'farkle' && e.fion != null) {
+      if (e.wrong) {
+        if (e.fion === i) o.ofw++;
+      } else if (e.fion === i && e.p !== i) o.of++;
+      else if (e.p === i && e.fion !== i) o.ofs++;
+    }
+  }
+  for (const k of ORAL) if (o[k]) st[k] = o[k];
   return st;
 }
 
@@ -37,6 +55,12 @@ export function cleanStats(st) {
     out[k] = v;
   }
   if (out.b + out.f !== out.t || out.t === 0) return null;
+  for (const k of ORAL) {
+    const v = st[k];
+    if (v === undefined) continue;
+    if (!Number.isInteger(v) || v < 0 || v > 1000) return null;
+    if (v) out[k] = v;
+  }
   return out;
 }
 
@@ -84,6 +108,8 @@ export function summarize(list) {
     leftAtBank: s.b ? s.lf / s.b : 0,
     hotPerGame: s.h / rows.length,
   };
+  const oral = (k) => rows.reduce((n, r) => n + (r[k] | 0), 0);
+  a.oral = { tdb: oral('ot'), tdbHit: oral('os'), fion: oral('of'), fionHit: oral('ofs'), fionWrong: oral('ofw') };
   a.style = styleOf(a);
   return a;
 }

@@ -1,9 +1,10 @@
-// Écran de préparation (Jouer, pas de partie) : joueurs, habitués et profils partagés, réglages.
+// Écran Jouer (pas de partie) : d'abord les trois bannières des modes (Classique, Pouvoirs, Campagne) ;
+// une bannière touchée ouvre la page du mode : ce qu'il faut savoir, les joueurs (ajout par nom, habitués, bot), les réglages.
 // Rendu simple sur les composants de css/app.css ; la mise en page propre à l'écran va dans css/setup.css.
 import * as CUI from './campaign.js';
 import { minPlayers } from '../core.js';
 import * as G from '../game.js';
-import { lys } from './art.js';
+import { lys, frameHtml, drawFrames } from './art.js';
 import { HEADS, headHtml } from '../heads.js';
 import * as S from '../store.js';
 import * as BOT from '../bot.js';
@@ -43,11 +44,8 @@ function row(core, setup, i, value, name) {
     </li>`;
 }
 
-/** Joueurs connus (habitués de l'appareil et profils partagés), les plus joués d'abord ; 6 en vue, « Tous » pour le reste. */
-let showAllKnown = false;
-const KNOWN_SHOWN = 6;
-function chips(core, setup) {
-  if (setup.names.length >= G.MAX_PLAYERS) return '';
+/** Joueurs connus (habitués de l'appareil et profils partagés), les plus joués d'abord. */
+function known(core, setup) {
   const used = new Set(core.placeholders(setup.names).map((n) => n.trim().toLowerCase()));
   const roster = S.loadRoster().filter((n) => !used.has(n.toLowerCase()));
   const seen = new Set(roster.map((n) => n.toLowerCase()));
@@ -57,22 +55,41 @@ function chips(core, setup) {
     .map((p) => p.name);
   const games = (n) => core.profiles.byName(n)?.games ?? 0;
   const rank = new Map(roster.map((n, k) => [n, k]));
-  const all = [...roster, ...shared].sort((a, b) => games(b) - games(a) || (rank.get(a) ?? 99) - (rank.get(b) ?? 99));
-  if (!all.length) return '';
-  const list = showAllKnown ? all : all.slice(0, KNOWN_SHOWN);
+  return [...roster, ...shared].sort((a, b) => games(b) - games(a) || (rank.get(a) ?? 99) - (rank.get(b) ?? 99));
+}
+
+/* Ajout d'un joueur : un champ (nom libre, ou filtre des habitués), les habitués en puces (6 en vue, « Tous » pour le reste),
+   et un bot hors campagne. Le texte en cours est gardé ici pour survivre aux redessins. */
+let showAllKnown = false;
+let draft = '';
+const KNOWN_SHOWN = 6;
+const fold = (t) => String(t).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
+const maxPlayers = (mode) => (mode === 'adventure' ? 4 : G.MAX_PLAYERS);
+
+function adder(core, setup) {
+  const n = setup.names.length;
+  const max = maxPlayers(setup.mode);
+  if (n >= max) return `<p class="hint pa-full">${max} joueurs au plus${setup.mode === 'adventure' ? ' en campagne' : ''}.</p>`;
+  const all = known(core, setup);
+  const q = fold(draft);
+  const chip = (name, k) => {
+    const p = trophiesOf(core, name);
+    const hide = q ? !fold(name).includes(q) : !showAllKnown && k >= KNOWN_SHOWN;
+    return `<button class="chip known-chip" type="button" data-act="setup-roster" data-name="${core.esc(name)}" data-k="${k}" ${hide ? 'hidden' : ''}>${headHtml(core.headOf(name), 'chip-head')}<span>${core.esc(name)}</span>${
+      p ? `<span class="chip-troph muted num">${trophyHtml(core, p)}</span>` : ''
+    }</button>`;
+  };
   const more = all.length - KNOWN_SHOWN;
-  return `<div class="stack setup-known" style="--gap:6px">
-    <h3 class="hint">Habitués</h3>
-    <div class="cluster setup-chips" aria-label="Joueurs connus">
-    ${list
-      .map((n) => {
-        const p = trophiesOf(core, n);
-        return `<button class="chip known-chip" type="button" data-act="setup-roster" data-name="${core.esc(n)}">${headHtml(core.headOf(n), 'chip-head')}<span>${core.esc(n)}</span>${
-          p ? `<span class="chip-troph muted num">${trophyHtml(core, p)}</span>` : ''
-        }</button>`;
-      })
-      .join('')}
-    ${more > 0 ? `<button class="chip chip-more" type="button" data-act="setup-known-more">${showAllKnown ? 'Moins' : `Tous (${all.length})`}</button>` : ''}
+  return `<div class="p-adder">
+    <form class="pa-form" data-form="setup-add" autocomplete="off">
+      <input class="input pa-input" name="who" value="${core.esc(draft)}" placeholder="Nom d’un joueur…" maxlength="18" enterkeyhint="done"
+        autocomplete="off" autocapitalize="words" spellcheck="false" aria-label="Nom du joueur à ajouter">
+      <button class="btn btn-secondary pa-go" type="button" data-act="setup-add">${core.ico('plus')}Ajouter</button>
+    </form>
+    <div class="cluster setup-chips" aria-label="Habitués et bot">
+      ${all.map(chip).join('')}
+      ${more > 0 ? `<button class="chip chip-more" type="button" data-act="setup-known-more" ${q ? 'hidden' : ''}>${showAllKnown ? 'Moins' : `Tous (${all.length})`}</button>` : ''}
+      ${setup.mode === 'adventure' ? '' : `<button class="chip pa-bot" type="button" data-act="setup-add-bot">${core.ico('bot')}<span>Un bot</span></button>`}
     </div>
   </div>`;
 }
@@ -104,56 +121,116 @@ export function bannerHtml(core) {
   </div>`;
 }
 
-const head = (id, text) => `<h2 id="${id}" class="t-17 setup-h">${text}</h2>`;
+const head = (id, text, extra = '') => `<h2 id="${id}" class="t-17 setup-h">${text}${extra}</h2>`;
+
+/* Les trois modes : bannière de l'écran Jouer, puis en-tête et détails de leur page. */
+const ART = {
+  classic: new URL('../../img/modes/classic.webp', import.meta.url).href,
+  powers: new URL('../../img/modes/powers.webp', import.meta.url).href,
+  adventure: new URL('../../img/modes/adventure.webp', import.meta.url).href,
+};
+const MODES = {
+  classic: {
+    title: 'Classique',
+    short: 'Le Farkle de toujours, bots compris.',
+    tag: 'Le Farkle de toujours, entre amis ou contre des bots.',
+    meta: '2 à 10 joueurs',
+    details: ['Lancez, mettez de côté ce qui marque, puis relancez… ou encaissez.', 'Rien ne marque : les points du tour sont perdus.', 'Premier à l’objectif ; les autres ont un dernier tour.'],
+  },
+  powers: {
+    title: 'Pouvoirs',
+    short: 'Trois pouvoirs chacun, sur des dés de couleur.',
+    tag: 'Trois pouvoirs chacun, liés à des dés de couleur.',
+    meta: '2 à 10 joueurs',
+    details: ['Chacun tire 5 pouvoirs et en garde 3, plus ou moins rares.', 'Chaque pouvoir va sur son dé : obsidienne, marbre ou ambre.', 'La bonne face sortie, l’app applique le pouvoir.'],
+  },
+  adventure: {
+    title: 'Campagne',
+    short: 'Une aventure en coopération, d’une soirée à l’autre.',
+    tag: 'La Compagnie des Dés : une aventure en coopération.',
+    meta: 'Seul ou de 2 à 4',
+    details: ['Seul ou à 4 au plus, ensemble contre les ennemis de la carte.', 'Héros, niveaux, dés pipés, cicatrices et sceaux sont gardés d’une soirée à l’autre.', 'Sans bot.'],
+  },
+};
+const MODE_IDS = ['classic', 'powers', 'adventure'];
+
+/** Page du mode ouverte (sinon : les bannières). Une table ouverte mène droit à la page. */
+let picked = false;
+const onModePage = (core) => picked || core.live.active;
+
+function home(core) {
+  const camps = CUI.savedCount();
+  return `
+  <main class="screen setup setup-home">
+    <header class="app-head"><span class="ah-rule" aria-hidden="true"></span>${lys('ah-lys')}<h1 class="ah-title">Farkle</h1>${lys('ah-lys')}<span class="ah-rule" aria-hidden="true"></span></header>
+    <p class="home-lead">Quelle partie ce soir ?</p>
+    <nav class="mode-list" aria-label="Modes de jeu">
+      ${MODE_IDS.map((m, k) => {
+        const M = MODES[m];
+        const meta = m === 'adventure' && camps ? `${camps} campagne${camps > 1 ? 's' : ''} en cours` : M.meta;
+        return `<button class="mode-banner mb-${m}" type="button" style="--k:${k}" data-act="setup-opt" data-key="mode" data-v="${m}" aria-label="${M.title} : ${M.short}">
+          ${frameHtml('banner', 'mb-frame')}
+          <img class="mb-art" src="${ART[m]}" alt="" width="96" height="96" decoding="async">
+          <span class="mb-txt"><b class="mb-title">${M.title}</b><span class="mb-tag">${M.short}</span><span class="mb-meta">${meta}</span></span>
+          ${core.ico('chevron', 'mb-go')}
+        </button>`;
+      }).join('')}
+    </nav>
+    ${bannerHtml(core)}
+    ${core.live.active ? '' : `<button class="btn btn-ghost setup-join" type="button" data-act="setup-join">${core.ico('table')}Rejoindre une table</button>`}
+  </main>`;
+}
 
 export function render(_game, core) {
+  if (!onModePage(core)) return home(core);
   const setup = core.getSetup();
+  const m = setup.mode;
+  const M = MODES[m];
   const n = setup.names.length;
   const ph = core.placeholders(setup.names, setup.bots);
   const hasBots = setup.bots.some(Boolean);
   const rows = setup.names.map((value, i) => row(core, setup, i, value, ph[i])).join('');
+  const roll = `<div class="stack opt" style="--gap:6px"><h3 class="hint">Dés</h3>${seg(core, setup, 'roll', ['real', 'app'], 'Qui lance les dés', ['Mes vrais dés', "Dans l'app"])}</div>`;
   return `
-  <main class="screen setup">
-    <header class="app-head"><span class="ah-rule" aria-hidden="true"></span>${lys('ah-lys')}<h1 class="ah-title">Farkle</h1>${lys('ah-lys')}<span class="ah-rule" aria-hidden="true"></span></header>
+  <main class="screen setup setup-mode mode-${m}">
+    <div class="sm-top">
+      ${core.live.active ? '' : `<button class="btn btn-ghost sm-back" type="button" data-act="setup-back">${core.ico('back')}Les modes</button>`}
+    </div>
+    <header class="sm-head">
+      <img class="sm-art" src="${ART[m]}" alt="" width="84" height="84">
+      <div class="sm-id"><h1 class="sm-title">${M.title}</h1><p class="sm-tag">${M.tag}</p></div>
+    </header>
+    <ul class="sm-details">${M.details.map((d, i) => `<li style="--i:${i}">${d}</li>`).join('')}</ul>
+    ${m === 'powers' ? `<button class="btn btn-ghost sm-more" type="button" data-act="setup-powers-rules">${core.ico('book')}Les 21 pouvoirs</button>` : ''}
+    ${m === 'adventure' ? `<div class="stack sm-camp" style="--gap:10px">${CUI.setupHtml(core, setup)}</div>` : ''}
     <div class="stack" style="--gap:24px">
       <section class="stack sec-players" aria-labelledby="h-players">
-        ${head('h-players', 'Joueurs')}
-        <ol class="list p-list">${rows}${
-          n < G.MAX_PLAYERS
-            ? `<li class="p-add">
-          <button class="btn btn-ghost" type="button" data-act="setup-add">${core.ico('plus')}Un joueur</button>
-          <button class="btn btn-ghost" type="button" data-act="setup-add-bot">${core.ico('bot')}Un bot</button>
-        </li>`
-            : ''
-        }</ol>
+        ${head('h-players', 'Joueurs', `<small class="setup-count num">${n} / ${maxPlayers(m)}</small>`)}
+        <ol class="list p-list">${rows}</ol>
         <p class="hint">Touchez le fanion du joueur qui commence.</p>
-        ${chips(core, setup)}
+        ${adder(core, setup)}
         ${bannerHtml(core)}
-        ${core.live.active ? '' : `<button class="btn btn-ghost setup-join" type="button" data-act="setup-join">${core.ico('table')}Rejoindre une table</button>`}
       </section>
       <section class="stack sec-game" aria-labelledby="h-game">
-        ${head('h-game', 'Partie')}
-        <div class="stack opt" style="--gap:6px"><h3 class="hint">Mode</h3>${seg(core, setup, 'mode', [...G.MODES, 'adventure'], 'Mode de jeu', ['Classique', 'Pouvoirs', 'Campagne'])}</div>
+        ${head('h-game', 'Réglages')}
+        ${roll}
         ${
-          setup.mode === 'powers'
-            ? `<div class="row card setup-note note-powers"><p class="row-main muted">Chacun tire 5 pouvoirs et en garde 3, attachés à des dés de couleur.</p><button class="btn btn-ghost" type="button" data-act="setup-powers-rules">Les pouvoirs</button></div>`
-            : ''
-        }
-        ${
-          setup.mode === 'adventure'
-            ? `<div class="stack opt" style="--gap:6px"><h3 class="hint">Dés</h3>${seg(core, setup, 'roll', ['real', 'app'], 'Qui lance les dés', ['Mes vrais dés', "Dans l'app"])}</div>
-        ${CUI.setupHtml(core, setup)}`
-            : `<div class="stack opt" style="--gap:6px"><h3 class="hint">Dés</h3>${seg(core, setup, 'roll', ['real', 'app'], 'Qui lance les dés', ['Mes vrais dés', "Dans l'app"])}</div>
-        ${hasBots ? `<p class="hint setup-note">Les bots jouent avec les dés de l'app : toute la table aussi.</p>` : ''}
+          m === 'adventure'
+            ? ''
+            : `${hasBots ? `<p class="hint setup-note">Les bots jouent avec les dés de l'app : toute la table aussi.</p>` : ''}
         <div class="stack opt" style="--gap:6px"><h3 class="hint">Objectif</h3>${seg(core, setup, 'target', G.TARGETS, 'Objectif de points')}</div>
         <div class="stack opt" style="--gap:6px"><h3 class="hint">Nombre de dés</h3>${seg(core, setup, 'diceCount', G.DICE_COUNTS, 'Nombre de dés')}</div>`
         }
       </section>
     </div>
     <div class="action-bar setup-foot">
-      <button class="btn btn-primary btn-lg setup-start" type="button" data-act="setup-start">${core.ico('dice')}Jouer</button>
+      <button class="btn btn-primary btn-lg setup-start" type="button" data-act="setup-start">${core.ico('dice')}${m === 'adventure' ? 'En route' : 'Jouer'}</button>
     </div>
   </main>`;
+}
+
+export function after() {
+  drawFrames(document.getElementById('app') ?? document);
 }
 
 function save(core, mutate) {
@@ -167,10 +244,11 @@ function addFromRoster(core, name) {
   const s = core.getSetup();
   const empty = s.names.findIndex((n, i) => !n.trim() && !s.bots[i]);
   if (empty >= 0) s.names[empty] = name;
-  else if (s.names.length < G.MAX_PLAYERS) {
+  else if (s.names.length < maxPlayers(s.mode)) {
     s.names.push(name);
     s.bots.push(null);
-  } else return core.toast('10 joueurs au plus', { now: true });
+  } else return core.toast(`${maxPlayers(s.mode)} joueurs au plus`, { now: true });
+  draft = '';
   core.setSetup(s);
   core.render();
 }
@@ -210,19 +288,11 @@ export const actions = {
       if (s.starter >= i && s.starter > 0) s.starter--;
     });
   },
-  'setup-add': (_el, core) => {
-    if (core.getSetup().names.length >= G.MAX_PLAYERS) return;
-    save(core, (s) => {
-      s.names.push('');
-      s.bots.push(null);
-    });
-    const inputs = document.querySelectorAll('#app input.name');
-    const last = inputs[inputs.length - 1];
-    last?.focus();
-    last?.select();
-  },
+  // « Ajouter » : le nom tapé (un nouveau joueur, ou un habitué), sinon une place de plus au nom proposé
+  'setup-add': (_el, core) => addTyped(core),
   'setup-add-bot': (_el, core) => {
-    if (core.getSetup().names.length >= G.MAX_PLAYERS) return;
+    const st = core.getSetup();
+    if (st.mode === 'adventure' || st.names.length >= maxPlayers(st.mode)) return;
     save(core, (s) => {
       s.names.push('');
       s.bots.push('ruse');
@@ -235,7 +305,26 @@ export const actions = {
   },
   'setup-opt': (el, core) => {
     const key = el.dataset.key;
-    save(core, (s) => (s[key] = ['mode', 'roll'].includes(key) ? el.dataset.v : Number(el.dataset.v)));
+    if (key === 'mode') {
+      // bannière d'un mode : sa page ; la campagne se joue sans bot
+      picked = true;
+      draft = '';
+      return save(core, (s) => {
+        s.mode = el.dataset.v;
+        if (s.mode !== 'adventure') return;
+        const keep = s.names.map((_, i) => i).filter((i) => !s.bots[i]);
+        if (keep.length === s.names.length) return;
+        s.names = keep.map((i) => s.names[i]);
+        s.bots = keep.map(() => null);
+        s.starter = Math.max(0, keep.indexOf(s.starter));
+      });
+    }
+    save(core, (s) => (s[key] = key === 'roll' ? el.dataset.v : Number(el.dataset.v)));
+  },
+  'setup-back': (_el, core) => {
+    picked = false;
+    draft = '';
+    core.render();
   },
   'setup-roster': (el, core) => addFromRoster(core, el.dataset.name),
   'setup-start': (_el, core) => core.startGame(),
@@ -250,9 +339,44 @@ export const actions = {
   'setup-powers-rules': (_el, core) => core.openPane('regles', { powers: true }),
 };
 
+/** Ajoute le nom tapé dans le champ d'ajout (place vide d'abord), ou une place au nom proposé si le champ est vide. */
+function addTyped(core) {
+  const st = core.getSetup();
+  const raw = String(document.querySelector('#app .pa-input')?.value ?? draft).trim();
+  if (raw) {
+    const typed = G.cleanName(raw, st.names.length);
+    const taken = core.placeholders(st.names, st.bots).some((x) => x.trim().toLowerCase() === typed.toLowerCase());
+    if (taken) return core.toast(`${typed} est déjà à table`, { now: true });
+    // un habitué au nom proche (casse, accents) : on reprend son nom tel quel
+    const same = known(core, st).find((x) => fold(x) === fold(typed));
+    return addFromRoster(core, same ?? typed);
+  }
+  if (st.names.length >= maxPlayers(st.mode)) return;
+  save(core, (s) => {
+    s.names.push('');
+    s.bots.push(null);
+  });
+}
+
+/** Envoi du champ d'ajout (touche Entrée / OK). */
+export function submit(_form, core) {
+  addTyped(core);
+  // le clavier reste ouvert pour enchaîner les noms
+  document.querySelector('#app .pa-input')?.focus();
+}
+
 /* Saisie des noms : enregistrée à la volée, sans redessiner (le clavier reste ouvert). */
 
 export function onInput(e, core) {
+  if (e.target.matches('#app .pa-input')) {
+    // filtre des habitués à la frappe, sans redessiner
+    draft = e.target.value;
+    const q = fold(draft);
+    for (const c of document.querySelectorAll('#app .known-chip')) c.hidden = q ? !fold(c.dataset.name).includes(q) : !showAllKnown && Number(c.dataset.k) >= KNOWN_SHOWN;
+    const more = document.querySelector('#app .chip-more');
+    if (more) more.hidden = !!q;
+    return;
+  }
   if (!e.target.matches('#app input.name')) return;
   const i = Number(e.target.dataset.i);
   const s = core.getSetup();

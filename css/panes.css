@@ -154,3 +154,9 @@ body[data-screen="game"] #pane .pane-title { margin-right: 48px; }
 .pf-h2h b.up { color: var(--good); }
 .pf-h2h b.down { color: var(--bad); }
 .pf-modes { margin: 0; }
+/* fiche : règles orales (dites · subies · à tort) */
+.pf-o { gap: 2px; color: var(--muted); }
+.pf-o b { font: 700 18px var(--font-display); }
+.pf-o b.up { color: var(--good); }
+.pf-o b.down { color: var(--bad); }
+.pf-orals .row-main small { display: block; color: var(--muted); font-size: var(--fs-13); }

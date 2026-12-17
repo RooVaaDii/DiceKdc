@@ -407,7 +407,7 @@ function throw3d(zone) {
   const marks = marksOf(g);
   const dice = els.map((el) => {
     const c = Number(el.dataset.c);
-    return { c, v: Number(el.dataset.v), style: marks[c] ? styleOf(g, c, g.current) : 'bone' };
+    return { c, v: Number(el.dataset.v), style: marks[c] ? styleOf(g, c, g.current) : 'bone', mark: typeof marks[c] === 'string' ? marks[c] : null };
   });
   clearTimeout(rollTimer);
   clearInterval(faceTimer);
@@ -450,9 +450,13 @@ const SET_MS = 460;
 function playFlip(f) {
   if (!f || !f.at.size) return 0;
   let n = 0;
+  const g = coreRef?.getGame();
+  const back3d = !!g?.turn?.roll && V3.ready() && !!V3.placed(rollKey(g));
   for (const el of $app()?.querySelectorAll(DICE_SEL) ?? []) {
     const was = f.at.get(el.dataset.c);
     if (!was || was.where === whereOf(el)) continue;
+    // dé repris alors que le lancer est posé en 3D : c'est le cube qui retombe (V3.sync), pas de dé 2D en vol
+    if (whereOf(el) === 'zone' && back3d) continue;
     const a = was.rect;
     const b = el.getBoundingClientRect();
     if (!b.width || !a.width) continue;
@@ -572,8 +576,23 @@ export function after(g, core) {
   } else if (fresh) rolls++;
   settling = false;
   lastKey = key;
-  // cubes 3D : seuls restent ceux dont le dé HTML est encore sur le tapis, avec la même face
-  const keep = new Set([...($app()?.querySelectorAll('[data-dice-zone] .die.in3d[data-c]') ?? [])].map((el) => Number(el.dataset.c)));
+  // cubes 3D : un dé revenu sur le tapis y retombe, une face changée se retourne ; les autres dés quittent la 3D
+  const zoneEl = $app()?.querySelector('[data-dice-zone]');
+  const els = [...(zoneEl?.querySelectorAll('.die[data-c][data-act="game-toggle"]') ?? [])];
+  const marks = marksOf(g);
+  const shown = V3.sync(
+    key,
+    zoneEl,
+    els.map((el) => {
+      const c = Number(el.dataset.c);
+      return { c, v: Number(el.dataset.v), style: marks[c] ? styleOf(g, c, g.current) : 'bone', mark: typeof marks[c] === 'string' ? marks[c] : null };
+    })
+  );
+  for (const el of els) {
+    if (!shown.has(Number(el.dataset.c))) continue;
+    el.classList.add('in3d');
+  }
+  const keep = new Set([...(zoneEl?.querySelectorAll('.die.in3d[data-c]') ?? [])].map((el) => Number(el.dataset.c)));
   V3.prune(key, keep);
 }
 

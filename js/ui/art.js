@@ -23,9 +23,8 @@ export const lys = (cls = '') => `<svg class="lys${cls ? ` ${cls}` : ''}" viewBo
 export function pennant(text, cls = '') {
   const long = text.length > 2;
   return `<svg class="pennant${cls ? ` ${cls}` : ''}" viewBox="0 0 72 100" aria-hidden="true" focusable="false">
-  <path d="M36 0V12.5M36 80V100" stroke="${INK}" stroke-width="2"/>
+  <path d="M36 0V12.5" stroke="${INK}" stroke-width="2"/>
   <path d="M12 21.5H60V66L36 80L12 66Z" fill="${RUST}"/>
-  <path d="M12 66L36 80L60 66" fill="none" stroke="${RUST_DEEP}" stroke-opacity=".5" stroke-width="1.2" stroke-linejoin="round"/>
   <path d="M8 19.5H64" stroke="${INK}" stroke-width="2.6" stroke-linecap="round"/>
   <circle cx="6.5" cy="19.5" r="3.4" fill="${INK}"/><circle cx="65.5" cy="19.5" r="3.4" fill="${INK}"/>
   <circle cx="36" cy="15.6" r="3.3" fill="none" stroke="${INK}" stroke-width="2"/>
@@ -106,7 +105,31 @@ function panel(w, h) {
 </svg>`;
 }
 
-const DRAW = { cartouche, panel };
+/**
+ * Bannière d'un mode de jeu (écran Jouer) : coins rentrants à gauche, queue d'aronde à droite,
+ * fond crème cerné d'encre et filet rouille intérieur qui suit la même forme.
+ */
+function banner(w, h) {
+  const R = Math.min(14, h * 0.14);
+  const t = Math.min(22, h * 0.2); // profondeur de l'entaille de la queue
+  const p = 1.5;
+  // tracé décalé de i vers l'intérieur : arcs concentriques aux coins, côtés de l'entaille parallèles
+  const W = w - p, m = t / (h / 2 - p), sh = Math.sqrt(1 + m * m);
+  const shape = (i) => {
+    const r = R + i;
+    const q = Math.sqrt(r * r - i * i); // l'arc de rayon R + i, centré sur le coin, coupe le bord décalé à q
+    const y0 = p + i, y1 = h - p - i, x0 = p + i;
+    const xr = W - m * i - sh * i; // coin haut droit (bord haut décalé ∩ côté de l'entaille décalé)
+    const xa = W - t - sh * i; // pointe de l'entaille
+    return `M${f(x0)} ${f(p + q)}A${f(r)} ${f(r)} 0 0 0 ${f(p + q)} ${f(y0)}H${f(xr)}L${f(xa)} ${f(h / 2)}L${f(xr)} ${f(y1)}H${f(p + q)}A${f(r)} ${f(r)} 0 0 0 ${f(x0)} ${f(h - p - q)}Z`;
+  };
+  return `<svg width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" aria-hidden="true" focusable="false">
+  <path d="${shape(0)}" fill="${CREAM}" stroke="${INK}" stroke-width="2.4" stroke-linejoin="round"/>
+  <path d="${shape(6)}" fill="none" stroke="${RUST}" stroke-opacity=".55" stroke-width="1.3" stroke-linejoin="round"/>
+</svg>`;
+}
+
+const DRAW = { cartouche, panel, banner };
 
 /** Emplacement d'un cadre : rempli par drawFrames, gardé tel quel par morph (data-morph-keep). */
 export const frameHtml = (kind, cls = '') => `<span class="frame frame-${kind}${cls ? ` ${cls}` : ''}" data-frame="${kind}" data-morph-keep aria-hidden="true"></span>`;

@@ -116,6 +116,10 @@ function partie(core) {
         : `<li class="log-row"><span class="lg-name">${name}</span><span class="lg-what">trou de bite : rejoue</span><span class="lg-pts">0</span><span class="lg-total">${fmt(e.total)}</span></li>`;
       continue;
     }
+    if (e.t === 'fion') {
+      body += `<li class="log-row"><span class="lg-name">${name}</span><span class="lg-what">fion : brelan de ${e.face}</span><span class="lg-pts">0</span><span class="lg-total">${fmt(e.total)}</span></li>`;
+      continue;
+    }
     if (e.t === 'fion-wrong') {
       body += `<li class="log-row"><span class="lg-name">${name}</span><span class="lg-what">fion à tort</span><span class="lg-pts down">${e.pts ? '−' + fmt(e.pts) : '0'}</span><span class="lg-total">${fmt(e.total)}</span></li>`;
       continue;
@@ -231,6 +235,17 @@ function ficheHtml(core) {
         <p class="hint">Sur ${plural(st.games, 'partie')} et ${plural(st.turns, 'tour')}${st.hotPerGame ? ` · ${one(st.hotPerGame)} main${st.hotPerGame >= 2 ? 's' : ''} pleine${st.hotPerGame >= 2 ? 's' : ''} par partie` : ''}.</p>
       </section>`
     : `<section class="pf-sec"><h3 class="pf-h">Manière de jouer</h3><p class="hint">Elle se dessinera au fil des prochaines parties : le détail des tours n’était pas encore enregistré.</p></section>`;
+  // règles orales : dites en premier, subies sur son lancer, criées à tort
+  const o = st?.oral;
+  const oral =
+    o && o.tdb + o.tdbHit + o.fion + o.fionHit + o.fionWrong > 0
+      ? `<section class="pf-sec pf-oral"><h3 class="pf-h">Règles orales</h3><ul class="list pf-orals">
+        <li class="row"><span class="row-main"><b>Trou de bite</b><small>dit le premier · subi sur son lancer</small></span><span class="row-end num pf-o"><b class="up">${o.tdb}</b> · <b class="down">${o.tdbHit}</b></span></li>
+        <li class="row"><span class="row-main"><b>Fion</b><small>dit le premier · subi · crié à tort</small></span><span class="row-end num pf-o"><b class="up">${o.fion}</b> · <b class="down">${o.fionHit}</b> · <b class="down">${o.fionWrong}</b></span></li>
+      </ul>${o.tdb + o.fion >= 3 ? `<p class="hint">${o.tdb + o.fion >= o.tdbHit + o.fionHit ? 'Bonne oreille : souvent le premier à crier.' : 'Se fait souvent prendre de vitesse.'}</p>` : ''}</section>`
+      : st
+        ? `<section class="pf-sec pf-oral"><h3 class="pf-h">Règles orales</h3><p class="hint">Aucun « Trou de bite » ni « Fion » encore compté (depuis cette version).</p></section>`
+        : '';
   const rivals = d.rivals.length
     ? `<section class="pf-sec"><h3 class="pf-h">Adversaires</h3><ul class="list pf-rivals">${d.rivals
         .map(
@@ -249,7 +264,7 @@ function ficheHtml(core) {
       ${tile(fmt(d.avgScore), 'score moyen')}
       ${tile(fmt(d.bestScore), 'meilleur score')}
     </ul>
-    ${form}${style}${rivals}
+    ${form}${style}${oral}${rivals}
     ${d.modes.powers ? `<p class="hint pf-modes">${plural(d.modes.classic, 'partie')} classique${d.modes.classic > 1 ? 's' : ''} · ${d.modes.powers} avec pouvoirs</p>` : ''}`;
 }
 

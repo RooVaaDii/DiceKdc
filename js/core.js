@@ -484,9 +484,23 @@ export function openModal(html, cls = '') {
   m.querySelector('.sheet-x').focus({ preventScroll: true });
 }
 
+/** La feuille qui se ferme part en copie inerte hors de #sheet (le vrai calque est libre aussitôt) et s'y enroule. */
+function sheetOut(m) {
+  if (m.hidden || !m.firstElementChild || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const g = document.createElement('div');
+  g.className = 'sheet-ghost';
+  g.setAttribute('aria-hidden', 'true');
+  g.inert = true;
+  while (m.firstChild) g.appendChild(m.firstChild);
+  for (const el of g.querySelectorAll('[id]')) el.removeAttribute('id');
+  document.body.appendChild(g);
+  setTimeout(() => g.remove(), 260);
+}
+
 export function closeModal() {
   const m = $modal();
   if (!m) return;
+  sheetOut(m);
   m.hidden = true;
   m.innerHTML = '';
   if (pane && !$pane()) dropPane();

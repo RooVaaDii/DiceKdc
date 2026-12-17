@@ -117,7 +117,15 @@ async function main() {
       await page.reload();
       await ready();
     };
-    const click = (sel) => page.evaluate((s) => document.querySelector(s)?.click(), sel);
+    const click = (sel) =>
+      page.evaluate((s) => {
+      // écran Jouer : les réglages sont sur la page d'un mode (celui des réglages gardés) ; une bannière se touche depuis l'accueil
+      const home = document.querySelector('.setup-home');
+      const toMode = /data-key="mode"/.test(s);
+      if (home && !toMode && /setup-(opt|add|start|remove|starter|bot|roster|known)/.test(s)) document.querySelector(`[data-act="setup-opt"][data-key="mode"][data-v="${window.__dk?.setup?.mode ?? 'classic'}"]`)?.click();
+      if (!home && toMode) document.querySelector('[data-act="setup-back"]')?.click();
+      document.querySelector(s)?.click();
+      }, sel);
     const check = async (what) => {
       await page.waitForTimeout(120);
       report(vp, what, await page.evaluate(audit, MIN_TAP));

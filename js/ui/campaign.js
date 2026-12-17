@@ -732,6 +732,9 @@ export function maybeIntro(g, core) {
 /* Écran de préparation : campagnes gardées                            */
 /* ------------------------------------------------------------------ */
 
+/** Campagnes gardées sur cet appareil (en cours ou finies). */
+export const savedCount = () => CSTORE.list().filter((x) => !x.sum?.result).length;
+
 export function setupHtml(core, setup) {
   const saved = CSTORE.list();
   const seals = CSTORE.seals();
@@ -748,8 +751,7 @@ export function setupHtml(core, setup) {
   const sealRow = Object.entries(D.SEALS)
     .map(([id, S]) => `<li class="seal${seals.includes(id) ? ' on' : ''}" title="${core.esc(S.how)}">${sealIcon()}<span><b>${S.name}</b><small>${seals.includes(id) ? core.esc(S.unlock) : core.esc(S.how)}</small></span></li>`)
     .join('');
-  return `<div class="row card setup-note note-adventure"><p class="row-main muted"><b>Campagne</b> : seul ou de 2 à 4 en coopération, sur plusieurs soirées. Héros, niveaux, dés pipés, cicatrices et sceaux sont gardés. Sans bot.</p></div>
-    ${seals.includes('heroique') ? `<label class="row card camp-heroic"><span class="row-main"><b>Héroïque</b><small class="muted">Ennemis +40 % PV ; or et XP +50 %.</small></span><input type="checkbox" data-act="camp-heroic" ${setup.heroic ? 'checked' : ''}></label>` : ''}
+  return `${seals.includes('heroique') ? `<label class="row card camp-heroic"><span class="row-main"><b>Héroïque</b><small class="muted">Ennemis +40 % PV ; or et XP +50 %.</small></span><input type="checkbox" data-act="camp-heroic" ${setup.heroic ? 'checked' : ''}></label>` : ''}
     ${list ? `<h3 class="hint">Campagnes en cours</h3><ul class="list camp-saves">${list}</ul>` : ''}
     <details class="seals-box"><summary class="hint">Sceaux (${seals.length}/${Object.keys(D.SEALS).length})</summary><ul class="seals">${sealRow}</ul></details>`;
 }

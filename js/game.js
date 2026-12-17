@@ -60,7 +60,7 @@ export function newGame({ names, starter = 0, target = 2000, diceCount = 6, mode
     turn: freshTurn(diceCount),
     last: null, // dernier évènement, pour l'affichage { type, player, points }
     winners: null,
-    log: [], // journal des tours : { r: manche, p: joueur, t: 'bank'|'farkle'|'steal'|'tdb', pts, total }
+    log: [], // journal des tours : { r: manche, p: joueur, t: 'bank'|'farkle'|'steal'|'tdb'|'fion'|'fion-wrong', pts, total }
   };
 }
 
@@ -386,6 +386,7 @@ export function fion(state, by, face) {
     const next = keepAndReroll(s);
     if (next === s) return state;
     next.last = { ...next.last, type: 'fion', player: roller, by, face: v, hot: next.turn.diceLeft === next.diceCount };
+    (next.log ??= []).push({ r: next.round, p: roller, t: 'fion', by, face: v, pts: 0, total: next.players[roller].score });
     return next;
   }
   const s = clone(state);

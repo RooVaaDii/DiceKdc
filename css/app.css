@@ -58,8 +58,14 @@
   --die-5: #35a56e;
   --gold: #b07d22;
   --gold-line: rgba(59, 26, 18, 0.3);
-  --seg-l: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2014%2044%22%3E%3Cpath%20d%3D%22M14.5%200H9A9%209%200%200%201%200%209V35A9%209%200%200%201%209%2044H14.5Z%22%20fill%3D%22%23a8341f%22%2F%3E%3Cpath%20d%3D%22M14.5%203H11.62A12%2012%200%200%201%203%2011.62V32.38A12%2012%200%200%201%2011.62%2041H14.5%22%20fill%3D%22none%22%20stroke%3D%22%23fdf6ea%22%20stroke-opacity%3D%22.75%22%20stroke-width%3D%221.2%22%2F%3E%3C%2Fsvg%3E");
-  --seg-r: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2014%2044%22%3E%3Cg%20transform%3D%22matrix%28-1%200%200%201%2014%200%29%22%3E%3Cpath%20d%3D%22M14.5%200H9A9%209%200%200%201%200%209V35A9%209%200%200%201%209%2044H14.5Z%22%20fill%3D%22%23a8341f%22%2F%3E%3Cpath%20d%3D%22M14.5%203H11.62A12%2012%200%200%201%203%2011.62V32.38A12%2012%200%200%201%2011.62%2041H14.5%22%20fill%3D%22none%22%20stroke%3D%22%23fdf6ea%22%20stroke-opacity%3D%22.75%22%20stroke-width%3D%221.2%22%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E");
+  --seg-tl: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2014%2014%22%3E%3Cpath%20d%3D%22M9%200H14V14H0V9A9%209%200%200%200%209%200Z%22%20fill%3D%22%23a8341f%22%2F%3E%3Cpath%20d%3D%22M14%203H11.62A12%2012%200%200%201%203%2011.62V14%22%20fill%3D%22none%22%20stroke%3D%22%23fdf6ea%22%20stroke-opacity%3D%22.75%22%20stroke-width%3D%221.2%22%2F%3E%3C%2Fsvg%3E");
+  --seg-tr: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2014%2014%22%3E%3Cg%20transform%3D%22matrix%28-1%200%200%201%2014%200%29%22%3E%3Cpath%20d%3D%22M9%200H14V14H0V9A9%209%200%200%200%209%200Z%22%20fill%3D%22%23a8341f%22%2F%3E%3Cpath%20d%3D%22M14%203H11.62A12%2012%200%200%201%203%2011.62V14%22%20fill%3D%22none%22%20stroke%3D%22%23fdf6ea%22%20stroke-opacity%3D%22.75%22%20stroke-width%3D%221.2%22%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E");
+  --seg-bl: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2014%2014%22%3E%3Cg%20transform%3D%22matrix%281%200%200%20-1%200%2014%29%22%3E%3Cpath%20d%3D%22M9%200H14V14H0V9A9%209%200%200%200%209%200Z%22%20fill%3D%22%23a8341f%22%2F%3E%3Cpath%20d%3D%22M14%203H11.62A12%2012%200%200%201%203%2011.62V14%22%20fill%3D%22none%22%20stroke%3D%22%23fdf6ea%22%20stroke-opacity%3D%22.75%22%20stroke-width%3D%221.2%22%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E");
+  --seg-br: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2014%2014%22%3E%3Cg%20transform%3D%22matrix%28-1%200%200%20-1%2014%2014%29%22%3E%3Cpath%20d%3D%22M9%200H14V14H0V9A9%209%200%200%200%209%200Z%22%20fill%3D%22%23a8341f%22%2F%3E%3Cpath%20d%3D%22M14%203H11.62A12%2012%200%200%201%203%2011.62V14%22%20fill%3D%22none%22%20stroke%3D%22%23fdf6ea%22%20stroke-opacity%3D%22.75%22%20stroke-width%3D%221.2%22%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E");
+  --seg-t: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2010%2014%22%20preserveAspectRatio%3D%22none%22%3E%3Crect%20width%3D%2210%22%20height%3D%2214%22%20fill%3D%22%23a8341f%22%2F%3E%3Cpath%20d%3D%22M0%203H10%22%20fill%3D%22none%22%20stroke%3D%22%23fdf6ea%22%20stroke-opacity%3D%22.75%22%20stroke-width%3D%221.2%22%2F%3E%3C%2Fsvg%3E");
+  --seg-b: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2010%2014%22%20preserveAspectRatio%3D%22none%22%3E%3Crect%20width%3D%2210%22%20height%3D%2214%22%20fill%3D%22%23a8341f%22%2F%3E%3Cpath%20d%3D%22M0%2011H10%22%20fill%3D%22none%22%20stroke%3D%22%23fdf6ea%22%20stroke-opacity%3D%22.75%22%20stroke-width%3D%221.2%22%2F%3E%3C%2Fsvg%3E");
+  --seg-sl: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2014%2010%22%20preserveAspectRatio%3D%22none%22%3E%3Crect%20width%3D%2214%22%20height%3D%2210%22%20fill%3D%22%23a8341f%22%2F%3E%3Cpath%20d%3D%22M3%200V10%22%20fill%3D%22none%22%20stroke%3D%22%23fdf6ea%22%20stroke-opacity%3D%22.75%22%20stroke-width%3D%221.2%22%2F%3E%3C%2Fsvg%3E");
+  --seg-sr: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2014%2010%22%20preserveAspectRatio%3D%22none%22%3E%3Crect%20width%3D%2214%22%20height%3D%2210%22%20fill%3D%22%23a8341f%22%2F%3E%3Cpath%20d%3D%22M11%200V10%22%20fill%3D%22none%22%20stroke%3D%22%23fdf6ea%22%20stroke-opacity%3D%22.75%22%20stroke-width%3D%221.2%22%2F%3E%3C%2Fsvg%3E");
   --lys-rust: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20100%20100%22%3E%3Cpath%20d%3D%22M50%202C55%209%2063%2017%2063%2027C63%2038%2057%2047%2055.5%2056V73H44.5V56C43%2047%2037%2038%2037%2027C37%2017%2045%209%2050%202Z%20M44.5%2060C42%2050%2033%2039%2022%2039C12%2039%205%2045%205%2052C5%2058%209%2063%2014%2066.5C15.5%2067.5%2017%2066.5%2018%2064C19%2061.5%2020%2060%2022%2059C25%2057%2030%2057%2033%2060C36%2063%2038%2067%2039%2072H44.5Z%20M55.5%2060C58%2050%2067%2039%2078%2039C88%2039%2095%2045%2095%2052C95%2058%2091%2063%2086%2066.5C84.5%2067.5%2083%2066.5%2082%2064C81%2061.5%2080%2060%2078%2059C75%2057%2070%2057%2067%2060C64%2063%2062%2067%2061%2072H55.5Z%20M33%2072.5H67C70%2072.5%2072%2075%2073%2076.2C72%2077.5%2070%2080%2067%2080H33C30%2080%2028%2077.5%2027%2076.2C28%2075%2030%2072.5%2033%2072.5Z%20M44%2080H56C56%2087%2053%2092%2050%2098C47%2092%2044%2087%2044%2080Z%20M45%2080C43%2085%2037%2088%2031%2086C33%2085%2035%2083%2036%2080Z%20M55%2080C57%2085%2063%2088%2069%2086C67%2085%2065%2083%2064%2080Z%22%20fill%3D%22%23a8341f%22%2F%3E%3C%2Fsvg%3E");
   --lys-ink: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20100%20100%22%3E%3Cpath%20d%3D%22M50%202C55%209%2063%2017%2063%2027C63%2038%2057%2047%2055.5%2056V73H44.5V56C43%2047%2037%2038%2037%2027C37%2017%2045%209%2050%202Z%20M44.5%2060C42%2050%2033%2039%2022%2039C12%2039%205%2045%205%2052C5%2058%209%2063%2014%2066.5C15.5%2067.5%2017%2066.5%2018%2064C19%2061.5%2020%2060%2022%2059C25%2057%2030%2057%2033%2060C36%2063%2038%2067%2039%2072H44.5Z%20M55.5%2060C58%2050%2067%2039%2078%2039C88%2039%2095%2045%2095%2052C95%2058%2091%2063%2086%2066.5C84.5%2067.5%2083%2066.5%2082%2064C81%2061.5%2080%2060%2078%2059C75%2057%2070%2057%2067%2060C64%2063%2062%2067%2061%2072H55.5Z%20M33%2072.5H67C70%2072.5%2072%2075%2073%2076.2C72%2077.5%2070%2080%2067%2080H33C30%2080%2028%2077.5%2027%2076.2C28%2075%2030%2072.5%2033%2072.5Z%20M44%2080H56C56%2087%2053%2092%2050%2098C47%2092%2044%2087%2044%2080Z%20M45%2080C43%2085%2037%2088%2031%2086C33%2085%2035%2083%2036%2080Z%20M55%2080C57%2085%2063%2088%2069%2086C67%2085%2065%2083%2064%2080Z%22%20fill%3D%22%233b1a12%22%2F%3E%3C%2Fsvg%3E");
   --sel: #f3cf72; /* anneau d'un dé choisi sur le tapis */
@@ -380,16 +386,22 @@ body[data-screen="game"] #shell { padding-bottom: var(--safe-b); }
   white-space: nowrap;
   transition: background-color var(--fast), color var(--fast), transform var(--fast) var(--ease);
 }
-/* choix retenu : cartouche rouille aux coins creusés et filet crème, comme le tapis (bouts en SVG, milieu en dégradés) */
+/* choix retenu : cartouche rouille aux coins creusés et filet crème, comme le tapis.
+   Coins (14 px) et bords en images SVG non mises à l'échelle en hauteur : le filet passe du droit à l'arc sans marche,
+   quelle que soit la taille du bouton ; le milieu, dessous, est un aplat. */
 .seg > [aria-checked="true"], .seg > [aria-selected="true"], .seg > [aria-pressed="true"] {
   color: var(--on-accent);
   border-radius: 0;
   background:
-    var(--seg-l) left center / auto 100% no-repeat,
-    var(--seg-r) right center / auto 100% no-repeat,
-    linear-gradient(rgba(253, 246, 234, 0.75), rgba(253, 246, 234, 0.75)) center top 6.8% / calc(100% - 26px) 1.2px no-repeat,
-    linear-gradient(rgba(253, 246, 234, 0.75), rgba(253, 246, 234, 0.75)) center bottom 6.8% / calc(100% - 26px) 1.2px no-repeat,
-    linear-gradient(var(--accent), var(--accent)) center / calc(100% - 27px) 100% no-repeat;
+    var(--seg-tl) 0 0 / 14px 14px no-repeat,
+    var(--seg-tr) 100% 0 / 14px 14px no-repeat,
+    var(--seg-bl) 0 100% / 14px 14px no-repeat,
+    var(--seg-br) 100% 100% / 14px 14px no-repeat,
+    var(--seg-t) 50% 0 / calc(100% - 28px) 14px no-repeat,
+    var(--seg-b) 50% 100% / calc(100% - 28px) 14px no-repeat,
+    var(--seg-sl) 0 50% / 14px calc(100% - 28px) no-repeat,
+    var(--seg-sr) 100% 50% / 14px calc(100% - 28px) no-repeat,
+    linear-gradient(var(--accent), var(--accent)) 50% / calc(100% - 20px) calc(100% - 20px) no-repeat;
 }
 .seg > button:disabled { opacity: 0.38; }
 
@@ -435,9 +447,13 @@ body[data-screen="game"] #shell { padding-bottom: var(--safe-b); }
   background: var(--bg);
   border-radius: 20px 20px 0 0;
   box-shadow: 0 -2px 0 var(--ink), 0 -10px 30px rgba(59, 26, 18, 0.25);
-  animation: sheet-up var(--ui) var(--ease);
+  animation: sheet-up 420ms cubic-bezier(0.2, 1.15, 0.3, 1);
   transition: transform var(--fast);
 }
+/* feuille qui se ferme (copie inerte, js/core.js) : le parchemin s'enroule vers le haut en redescendant */
+.sheet-ghost { position: fixed; inset: 0; z-index: 49; pointer-events: none; }
+.sheet-ghost .sheet-back { animation: fade-out 240ms var(--ease) forwards; }
+.sheet-ghost .sheet { animation: sheet-down 240ms cubic-bezier(0.5, 0, 0.8, 0.4) forwards; }
 .sheet-grab { display: block; width: 36px; height: 4px; margin: 0 auto 8px; border-radius: 999px; background: var(--line); }
 .sheet-x { position: absolute; top: 6px; right: calc(6px + var(--safe-r)); }
 .sheet-title { font: 700 28px / 1.15 var(--font-display); margin: 8px 48px 8px 0; }
@@ -457,8 +473,10 @@ body[data-screen="game"] #shell { padding-bottom: var(--safe-b); }
     border-radius: 20px;
     box-shadow: 0 16px 40px rgba(59, 26, 18, 0.3);
     transform: translate(-50%, -50%);
-    animation: dialog-in var(--ui) var(--ease);
+    transform-origin: 50% 0;
+    animation: dialog-in 520ms cubic-bezier(0.25, 1.1, 0.35, 1);
   }
+  .sheet-ghost .sheet { animation: dialog-out 220ms cubic-bezier(0.5, 0, 0.8, 0.4) forwards; }
   .sheet-grab { display: none; }
   .sheet-x { top: 8px; right: 8px; }
 }
@@ -598,8 +616,30 @@ body:not([data-screen="game"]) #dice-layer { display: none; }
 /* ---------- Mouvement ---------- */
 
 @keyframes fade-in { from { opacity: 0; } }
-@keyframes sheet-up { from { transform: translateY(24px); opacity: 0; } }
-@keyframes dialog-in { from { transform: translate(-50%, calc(-50% + 12px)); opacity: 0; } }
+@keyframes fade-out { to { opacity: 0; } }
+/* feuille : elle monte d'un poids et le parchemin se déroule du haut vers le bas */
+@keyframes sheet-up {
+  0% { transform: translateY(40px); clip-path: inset(-40px -40px 82% -40px); opacity: 0.5; }
+  55% { transform: translateY(-4px); clip-path: inset(-40px -40px 0 -40px); opacity: 1; }
+  100% { transform: none; clip-path: inset(-40px); }
+}
+@keyframes sheet-down { to { transform: translateY(30px); clip-path: inset(-40px -40px 85% -40px); opacity: 0; } }
+/* boîte (grand écran) : elle s'abaisse comme un pont-levis, rebondit sur ses chaînes */
+@keyframes dialog-in {
+  0% { transform: translate(-50%, -50%) perspective(900px) rotateX(-80deg); opacity: 0; }
+  45% { opacity: 1; }
+  70% { transform: translate(-50%, -50%) perspective(900px) rotateX(7deg); }
+  86% { transform: translate(-50%, -50%) perspective(900px) rotateX(-2.5deg); }
+  100% { transform: translate(-50%, -50%); }
+}
+@keyframes dialog-out { to { transform: translate(-50%, -50%) perspective(900px) rotateX(-70deg); opacity: 0; } }
+/* panneau (Table, Classement, Règles) : une page de grimoire qui se tourne */
+#pane:not([hidden]) > .pane { transform-origin: 0 50%; animation: page-turn 460ms cubic-bezier(0.25, 1, 0.35, 1); }
+@keyframes page-turn {
+  0% { transform: perspective(1400px) rotateY(28deg) translateX(18px); opacity: 0; }
+  60% { opacity: 1; }
+  100% { transform: none; }
+}
 @keyframes toast-in { from { transform: translateY(-8px); opacity: 0; } }
 @keyframes toast-out { to { transform: translateY(-8px); opacity: 0; } }
 /* lancer : les dés arrivent en l'air (plus gros, ombre loin), touchent le tapis, font un petit saut,

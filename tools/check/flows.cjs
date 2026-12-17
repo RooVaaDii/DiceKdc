@@ -66,6 +66,11 @@ async function open(ctxOpts = {}, url = '/?test=1', init = null, { noApi = false
 /** Clic DOM (l'écran se redessine souvent : on évite l'attente de stabilité de Playwright). */
 async function tap(page, sel) {
   const ok = await page.evaluate((s) => {
+    // écran Jouer : les réglages sont sur la page d'un mode (celui des réglages gardés) ; une bannière se touche depuis l'accueil
+    const home = document.querySelector('.setup-home');
+    const toMode = /data-key="mode"/.test(s);
+    if (home && !toMode && /setup-(opt|add|start|remove|starter|bot|roster|known)/.test(s)) document.querySelector(`[data-act="setup-opt"][data-key="mode"][data-v="${window.__dk?.setup?.mode ?? 'classic'}"]`)?.click();
+    if (!home && toMode) document.querySelector('[data-act="setup-back"]')?.click();
     const el = document.querySelector(s);
     if (!el || el.disabled) return false;
     el.click();
@@ -121,11 +126,17 @@ async function playToEnd(page, ms = 90000) {
     await sleep(r === 'bot' ? 40 : 5);
   }
 }
+/** Écran Jouer : ouvre la page du mode des réglages gardés si l'accueil (les bannières) est affiché. */
+const enterSetup = (page) =>
+  page.evaluate(() => {
+    if (document.querySelector('.setup-home')) document.querySelector(`[data-act="setup-opt"][data-key="mode"][data-v="${window.__dk?.setup?.mode ?? 'classic'}"]`)?.click();
+  });
 /** Réglages par l'écran de préparation. */
 async function setOpt(page, key, v) {
   await tap(page, `[data-act="setup-opt"][data-key="${key}"][data-v="${v}"]`);
 }
 async function setName(page, i, name) {
+  await enterSetup(page);
   await page.evaluate(
     ([i, name]) => {
       const el = document.querySelectorAll('#app input.name')[i];
@@ -559,6 +570,7 @@ async function profilesDisplay() {
   assert((await count(page, '.pg-delta')) === 2, 'écarts dans les parties passées');
   await tap(page, '[data-act="close"]');
   if ((await page.evaluate(() => document.body.dataset.screen)) !== 'setup') await tap(page, '[data-act="over-new"]');
+  await enterSetup(page);
   const troph = await page.evaluate(() => [...document.querySelectorAll('#app .p-row .p-troph')].map((e) => e.textContent.trim()));
   assert(troph[0] === '316' && troph[1] === '284', `trophées des lignes : ${troph}`);
   assert((await page.textContent('.setup-chips')).includes('Cid'), 'puce d’un profil partagé');
