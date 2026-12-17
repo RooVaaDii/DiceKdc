@@ -87,7 +87,7 @@ export function after(g, core) {
   if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
   rows.forEach((row, i) => {
     const delay = 250 + i * STEP;
-    row.animate([{ opacity: 0, transform: 'translateY(10px)' }, { opacity: 1, transform: 'none' }], { duration: 380, delay, easing: 'cubic-bezier(0.2, 0.7, 0.2, 1)', fill: 'backwards' });
+    row.animate([{ opacity: 0, transform: 'translateY(10px)' }, { opacity: 1, transform: 'none' }], { duration: 280, delay, easing: 'cubic-bezier(0.16, 1, 0.3, 1)', fill: 'backwards' });
     const to = row.querySelector('.tr-to');
     const pill = row.querySelector('.rk-delta');
     const a = Number(to?.dataset.from);
@@ -101,9 +101,9 @@ export function after(g, core) {
       const k = Math.max(0, Math.min(1, (now - t0) / COUNT_MS));
       to.textContent = core.fmt(Math.round(a + (b - a) * (1 - (1 - k) ** 3)));
       if (k < 1) return requestAnimationFrame(step);
-      to.animate([{ transform: 'scale(1.25)' }, { transform: 'none' }], { duration: 360, easing: 'cubic-bezier(0.3, 1.6, 0.5, 1)' });
+      to.animate([{ transform: 'scale(1.12)' }, { transform: 'none' }], { duration: 280, easing: 'cubic-bezier(0.16, 1, 0.3, 1)' });
       pill?.getAnimations().forEach((x) => x.cancel());
-      pill?.animate([{ opacity: 0, transform: 'scale(0.6)' }, { opacity: 1, transform: 'scale(1.15)', offset: 0.7 }, { opacity: 1, transform: 'none' }], { duration: 380, easing: 'ease-out' });
+      pill?.animate([{ opacity: 0, transform: 'scale(0.8)' }, { opacity: 1, transform: 'none' }], { duration: 240, easing: 'cubic-bezier(0.16, 1, 0.3, 1)' });
       row.classList.add('is-done');
     };
     requestAnimationFrame(step);

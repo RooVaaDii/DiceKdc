@@ -150,8 +150,9 @@
 .sel-text.invalid { color: var(--bad); }
 .sel-text.tdb { color: var(--ink); font-weight: 600; }
 .tdb-btn { flex: none; min-height: 44px; white-space: nowrap; }
-.tdb-btn.is-on { background: var(--accent); color: var(--on-accent, #fff); border-color: transparent; animation: tdb-pulse 1.1s ease-in-out infinite; }
-@keyframes tdb-pulse { 50% { transform: scale(1.06); box-shadow: 0 0 0 6px color-mix(in srgb, var(--accent) 30%, transparent); } }
+.tdb-btn.is-on { background: var(--accent); color: var(--on-accent, #fff); border-color: transparent; animation: tdb-pulse 1.2s ease-in-out infinite; }
+/* à dire vite : un halo qui respire, le bouton ne bouge pas */
+@keyframes tdb-pulse { 50% { box-shadow: 0 0 0 6px color-mix(in srgb, var(--accent) 28%, transparent); } }
 @media (prefers-reduced-motion: reduce) { .tdb-btn.is-on { animation: none; } }
 .sel-clear:disabled { visibility: hidden; }
 
@@ -234,9 +235,8 @@
 .rw-die small { font-size: 11px; line-height: 1.1; text-align: center; }
 .rw-dice.is-small .rw-die .die { --die: 30px !important; }
 .rw-dice.is-small small { display: none; }
-.rw-die.is-slot { cursor: pointer; box-shadow: inset 0 0 0 1px var(--gold-line); animation: rw-pulse 1.4s var(--ease) infinite alternate; }
-.rw-die.is-slot:active { transform: scale(0.96); }
-@keyframes rw-pulse { to { box-shadow: inset 0 0 0 1px var(--gold), 0 0 10px color-mix(in srgb, var(--gold) 40%, transparent); } }
+.rw-die.is-slot { cursor: pointer; box-shadow: inset 0 0 0 1.5px var(--gold); }
+.rw-die.is-slot:active { transform: scale(0.97); }
 .rw-next { margin-top: 10px; text-align: center; }
 .fion-faces { display: grid; grid-template-columns: repeat(6, 1fr); gap: 6px; margin: 8px 0 12px; }
 .fion-face { display: grid; place-items: center; padding: 6px 0; background: none; border: 0; border-radius: var(--radius); cursor: pointer; }

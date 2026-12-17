@@ -83,8 +83,8 @@
   --fast: 120ms;
   --ui: 200ms;
   --roll: 1000ms;
-  --ease: cubic-bezier(0.2, 0.7, 0.2, 1);
-  --ease-sheet: cubic-bezier(0.32, 0.72, 0, 1);
+  --ease: cubic-bezier(0.16, 1, 0.3, 1); /* arrivée : décélération franche, jamais de rebond */
+  --ease-exit: cubic-bezier(0.4, 0, 1, 1); /* sortie : plus courte que l'entrée */
 
   --safe-t: env(safe-area-inset-top, 0px);
   --safe-r: env(safe-area-inset-right, 0px);
@@ -434,7 +434,7 @@ body[data-screen="game"] #shell { padding-bottom: var(--safe-b); }
 /* ---------- Feuille (bas de l'écran ; boîte centrée sur grand écran) ---------- */
 
 #sheet { position: fixed; inset: 0; z-index: 50; }
-.sheet-back { position: absolute; inset: 0; background: rgba(59, 26, 18, 0.45); animation: fade-in 240ms var(--ease); }
+.sheet-back { position: absolute; inset: 0; background: rgba(59, 26, 18, 0.45); animation: fade-in 200ms var(--ease); }
 .sheet {
   position: absolute;
   left: 0;
@@ -447,13 +447,13 @@ body[data-screen="game"] #shell { padding-bottom: var(--safe-b); }
   background: var(--bg);
   border-radius: 20px 20px 0 0;
   box-shadow: 0 -2px 0 var(--ink), 0 -10px 30px rgba(59, 26, 18, 0.25);
-  animation: sheet-up 300ms var(--ease-sheet);
+  animation: sheet-up 280ms var(--ease);
   transition: transform var(--fast);
 }
 /* feuille qui se ferme (copie inerte, js/core.js) : elle redescend d'où elle vient */
 .sheet-ghost { position: fixed; inset: 0; z-index: 49; pointer-events: none; }
-.sheet-ghost .sheet-back { animation: fade-out 200ms var(--ease) forwards; }
-.sheet-ghost .sheet { animation: sheet-down 200ms cubic-bezier(0.4, 0, 1, 1) forwards; }
+.sheet-ghost .sheet-back { animation: fade-out 200ms var(--ease-exit) forwards; }
+.sheet-ghost .sheet { animation: sheet-down 200ms var(--ease-exit) forwards; }
 .sheet-grab { display: block; width: 36px; height: 4px; margin: 0 auto 8px; border-radius: 999px; background: var(--line); }
 .sheet-x { position: absolute; top: 6px; right: calc(6px + var(--safe-r)); }
 .sheet-title { font: 700 28px / 1.15 var(--font-display); margin: 8px 48px 8px 0; }
@@ -475,7 +475,7 @@ body[data-screen="game"] #shell { padding-bottom: var(--safe-b); }
     transform: translate(-50%, -50%);
     animation: dialog-in 220ms var(--ease);
   }
-  .sheet-ghost .sheet { animation: dialog-out 150ms cubic-bezier(0.4, 0, 1, 1) forwards; }
+  .sheet-ghost .sheet { animation: dialog-out 150ms var(--ease-exit) forwards; }
   .sheet-grab { display: none; }
   .sheet-x { top: 8px; right: 8px; }
 }
@@ -505,7 +505,7 @@ body[data-screen="game"] #shell { padding-bottom: var(--safe-b); }
   box-shadow: 0 6px 20px rgba(59, 26, 18, 0.3);
   animation: toast-in var(--ui) var(--ease);
 }
-.toast.is-out { animation: toast-out 160ms var(--ease) forwards; }
+.toast.is-out { animation: toast-out 150ms var(--ease-exit) forwards; }
 .toast-main { font-weight: 600; }
 .toast-main { font-weight: 700; }
 .toast-sub { color: rgba(253, 246, 234, 0.78); }
@@ -696,11 +696,11 @@ body:not([data-screen="game"]) #dice-layer { display: none; }
 .bf-card {
   display: flex; flex-direction: column; align-items: center; text-align: center;
   width: min(300px, 92%); max-height: 100%;
-  animation: bf-in 420ms cubic-bezier(0.2, 1.4, 0.4, 1) both;
+  animation: bf-in 320ms var(--ease) both;
 }
-.bank-fx.is-out .bf-card { animation: bf-out 240ms var(--ease) forwards; }
+.bank-fx.is-out .bf-card { animation: bf-out 200ms var(--ease-exit) forwards; }
 /* illustration détourée (img/bank) : posée telle quelle, plus grande aux paliers hauts */
-.bf-art { display: block; width: var(--art, 76%); height: auto; max-height: 58vh; object-fit: contain; filter: drop-shadow(0 6px 10px rgba(48, 10, 4, 0.35)); animation: bf-art 520ms cubic-bezier(0.2, 1.5, 0.4, 1) 60ms both; }
+.bf-art { display: block; width: var(--art, 76%); height: auto; max-height: 58vh; object-fit: contain; filter: drop-shadow(0 6px 10px rgba(48, 10, 4, 0.35)); animation: bf-art 420ms var(--ease) 40ms both; }
 .tier-1 .bf-card { --art: 80%; }
 .tier-2 .bf-card { --art: 86%; }
 .tier-3 .bf-card { --art: 94%; }
@@ -709,9 +709,9 @@ body:not([data-screen="game"]) #dice-layer { display: none; }
 .bf-amount { font: 600 34px / 1.05 var(--font-display); font-variant-numeric: tabular-nums lining-nums; color: var(--accent); }
 .bf-sub { font-size: var(--fs-13); color: var(--muted); }
 .bf-reached { margin-top: 2px; font-size: var(--fs-13); font-weight: 600; color: var(--accent); }
-@keyframes bf-in { 0% { transform: scale(0.6) translateY(16px); opacity: 0; } 100% { transform: none; opacity: 1; } }
-@keyframes bf-out { to { transform: scale(0.94) translateY(-10px); opacity: 0; } }
-@keyframes bf-art { 0% { transform: scale(0.3) rotate(-14deg); opacity: 0; } 100% { transform: none; opacity: 1; } }
+@keyframes bf-in { from { transform: scale(0.92) translateY(12px); opacity: 0; } }
+@keyframes bf-out { to { transform: scale(0.97); opacity: 0; } }
+@keyframes bf-art { from { transform: scale(0.8); opacity: 0; } }
 @media (prefers-reduced-motion: reduce) {
   .bf-card, .bf-art { animation: none; }
 }
@@ -732,7 +732,7 @@ body:not([data-screen="game"]) #dice-layer { display: none; }
   padding: calc(var(--safe-t) + 14px) 14px calc(var(--safe-b) + 14px); background: var(--bg); color: var(--ink); text-align: center;
   animation: in-fade 240ms var(--ease) both;
 }
-.intro.is-out { animation: in-out 420ms var(--ease) forwards; }
+.intro.is-out { animation: in-out 240ms var(--ease-exit) forwards; }
 /* cadre fin rouille aux coins creusés (dégradés : pas de bordure ni de masque) */
 .in-frame {
   position: absolute; inset: calc(var(--safe-t) + 12px) 12px calc(var(--safe-b) + 12px); pointer-events: none;
@@ -749,16 +749,16 @@ body:not([data-screen="game"]) #dice-layer { display: none; }
   animation: in-fade 400ms var(--ease) both;
 }
 .in-col { position: relative; display: flex; flex-direction: column; align-items: center; width: min(400px, 100%); max-height: 100%; }
-.in-lys { width: 30px; height: 30px; margin-bottom: 4px; animation: in-pop 420ms cubic-bezier(0.2, 1.5, 0.4, 1) 120ms both; }
+.in-lys { width: 30px; height: 30px; margin-bottom: 4px; animation: in-pop 320ms var(--ease) 80ms both; }
 .in-stage { position: relative; width: 100%; aspect-ratio: 360 / 250; max-height: 38vh; }
 .in-herald { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
 .in-herald g { transform-box: fill-box; }
-.in-banner { transform-origin: 50% 0; animation: in-swing 1000ms cubic-bezier(0.3, 1.4, 0.4, 1) 150ms both; }
-.in-trump.l { transform-origin: 100% 100%; animation: in-trump-l 650ms cubic-bezier(0.2, 1.3, 0.4, 1) 520ms both; }
-.in-trump.r { transform-origin: 0 100%; animation: in-trump-r 650ms cubic-bezier(0.2, 1.3, 0.4, 1) 520ms both; }
-.in-rays { transform-origin: 50% 60%; animation: in-rays 900ms ease-out 900ms both, in-blink 700ms ease-in-out 1800ms infinite alternate; }
+.in-banner { transform-origin: 50% 0; animation: in-swing 560ms var(--ease) 100ms both; }
+.in-trump.l { transform-origin: 100% 100%; animation: in-trump-l 420ms var(--ease) 340ms both; }
+.in-trump.r { transform-origin: 0 100%; animation: in-trump-r 420ms var(--ease) 340ms both; }
+.in-rays { transform-origin: 50% 60%; animation: in-rays 600ms var(--ease) 560ms both; }
 .in-fighters { position: absolute; left: 0; right: 0; bottom: -4%; display: flex; justify-content: center; align-items: flex-end; gap: 4%; }
-.in-p { flex: none; animation: in-up 560ms cubic-bezier(0.2, 1.4, 0.4, 1) calc(850ms + var(--i) * 110ms) both; }
+.in-p { flex: none; animation: in-up 420ms var(--ease) calc(540ms + var(--i) * 70ms) both; }
 .in-head { width: clamp(84px, 33vw, 150px); }
 .in-p.l { animation-name: in-left; }
 .in-p.r { animation-name: in-right; }
@@ -766,27 +766,26 @@ body:not([data-screen="game"]) #dice-layer { display: none; }
 .intro.n3 .in-head, .intro.n4 .in-head { width: clamp(56px, 19vw, 92px); }
 .intro.n5 .in-head, .intro.n6 .in-head { width: clamp(44px, 14vw, 70px); }
 .intro.n5 .in-fighters, .intro.n6 .in-fighters { flex-wrap: wrap; gap: 0 2%; }
-.in-ribbon { position: relative; z-index: 1; width: 100%; aspect-ratio: 360 / 112; margin-top: -2%; transform-origin: 50% 50%; animation: in-unfurl 520ms cubic-bezier(0.25, 1.2, 0.4, 1) 1150ms both; }
+.in-ribbon { position: relative; z-index: 1; width: 100%; aspect-ratio: 360 / 112; margin-top: -2%; transform-origin: 50% 50%; animation: in-unfurl 420ms var(--ease) 760ms both; }
 .in-ribbon-art { position: absolute; inset: 0; width: 100%; height: 100%; }
-.in-title { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; font: 700 29px var(--font-display); fill: var(--ink); animation: in-fade 300ms var(--ease) 1450ms both; }
+.in-title { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; font: 700 29px var(--font-display); fill: var(--ink); animation: in-fade 260ms var(--ease) 940ms both; }
 .in-names { display: flex; flex-wrap: wrap; justify-content: center; align-items: baseline; gap: 2px 8px; margin-top: 10px; padding: 0 8px; font: 700 clamp(20px, 6vw, 28px) / 1.15 var(--font-display); color: var(--accent); animation: in-up2 420ms var(--ease) 1550ms both; }
 .in-names i { font: 500 var(--fs-15) / 1 var(--font-label); font-style: normal; color: var(--muted); letter-spacing: 0.04em; }
-.in-goal { margin-top: 4px; font: 500 var(--fs-15) / 1.2 var(--font-label); letter-spacing: 0.04em; color: var(--muted); animation: in-up2 420ms var(--ease) 1680ms both; }
-.in-rule { display: flex; align-items: center; gap: 10px; width: 60%; margin: 10px 0 2px; animation: in-fade 400ms var(--ease) 1700ms both; }
+.in-goal { margin-top: 4px; font: 500 var(--fs-15) / 1.2 var(--font-label); letter-spacing: 0.04em; color: var(--muted); animation: in-up2 320ms var(--ease) 1080ms both; }
+.in-rule { display: flex; align-items: center; gap: 10px; width: 60%; margin: 10px 0 2px; animation: in-fade 320ms var(--ease) 1100ms both; }
 .in-rule span { flex: 1 1 0; height: 1.5px; background: rgba(59, 26, 18, 0.35); }
 .in-lys2 { width: 20px; height: 20px; flex: none; }
-.in-castle { width: 100%; max-height: 16vh; animation: in-rise 900ms var(--ease) 300ms both; }
+.in-castle { width: 100%; max-height: 16vh; animation: in-rise 600ms var(--ease) 200ms both; }
 @keyframes in-fade { from { opacity: 0; } }
-@keyframes in-out { to { opacity: 0; transform: scale(1.03); } }
-@keyframes in-pop { from { transform: scale(0); opacity: 0; } }
-@keyframes in-swing { 0% { transform: translateY(-120%); } 55% { transform: translateY(3%) rotate(3deg); } 75% { transform: rotate(-1.5deg); } 100% { transform: none; } }
-@keyframes in-trump-l { from { transform: translate(-60%, 20%) rotate(-25deg); opacity: 0; } }
-@keyframes in-trump-r { from { transform: translate(60%, 20%) rotate(25deg); opacity: 0; } }
-@keyframes in-rays { from { transform: scale(0.4); opacity: 0; } }
-@keyframes in-blink { to { opacity: 0.45; } }
-@keyframes in-up { from { transform: translateY(40%) scale(0.7); opacity: 0; } }
-@keyframes in-left { from { transform: translateX(-120%) rotate(-10deg); opacity: 0; } }
-@keyframes in-right { from { transform: translateX(120%) rotate(10deg); opacity: 0; } }
-@keyframes in-unfurl { from { transform: scaleX(0.1); opacity: 0; } }
-@keyframes in-up2 { from { transform: translateY(14px); opacity: 0; } }
-@keyframes in-rise { from { transform: translateY(40px); opacity: 0; } }
+@keyframes in-out { to { opacity: 0; } }
+@keyframes in-pop { from { transform: scale(0.6); opacity: 0; } }
+@keyframes in-swing { from { transform: translateY(-40%); opacity: 0; } }
+@keyframes in-trump-l { from { transform: translate(-24%, 10%) rotate(-12deg); opacity: 0; } }
+@keyframes in-trump-r { from { transform: translate(24%, 10%) rotate(12deg); opacity: 0; } }
+@keyframes in-rays { from { transform: scale(0.85); opacity: 0; } }
+@keyframes in-up { from { transform: translateY(16%); opacity: 0; } }
+@keyframes in-left { from { transform: translateX(-40%); opacity: 0; } }
+@keyframes in-right { from { transform: translateX(40%); opacity: 0; } }
+@keyframes in-unfurl { from { transform: scaleX(0.6); opacity: 0; } }
+@keyframes in-up2 { from { transform: translateY(10px); opacity: 0; } }
+@keyframes in-rise { from { transform: translateY(16px); opacity: 0; } }

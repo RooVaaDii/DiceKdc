@@ -774,19 +774,19 @@ function floatText(anchor, text, cls) {
   document.body.appendChild(el);
   el.animate(
     [
-      { transform: 'translate(-50%, -50%) scale(.6)', opacity: 0 },
-      { transform: 'translate(-50%, -110%) scale(1.15)', opacity: 1, offset: 0.25 },
-      { transform: 'translate(-50%, -220%) scale(1)', opacity: 0 },
+      { transform: 'translate(-50%, -50%)', opacity: 0 },
+      { transform: 'translate(-50%, -100%)', opacity: 1, offset: 0.2 },
+      { transform: 'translate(-50%, -180%)', opacity: 0 },
     ],
-    { duration: 1300, easing: 'cubic-bezier(.2,.7,.2,1)' }
+    { duration: 1000, easing: 'cubic-bezier(.16,1,.3,1)' }
   ).finished.then(() => el.remove(), () => el.remove());
 }
 
 function shake(el, power = 8) {
   animate(
     el,
-    [{ transform: 'none' }, { transform: `translateX(${-power}px) rotate(-1deg)` }, { transform: `translateX(${power}px) rotate(1deg)` }, { transform: `translateX(${-power / 2}px)` }, { transform: 'none' }],
-    { duration: 380, easing: 'ease-out' }
+    [{ transform: 'none' }, { transform: `translateX(${-power / 2}px)` }, { transform: `translateX(${power / 2}px)` }, { transform: 'none' }],
+    { duration: 240, easing: 'ease-out' }
   );
 }
 
@@ -964,19 +964,19 @@ export function after(g, core) {
   const root = document.querySelector('#app .camp');
   if (!root) return;
   const stagger = (sel, base = 0, step = 70) =>
-    root.querySelectorAll(sel).forEach((el, i) => el.animate([{ opacity: 0, transform: 'translateY(14px) scale(.98)' }, { opacity: 1, transform: 'none' }], { duration: 420, delay: base + i * step, easing: 'cubic-bezier(.2,.7,.2,1)', fill: 'backwards' }));
-  stagger('.camp-head, .act-card > *, .scroll-card > *', 0, 90);
-  stagger('.class-card, .node, .relic-card, .talent-card, .camp-card, .shop-item, .ev-choice, .hero-line, .vic-hero', 120, 60);
+    root.querySelectorAll(sel).forEach((el, i) => el.animate([{ opacity: 0, transform: 'translateY(8px)' }, { opacity: 1, transform: 'none' }], { duration: 260, delay: base + Math.min(i, 5) * step, easing: 'cubic-bezier(.16,1,.3,1)', fill: 'backwards' }));
+  stagger('.camp-head, .act-card > *, .scroll-card > *', 0, 30);
+  stagger('.class-card, .node, .relic-card, .talent-card, .camp-card, .shop-item, .ev-choice, .hero-line, .vic-hero', 60, 40);
   if (c.screen === 'map') {
     const steps = root.querySelectorAll('.step');
-    steps.forEach((el, i) => el.animate([{ opacity: 0, transform: 'translateX(-10px)' }, { opacity: 1, transform: 'none' }], { duration: 360, delay: 80 + i * 70, fill: 'backwards' }));
+    steps.forEach((el, i) => el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 220, delay: Math.min(i, 6) * 30, easing: 'cubic-bezier(.16,1,.3,1)', fill: 'backwards' }));
     const now = root.querySelector('.step.now');
     now?.scrollIntoView({ block: 'center', behavior: 'smooth' });
     const chosen = [...root.querySelectorAll('.step.done .node.chosen')].pop();
-    chosen?.animate([{ transform: 'scale(1.8) rotate(-12deg)', opacity: 0 }, { transform: 'scale(.9)', opacity: 1, offset: 0.7 }, { transform: 'none' }], { duration: 600, delay: 300, fill: 'backwards' });
+    chosen?.animate([{ transform: 'scale(1.25)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 320, delay: 160, easing: 'cubic-bezier(.16,1,.3,1)', fill: 'backwards' });
   }
   if (c.screen === 'victory') {
-    root.querySelector('.vic-art')?.animate([{ filter: 'none', transform: 'none' }, { filter: 'grayscale(1) brightness(.6)', transform: 'rotate(-6deg) translateY(6px)' }], { duration: 900, delay: 300, fill: 'forwards', easing: 'ease-in' });
+    root.querySelector('.vic-art')?.animate([{ filter: 'none', transform: 'none' }, { filter: 'grayscale(1) brightness(.6)', transform: 'rotate(-6deg) translateY(6px)' }], { duration: 600, delay: 200, fill: 'forwards', easing: 'cubic-bezier(.16,1,.3,1)' });
     root.querySelectorAll('.count').forEach((el) => countUp(el, Number(el.dataset.to), 900, 400));
     root.querySelectorAll('.vic-hero').forEach((row, i) => {
       const fill = row.querySelector('.xp-fill');
@@ -988,15 +988,15 @@ export function after(g, core) {
       const levelled = h.level > bl;
       const frames = levelled ? [{ width: `${from}%` }, { width: '100%', offset: 0.5 }, { width: '0%', offset: 0.51 }, { width: 'var(--xp)' }] : [{ width: `${from}%` }, { width: 'var(--xp)' }];
       fill.animate(frames, { duration: levelled ? 1600 : 1000, delay: 500 + i * 250, easing: 'cubic-bezier(.3,.6,.2,1)', fill: 'backwards' });
-      if (levelled) row.querySelector('.lvl-up')?.animate([{ transform: 'scale(0)', opacity: 0 }, { transform: 'scale(1.3)', opacity: 1, offset: 0.6 }, { transform: 'none' }], { duration: 500, delay: 1300 + i * 250, fill: 'backwards' });
+      if (levelled) row.querySelector('.lvl-up')?.animate([{ transform: 'scale(.7)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 320, delay: 1300 + i * 250, easing: 'cubic-bezier(.16,1,.3,1)', fill: 'backwards' });
     });
-    root.querySelectorAll('.seal-break').forEach((el, i) => el.animate([{ transform: 'scale(2.4) rotate(20deg)', opacity: 0 }, { transform: 'scale(.9)', opacity: 1, offset: 0.7 }, { transform: 'none' }], { duration: 700, delay: 1600 + i * 300, fill: 'backwards', easing: 'cubic-bezier(.3,.7,.2,1)' }));
+    root.querySelectorAll('.seal-break').forEach((el, i) => el.animate([{ transform: 'scale(1.4)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 420, delay: 1400 + i * 120, fill: 'backwards', easing: 'cubic-bezier(.16,1,.3,1)' }));
   }
-  if (c.screen === 'talent') root.querySelector('.lvl-burst')?.animate([{ transform: 'scale(0) rotate(-90deg)', opacity: 0 }, { transform: 'scale(1.25)', opacity: 1, offset: 0.7 }, { transform: 'none' }], { duration: 700, easing: 'cubic-bezier(.3,.7,.2,1)' });
-  if (c.screen === 'act') root.querySelector('.act-boss svg')?.animate([{ opacity: 0, filter: 'blur(6px)' }, { opacity: 1, filter: 'none' }], { duration: 1200, delay: 400, fill: 'backwards' });
+  if (c.screen === 'talent') root.querySelector('.lvl-burst')?.animate([{ transform: 'scale(.7)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 420, easing: 'cubic-bezier(.16,1,.3,1)' });
+  if (c.screen === 'act') root.querySelector('.act-boss svg')?.animate([{ opacity: 0, filter: 'blur(6px)' }, { opacity: 1, filter: 'none' }], { duration: 600, delay: 100, easing: 'cubic-bezier(.16,1,.3,1)', fill: 'backwards' });
   if (c.screen === 'event' && c.node?.result?.roll) {
     const d = root.querySelector('.ev-die .die');
-    d?.animate([{ transform: 'rotate(-540deg) scale(.3)', opacity: 0 }, { transform: 'rotate(20deg) scale(1.15)', opacity: 1, offset: 0.75 }, { transform: 'none' }], { duration: 900, easing: 'cubic-bezier(.2,.8,.2,1)' });
+    d?.animate([{ transform: 'rotate(-360deg) scale(.6)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 600, easing: 'cubic-bezier(.16,1,.3,1)' });
   }
 }
 

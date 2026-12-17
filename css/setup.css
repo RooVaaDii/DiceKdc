@@ -126,21 +126,9 @@
 .pw-card.flip { animation: card-in var(--dur, 420ms) var(--ease) var(--delay, 0ms) both; }
 .pw-card.flip.r-rare { animation-name: card-in-rare; }
 .pw-card.flip.r-legend { animation-name: card-in-legend; }
-@keyframes card-in {
-  from { transform: perspective(600px) rotateX(-70deg) translateY(12px); opacity: 0; }
-  to { transform: none; opacity: 1; }
-}
-@keyframes card-in-rare {
-  0% { transform: perspective(600px) rotateX(-80deg) translateY(16px); opacity: 0; }
-  70% { transform: perspective(600px) rotateX(6deg) scale(1.02); opacity: 1; }
-  100% { transform: none; opacity: 1; }
-}
-@keyframes card-in-legend {
-  0% { transform: perspective(600px) rotateX(-90deg) scale(0.92); opacity: 0; }
-  55% { transform: perspective(600px) rotateX(8deg) scale(1.05); opacity: 1; }
-  80% { transform: scale(0.99); }
-  100% { transform: none; opacity: 1; }
-}
+@keyframes card-in { from { transform: perspective(600px) rotateX(-60deg) translateY(10px); opacity: 0; } }
+@keyframes card-in-rare { from { transform: perspective(600px) rotateX(-70deg) translateY(12px); opacity: 0; } }
+@keyframes card-in-legend { from { transform: perspective(600px) rotateX(-80deg) scale(0.94); opacity: 0; } }
 .draft-actions > .icon-btn { align-self: center; }
 
 /* ---------- Fin de partie ---------- */

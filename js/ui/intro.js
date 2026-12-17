@@ -9,7 +9,7 @@
 import { headHtml, defaultHead } from '../heads.js';
 import { LYS } from './art.js';
 
-const MS = 3100;
+const MS = 2400;
 const INK = '#3b1a12';
 const RUST = '#a8341f';
 const CREAM = '#fcf6ec';
@@ -111,7 +111,7 @@ function close() {
   if (!el) return;
   const mine = el;
   mine.classList.add('is-out');
-  setTimeout(() => mine.remove(), 420);
+  setTimeout(() => mine.remove(), 260);
   el = null;
   until = Math.min(until, Date.now() + 400);
 }

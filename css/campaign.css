@@ -144,8 +144,7 @@
 .acts-track { display: flex; gap: 10px; margin-top: 6px; }
 .acts-track li { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; font: 600 14px / 1 var(--font-label); color: var(--muted); box-shadow: inset 0 0 0 1px var(--line); }
 .acts-track li.done { color: var(--parch-ink); background: var(--gold); box-shadow: none; }
-.acts-track li.now { color: var(--gold); box-shadow: inset 0 0 0 2px var(--gold); animation: camp-glow 1.6s ease-in-out infinite alternate; }
-@keyframes camp-glow { to { box-shadow: inset 0 0 0 2px var(--gold), 0 0 14px rgba(201, 164, 92, 0.6); } }
+.acts-track li.now { color: var(--gold); box-shadow: inset 0 0 0 2px var(--gold); }
 
 /* ---------- Carte (route) ---------- */
 
@@ -154,7 +153,7 @@
 .step { position: relative; display: flex; align-items: center; gap: 12px; }
 .step-n { flex: none; z-index: 1; display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; font: 600 13px / 1 var(--font-label); color: var(--muted); background: #1d1006; box-shadow: inset 0 0 0 1px var(--gold-line); }
 .step.done .step-n { color: var(--parch-ink); background: var(--gold); }
-.step.now .step-n { color: var(--gold); box-shadow: inset 0 0 0 2px var(--gold); animation: camp-glow 1.4s ease-in-out infinite alternate; }
+.step.now .step-n { color: var(--gold); box-shadow: inset 0 0 0 2px var(--gold); }
 .step-nodes { flex: 1 1 auto; display: flex; gap: 8px; min-width: 0; }
 .step.later { opacity: 0.6; }
 .node { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 10px; font-size: 22px; color: var(--muted); background: rgba(0, 0, 0, 0.35); box-shadow: inset 0 0 0 1px var(--line); }
@@ -170,10 +169,8 @@ button.node {
   color: var(--parch-ink);
   background: radial-gradient(120% 80% at 30% 0%, rgba(255, 255, 255, 0.35), transparent 60%), linear-gradient(var(--parch), var(--parch-2));
   box-shadow: inset 0 0 0 1px rgba(90, 60, 20, 0.45), inset 0 0 18px rgba(120, 80, 30, 0.35), 0 4px 12px rgba(0, 0, 0, 0.5);
-  animation: node-bob 2.4s ease-in-out calc(var(--j, 0) * -0.6s) infinite;
 }
-button.node:active { transform: scale(0.97); animation: none; }
-@keyframes node-bob { 50% { transform: translateY(-2px); box-shadow: inset 0 0 0 1px rgba(90, 60, 20, 0.45), inset 0 0 18px rgba(120, 80, 30, 0.35), 0 8px 16px rgba(0, 0, 0, 0.55); } }
+button.node:active { transform: scale(0.97); }
 button.node .node-ico { grid-row: span 2; font-size: 28px; color: var(--vermilion); }
 button.node .node-name { font: 600 20px / 1 var(--font-display); }
 button.node small { font-size: 12px; line-height: 1.2; color: var(--parch-muted); }
@@ -300,8 +297,8 @@ button.node-boss { background: radial-gradient(120% 80% at 30% 0%, rgba(255, 200
   flex: none;
 }
 .foe.tier-boss { box-shadow: inset 0 0 0 1px rgba(184, 57, 46, 0.6), 0 6px 20px rgba(184, 57, 46, 0.25); }
-.foe.is-phase2 { animation: foe-fury 1.2s ease-in-out infinite alternate; }
-@keyframes foe-fury { to { box-shadow: inset 0 0 0 1px rgba(255, 80, 40, 0.8), 0 0 22px rgba(255, 60, 30, 0.35); } }
+/* seconde phase : un liseré de plus, fixe (l'état se lit sans clignoter) */
+.foe.is-phase2 { box-shadow: inset 0 0 0 1px rgba(255, 80, 40, 0.8), 0 0 22px rgba(255, 60, 30, 0.35); }
 .foe-art { width: clamp(66px, 19vw, 92px); padding: 0; border: 0; background: none; border-radius: 50%; }
 .foe-main { display: grid; gap: 5px; min-width: 0; }
 .foe-name { display: flex; align-items: baseline; gap: 8px; min-width: 0; }
@@ -323,8 +320,7 @@ button.node-boss { background: radial-gradient(120% 80% at 30% 0%, rgba(255, 200
 .intent .int-when { flex: none; font-size: 10px; line-height: 1.1; max-width: 44px; text-align: right; color: var(--muted); }
 .intent:is(.k-armor, .k-min, .k-guard, .k-heal) { background: rgba(143, 179, 230, 0.12); box-shadow: inset 0 0 0 1px rgba(143, 179, 230, 0.35); }
 .intent:is(.k-armor, .k-min, .k-guard, .k-heal) .int-txt b { color: var(--shield); }
-.intent.charged { animation: intent-pulse 0.9s ease-in-out infinite alternate; }
-@keyframes intent-pulse { to { background: rgba(184, 57, 46, 0.35); } }
+.intent.charged { background: rgba(184, 57, 46, 0.35); }
 
 .fheroes { display: grid; grid-template-columns: repeat(auto-fit, minmax(0, 1fr)); gap: 6px; flex: none; }
 .fh {
@@ -379,10 +375,6 @@ button.node-boss { background: radial-gradient(120% 80% at 30% 0%, rgba(255, 200
 .camp-float.gold { font-size: 20px; color: #ffe27a; text-shadow: 0 2px 0 #3a2a06, 0 0 10px rgba(255, 210, 80, 0.8); }
 .camp-float.poison { color: #b6e36a; text-shadow: 0 2px 0 #1a2a06, 0 0 10px rgba(160, 220, 60, 0.8); }
 .camp-float.muted { font: 600 14px / 1 var(--font-label); color: var(--ivory); text-shadow: 0 1px 3px #000; }
-
-@media (prefers-reduced-motion: reduce) {
-  button.node, .acts-track li.now, .step.now .step-n, .foe.is-phase2, .intent.charged { animation: none; }
-}
 
 /* paysage : haut de combat sur deux colonnes */
 @media (orientation: landscape) and (min-aspect-ratio: 5/4) {
@@ -467,7 +459,6 @@ button.node-boss { background: radial-gradient(120% 80% at 30% 0%, rgba(255, 200
 .camp .class-card.on { box-shadow: inset 0 0 0 2.5px var(--accent), 0 0 0 2px var(--accent); }
 .camp .class-card.on::after { color: var(--accent); }
 .camp button.node-boss { background: var(--surface); box-shadow: inset 0 0 0 2.5px var(--accent); }
-@keyframes node-bob { 50% { transform: translateY(-2px); } }
 .camp :is(.cc-hearts, .cc-motto, .talent-card span, .relic-card span), .camp button.node small { color: var(--muted); }
 .scroll-card::before, .scroll-card::after { background: var(--accent); box-shadow: inset 0 0 0 1.5px var(--accent-deep); }
 .scroll-card .node-ico.big, .camp .node-ico.big { color: var(--accent); }
@@ -488,7 +479,6 @@ button.node-boss { background: radial-gradient(120% 80% at 30% 0%, rgba(255, 200
 .step-n, .acts-track li { color: var(--ink); background: var(--surface); box-shadow: none; background: var(--zone); text-shadow: none; }
 .step.done .step-n, .acts-track li.done { color: var(--on-accent); background: var(--ink); box-shadow: none; }
 .step.now .step-n, .acts-track li.now { color: var(--accent); box-shadow: inset 0 0 0 2.5px var(--accent); }
-@keyframes camp-glow { to { box-shadow: inset 0 0 0 2.5px var(--accent), 0 0 0 4px rgba(168, 52, 31, 0.18); } }
 .camp .node:not(button) { color: var(--muted); background: var(--surface-2); box-shadow: none; }
 .camp .node.chosen:not(button) { color: var(--on-accent); background: var(--ink); box-shadow: none; }
 .camp .act-intro { color: var(--muted); }
@@ -520,7 +510,7 @@ img.enemy-card { display: block; width: 100%; height: auto; filter: none; }
   padding: 8px 12px 8px 8px;
 }
 .game.is-campaign .foe.tier-boss { box-shadow: inset 0 0 0 2px var(--ink), inset 0 0 0 4.5px var(--accent); }
-@keyframes foe-fury { to { box-shadow: inset 0 0 0 2px var(--ink), inset 0 0 0 4.5px var(--accent), 0 0 0 4px rgba(168, 52, 31, 0.25); } }
+.game.is-campaign .foe.is-phase2 { box-shadow: inset 0 0 0 2px var(--ink), inset 0 0 0 4.5px var(--accent), 0 0 0 4px rgba(168, 52, 31, 0.25); }
 .game.is-campaign .foe-name b, .game.is-campaign .tier-boss .foe-name b { color: var(--ink); }
 .game.is-campaign .foe-tags span { color: var(--on-accent); background: var(--ink); }
 .game.is-campaign .foe-bar { background: var(--surface-2); box-shadow: inset 0 0 0 1.5px var(--ink); }
@@ -532,7 +522,7 @@ img.enemy-card { display: block; width: 100%; height: auto; filter: none; }
 .game.is-campaign .intent .int-when { color: var(--muted); }
 .game.is-campaign .intent:is(.k-armor, .k-min, .k-guard, .k-heal) { background: rgba(59, 26, 18, 0.06); box-shadow: inset 0 0 0 1.5px var(--line-2); }
 .game.is-campaign .intent:is(.k-armor, .k-min, .k-guard, .k-heal) .int-txt b { color: var(--ink); }
-@keyframes intent-pulse { to { background: rgba(168, 52, 31, 0.2); } }
+.game.is-campaign .intent.charged { background: rgba(168, 52, 31, 0.2); }
 .game.is-campaign .fh {
   color: var(--ink);
   background: var(--surface);
