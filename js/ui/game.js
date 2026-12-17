@@ -37,6 +37,7 @@ let picking = null; // vrais dés, mode pouvoirs : couleur du dé dont on choisi
 let settling = false; // prochain rendu après une annulation : dés reposés sans animation
 let lastKey = null; // clé du dernier lancer affiché
 let rollEnd = 0; // fin du lancer affiché (ms)
+let wait3d = null; // clé du lancer 3D qui attend la fin de la mise de côté : ses dés HTML restent cachés
 let rollTimer = 0;
 let rolls = 0; // lancers affichés (window.__dk.rollsShown)
 let coreRef = null;
@@ -324,7 +325,7 @@ export function render(g, core) {
     <section class="tray" aria-label="Dés" data-key="tray">
       ${frameHtml('cartouche', 'tray-frame')}
       <div class="tray-in" data-toast-anchor>
-      <div class="cluster dice-zone ${virtual ? 'virtual' : 'real'}${rolling && !on3d ? ' is-rolling' : ''}${on3d ? ' is-placed' : ''}${V3.flying(rk) ? ' is-3d' : ''}${hold?.active ? ' is-shaking' : ''}" data-dice-zone data-throw="${rolls % 2 ? 'r' : 'l'}" style="--cols:${cols}">${zone}</div>
+      <div class="cluster dice-zone ${virtual ? 'virtual' : 'real'}${rolling && !on3d ? ' is-rolling' : ''}${on3d ? ' is-placed' : ''}${V3.flying(rk) || (wait3d === rk && !!t.roll) ? ' is-3d' : ''}${hold?.active ? ' is-shaking' : ''}" data-dice-zone data-throw="${rolls % 2 ? 'r' : 'l'}" style="--cols:${cols}">${zone}</div>
       <div class="tray-foot">
         <div class="kept-row" aria-label="${core.plural(kept.length, 'dé')} mis de côté">${keptRow}</div>
         <p class="turn-pts"><span class="turn-k">Ce tour</span> <span class="turn-v num" data-pts="${t.points}">${core.fmt(t.points)}</span></p>
@@ -370,6 +371,7 @@ let faceTimer = 0;
 let setTimer = 0;
 function showRoll(count = true) {
   if (count) rolls++;
+  wait3d = null;
   const zone = $app()?.querySelector('[data-dice-zone]');
   if (!zone || reduced()) return;
   if (V3.ready() && throw3d(zone)) return;
@@ -410,7 +412,7 @@ function throw3d(zone) {
   zone.classList.remove('is-rolling');
   zone.classList.add('is-placed', 'is-3d'); // la zone prend tout le tapis avant d'être mesurée
   const size = els[0].offsetWidth || 60; // taille des dés posés (css/game.css : .is-placed)
-  rollEnd = Date.now() + 3200;
+  rollEnd = Date.now() + 4000;
   V3.throwDice(key, zone, dice, size).then((ok) => {
     const now = coreRef?.getGame();
     if (!now?.turn?.roll || rollKey(now) !== key) return; // un autre lancer a pris la place
@@ -559,6 +561,10 @@ export function after(g, core) {
       rollEnd = Date.now() + SET_MS + ROLL_MS;
       clearTimeout(setTimer);
       rolls++;
+      if (V3.ready() && !hold?.active) {
+        wait3d = key; // pas de dés 2D avant le lancer 3D
+        $app()?.querySelector('[data-dice-zone]')?.classList.add('is-3d');
+      }
       setTimer = setTimeout(() => showRoll(false), SET_MS);
     } else showRoll();
   } else if (fresh) rolls++;

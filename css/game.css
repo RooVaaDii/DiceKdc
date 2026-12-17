@@ -117,6 +117,7 @@
 .game .dice-zone { --die: clamp(40px, min(20cqw, 10vh), 92px); --dgap: clamp(14px, 6cqw, 28px); flex: 1 1 auto; min-height: 0; justify-content: center; align-content: center; gap: var(--dgap); }
 .game .dice-zone.is-placed { --die: clamp(34px, min(15.5cqw, 7.6vh), 70px); } /* lancer 3D : dés un peu plus petits, épars */
 .game .dice-zone.virtual { width: calc(var(--cols, 3) * var(--die) + (var(--cols, 3) - 1) * var(--dgap) + 16px); max-width: 100%; align-self: center; }
+.game .dice-zone.virtual.is-placed { width: auto; max-width: none; align-self: stretch; } /* lancer 3D : tout le tapis */
 .game .dice-zone.real { flex-direction: column; flex-wrap: nowrap; gap: 12px; }
 .game .real-tray, .game .pad { justify-content: center; gap: 10px; }
 .game .real-tray { min-height: 52px; --die: 44px; }

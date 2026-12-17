@@ -33,6 +33,23 @@ PATCHES = [
     ('new rr(16765596,3.1)', 'new rr(16774114,3)'),
     # ombre portée sur le tapis rouille : brun rouge profond
     ('new qr({color:1836803,opacity:.58,depthWrite:!1})', 'new qr({color:3803140,opacity:.55,depthWrite:!1})'),
+    # lancer depuis un coin bas du tapis (globalThis.__d3c : 3 = bas gauche, 2 = bas droite ; js/ui/dice3d.js),
+    # au ras du tapis (caméra inclinée : un dé haut paraît au milieu), en arc, plus vite, plus tourné, et visé au-delà du centre pour traverser le tapis
+    ('else{let U=t[0];h=U[0]+(a[0]-U[0])*.16,d=U[1]+(a[1]-U[1])*.16,u=a[0]+(e()-.3)*l*.45,f=a[1]+(e()-.35)*l*.35}',
+     'else{let U=t[globalThis.__d3c??0],sx=Math.sign(a[0]-U[0])||1,sz=Math.sign(a[1]-U[1])||1;h=U[0]+(a[0]-U[0])*.1,d=U[1]+(a[1]-U[1])*.1,u=a[0]+sx*(.1+e()*.4)*l*.5,f=a[1]+sz*(.3+e()*.45)*l*.6}'),
+    ('O.position.set(L,(n.from==="bottom"?n.spawnYBottom:1.3)+B+e()*.4,C)', 'O.position.set(L,(n.from==="bottom"?n.spawnYBottom:.56)+B+e()*.1,C)'),
+    ('let K=()=>(e()<.5?-1:1)*(9+e()*14)', 'let K=()=>(e()<.5?-1:1)*(11+e()*12)'),
+    ('O.velocity.set(Y*et+(e()-.5)*1.5,.5+e()*1.8,W*et+(e()-.5)*1.5)', 'O.velocity.set(Y*et+(e()-.5)*1.5,(n.from==="top-left"?3.2+e()*1.6:.5+e()*1.8),W*et+(e()-.5)*1.5)'),
+    ('linearDamping:.12,angularDamping:.14,maxTime:2.8,minTime:1.35', 'linearDamping:.08,angularDamping:.1,maxTime:3.4,minTime:1.7'),
+    ('launchSpeed:[1.25,1.65]', 'launchSpeed:[3,3.6]'),
+    # gravité moins écrasante et tapis moins collant : les dés volent puis roulent sur tout le tapis
+    ('uf={gravity:-62,dieFloor:{friction:.55,restitution:.32}', 'uf={gravity:-36,dieFloor:{friction:.3,restitution:.42}'),
+    # coin : 3 dés au sol au plus près du coin, les autres empilés dessus (une poignée, pas un étalage)
+    ('if(Mo(t,L,C)<n.spawnClear)continue;let B=L-h', 'if(Mo(t,L,C)<(n.from==="top-left"?.56:n.spawnClear))continue;let B=L-h'),
+    ('for(let U=0;U<4&&v.length<s;U++){let L=n.spawnSep*(1-U*.08);for(let C of w){if(v.length>=s)break;',
+     'let Kn=n.from==="top-left"?Math.min(s,3):s;for(let U=0;U<4&&v.length<Kn;U++){let L=n.spawnSep*(1-U*.08);for(let C of w){if(v.length>=Kn)break;'),
+    ('for(let U=v.length,L=1;U<s;U++,L++)v.push([a[0]+(e()-.5)*.4,a[1]+(e()-.5)*.4,1.2*L]);',
+     'for(let U=v.length,L=1,K0=v.length;U<s;U++,L++)v.push(n.from==="top-left"&&K0?[v[(U-K0)%K0][0]+(e()-.5)*.15,v[(U-K0)%K0][1]+(e()-.5)*.15,1.12*(1+Math.floor((U-K0)/K0))]:[a[0]+(e()-.5)*.4,a[1]+(e()-.5)*.4,1.2*L]);'),
 ]
 for a, b in PATCHES:
     if src.count(a) != 1:

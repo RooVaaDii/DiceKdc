@@ -15,7 +15,7 @@
 //       clear()                     vide le tapis 3D ; timeLeft() : ms restantes du lancer en cours
 
 const BUNDLE = new URL('../vendor/dice3d.bundle.js', import.meta.url).href;
-const SAFETY_MS = 4500;
+const SAFETY_MS = 5500;
 
 let phase = 'idle'; // idle | loading | ready | off
 let loading = null;
@@ -24,6 +24,7 @@ let layer = null;
 let dieSize = 60;
 let token = 0;
 let inFlight = null; // clé du lancer en cours
+let throws = 0;
 let shownKey = null; // clé des cubes posés
 const onTable = new Map(); // c -> { i, v }
 let landed = null; // { key, at: Map }
@@ -125,9 +126,10 @@ export async function throwDice(key, zoneEl, dice, size) {
   try {
     D3.setZone(z.frac);
     D3.setInteractive(false);
+    globalThis.__d3c = (throws++ % 2) ? 2 : 3; // coin de départ : bas gauche, bas droite en alternance (patch du bundle)
     const p = D3.roll(
       dice.map((d) => d.v),
-      { from: 'bottom', styles: dice.map((d) => d.style || 'bone') }
+      { from: 'top-left', styles: dice.map((d) => d.style || 'bone') }
     );
     safety = setTimeout(() => {
       try {
