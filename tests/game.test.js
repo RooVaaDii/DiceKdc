@@ -228,3 +228,10 @@ test('profils : pid et invité portés par les joueurs humains, gardés à la re
   const plain = G.newGame({ names: ['a', 'b'] });
   assert.deepEqual(Object.keys(plain.players[0]).sort(), ['bestTurn', 'farkles', 'name', 'score', 'turns']);
 });
+
+test('têtes : gardées dans la partie et à la revanche, ids invalides ignorés', () => {
+  const g = G.newGame({ names: ['Aude', 'Bertrand'], heads: ['pirate', '../x'] });
+  assert.equal(g.players[0].head, 'pirate');
+  assert.equal(g.players[1].head, undefined);
+  assert.equal(G.rematch(g).players[0].head, 'pirate');
+});

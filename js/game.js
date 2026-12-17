@@ -19,7 +19,7 @@ function freshTurn(diceCount) {
 /**
  * @param {{names:string[], starter:number, target:number, diceCount:number}} cfg
  */
-export function newGame({ names, starter = 0, target = 2000, diceCount = 6, mode = 'classic', virtual = false, bots = [], pids = [], guests = [], rng = Math.random }) {
+export function newGame({ names, starter = 0, target = 2000, diceCount = 6, mode = 'classic', virtual = false, bots = [], pids = [], guests = [], heads = [], rng = Math.random }) {
   if (names.length < MIN_PLAYERS || names.length > MAX_PLAYERS) throw new RangeError('Il faut de 2 à 10 joueurs.');
   if (!TARGETS.includes(target)) throw new RangeError('Objectif invalide.');
   if (!DICE_COUNTS.includes(diceCount)) throw new RangeError('Nombre de dés invalide.');
@@ -50,6 +50,8 @@ export function newGame({ names, starter = 0, target = 2000, diceCount = 6, mode
       // profil partagé (trophées) : identifiant connu, ou invité sans profil (nom laissé vide)
       ...(!bots[i] && typeof pids[i] === 'string' && pids[i] ? { pid: pids[i] } : {}),
       ...(!bots[i] && guests[i] ? { guest: true } : {}),
+      // tête de joueur (img/heads/<id>.webp) : partagée avec la table
+      ...(typeof heads[i] === 'string' && /^[a-z]{2,16}$/.test(heads[i]) ? { head: heads[i] } : {}),
     })),
     starter,
     current: starter,
@@ -454,6 +456,7 @@ export function rematch(state, rng = Math.random) {
     bots: state.players.map((p) => p.bot ?? null),
     pids: state.players.map((p) => p.pid ?? null),
     guests: state.players.map((p) => !!p.guest),
+    heads: state.players.map((p) => p.head ?? null),
     rng,
   });
 }

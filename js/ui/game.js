@@ -19,7 +19,8 @@ import { marksFor, dieLook, dieWord, AFFINITY } from '../dice-styles.js';
 import { dieHtml, showFace } from './die.js';
 import * as modals from './modals.js';
 import { powerBadge } from './power-icons.js';
-import { lys, pennant, crest, frameHtml, drawFrames } from './art.js';
+import { lys, pennant, frameHtml, drawFrames } from './art.js';
+import { headHtml } from '../heads.js';
 import * as CUI from './campaign.js';
 import * as C from '../campaign/engine.js';
 
@@ -189,7 +190,7 @@ function scoreboard(core, g) {
       const last = queue.includes(i) && !on;
       const name = `<span class="score-name">${i === g.starter ? `<span class="score-start" title="A commencé">${core.ico('star')}</span>` : ''}${p.bot ? core.ico('bot', 'score-bot') : ''}<span class="score-n">${core.esc(p.name)}</span>${i === me ? '<span class="score-me">vous</span>' : ''}</span>`;
       return `<button class="score ${on ? 'is-current' : ''} ${last ? 'is-last' : ''}${duel ? ` duel-${i ? 'r' : 'l'}` : ''}" type="button" data-key="p${i}" data-act="game-profile" data-i="${i}" ${on ? 'aria-current="true"' : ''} aria-label="${core.esc(p.name)}${i === g.starter ? ' (a commencé)' : ''}, ${core.fmt(p.score)} points${last ? ', dernier tour' : ''}">
-        ${crest(p.name, on, 'score-crest')}<span class="score-txt">${name}<span class="score-pts" data-pts="${p.score}">${core.fmt(p.score)}</span></span>
+        ${headHtml(core.headOf(p), `score-crest${on ? ' on' : ''}`)}<span class="score-txt">${name}<span class="score-pts" data-pts="${p.score}">${core.fmt(p.score)}</span></span>
       </button>`;
     });
   // à deux : face à face, le fanion « VS » suspendu au-dessus du tapis

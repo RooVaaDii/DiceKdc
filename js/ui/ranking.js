@@ -1,5 +1,6 @@
 // Onglet Classement : trophées (profils partagés), parties passées, cette partie, habitués de l'appareil.
 import * as G from '../game.js';
+import { headHtml } from '../heads.js';
 import * as S from '../store.js';
 import { POWERS } from '../powers.js';
 
@@ -53,7 +54,7 @@ function trophies(core) {
       prev = p.trophies;
       return `<li class="troph-row">
         <span class="tr-pos">${rank}</span>
-        ${core.crest(p.crest ?? k, p.name, 'tr-crest')}
+        ${headHtml(core.headOf(p.name), 'tr-crest')}
         <span class="tr-name">${esc(p.name)}</span>
         <span class="tr-troph">${core.ico('trophy', 'troph-ico')}<b>${fmt(p.trophies ?? 0)}</b></span>
         <span class="tr-stats">${plural(p.wins ?? 0, 'victoire')} · ${plural(p.games ?? 0, 'partie')}</span>

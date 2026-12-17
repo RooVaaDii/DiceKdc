@@ -4,7 +4,7 @@ const GAME_KEY = 'des-de-taverne.partie.v1';
 const SETUP_KEY = 'des-de-taverne.reglages.v1';
 const MAX_HISTORY = 300;
 
-function read(key) {
+export function read(key) {
   try {
     const raw = localStorage.getItem(key);
     return raw ? JSON.parse(raw) : null;
@@ -13,7 +13,7 @@ function read(key) {
   }
 }
 
-function write(key, value) {
+export function write(key, value) {
   try {
     if (value == null) localStorage.removeItem(key);
     else localStorage.setItem(key, JSON.stringify(value));

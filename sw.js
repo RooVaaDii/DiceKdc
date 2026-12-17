@@ -1,5 +1,5 @@
 // Service worker : tout est mis en cache pour jouer hors ligne.
-const CACHE = 'des-de-taverne-v65-min';
+const CACHE = 'des-de-taverne-v66-min';
 // Liste générée depuis le disque par tools/assets/gen-precache.cjs : ne pas éditer à la main.
 // precache:start
 const ASSETS = [
@@ -20,6 +20,7 @@ const ASSETS = [
   'js/dice-styles.js',
   'js/elo.js',
   'js/game.js',
+  'js/heads.js',
   'js/live.js',
   'js/power-events.js',
   'js/powers.js',
@@ -46,11 +47,10 @@ const ASSETS = [
   'js/ui/shell.js',
   'js/ui/table.js',
   'js/vendor/qrcode.mjs',
-  'icons/apple-touch-icon-v5.png',
-  'icons/icon-192-v5.png',
-  'icons/icon-512-v5.png',
-  'icons/icon-maskable-512-v5.png',
-  'icons/icon-v5.svg',
+  'icons/apple-touch-icon-v6.png',
+  'icons/icon-192-v6.png',
+  'icons/icon-512-v6.png',
+  'icons/icon-maskable-512-v6.png',
   'fonts/alegreya-sc-500.woff2',
   'fonts/alegreya-var.woff2',
   'fonts/grenze-gotisch-600.woff2',
@@ -69,6 +69,24 @@ const ASSETS = [
   'img/camp/sanglier.webp',
   'img/camp/seigneur_brigand-card.webp',
   'img/camp/seigneur_brigand.webp',
+  'img/heads/alchimiste.webp',
+  'img/heads/archer.webp',
+  'img/heads/barbare.webp',
+  'img/heads/chaperon.webp',
+  'img/heads/chevalier.webp',
+  'img/heads/cuisinier.webp',
+  'img/heads/druide.webp',
+  'img/heads/erudit.webp',
+  'img/heads/eveque.webp',
+  'img/heads/mage.webp',
+  'img/heads/medecin.webp',
+  'img/heads/moine.webp',
+  'img/heads/mousquetaire.webp',
+  'img/heads/ombre.webp',
+  'img/heads/pirate.webp',
+  'img/heads/roi.webp',
+  'img/heads/troubadour.webp',
+  'img/heads/viking.webp',
   'img/table-v2.webp',
 ];
 // precache:end

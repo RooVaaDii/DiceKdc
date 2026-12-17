@@ -89,3 +89,4 @@
 .pw-rarity-t.r-rare { color: #86b3e8; }
 .pw-rarity-t.r-legend { color: var(--accent); }
 .pw-odds { font-size: var(--fs-13); margin: 8px 0 4px; }
+.tr-crest { width: 40px; }

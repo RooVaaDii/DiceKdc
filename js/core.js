@@ -8,6 +8,7 @@ import * as CAMP from './campaign/engine.js';
 import * as CSTORE from './campaign/store.js';
 import { Live, newCode, normaliseCode, CODE_RE } from './live.js';
 import { icon } from './ui/icons.js';
+import * as H from './heads.js';
 import { toast as showToast, clearToasts } from './ui/feedback.js';
 
 const params = new URLSearchParams(location.search);
@@ -229,6 +230,26 @@ function identities(names) {
   return { pids, guests };
 }
 
+/** Tête d'un joueur : celle de la partie, sinon celle de son nom (choix local, profil, défaut). */
+export function headOf(nameOrPlayer) {
+  if (nameOrPlayer && typeof nameOrPlayer === 'object') {
+    if (H.isHead(nameOrPlayer.head)) return nameOrPlayer.head;
+    nameOrPlayer = nameOrPlayer.name;
+  }
+  return H.headOf(nameOrPlayer, profiles.byName(String(nameOrPlayer ?? '').trim()));
+}
+
+/** Choix d'une tête pour un nom : gardé sur l'appareil, envoyé au profil partagé s'il existe. */
+export async function pickHead(name, id) {
+  if (!H.isHead(id)) return;
+  H.setLocalHead(name, id);
+  render();
+  const p = profiles.byName(String(name ?? '').trim());
+  if (!p?.id) return;
+  const r = await profiles.patch(p.id, { head: id });
+  if (r?.ok) H.clearLocalHead(name);
+}
+
 /* ------------------------------------------------------------------ */
 /* Coups, annulation, enregistrement                                   */
 /* ------------------------------------------------------------------ */
@@ -316,7 +337,7 @@ export function startGame() {
     return;
   }
   resetGame(
-    G.newGame({ names, bots: setup.bots, pids, guests, starter: setup.starter, target: setup.target, diceCount: setup.diceCount, mode: setup.mode, virtual: setup.roll === 'app' })
+    G.newGame({ names, bots: setup.bots, pids, guests, heads: names.map((n) => headOf(n)), starter: setup.starter, target: setup.target, diceCount: setup.diceCount, mode: setup.mode, virtual: setup.roll === 'app' })
   );
 }
 
@@ -582,6 +603,8 @@ export const core = {
   hasShell,
   ico,
   crest,
+  headOf,
+  pickHead,
   vibrate,
   placeholders,
   startGame,

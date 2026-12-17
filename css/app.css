@@ -648,3 +648,9 @@ button.die:disabled { cursor: default; }
 .die .die-logo .pw-ico { width: 100%; height: 100%; }
 .die.m-obsidian .die-logo { opacity: 0.38; }
 .die .pips { position: relative; }
+
+/* Tête de joueur dans son médaillon (js/heads.js) : capybara costumé, cerné d'encre ; rouille au joueur actif. */
+.head { position: relative; display: block; flex: none; aspect-ratio: 1; border-radius: 50%; overflow: hidden; background: var(--surface-2); }
+.head img { position: absolute; left: 46%; bottom: -16%; width: 138%; height: auto; transform: translateX(-50%); pointer-events: none; -webkit-user-drag: none; }
+.head::after { content: ""; position: absolute; inset: 0; border-radius: 50%; box-shadow: inset 0 0 0 2px var(--ink); }
+.head.on { background: var(--accent); }

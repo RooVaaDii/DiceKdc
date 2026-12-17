@@ -196,6 +196,14 @@ function checkCrest(crest) {
   return crest;
 }
 
+const HEAD_RE = /^[a-z]{2,16}$/; // tête de joueur (img/heads/<id>.webp) ; null : par défaut
+
+function checkHead(head) {
+  if (head === undefined || head === null) return head;
+  if (typeof head !== 'string' || !HEAD_RE.test(head)) throw bad('head');
+  return head;
+}
+
 function checkName(name) {
   if (typeof name !== 'string') throw bad('name');
   const clean = cleanProfileName(name);
@@ -207,7 +215,7 @@ function checkName(name) {
 function checkResult(b) {
   if (!b || typeof b !== 'object' || Array.isArray(b) || b.v !== 1) throw bad('v');
   if (typeof b.gameId !== 'string' || !/^[\w.:-]{1,100}$/.test(b.gameId)) throw bad('gameId');
-  if (!Array.isArray(b.players) || b.players.length < 2 || b.players.length > 6) throw bad('players');
+  if (!Array.isArray(b.players) || b.players.length < 2 || b.players.length > 10) throw bad('players');
   const players = b.players.map((p) => {
     if (!p || typeof p !== 'object') throw bad('players');
     if (!isInt(p.score, 0, MAX_SCORE)) throw bad('score');
@@ -234,6 +242,7 @@ const publicProfile = (r) => ({
   id: r.id,
   name: r.name,
   crest: r.crest,
+  head: r.head ?? null,
   trophies: r.trophies,
   games: r.games,
   wins: r.wins,
@@ -261,6 +270,8 @@ export class Profiles extends DurableObject {
       CREATE TABLE IF NOT EXISTS meta(k TEXT PRIMARY KEY, v TEXT);
       INSERT OR IGNORE INTO meta(k, v) VALUES('rev', '0');
     `);
+    // v66 : la tête choisie par le joueur
+    if (!this.rows(`PRAGMA table_info(profiles)`).some((c) => c.name === 'head')) this.sql.exec(`ALTER TABLE profiles ADD COLUMN head TEXT`);
   }
 
   /* --- accès SQL --- */
@@ -382,6 +393,7 @@ export class Profiles extends DurableObject {
     if (!b || typeof b !== 'object' || Array.isArray(b)) throw bad('body');
     const name = b.name === undefined ? undefined : checkName(b.name);
     const crest = checkCrest(b.crest);
+    const head = checkHead(b.head);
     return this.ctx.storage.transactionSync(() => {
       const p = this.byId(id);
       if (!p) throw new HttpError(404, 'not_found');
@@ -389,10 +401,10 @@ export class Profiles extends DurableObject {
         const other = this.byKey(nameKey(name));
         if (other && other.id !== id) throw new HttpError(409, 'name_taken', { profile: publicProfile(other) });
       }
-      const next = { ...p, ...(name !== undefined ? { name, name_key: nameKey(name) } : {}), ...(crest !== undefined ? { crest } : {}) };
-      if (next.name !== p.name || next.crest !== p.crest) {
+      const next = { ...p, ...(name !== undefined ? { name, name_key: nameKey(name) } : {}), ...(crest !== undefined ? { crest } : {}), ...(head !== undefined ? { head } : {}) };
+      if (next.name !== p.name || next.crest !== p.crest || (next.head ?? null) !== (p.head ?? null)) {
         next.updated_at = Date.now();
-        this.sql.exec(`UPDATE profiles SET name = ?, name_key = ?, crest = ?, updated_at = ? WHERE id = ?`, next.name, next.name_key, next.crest, next.updated_at, id);
+        this.sql.exec(`UPDATE profiles SET name = ?, name_key = ?, crest = ?, head = ?, updated_at = ? WHERE id = ?`, next.name, next.name_key, next.crest, next.head ?? null, next.updated_at, id);
         this.bump();
       }
       return json({ profile: publicProfile(next), rev: this.rev() });

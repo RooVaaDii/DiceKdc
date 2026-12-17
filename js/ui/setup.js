@@ -4,6 +4,7 @@ import * as CUI from './campaign.js';
 import { minPlayers } from '../core.js';
 import * as G from '../game.js';
 import { lys } from './art.js';
+import { HEADS, headHtml } from '../heads.js';
 import * as S from '../store.js';
 import * as BOT from '../bot.js';
 
@@ -25,6 +26,8 @@ function row(core, setup, i, value, name) {
   const prof = bot ? null : trophiesOf(core, value);
   return `
     <li class="row p-row ${setup.starter === i ? 'is-starter' : ''} ${bot ? 'is-bot' : ''}" data-key="p${i}">
+      <button class="p-head" type="button" data-act="setup-head" data-i="${i}" ${bot ? 'disabled' : ''}
+        aria-label="Tête de ${core.esc(value.trim() || name)} (toucher pour changer)">${headHtml(core.headOf(value.trim() || name))}</button>
       <button class="icon-btn p-crown" type="button" data-act="setup-starter" data-i="${i}" aria-pressed="${setup.starter === i}"
         aria-label="${core.esc(name)} commence">${crownIcon(core)}</button>
       <input class="input name" data-i="${i}" value="${core.esc(value)}" placeholder="${core.esc(name)}" maxlength="18" enterkeyhint="done"
@@ -163,7 +166,31 @@ function addFromRoster(core, name) {
   core.render();
 }
 
+/** Nom d'une ligne : saisi, sinon celui proposé. */
+const rowName = (core, i) => {
+  const s = core.getSetup();
+  return String(s.names[i] ?? '').trim() || core.placeholders(s.names, s.bots)[i];
+};
+
+function openHeads(core, i) {
+  const name = rowName(core, i);
+  const cur = core.headOf(name);
+  core.openModal(
+    `<h2 class="sheet-title">La tête de ${core.esc(name)}</h2>
+    <p class="sheet-text">Elle suit ce nom à chaque partie, sur tous les appareils.</p>
+    <div class="head-grid">${HEADS.map(
+      (h) => `<button class="head-pick" type="button" data-act="setup-head-pick" data-i="${i}" data-h="${h.id}" aria-pressed="${h.id === cur}" aria-label="${h.label}">${headHtml(h.id)}<span>${h.label}</span></button>`
+    ).join('')}</div>`,
+    'heads'
+  );
+}
+
 export const actions = {
+  'setup-head': (el, core) => openHeads(core, Number(el.dataset.i)),
+  'setup-head-pick': (el, core) => {
+    core.closeModal();
+    core.pickHead(rowName(core, Number(el.dataset.i)), el.dataset.h);
+  },
   'setup-starter': (el, core) => save(core, (s) => (s.starter = Number(el.dataset.i))),
   'setup-remove': (el, core) => {
     const i = Number(el.dataset.i);

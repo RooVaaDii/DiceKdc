@@ -100,6 +100,10 @@ async function main() {
   // --- PATCH
   r = await req('PATCH', `/api/profiles/${pA.id}`, { crest: 5 });
   ok(r.status === 200 && r.data.profile.crest === 5 && Number.isInteger(r.data.rev), 'PATCH écu → 200', r.text);
+  r = await req('PATCH', `/api/profiles/${pA.id}`, { head: 'pirate' });
+  ok(r.status === 200 && r.data.profile.head === 'pirate' && r.data.profile.crest === 5, 'PATCH tête → 200', r.text);
+  r = await req('PATCH', `/api/profiles/${pA.id}`, { head: '../x' });
+  ok(r.status === 400, 'PATCH tête invalide → 400', r.status);
   r = await req('PATCH', `/api/profiles/${pA.id}`, { name: B.toLowerCase() });
   ok(r.status === 409 && r.data.error === 'name_taken' && r.data.profile?.id === pB.id, 'PATCH nom pris → 409 name_taken + profil', r.text);
   const A2 = nm('Anaïs');
@@ -188,7 +192,7 @@ async function main() {
     ['/js/elo.js', /javascript/],
     ['/manifest.webmanifest', /manifest\+json|application\/json/],
     ['/css/app.css', /text\/css/],
-    ['/icons/icon-192-v5.png', /image\/png/],
+    ['/icons/icon-192-v6.png', /image\/png/],
   ];
   for (const [p, re] of types) {
     r = await req('GET', p);
@@ -208,7 +212,7 @@ async function main() {
 
   // --- en-têtes de cache
   const long = /max-age=2592000/;
-  for (const p of ['/icons/icon-192-v5.png', '/js/vendor/qrcode.mjs']) {
+  for (const p of ['/icons/icon-192-v6.png', '/js/vendor/qrcode.mjs']) {
     r = await req('GET', p);
     ok(long.test(r.headers.get('cache-control') || ''), `${p} : cache long`, r.headers.get('cache-control'));
   }

@@ -70,7 +70,7 @@ function audit(MIN_TAP) {
     if (el.tagName === 'BUTTON' && !el.classList.contains('die')) {
       for (const t of [el, ...el.querySelectorAll('*')]) {
         const st = getComputedStyle(t);
-        if (st.textOverflow === 'ellipsis') continue;
+        if (st.textOverflow === 'ellipsis' || t.matches('.head')) continue; // .head : médaillon d'image, rognée exprès
         if (t.scrollWidth > t.clientWidth + 1 && t.clientWidth > 0 && st.overflowX !== 'visible') out.push(`${name(el)} : texte coupé`);
       }
       // contenu (texte compris) plus large ou plus haut que le bouton

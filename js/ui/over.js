@@ -1,6 +1,7 @@
 // Fin de partie : vainqueur(s), classement, écarts de trophées, revanche / nouvelle partie / annuler.
 // Rendu simple sur les composants de css/app.css ; la mise en page propre à l'écran va dans css/setup.css.
 import * as G from '../game.js';
+import { headHtml } from '../heads.js';
 
 /** Écarts de trophées connus pour cette partie : pid ou nom -> delta ; et l'état de l'envoi. */
 export function deltasOf(g, core) {
@@ -49,6 +50,7 @@ export function render(g, core) {
     .map((p) => {
       return `<li class="row rk ${p.rank === 1 ? 'first' : ''}">
         <span class="rk-pos num">${p.rank}</span>
+        ${headHtml(core.headOf(p), `rk-head${p.rank === 1 ? ' on' : ''}`)}
         <span class="row-main"><span class="rk-name">${p.bot ? `${core.ico('bot', 'rk-bot')} ` : ''}${esc(p.name)}</span>
           <span class="row-sub rk-stats">Moyenne ${fmt(G.average(p))} par tour, meilleur tour ${fmt(p.bestTurn)}, ${plural(p.farkles, 'tour')} à vide</span></span>
         <span class="row-end"><span class="rk-score score-pts">${fmt(p.score)}</span></span>

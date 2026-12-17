@@ -48,7 +48,7 @@
   transition: background-color var(--ui), box-shadow var(--ui);
 }
 .game .score.is-current { background: var(--surface); box-shadow: inset 0 0 0 2.5px var(--ink), 0 3px 0 rgba(59, 26, 18, 0.18); }
-.game .score-crest { width: 30px; height: 34px; flex: none; }
+.game .score-crest { width: 38px; height: 38px; flex: none; }
 .game .score-txt { display: flex; flex-direction: column; align-items: flex-start; gap: 1px; min-width: 0; }
 .game .score.is-last .score-name::after { content: " ·  dernier tour"; color: var(--accent); white-space: nowrap; }
 .game .score-name { display: flex; align-items: center; gap: 4px; min-width: 0; max-width: 100%; font: 700 15px / 1.15 var(--font-display); }
@@ -63,7 +63,8 @@
 .game .scores.is-duel { display: grid; grid-template-columns: minmax(0, 1fr) 56px minmax(0, 1fr); align-items: start; gap: 4px; overflow: visible; }
 .game .scores.is-duel .score { max-width: none; min-width: 0; min-height: 64px; gap: 10px; box-shadow: none; padding: 6px 8px; }
 .game .scores.is-duel .score.is-current { box-shadow: inset 0 0 0 2.5px var(--ink), 0 3px 0 rgba(59, 26, 18, 0.18); }
-.game .scores.is-duel .score-crest { width: 42px; height: 48px; }
+.game .scores.is-duel .score-crest { width: 52px; height: 52px; }
+.game .scores.is-duel .duel-r .head img { transform: translateX(-50%) scaleX(-1); }
 .game .scores.is-duel .score-name { font-size: 22px; }
 .game .scores.is-duel .score-pts { font-size: 22px; }
 .game .scores.is-duel .duel-r { flex-direction: row-reverse; }
@@ -81,7 +82,7 @@
 @media (orientation: portrait), (max-aspect-ratio: 5/4) {
   .game:is(.n5, .n6) .scores { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); overflow: visible; }
   .game:is(.n5, .n6) .score { min-width: 0; max-width: none; min-height: 48px; gap: 6px; padding: 4px 8px 4px 6px; }
-  .game:is(.n5, .n6) .score-crest { width: 22px; height: 25px; }
+  .game:is(.n5, .n6) .score-crest { width: 28px; height: 28px; }
   .game:is(.n5, .n6) .score-pts { font-size: var(--fs-17); }
   /* 7 à 10 joueurs : quatre ou cinq cases par rangée, sans écusson */
   .game:is(.n7, .n8, .n9, .n10) .scores { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; overflow: visible; }
@@ -192,7 +193,9 @@
   .game:is(.n7, .n8, .n9, .n10) .score-pts { font-size: 16px; }
   .game .score { min-width: 0; max-width: none; }
   .game .scores.is-duel { grid-template-columns: minmax(0, 1fr) 56px minmax(0, 1fr); }
-  .game .scores.is-duel .score-name { font-size: 19px; }
+  .game .scores.is-duel .score-name { font-size: 18px; }
+  .game .scores.is-duel .score { gap: 6px; padding: 5px 6px; }
+  .game .scores.is-duel .score-crest { width: 34px; height: 34px; }
   .duel-vs { margin-bottom: 0; }
   .duel-vs::after { display: none; }
   .duel-vs .pennant { margin-top: -10px; }
