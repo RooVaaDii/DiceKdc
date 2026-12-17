@@ -48,7 +48,7 @@
   transition: background-color var(--ui), box-shadow var(--ui);
 }
 .game .score.is-current { background: var(--surface); box-shadow: inset 0 0 0 2.5px var(--ink), 0 3px 0 rgba(59, 26, 18, 0.18); }
-.game .score-crest { width: 38px; height: 38px; flex: none; }
+.game .score-crest { width: 40px; height: 40px; flex: none; margin: -4px 0 -2px; }
 .game .score-txt { display: flex; flex-direction: column; align-items: flex-start; gap: 1px; min-width: 0; }
 .game .score.is-last .score-name::after { content: " ·  dernier tour"; color: var(--accent); white-space: nowrap; }
 .game .score-name { display: flex; align-items: center; gap: 4px; min-width: 0; max-width: 100%; font: 700 15px / 1.15 var(--font-display); }
@@ -61,11 +61,14 @@
 
 /* à deux : [écusson nom / points]  fanion  [points / nom écusson] */
 .game .scores.is-duel { display: grid; grid-template-columns: minmax(0, 1fr) 56px minmax(0, 1fr); align-items: start; gap: 4px; overflow: visible; }
-.game .scores.is-duel .score { max-width: none; min-width: 0; min-height: 64px; gap: 10px; box-shadow: none; padding: 6px 8px; }
-.game .scores.is-duel .score.is-current { box-shadow: inset 0 0 0 2.5px var(--ink), 0 3px 0 rgba(59, 26, 18, 0.18); }
-.game .scores.is-duel .score-crest { width: 52px; height: 52px; }
-.game .scores.is-duel .duel-r .head img { transform: translateX(-50%) scaleX(-1); }
-.game .scores.is-duel .score-name { font-size: 22px; }
+.game .scores.is-duel .score { max-width: none; min-width: 0; min-height: 72px; gap: 8px; padding: 0 2px; background: transparent; box-shadow: none; }
+.game .scores.is-duel .score.is-current { background: transparent; box-shadow: none; }
+.game .scores.is-duel .score.is-current .score-n { color: var(--accent); }
+.game .scores.is-duel .score:not(.is-current) .head { opacity: .72; }
+.game .scores.is-duel .score-crest { width: 58px; height: 58px; }
+.game .scores.is-duel .duel-r .head img { transform: scaleX(-1); }
+.game .scores.is-duel .score-name { font-size: 20px; }
+.game .scores.is-duel .score-start .icon { width: 11px; height: 11px; }
 .game .scores.is-duel .score-pts { font-size: 22px; }
 .game .scores.is-duel .duel-r { flex-direction: row-reverse; }
 .game .scores.is-duel .duel-r .score-txt { align-items: flex-end; }
@@ -109,6 +112,7 @@
 }
 .tray-frame { position: absolute; inset: 0; z-index: 0; pointer-events: none; }
 .tray-frame svg { width: 100%; height: 100%; overflow: visible; }
+.game .tray-in:has(.is-rolling) { clip-path: inset(13px round 18px); } /* les dés lancés arrivent du bord du tapis, pas du cadre */
 .game .tray-in { position: relative; z-index: 1; flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; gap: 6px; padding: 42px 24px 38px; }
 .game .tray .turn-k { color: rgba(253, 246, 234, 0.8); }
 .game .tray .hint { color: rgba(253, 246, 234, 0.85); }
@@ -195,7 +199,7 @@
   .game .scores.is-duel { grid-template-columns: minmax(0, 1fr) 56px minmax(0, 1fr); }
   .game .scores.is-duel .score-name { font-size: 18px; }
   .game .scores.is-duel .score { gap: 6px; padding: 5px 6px; }
-  .game .scores.is-duel .score-crest { width: 34px; height: 34px; }
+  .game .scores.is-duel .score-crest { width: 44px; height: 44px; }
   .duel-vs { margin-bottom: 0; }
   .duel-vs::after { display: none; }
   .duel-vs .pennant { margin-top: -10px; }

@@ -1,6 +1,8 @@
-// Onglet Table : table en direct (code, QR, partage, rejoindre, quitter).
+// Onglet Table : tables ouvertes à rejoindre, table en direct (code, QR, partage, rejoindre, quitter).
+// On n'est jamais à une table sans l'avoir ouverte ou rejointe ici (ou par un lien d'invitation).
 import qrcode from '../vendor/qrcode.mjs';
 import { inviteUrl } from '../live.js';
+import { headHtml, isHead, defaultHead } from '../heads.js';
 
 export const title = 'Table';
 
@@ -30,11 +32,73 @@ function joinForm() {
     </form>`;
 }
 
+/* ---------- Tables ouvertes (GET /api/tables), rafraîchies tant que l'onglet est ouvert ---------- */
+
+let openTables = null; // null : pas encore chargé ; [] : aucune ; 'off' : serveur injoignable
+let poll = 0;
+
+const MODES = { classic: 'Classique', powers: 'Pouvoirs', adventure: 'Campagne' };
+
+function tableRow(t, core) {
+  const players = Array.isArray(t.players) ? t.players : [];
+  const heads = players
+    .slice(0, 6)
+    .map((p) => headHtml(isHead(p.head) ? p.head : defaultHead(p.name), 'ot-head'))
+    .join('');
+  const names = players.length ? players.map((p) => core.esc(p.name)).join(', ') : 'En attente de joueurs';
+  const state = t.phase === 'waiting' || !players.length ? 'Partie pas encore lancée' : `${MODES[t.mode] ?? 'Partie'} · manche ${t.round ?? 1}`;
+  return `<li class="ot-row">
+      <span class="ot-heads">${heads}</span>
+      <span class="ot-main"><b class="ot-names">${names}</b><span class="ot-sub">${state} · ${t.peers} appareil${t.peers > 1 ? 's' : ''}</span></span>
+      <button class="btn btn-primary ot-join" type="button" data-act="table-join-open" data-code="${core.esc(t.code)}" aria-label="Rejoindre la table ${core.esc(t.code)}">Rejoindre</button>
+    </li>`;
+}
+
+function openListHtml(core) {
+  let body;
+  if (openTables === null) body = `<p class="pane-text muted">Recherche des tables…</p>`;
+  else if (openTables === 'off') body = `<p class="pane-text muted">Liste indisponible hors ligne. Entrez le code de la table.</p>`;
+  else if (!openTables.length) body = `<p class="pane-text muted">Aucune table ouverte pour l’instant.</p>`;
+  else body = `<ul class="list ot-list">${openTables.map((t) => tableRow(t, core)).join('')}</ul>`;
+  return `<section id="open-tables" class="open-tables"><h3 class="ot-title">Tables en cours</h3>${body}</section>`;
+}
+
+async function loadTables(core) {
+  try {
+    const r = await fetch('/api/tables', { cache: 'no-store' });
+    if (!r.ok) throw new Error(String(r.status));
+    const data = await r.json();
+    openTables = Array.isArray(data?.tables) ? data.tables.filter((t) => t.code !== core.live.code) : [];
+  } catch {
+    openTables = 'off';
+  }
+  const el = document.querySelector('#open-tables');
+  if (el && core.paneName() === 'table' && !core.live.active) el.outerHTML = openListHtml(core);
+}
+
+function startPolling(core) {
+  if (poll) return;
+  loadTables(core);
+  poll = setInterval(() => {
+    if (core.paneName() !== 'table' || core.live.active || document.visibilityState !== 'visible') {
+      if (core.paneName() !== 'table') stopPolling();
+      return;
+    }
+    loadTables(core);
+  }, 8000);
+}
+
+function stopPolling() {
+  clearInterval(poll);
+  poll = 0;
+}
+
 export function render(_game, core) {
   const { live } = core;
   if (!live.active) {
     return `<h2 class="pane-title">Table</h2>
     <p class="pane-text">Jouez la même partie sur plusieurs appareils : chacun voit les coups en direct et peut jouer.</p>
+    ${openListHtml(core)}
     ${joinForm()}
     <div class="table-open-wrap">
       <p class="pane-text">Ou lancez une table depuis cet appareil :</p>
@@ -61,6 +125,8 @@ export function render(_game, core) {
 let shownActive = null;
 export function after(_root, core) {
   shownActive = core.live.active;
+  if (!core.live.active) startPolling(core);
+  else stopPolling();
 }
 
 /** La table a changé : on redessine si elle s'est ouverte ou fermée, sinon on met le statut à jour. */
@@ -80,6 +146,7 @@ export function submit(form, core) {
 }
 
 export const actions = {
+  'table-join-open': (el, core) => core.joinTable(el.dataset.code),
   'table-open': (_el, core) => {
     core.openTable();
     core.refreshPane('table');

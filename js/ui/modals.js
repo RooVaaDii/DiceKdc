@@ -30,7 +30,7 @@ export function openMenu(core) {
       ${game && G.isPowers(game) && game.phase === 'playing' ? item('menu-powers', 'dice', 'Pouvoirs de la table') : ''}
       ${item('menu-rules', 'book', 'Règles et barème')}
       ${canFull ? item('menu-fullscreen', 'full', 'Plein écran') : ''}
-      ${game ? `<button class="btn btn-danger btn-block" type="button" data-act="menu-quit">Abandonner la partie</button>` : ''}
+      ${game && game.phase !== 'over' ? `<button class="btn btn-danger btn-block" type="button" data-act="menu-quit">Abandonner la partie</button>` : ''}
     </div>`,
     'menu'
   );

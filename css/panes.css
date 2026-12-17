@@ -90,3 +90,17 @@
 .pw-rarity-t.r-legend { color: var(--accent); }
 .pw-odds { font-size: var(--fs-13); margin: 8px 0 4px; }
 .tr-crest { width: 40px; }
+
+/* Tables en cours (onglet Table) : têtes des joueurs, noms, état, Rejoindre */
+.open-tables { margin: 4px 0 20px; }
+.ot-title { margin: 0 0 8px; }
+.ot-list { display: grid; }
+.ot-row { display: flex; align-items: center; gap: 10px; padding: 8px 10px; }
+.ot-row + .ot-row { border-top: 1px solid var(--line); }
+.ot-heads { flex: none; display: flex; }
+.ot-head { width: 38px; }
+.ot-head + .ot-head { margin-left: -16px; }
+.ot-main { flex: 1; min-width: 0; display: grid; gap: 2px; }
+.ot-names { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ot-sub { font-size: 13px; color: var(--muted); }
+.ot-join { flex: none; min-height: 44px; padding: 0 14px; }

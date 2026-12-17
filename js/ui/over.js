@@ -68,7 +68,7 @@ export function render(g, core) {
     ${trophyBlock(g, core, ranks, trophies)}
     <button class="btn btn-ghost over-undo" type="button" data-act="undo" ${core.canUndo() ? '' : 'disabled'} style="margin-top:8px">${core.ico('undo')}Annuler le dernier coup</button>
     <div class="action-bar over-actions">
-      <button class="btn btn-secondary over-new" type="button" data-act="over-new">Nouvelle partie</button>
+      <button class="btn btn-secondary over-new" type="button" data-act="over-new" aria-label="Fermer et revenir à l'accueil">${core.ico('close')}Fermer</button>
       <button class="btn btn-primary over-rematch" type="button" data-act="over-rematch">Revanche</button>
     </div>
   </main>`;

@@ -112,6 +112,10 @@ async function main() {
   r = await req('PATCH', '/api/profiles/inconnu', { crest: 1 });
   ok(r.status === 404, 'PATCH id inconnu → 404', r.status);
 
+  // --- tables ouvertes
+  r = await req('GET', '/api/tables');
+  ok(r.status === 200 && Array.isArray(r.data?.tables), 'GET /api/tables → 200 {tables}', r.text);
+
   // --- résultats
   const gid = `check-${run}`;
   const body = (id, players) => ({ v: 1, gameId: id, endedAt: Date.now(), mode: 'classic', target: 2000, diceCount: 6, rounds: 5, players });

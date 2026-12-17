@@ -25,13 +25,15 @@ export default {
       const code = m[1].toUpperCase();
       if (!CODE_RE.test(code)) return new Response('Code de table invalide', { status: 400 });
       if (request.headers.get('upgrade') !== 'websocket') return new Response('WebSocket attendu', { status: 426 });
-      return env.TABLES.get(env.TABLES.idFromName(code)).fetch(request);
+      const headers = new Headers(request.headers);
+      headers.set('x-table-code', code); // la table connaît son code (pour la liste des tables ouvertes)
+      return env.TABLES.get(env.TABLES.idFromName(code)).fetch(new Request(request, { headers }));
     }
     if (url.pathname === '/api/health') {
       if (request.method !== 'GET' && request.method !== 'HEAD') return json({ error: 'method' }, 405);
       return json({ ok: true, v: 2 });
     }
-    if (/^\/api\/(profiles|results)(\/|$)/.test(url.pathname)) {
+    if (/^\/api\/(profiles|results|tables)(\/|$)/.test(url.pathname)) {
       return env.PROFILES.get(env.PROFILES.idFromName('global')).fetch(request);
     }
     if (url.pathname.startsWith('/api/')) return json({ error: 'not_found' }, 404);
@@ -50,12 +52,49 @@ export class Table extends DurableObject {
     this.ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair('{"type":"ping"}', '{"type":"pong"}'));
   }
 
-  async fetch() {
+  async fetch(request) {
+    const code = request.headers.get('x-table-code');
+    if (code && CODE_RE.test(code) && this.code !== code) {
+      this.code = code;
+      await this.ctx.storage.put('code', code);
+    }
     const [client, server] = Object.values(new WebSocketPair());
     this.ctx.acceptWebSocket(server);
     server.send(JSON.stringify(await this.snapshot()));
     this.broadcastPeers();
+    await this.note(null, true);
     return new Response(null, { status: 101, webSocket: client });
+  }
+
+  /**
+   * Annonce la table à la liste des tables ouvertes (objet Profiles) : joueurs, scores, appareils.
+   * Au plus une fois toutes les 10 s pendant le jeu ; tout de suite à l'arrivée ou au départ d'un appareil.
+   */
+  async note(except, now = false) {
+    try {
+      if (!now && Date.now() - (this.noted ?? 0) < 10_000) return;
+      this.noted = Date.now();
+      this.code ??= await this.ctx.storage.get('code');
+      if (!this.code) return;
+      const g = (await this.meta()).game;
+      const info = g
+        ? {
+            phase: String(g.phase ?? ''),
+            mode: g.campaign ? 'adventure' : String(g.mode ?? 'classic'),
+            round: Number(g.round) || 1,
+            target: Number(g.target) || null,
+            players: (Array.isArray(g.players) ? g.players : []).slice(0, 10).map((p) => ({
+              name: String(p?.name ?? '').slice(0, 18),
+              score: Number(p?.score) || 0,
+              ...(typeof p?.head === 'string' ? { head: p.head.slice(0, 16) } : {}),
+              ...(p?.bot ? { bot: true } : {}),
+            })),
+          }
+        : null;
+      await this.env.PROFILES.get(this.env.PROFILES.idFromName('global')).noteTable({ code: this.code, peers: this.peers(except), info });
+    } catch {
+      /* la liste n'est qu'un confort */
+    }
   }
 
   async meta() {
@@ -155,25 +194,29 @@ export class Table extends DurableObject {
     m.rev++;
     await this.ctx.storage.put('meta', m);
     this.broadcast({ ...(await this.snapshot(m)), by: msg.by ?? null, op: msg.type });
+    await this.note(null, msg.type === 'reset' || m.game?.phase === 'over');
   }
 
-  webSocketClose(ws, code) {
+  async webSocketClose(ws, code) {
     try {
       ws.close(code === 1005 || code === 1006 ? 1000 : code, 'au revoir');
     } catch {
       /* déjà fermé */
     }
     this.broadcastPeers(ws);
+    await this.note(ws, true);
   }
 
-  webSocketError(ws) {
+  async webSocketError(ws) {
     this.broadcastPeers(ws);
+    await this.note(ws, true);
   }
 }
 
 /* ---------- Profils partagés et trophées ---------- */
 
 const MAX_PROFILES = 500;
+const TABLE_TTL = 6 * 3600 * 1000; // une table silencieuse depuis 6 h sort de la liste
 const MAX_BODY = 16 * 1024;
 const MAX_SCORE = 1_000_000;
 const CRESTS = 6; // écus 0 à 5
@@ -270,6 +313,7 @@ export class Profiles extends DurableObject {
       CREATE TABLE IF NOT EXISTS meta(k TEXT PRIMARY KEY, v TEXT);
       INSERT OR IGNORE INTO meta(k, v) VALUES('rev', '0');
     `);
+    this.sql.exec(`CREATE TABLE IF NOT EXISTS live_tables(code TEXT PRIMARY KEY, peers INTEGER NOT NULL, info TEXT, updated_at INTEGER NOT NULL)`);
     // v66 : la tête choisie par le joueur
     if (!this.rows(`PRAGMA table_info(profiles)`).some((c) => c.name === 'head')) this.sql.exec(`ALTER TABLE profiles ADD COLUMN head TEXT`);
   }
@@ -336,6 +380,10 @@ export class Profiles extends DurableObject {
     const path = url.pathname.replace(/\/+$/, '');
     const method = request.method;
 
+    if (path === '/api/tables') {
+      if (method !== 'GET') throw new HttpError(405, 'method');
+      return this.listTables();
+    }
     if (path === '/api/profiles') {
       if (method === 'GET') return this.listProfiles(url);
       if (method === 'POST') return this.createProfiles(await this.readBody(request));
@@ -387,6 +435,38 @@ export class Profiles extends DurableObject {
       if (created) this.bump();
       return json({ rev: this.rev(), profiles: out });
     });
+  }
+
+  /** Une table annonce son état (RPC depuis l'objet Table) ; sans appareil connecté, elle sort de la liste. */
+  noteTable({ code, peers, info }) {
+    if (typeof code !== 'string' || !CODE_RE.test(code)) return;
+    const now = Date.now();
+    if (!(peers > 0)) this.sql.exec(`DELETE FROM live_tables WHERE code = ?`, code);
+    else
+      this.sql.exec(
+        `INSERT INTO live_tables(code, peers, info, updated_at) VALUES(?, ?, ?, ?)
+         ON CONFLICT(code) DO UPDATE SET peers = excluded.peers, info = excluded.info, updated_at = excluded.updated_at`,
+        code, Math.min(99, Math.floor(peers)), info ? JSON.stringify(info).slice(0, 4096) : null, now
+      );
+    this.sql.exec(`DELETE FROM live_tables WHERE updated_at < ?`, now - TABLE_TTL);
+  }
+
+  /** Tables ouvertes à rejoindre : un appareil au moins, vues récemment, partie pas terminée. */
+  listTables() {
+    const since = Date.now() - TABLE_TTL;
+    const tables = this.rows(`SELECT * FROM live_tables WHERE peers > 0 AND updated_at >= ? ORDER BY updated_at DESC LIMIT 40`, since)
+      .map((r) => {
+        let info = null;
+        try {
+          info = r.info ? JSON.parse(r.info) : null;
+        } catch {
+          /* rien */
+        }
+        return { code: r.code, peers: r.peers, at: r.updated_at, ...(info ?? { phase: 'waiting', players: [] }) };
+      })
+      .filter((t) => t.phase !== 'over')
+      .slice(0, 20);
+    return json({ tables });
   }
 
   patchProfile(id, b) {

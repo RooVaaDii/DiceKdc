@@ -291,8 +291,9 @@ function onPane(name) {
 /** Onglets de la coquille : Jouer (menu pendant une partie), Table, Classement, Règles. */
 function onTab(name) {
   if (name === 'jouer') {
+    // partie terminée : l'écran de fin est déjà là (Fermer / Revanche), pas de menu d'abandon
     if (core.paneOpen()) core.closePane();
-    else if (getGame()) modals.openMenu(core);
+    else if (getGame() && getGame().phase !== 'over') modals.openMenu(core);
     return;
   }
   if (core.paneName() === name) core.closePane();

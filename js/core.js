@@ -315,8 +315,8 @@ export function resetGame(next) {
   game = next;
   history = [];
   origin = 'local';
-  if (game && !live.active) live.join(newCode());
-  live.send({ type: 'reset', game });
+  // pas de table d'office : seulement celle qu'on a ouverte ou rejointe (onglet Table)
+  if (live.active) live.send({ type: 'reset', game });
   commit();
 }
 

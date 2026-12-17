@@ -58,12 +58,14 @@
   --die-5: #35a56e;
   --gold: #b07d22;
   --gold-line: rgba(59, 26, 18, 0.3);
+  --seg-l: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2014%2044%22%3E%3Cpath%20d%3D%22M14.5%200H9A9%209%200%200%201%200%209V35A9%209%200%200%201%209%2044H14.5Z%22%20fill%3D%22%23a8341f%22%2F%3E%3Cpath%20d%3D%22M14.5%203H11.62A12%2012%200%200%201%203%2011.62V32.38A12%2012%200%200%201%2011.62%2041H14.5%22%20fill%3D%22none%22%20stroke%3D%22%23fdf6ea%22%20stroke-opacity%3D%22.75%22%20stroke-width%3D%221.2%22%2F%3E%3C%2Fsvg%3E");
+  --seg-r: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2014%2044%22%3E%3Cg%20transform%3D%22matrix%28-1%200%200%201%2014%200%29%22%3E%3Cpath%20d%3D%22M14.5%200H9A9%209%200%200%201%200%209V35A9%209%200%200%201%209%2044H14.5Z%22%20fill%3D%22%23a8341f%22%2F%3E%3Cpath%20d%3D%22M14.5%203H11.62A12%2012%200%200%201%203%2011.62V32.38A12%2012%200%200%201%2011.62%2041H14.5%22%20fill%3D%22none%22%20stroke%3D%22%23fdf6ea%22%20stroke-opacity%3D%22.75%22%20stroke-width%3D%221.2%22%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E");
   --lys-rust: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20100%20100%22%3E%3Cpath%20d%3D%22M50%202C55%209%2063%2017%2063%2027C63%2038%2057%2047%2055.5%2056V73H44.5V56C43%2047%2037%2038%2037%2027C37%2017%2045%209%2050%202Z%20M44.5%2060C42%2050%2033%2039%2022%2039C12%2039%205%2045%205%2052C5%2058%209%2063%2014%2066.5C15.5%2067.5%2017%2066.5%2018%2064C19%2061.5%2020%2060%2022%2059C25%2057%2030%2057%2033%2060C36%2063%2038%2067%2039%2072H44.5Z%20M55.5%2060C58%2050%2067%2039%2078%2039C88%2039%2095%2045%2095%2052C95%2058%2091%2063%2086%2066.5C84.5%2067.5%2083%2066.5%2082%2064C81%2061.5%2080%2060%2078%2059C75%2057%2070%2057%2067%2060C64%2063%2062%2067%2061%2072H55.5Z%20M33%2072.5H67C70%2072.5%2072%2075%2073%2076.2C72%2077.5%2070%2080%2067%2080H33C30%2080%2028%2077.5%2027%2076.2C28%2075%2030%2072.5%2033%2072.5Z%20M44%2080H56C56%2087%2053%2092%2050%2098C47%2092%2044%2087%2044%2080Z%20M45%2080C43%2085%2037%2088%2031%2086C33%2085%2035%2083%2036%2080Z%20M55%2080C57%2085%2063%2088%2069%2086C67%2085%2065%2083%2064%2080Z%22%20fill%3D%22%23a8341f%22%2F%3E%3C%2Fsvg%3E");
   --lys-ink: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20100%20100%22%3E%3Cpath%20d%3D%22M50%202C55%209%2063%2017%2063%2027C63%2038%2057%2047%2055.5%2056V73H44.5V56C43%2047%2037%2038%2037%2027C37%2017%2045%209%2050%202Z%20M44.5%2060C42%2050%2033%2039%2022%2039C12%2039%205%2045%205%2052C5%2058%209%2063%2014%2066.5C15.5%2067.5%2017%2066.5%2018%2064C19%2061.5%2020%2060%2022%2059C25%2057%2030%2057%2033%2060C36%2063%2038%2067%2039%2072H44.5Z%20M55.5%2060C58%2050%2067%2039%2078%2039C88%2039%2095%2045%2095%2052C95%2058%2091%2063%2086%2066.5C84.5%2067.5%2083%2066.5%2082%2064C81%2061.5%2080%2060%2078%2059C75%2057%2070%2057%2067%2060C64%2063%2062%2067%2061%2072H55.5Z%20M33%2072.5H67C70%2072.5%2072%2075%2073%2076.2C72%2077.5%2070%2080%2067%2080H33C30%2080%2028%2077.5%2027%2076.2C28%2075%2030%2072.5%2033%2072.5Z%20M44%2080H56C56%2087%2053%2092%2050%2098C47%2092%2044%2087%2044%2080Z%20M45%2080C43%2085%2037%2088%2031%2086C33%2085%2035%2083%2036%2080Z%20M55%2080C57%2085%2063%2088%2069%2086C67%2085%2065%2083%2064%2080Z%22%20fill%3D%22%233b1a12%22%2F%3E%3C%2Fsvg%3E");
   --sel: #f3cf72; /* anneau d'un dé choisi sur le tapis */
 
   --font: "Alegreya", Georgia, "Times New Roman", serif;
-  --font-display: "Grenze Gotisch", Georgia, serif;
+  --font-display: "UnifrakturCook", Georgia, serif;
   --font-label: "Alegreya SC", Georgia, serif;
   --fs-13: 13px;
   --fs-15: 15px;
@@ -75,7 +77,7 @@
   --radius: 14px;
   --fast: 120ms;
   --ui: 200ms;
-  --roll: 600ms;
+  --roll: 900ms;
   --ease: cubic-bezier(0.2, 0.7, 0.2, 1);
 
   --safe-t: env(safe-area-inset-top, 0px);
@@ -89,19 +91,13 @@
   color-scheme: light;
 }
 
-/* ---------- Polices (fonts/, SIL OFL) : Grenze Gotisch (titres, 600 et 700), Alegreya (texte), Alegreya SC (libellés) ---------- */
+/* ---------- Polices (fonts/, SIL OFL) : UnifrakturCook (titres, gothique, 700), Alegreya (texte), Alegreya SC (libellés) ---------- */
 
 @font-face {
-  font-family: "Grenze Gotisch";
-  font-weight: 400 650;
+  font-family: "UnifrakturCook";
+  font-weight: 400 900;
   font-display: swap;
-  src: url("../fonts/grenze-gotisch-600.woff2") format("woff2");
-}
-@font-face {
-  font-family: "Grenze Gotisch";
-  font-weight: 651 900;
-  font-display: swap;
-  src: url("../fonts/grenze-gotisch-700.woff2") format("woff2");
+  src: url("../fonts/unifrakturcook-700.woff2") format("woff2");
 }
 @font-face {
   font-family: "Alegreya";
@@ -346,7 +342,7 @@ body[data-screen="game"] #shell { padding-bottom: var(--safe-b); }
 
 /* ---------- Contrôle segmenté ---------- */
 
-.seg { display: flex; gap: 4px; padding: 4px; border-radius: var(--radius); background: var(--surface); box-shadow: inset 0 0 0 2px var(--line-2); }
+.seg { display: flex; gap: 4px; padding: 3px; border-radius: var(--radius); background: var(--surface); box-shadow: inset 0 0 0 1px var(--line); }
 .seg > button {
   flex: 1 1 0;
   min-width: 0;
@@ -361,7 +357,17 @@ body[data-screen="game"] #shell { padding-bottom: var(--safe-b); }
   white-space: nowrap;
   transition: background-color var(--fast), color var(--fast), transform var(--fast) var(--ease);
 }
-.seg > [aria-checked="true"], .seg > [aria-selected="true"], .seg > [aria-pressed="true"] { background: var(--accent); color: var(--on-accent); }
+/* choix retenu : cartouche rouille aux coins creusés et filet crème, comme le tapis (bouts en SVG, milieu en dégradés) */
+.seg > [aria-checked="true"], .seg > [aria-selected="true"], .seg > [aria-pressed="true"] {
+  color: var(--on-accent);
+  border-radius: 0;
+  background:
+    var(--seg-l) left center / auto 100% no-repeat,
+    var(--seg-r) right center / auto 100% no-repeat,
+    linear-gradient(rgba(253, 246, 234, 0.75), rgba(253, 246, 234, 0.75)) center top 6.8% / calc(100% - 26px) 1.2px no-repeat,
+    linear-gradient(rgba(253, 246, 234, 0.75), rgba(253, 246, 234, 0.75)) center bottom 6.8% / calc(100% - 26px) 1.2px no-repeat,
+    linear-gradient(var(--accent), var(--accent)) center / calc(100% - 27px) 100% no-repeat;
+}
 .seg > button:disabled { opacity: 0.38; }
 
 /* ---------- Saisie ---------- */
@@ -528,8 +534,18 @@ body[data-screen="game"] #shell { padding-bottom: var(--safe-b); }
 .die.is-bad { outline: 3px solid var(--bad); outline-offset: 3px; }
 button.die:disabled { cursor: default; }
 /* conteneur de dés : .is-rolling = lancer (rotation, secousse, ≈ --roll) ; .is-shaking = dés en main */
-.is-rolling > .die { animation: die-tumble var(--roll) var(--ease); }
-.is-rolling > .die:nth-child(2n) { animation-name: die-tumble-b; }
+.is-rolling > .die {
+  --fx: -150%; /* le lancer vient d'en bas à gauche (data-throw="l") ou à droite */
+  --spin: 1;
+  animation: die-throw var(--roll) cubic-bezier(0.25, 0.7, 0.35, 1) backwards;
+  animation-delay: calc(var(--k, 0) * 40ms);
+}
+[data-throw="r"].is-rolling > .die { --fx: 150%; --spin: -1; }
+.is-rolling > .die:nth-child(2) { --k: 1; --spin2: -0.8; }
+.is-rolling > .die:nth-child(3) { --k: 2; --spin2: 1.2; }
+.is-rolling > .die:nth-child(4) { --k: 1; --spin2: 0.9; }
+.is-rolling > .die:nth-child(5) { --k: 3; --spin2: -1.1; }
+.is-rolling > .die:nth-child(6) { --k: 2; --spin2: 0.7; }
 .is-shaking > .die { animation: die-shake 260ms ease-in-out infinite alternate; }
 .is-shaking > .die:nth-child(2n) { animation-delay: -130ms; }
 
@@ -540,15 +556,16 @@ button.die:disabled { cursor: default; }
 @keyframes dialog-in { from { transform: translate(-50%, calc(-50% + 12px)); opacity: 0; } }
 @keyframes toast-in { from { transform: translateY(-8px); opacity: 0; } }
 @keyframes toast-out { to { transform: translateY(-8px); opacity: 0; } }
-@keyframes die-tumble {
-  0% { transform: translate(-6%, -30%) rotate(-140deg) scale(0.9); opacity: 0.4; }
-  55% { transform: translate(5%, 6%) rotate(18deg); opacity: 1; }
-  80% { transform: translate(-2%, -2%) rotate(-5deg); }
-}
-@keyframes die-tumble-b {
-  0% { transform: translate(8%, -36%) rotate(160deg) scale(0.9); opacity: 0.4; }
-  55% { transform: translate(-5%, 5%) rotate(-16deg); opacity: 1; }
-  80% { transform: translate(2%, -2%) rotate(4deg); }
+/* lancer : arc depuis le bord du tapis en tournant, premier contact écrasé, deux rebonds, posé */
+@keyframes die-throw {
+  0% { transform: translate(var(--fx), 160%) rotate(calc(var(--spin) * var(--spin2, 1) * -420deg)) scale(0.72); opacity: 0; }
+  12% { opacity: 1; }
+  36% { transform: translate(calc(var(--fx) * 0.35), -38%) rotate(calc(var(--spin) * var(--spin2, 1) * -170deg)) scale(1.1); }
+  55% { transform: translate(calc(var(--fx) * -0.04), 4%) rotate(calc(var(--spin) * var(--spin2, 1) * -24deg)) scale(1.08, 0.88); }
+  67% { transform: translate(calc(var(--fx) * -0.03), -11%) rotate(calc(var(--spin) * var(--spin2, 1) * 9deg)) scale(0.98, 1.03); }
+  79% { transform: translate(calc(var(--fx) * -0.01), 1%) rotate(calc(var(--spin) * var(--spin2, 1) * -4deg)) scale(1.04, 0.95); }
+  89% { transform: translate(0, -3%) rotate(calc(var(--spin) * var(--spin2, 1) * 1.5deg)); }
+  100% { transform: none; opacity: 1; }
 }
 @keyframes die-shake {
   from { transform: translate(-3%, 2%) rotate(-7deg); }
@@ -649,8 +666,6 @@ button.die:disabled { cursor: default; }
 .die.m-obsidian .die-logo { opacity: 0.38; }
 .die .pips { position: relative; }
 
-/* Tête de joueur dans son médaillon (js/heads.js) : capybara costumé, cerné d'encre ; rouille au joueur actif. */
-.head { position: relative; display: block; flex: none; aspect-ratio: 1; border-radius: 50%; overflow: hidden; background: var(--surface-2); }
-.head img { position: absolute; left: 46%; bottom: -16%; width: 138%; height: auto; transform: translateX(-50%); pointer-events: none; -webkit-user-drag: none; }
-.head::after { content: ""; position: absolute; inset: 0; border-radius: 50%; box-shadow: inset 0 0 0 2px var(--ink); }
-.head.on { background: var(--accent); }
+/* Tête de joueur (js/heads.js) : le capybara détouré, posé tel quel (ni cercle ni cadre), calé en bas. */
+.head { position: relative; display: block; flex: none; aspect-ratio: 1; }
+.head img { display: block; width: 100%; height: 100%; object-fit: contain; object-position: 50% 100%; pointer-events: none; -webkit-user-drag: none; }

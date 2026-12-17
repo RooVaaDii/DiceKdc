@@ -32,7 +32,8 @@ export class Live {
     this.onChange = onChange;
     const saved = S.loadLive() || {};
     this.clientId = saved.clientId || newCode() + newCode();
-    this.code = CODE_RE.test(saved.code || '') ? saved.code : null;
+    // v: 2 (v66) : seules les tables ouvertes ou rejointes exprès sont reprises (avant, chaque partie en ouvrait une)
+    this.code = saved.v === 2 && CODE_RE.test(saved.code || '') ? saved.code : null;
     this.rev = Number.isInteger(saved.rev) ? saved.rev : null;
     this.queue = Array.isArray(saved.queue) ? saved.queue : [];
     // joueur choisi sur cet appareil (nom ; '*' = plusieurs joueurs ici ; null = pas encore choisi)
@@ -54,7 +55,7 @@ export class Live {
   }
 
   persist() {
-    S.saveLive({ clientId: this.clientId, code: this.code, rev: this.rev, queue: this.queue, seat: this.seat });
+    S.saveLive({ v: 2, clientId: this.clientId, code: this.code, rev: this.rev, queue: this.queue, seat: this.seat });
   }
 
   get active() {

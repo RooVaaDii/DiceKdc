@@ -470,11 +470,23 @@ def(5, 'Vrais dés : pas de toile, pavé ; garder / relancer / rien ne marque ; 
   return [];
 });
 
+/** Ouvre une table depuis l'onglet Table (v67 : plus de table ouverte d'office au lancement). */
+async function openTableVia(page) {
+  await page.evaluate(() => document.querySelector('#tabs .tab[data-tab="table"]').click());
+  await page.waitForSelector('[data-act="table-open"]', { timeout: 5000 });
+  await page.evaluate(() => document.querySelector('[data-act="table-open"]').click());
+  await page.waitForTimeout(300);
+  await page.evaluate(() => document.querySelector('#tabs .tab[data-tab="table"]').click());
+  await page.waitForTimeout(200);
+}
+
 def(6, 'Deux pages à la même table : coup, note de pouvoir, annulation propagés', ['F19', 'F21'], async () => {
   if (!API) pending('API absente (wrangler dev + build requis)');
   const A = await open();
   await setOpt(A.page, 'roll', 'app');
   await tap(A.page, '[data-act="setup-start"]');
+  assert(!(await A.page.evaluate(() => JSON.parse(localStorage.getItem('des-de-taverne.table.v1') || '{}').code)), 'pas de table sans l’avoir ouverte');
+  await openTableVia(A.page);
   await until(A.page, () => JSON.parse(localStorage.getItem('des-de-taverne.table.v1') || '{}').code, null, 5000, 'table ouverte');
   const code = await A.page.evaluate(() => JSON.parse(localStorage.getItem('des-de-taverne.table.v1')).code);
   const B = await open({}, `/?t=${code}&test=1`);
@@ -562,6 +574,7 @@ def(7, 'Profils : résultat envoyé une fois depuis deux pages ; écarts affich�
   await setOpt(A.page, 'roll', 'app');
   await setOpt(A.page, 'target', 1500);
   await tap(A.page, '[data-act="setup-start"]');
+  await openTableVia(A.page);
   await until(A.page, () => JSON.parse(localStorage.getItem('des-de-taverne.table.v1') || '{}').code, null, 5000, 'table');
   const code = await A.page.evaluate(() => JSON.parse(localStorage.getItem('des-de-taverne.table.v1')).code);
   const B = await open({}, `/?t=${code}&test=1`);

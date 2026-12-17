@@ -26,7 +26,7 @@ import * as C from '../campaign/engine.js';
 
 const $app = () => document.getElementById('app');
 const reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
-const ROLL_MS = 600;
+const ROLL_MS = 900;
 
 /* ------------------------------------------------------------------ */
 /* État local de la vue                                                */
@@ -307,7 +307,7 @@ export function render(g, core) {
     <section class="tray" aria-label="Dés" data-key="tray">
       ${frameHtml('cartouche', 'tray-frame')}
       <div class="tray-in" data-toast-anchor>
-      <div class="cluster dice-zone ${virtual ? 'virtual' : 'real'}${rolling ? ' is-rolling' : ''}${hold?.active ? ' is-shaking' : ''}" data-dice-zone style="--cols:${cols}">${zone}</div>
+      <div class="cluster dice-zone ${virtual ? 'virtual' : 'real'}${rolling ? ' is-rolling' : ''}${hold?.active ? ' is-shaking' : ''}" data-dice-zone data-throw="${rolls % 2 ? 'r' : 'l'}" style="--cols:${cols}">${zone}</div>
       <div class="tray-foot">
         <div class="kept-row" aria-label="${core.plural(kept.length, 'dé')} mis de côté">${keptRow}</div>
         <p class="turn-pts"><span class="turn-k">Ce tour</span> <span class="turn-v num" data-pts="${t.points}">${core.fmt(t.points)}</span></p>
@@ -346,8 +346,9 @@ function fortuneOnce(g) {
   return true;
 }
 
-/** Un nouveau lancer est à l'écran : la zone des dés passe en .is-rolling ≈ 600 ms (CSS : css/app.css),
- *  et les faces défilent jusqu'à ce que les dés se posent (≈ 55 % du lancer). */
+/** Un nouveau lancer est à l'écran : la zone des dés passe en .is-rolling ≈ 900 ms (CSS : css/app.css) : les dés
+ *  arrivent en arc depuis un coin du tapis (gauche ou droite, en alternance : data-throw), roulent, rebondissent
+ *  et se posent ; les faces défilent jusqu'au premier contact (≈ 55 % du lancer). */
 let faceTimer = 0;
 let setTimer = 0;
 function showRoll(count = true) {
@@ -355,10 +356,13 @@ function showRoll(count = true) {
   const zone = $app()?.querySelector('[data-dice-zone]');
   if (!zone || reduced()) return;
   rollEnd = Date.now() + ROLL_MS;
+  zone.dataset.throw = rolls % 2 ? 'r' : 'l';
+  zone.classList.remove('is-rolling');
+  void zone.offsetWidth; // relance l'animation même si la zone tournait encore
   zone.classList.add('is-rolling');
   clearTimeout(rollTimer);
   clearInterval(faceTimer);
-  const settleAt = Date.now() + ROLL_MS * 0.5;
+  const settleAt = Date.now() + ROLL_MS * 0.55;
   const dice = () => [...($app()?.querySelectorAll('[data-dice-zone] .die[data-v]') ?? [])];
   faceTimer = setInterval(() => {
     const done = Date.now() >= settleAt;

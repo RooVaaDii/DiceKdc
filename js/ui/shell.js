@@ -18,7 +18,7 @@ let started = false;
 function syncJouer() {
   const t = document.querySelector('#tabs .tab[data-tab="jouer"]');
   if (!t) return;
-  if (getGame() && !paneOpen()) {
+  if (getGame() && getGame().phase !== 'over' && !paneOpen()) {
     t.dataset.act = 'menu-open';
     t.setAttribute('aria-haspopup', 'dialog');
     t.setAttribute('aria-label', 'Jouer : menu de la partie');

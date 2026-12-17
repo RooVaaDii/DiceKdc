@@ -27,7 +27,7 @@ export function pennant(text, cls = '') {
   <path d="M8 19H56" stroke="${INK}" stroke-width="4" stroke-linecap="round"/>
   <path d="M12 20.5H52V70L32 84L12 70Z" fill="${RUST}" stroke="${INK}" stroke-width="2.4" stroke-linejoin="round"/>
   <path d="M16 24.5H48V67.6L32 78.6L16 67.6Z" fill="none" stroke="#f0c9a8" stroke-opacity=".55" stroke-width="1.2" stroke-linejoin="round"/>
-  <text x="32" y="${text.length > 2 ? 55 : 57}" text-anchor="middle" font-family="Grenze Gotisch, Georgia, serif" font-weight="700" font-size="${text.length > 2 ? 22 : 28}" fill="${CREAM}">${text}</text>
+  <text x="32" y="${text.length > 2 ? 55 : 57}" text-anchor="middle" font-family="UnifrakturCook, Georgia, serif" font-weight="700" font-size="${text.length > 2 ? 22 : 28}" fill="${CREAM}">${text}</text>
   <path d="M32 84V104" stroke="${INK}" stroke-width="2.2"/>
 </svg>`;
 }
@@ -40,7 +40,7 @@ export function crest(letter, on = false, cls = '') {
   return `<svg class="crest-svg${cls ? ` ${cls}` : ''}" viewBox="0 0 50 56" aria-hidden="true" focusable="false">
   <path d="M4 5C14 7 20 4 25 2C30 4 36 7 46 5V26C46 40 37 49 25 54C13 49 4 40 4 26Z" fill="${fill}" stroke="${INK}" stroke-width="2.6" stroke-linejoin="round"/>
   <path d="M9 10C17 11 21 9 25 7.5C29 9 33 11 41 10V26C41 37 34 44 25 48.5C16 44 9 37 9 26Z" fill="none" stroke="${on ? '#f0c9a8' : RUST}" stroke-opacity="${on ? 0.6 : 0.5}" stroke-width="1.3"/>
-  <text x="25" y="34.5" text-anchor="middle" font-family="Grenze Gotisch, Georgia, serif" font-weight="700" font-size="24" fill="${ink}">${L}</text>
+  <text x="25" y="34.5" text-anchor="middle" font-family="UnifrakturCook, Georgia, serif" font-weight="700" font-size="24" fill="${ink}">${L}</text>
 </svg>`;
 }
 
