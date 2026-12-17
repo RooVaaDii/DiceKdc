@@ -7,6 +7,7 @@ import { POWERS } from '../powers.js';
 export const title = 'Classement';
 
 let tab = null; // onglet choisi (null : selon le contexte)
+let fiche = null; // fiche ouverte : { id, state: 'loading' | 'ok' | 'err', data }
 
 const TABS = [
   ['trophees', 'Trophées'],
@@ -55,9 +56,8 @@ function trophies(core) {
       return `<li class="troph-row">
         <span class="tr-pos">${rank}</span>
         ${headHtml(core.headOf(p.name), 'tr-crest')}
-        <span class="tr-name">${esc(p.name)}</span>
+        <button class="tr-open" type="button" data-act="rank-profile" data-id="${esc(p.id)}" aria-label="Fiche de ${esc(p.name)}"><span class="tr-name">${esc(p.name)}</span><span class="tr-stats">${plural(p.wins ?? 0, 'victoire')} · ${plural(p.games ?? 0, 'partie')}</span></button>
         <span class="tr-troph">${core.ico('trophy', 'troph-ico')}<b>${fmt(p.trophies ?? 0)}</b></span>
-        <span class="tr-stats">${plural(p.wins ?? 0, 'victoire')} · ${plural(p.games ?? 0, 'partie')}</span>
         <button class="icon-btn tr-del" type="button" data-act="rank-del" data-id="${esc(p.id)}" aria-label="Supprimer ${esc(p.name)}">${core.ico('trash')}</button>
       </li>`;
     })
@@ -171,7 +171,91 @@ function habitues(core) {
     .join('')}</ol>`;
 }
 
+/* ---------- Fiche d'un profil (GET /api/profiles/:id/stats) ---------- */
+
+const pct = (x) => `${Math.round(x * 100)} %`;
+const one = (x) => x.toLocaleString('fr-FR', { maximumFractionDigits: 1 });
+
+/** Courbe des trophées : polyligne sur les valeurs après chaque partie notée. */
+function curve(history, core) {
+  if (history.length < 2) return '';
+  const v = history.map((h) => h.after);
+  const lo = Math.min(...v);
+  const hi = Math.max(...v);
+  const span = Math.max(1, hi - lo);
+  const W = 300;
+  const H = 90;
+  const pts = v.map((y, i) => [(i / (v.length - 1)) * W, H - 8 - ((y - lo) / span) * (H - 16)]);
+  const line = pts.map(([x, y]) => `${x.toFixed(1)},${y.toFixed(1)}`).join(' ');
+  const [lx, ly] = pts[pts.length - 1];
+  return `<figure class="pf-curve"><div class="pf-plot"><svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-hidden="true" focusable="false">
+      <polygon points="0,${H} ${line} ${W},${H}" class="pf-area"/>
+      <polyline points="${line}" class="pf-line" vector-effect="non-scaling-stroke"/>
+    </svg><i class="pf-dot" style="left:${(lx / W) * 100}%;top:${(ly / H) * 100}%"></i></div>
+    <figcaption><span>${core.fmt(lo)}</span><span>${history.length} parties notées</span><span>${core.fmt(hi)}</span></figcaption></figure>`;
+}
+
+function ficheHtml(core) {
+  const { esc, fmt, plural } = core;
+  const back = `<button class="btn btn-ghost pf-back" type="button" data-act="rank-fiche-back">${core.ico('back')}Classement</button>`;
+  const known = core.profiles.get(fiche.id);
+  if (fiche.state !== 'ok') {
+    const msg = fiche.state === 'loading' ? 'Chargement de la fiche…' : 'Fiche indisponible hors ligne. Réessayez une fois connecté.';
+    return `${back}<h2 class="pane-title">${esc(known?.name ?? 'Profil')}</h2><p class="empty">${msg}</p>`;
+  }
+  const d = fiche.data;
+  const p = d.profile;
+  const st = d.style;
+  const tile = (v, label) => `<li class="pf-tile"><b class="num">${v}</b><span>${label}</span></li>`;
+  const streak = d.streak && d.streak.n >= 2 ? `${d.streak.n} ${d.streak.win ? 'victoires' : 'défaites'} d’affilée` : '';
+  const form = d.form.length
+    ? `<section class="pf-sec"><h3 class="pf-h">Forme</h3><ol class="pf-form" aria-label="Dix dernières parties, de la plus ancienne à la plus récente">${d.form
+        .map((r) => `<li class="${r === 'V' ? 'win' : 'loss'}" title="${r === 'V' ? 'Victoire' : 'Défaite'}">${r}</li>`)
+        .join('')}</ol>${streak ? `<p class="hint">${streak}</p>` : ''}</section>`
+    : '';
+  // jauge Prudent ↔ Téméraire : dés encore en main au moment d'encaisser (4 → prudent, 1 → téméraire)
+  const risk = st ? Math.max(0, Math.min(1, (4 - st.leftAtBank) / 3)) : 0;
+  const style = st
+    ? `<section class="pf-sec pf-style"><h3 class="pf-h">Manière de jouer</h3>
+        ${st.style ? `<p class="pf-style-name">${esc(st.style.label)}</p><p class="pf-style-line">${esc(st.style.line)}</p>` : ''}
+        ${st.style?.tags.length ? `<p class="pf-tags">${st.style.tags.map((t) => `<span class="chip">${esc(t)}</span>`).join('')}</p>` : ''}
+        <div class="pf-gauge" role="img" aria-label="Prise de risque : ${Math.round(risk * 100)} sur 100"><span>Prudent</span><i style="--at:${risk}"></i><span>Téméraire</span></div>
+        <ul class="pf-tiles">
+          ${tile(fmt(st.perTurn), 'points par tour')}
+          ${tile(fmt(st.avgBank), 'par encaissement')}
+          ${tile(fmt(st.bestTurn), 'meilleur tour')}
+          ${tile(pct(st.farkleRate), 'tours à vide')}
+          ${tile(one(st.rerollsPerTurn), 'relances par tour')}
+          ${tile(one(st.leftAtBank), 'dés en main à l’encaissement')}
+        </ul>
+        <p class="hint">Sur ${plural(st.games, 'partie')} et ${plural(st.turns, 'tour')}${st.hotPerGame ? ` · ${one(st.hotPerGame)} main${st.hotPerGame >= 2 ? 's' : ''} pleine${st.hotPerGame >= 2 ? 's' : ''} par partie` : ''}.</p>
+      </section>`
+    : `<section class="pf-sec"><h3 class="pf-h">Manière de jouer</h3><p class="hint">Elle se dessinera au fil des prochaines parties : le détail des tours n’était pas encore enregistré.</p></section>`;
+  const rivals = d.rivals.length
+    ? `<section class="pf-sec"><h3 class="pf-h">Adversaires</h3><ul class="list pf-rivals">${d.rivals
+        .map(
+          (o) => `<li class="row"><span class="row-main">${o.bot ? core.ico('bot', 'pf-bot') : headHtml(core.headOf(o.name), 'pf-rhead')}${esc(o.name)}<small>${plural(o.games, 'partie')}</small></span>
+          <span class="row-end pf-h2h num"><b class="${o.won > o.lost ? 'up' : o.won < o.lost ? 'down' : ''}">${o.won} – ${o.lost}</b></span></li>`
+        )
+        .join('')}</ul><p class="hint">Devant / derrière l’adversaire, partie par partie.</p></section>`
+    : '';
+  return `${back}
+    <header class="pf-head">${headHtml(core.headOf(p.name), 'pf-face')}<div><h2 class="pane-title">${esc(p.name)}</h2>
+      <p class="pf-troph">${core.ico('trophy', 'troph-ico')}<b class="num">${fmt(p.trophies)}</b>${d.peak > p.trophies ? `<small>record ${fmt(d.peak)}</small>` : ''}</p></div></header>
+    ${curve(d.history, core)}
+    <ul class="pf-tiles">
+      ${tile(d.games ? pct(d.wins / d.games) : '–', `${plural(d.wins, 'victoire')} sur ${plural(d.games, 'partie')}`)}
+      ${tile(d.games ? one(d.avgRank) : '–', 'place moyenne')}
+      ${tile(fmt(d.avgScore), 'score moyen')}
+      ${tile(fmt(d.bestScore), 'meilleur score')}
+    </ul>
+    ${form}${style}${rivals}
+    ${d.modes.powers ? `<p class="hint pf-modes">${plural(d.modes.classic, 'partie')} classique${d.modes.classic > 1 ? 's' : ''} · ${d.modes.powers} avec pouvoirs</p>` : ''}`;
+}
+
 export function render(_game, core, arg) {
+  if (arg?.tab) fiche = null;
+  if (fiche) return `<div class="pf">${ficheHtml(core)}</div>`;
   if (arg?.tab) {
     tab = arg.tab;
     arg.tab = null;
@@ -195,6 +279,19 @@ export function sync(core, what = 'game') {
 }
 
 export const actions = {
+  'rank-profile': async (el, core) => {
+    const id = el.dataset.id;
+    fiche = { id, state: 'loading', data: null };
+    core.refreshPane('classement');
+    const r = await core.profiles.stats(id);
+    if (fiche?.id !== id) return;
+    fiche = r?.ok ? { id, state: 'ok', data: r.data } : { id, state: 'err', data: null };
+    core.refreshPane('classement');
+  },
+  'rank-fiche-back': (_el, core) => {
+    fiche = null;
+    core.refreshPane('classement');
+  },
   'rank-tab': (el, core) => {
     tab = el.dataset.tab;
     core.refreshPane('classement');

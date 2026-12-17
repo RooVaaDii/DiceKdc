@@ -31,7 +31,7 @@ function trophyBlock(g, core, ranks, trophies) {
       const dir = d.delta > 0 ? 'up' : d.delta < 0 ? 'down' : '';
       const from = Number.isFinite(d.before) ? d.before : d.after - d.delta;
       return `<li class="row tr-evo ${dir}">
-        <span class="row-main">${esc(p.name)}</span>
+        <span class="row-main">${esc(p.name)}${d.xp > 0 ? `<small class="tr-xp">dont +${d.xp} d’expérience</small>` : ''}</span>
         <span class="row-end tr-path num" aria-label="${fmt(from)} à ${fmt(d.after)} trophées">${core.ico('trophy', 'troph-ico')}<span class="tr-from">${fmt(from)}</span><span class="tr-arrow" aria-hidden="true">›</span><b class="tr-to" data-from="${from}" data-to="${d.after}">${fmt(d.after)}</b><span class="pill rk-delta ${dir}">${core.signed(d.delta)}</span></span>
       </li>`;
     })

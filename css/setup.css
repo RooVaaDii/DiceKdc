@@ -98,7 +98,7 @@
 
 /* objectif : six valeurs, deux rangées de trois sur téléphone */
 @media (max-width: 479px) {
-  .seg-target { display: grid; grid-template-columns: repeat(3, 1fr); border-radius: 26px; }
+  .seg-target { display: grid; grid-template-columns: repeat(3, 1fr); row-gap: 4px; }
 }
 
 /* trophées de la partie : avant › après, et l'écart */
@@ -106,6 +106,8 @@
 .over-h { font: 700 24px / 1.2 var(--font-display); display: flex; align-items: center; gap: 8px; }
 .over-h::before { content: ""; width: 18px; height: 18px; flex: none; background: var(--lys-rust) center / contain no-repeat; }
 .tr-evo { min-height: 52px; }
+.tr-evo .row-main { display: grid; line-height: 1.15; }
+.tr-evo .tr-xp { font-size: 12px; color: var(--muted); font-weight: 400; }
 .tr-path { gap: 6px; color: var(--muted); }
 .tr-path .troph-ico { width: 16px; height: 16px; }
 .tr-to { display: inline-block; min-width: 2.6ch; text-align: right; font: 600 26px / 1 var(--font-display); color: var(--ink); font-variant-numeric: tabular-nums; transform-origin: 100% 60%; }

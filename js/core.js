@@ -206,6 +206,7 @@ export const profiles = {
   ensure: later('ensure'),
   patch: later('patch'),
   remove: later('remove'),
+  stats: later('stats'),
   flush: later('flush'),
   migrateRoster: later('migrateRoster'),
 };

@@ -78,7 +78,7 @@ export function preload() {
       layer.id = 'dice-layer';
       layer.setAttribute('aria-hidden', 'true');
       document.body.appendChild(layer);
-      lib.mount(layer, { background: false, zone: [0.1, 0.1, 0.9, 0.9], dieSize: () => dieSize, reducedMotion: 'auto', maxPixelRatio: 2 });
+      lib.mount(layer, { background: false, zone: [0.1, 0.1, 0.9, 0.9], dieSize: () => dieSize, reducedMotion: 'auto', maxPixelRatio: 3 });
       D3 = lib;
       phase = 'ready';
       let last = `${innerWidth}x${innerHeight}`;

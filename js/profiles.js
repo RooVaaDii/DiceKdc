@@ -7,6 +7,7 @@
 //  - échec réseau : l'envoi est gardé et retenté (délai croissant) ; réponse 4xx : l'envoi est abandonné.
 // Ce module ne dépend pas de app.js : il lit et écrit localStorage lui-même.
 import { nameKey } from './elo.js';
+import { gameStats } from './stats.js';
 
 export const CACHE_KEY = 'des-de-taverne.profils.v1';
 export const OUTBOX_KEY = 'des-de-taverne.envois.v1';
@@ -240,6 +241,16 @@ export async function remove(id) {
   return { ok: r.ok || r.status === 404, status: r.status };
 }
 
+/** Fiche d'un profil (en ligne uniquement) : {ok, data} ou {ok:false, status}. */
+export async function stats(id) {
+  try {
+    const r = await api('GET', `/api/profiles/${encodeURIComponent(id)}/stats`);
+    return r.ok ? { ok: true, data: r.data } : { ok: false, status: r.status };
+  } catch {
+    return { ok: false, status: 0 };
+  }
+}
+
 /**
  * Renomme un profil ou change son écu (en ligne uniquement).
  * @returns {Promise<{ok:boolean, status:number, profile?:object, error?:string}>}
@@ -267,13 +278,17 @@ export function resultBody(game, endedAt = now()) {
     target: game.target,
     diceCount: game.diceCount,
     rounds: game.round,
-    players: game.players.map((p) => ({
-      ...(p.pid ? { pid: p.pid } : {}),
-      name: p.name,
-      bot: !!p.bot,
-      ...(p.guest ? { guest: true } : {}),
-      score: p.score,
-    })),
+    players: game.players.map((p, i) => {
+      const st = p.bot ? null : gameStats(game, i); // style de jeu (js/stats.js), pour la fiche du profil
+      return {
+        ...(p.pid ? { pid: p.pid } : {}),
+        name: p.name,
+        bot: !!p.bot,
+        ...(p.guest ? { guest: true } : {}),
+        score: p.score,
+        ...(st ? { st } : {}),
+      };
+    }),
   };
 }
 

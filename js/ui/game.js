@@ -9,7 +9,7 @@
 //   [data-dice-zone]   zone des dés ; .is-rolling pendant un lancer, .is-shaking pendant la relance tenue
 //   [data-toast-anchor] haut de la zone des dés : les toasts s'y posent
 //   dés du lancer      button.die[data-act="game-toggle"][data-c][data-v], data-key="d<couleur>"
-//   dés en main        .die.in-hand (avant le lancer, et pendant la relance tenue)
+//   dés en main        .die.in-hand (seulement pendant l'appui tenu sur Lancer / Relancer)
 //   #btn-roll #btn-bank #btn-undo #btn-farkle (vrais dés), #game-burger (data-act="menu-open")
 import * as G from '../game.js';
 import { POWERS } from '../powers.js';
@@ -99,6 +99,8 @@ const placedStyle = (p) => `style="--x:${p.x.toFixed(4)};--y:${p.y.toFixed(4)};-
 function appDice(core, g, interactive) {
   const marks = marksOf(g);
   if (hold?.active || !g.turn.roll) {
+    // tapis vide avant le lancer : une devise gravée dans le cuir ; les dés n'apparaissent qu'en main (appui tenu)
+    if (!hold?.active) return `<p class="mat-motto" aria-hidden="true"><span class="mm-rule"></span>${lys('mm-lys')}<span class="mm-rule"></span><b>Tentez<br>le sort</b></p>`;
     return nextColors(g)
       .sort(poweredFirst(marks, (c) => c))
       .map((c) => dieHtml(idleFace(g, c), { color: tintOf(g, c), mark: marks[c], cls: 'in-hand', key: `d${c}`, attrs: `data-c="${c}"` }))

@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { rate, expected, nameKey, cleanProfileName, ranks, K, START } from '../js/elo.js';
+import { rate, expected, nameKey, cleanProfileName, ranks, xpBonus, K, START, XP_GAMES } from '../js/elo.js';
 
 const byId = (out) => Object.fromEntries(out.map((d) => [d.id, d]));
 
@@ -11,8 +11,8 @@ test('constantes : K = 32, départ 300', () => {
 
 test('deux joueurs à égalité de trophées : ±16', () => {
   const o = byId(rate([{ id: 'a', rating: 300, score: 2000 }, { id: 'b', rating: 300, score: 1500 }]));
-  assert.deepEqual(o.a, { id: 'a', before: 300, after: 316, delta: 16 });
-  assert.deepEqual(o.b, { id: 'b', before: 300, after: 284, delta: -16 });
+  assert.deepEqual(o.a, { id: 'a', before: 300, after: 316, delta: 16, xp: 0 });
+  assert.deepEqual(o.b, { id: 'b', before: 300, after: 284, delta: -16, xp: 0 });
 });
 
 test('battre un joueur 200 au-dessus : +24 ; perdre contre 200 en dessous : −24', () => {
@@ -45,7 +45,7 @@ test('moyenne par paires : ±16 entre égaux quel que soit le nombre de joueurs'
 });
 
 test('moins de 2 joueurs notés : aucun changement', () => {
-  assert.deepEqual(rate([{ id: 'a', rating: 512, score: 9000 }]), [{ id: 'a', before: 512, after: 512, delta: 0 }]);
+  assert.deepEqual(rate([{ id: 'a', rating: 512, score: 9000 }]), [{ id: 'a', before: 512, after: 512, delta: 0, xp: 0 }]);
   assert.deepEqual(rate([]), []);
 });
 
@@ -85,4 +85,43 @@ test('nameKey : sans accents, sans casse, espaces resserrés', () => {
   assert.equal(nameKey(''), '');
   assert.equal(cleanProfileName('  a   b  '), 'a b');
   assert.equal(cleanProfileName('x'.repeat(30)).length, 18);
+});
+
+test('expérience : +10 à la première partie, décroissant, 0 dès la 50e ; ≈ +280 au total', () => {
+  assert.equal(xpBonus(0), 10);
+  assert.equal(xpBonus(25), 5);
+  assert.equal(xpBonus(49), 1);
+  assert.equal(xpBonus(XP_GAMES), 0);
+  assert.equal(xpBonus(500), 0);
+  assert.equal(xpBonus(undefined), 0);
+  let total = 0;
+  for (let g = 0; g < 200; g++) total += xpBonus(g);
+  assert.ok(total > 250 && total < 300, `total ${total}`);
+});
+
+test('avec games : expérience ajoutée, placement K × 1,5 sur les 10 premières parties', () => {
+  // deux débutants égaux : ±24 (placement) puis +10 d'expérience chacun
+  const o = byId(rate([{ id: 'a', rating: 300, score: 2, games: 0 }, { id: 'b', rating: 300, score: 1, games: 0 }]));
+  assert.deepEqual(o.a, { id: 'a', before: 300, after: 334, delta: 34, xp: 10 });
+  assert.deepEqual(o.b, { id: 'b', before: 300, after: 286, delta: -14, xp: 10 });
+  // deux habitués (60 parties) : Elo pur
+  const h = byId(rate([{ id: 'a', rating: 500, score: 2, games: 60 }, { id: 'b', rating: 500, score: 1, games: 60 }]));
+  assert.equal(h.a.delta, 16);
+  assert.equal(h.b.delta, -16);
+});
+
+test('un joueur régulier (41 % de victoires à 3 joueurs, 34 parties) dépasse nettement un nouveau', () => {
+  let r = { me: 300, x: 300, y: 300 };
+  let g = 0;
+  for (let i = 0; i < 34; i++) {
+    const win = i % 5 < 2; // 2 victoires sur 5
+    const out = byId(rate([
+      { id: 'me', rating: r.me, score: win ? 3 : 1, games: g },
+      { id: 'x', rating: r.x, score: 2, games: g },
+      { id: 'y', rating: r.y, score: win ? 1 : 3, games: g },
+    ]));
+    r = { me: out.me.after, x: out.x.after, y: out.y.after };
+    g++;
+  }
+  assert.ok(r.me > START + 150, `trophées ${r.me}`);
 });

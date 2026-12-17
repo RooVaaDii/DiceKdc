@@ -32,4 +32,5 @@ rmSync('worker', { recursive: true, force: true });
 mkdirSync('worker');
 cpSync('scripts/worker.js', 'worker/index.js');
 cpSync('js/elo.js', 'worker/elo.js');
+cpSync('js/stats.js', 'worker/stats.js');
 console.log(`dist/ (${count} fichiers + _headers) et worker/ prêts`);

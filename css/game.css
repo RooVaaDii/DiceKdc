@@ -253,3 +253,11 @@
 .game.is-adventure-real .pad { --die: clamp(40px, min(13vw, 6.5vh), 60px); }
 .game .score-start { flex: none; display: inline-flex; color: var(--accent); }
 .game .score-start svg { width: 13px; height: 13px; }
+
+/* Devise gravée dans le cuir du tapis, avant le lancer (js/ui/game.js : appDice) : creux sombre, arête claire dessous */
+.game .dice-zone.virtual:has(.mat-motto) { width: auto; max-width: none; align-self: stretch; display: flex; }
+.game .dice-zone .mat-motto { margin: auto; display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; column-gap: 10px; width: min(250px, 100%); text-align: center; color: rgba(70, 16, 6, 0.55); animation: motto-in 500ms var(--ease) both; pointer-events: none; user-select: none; }
+.game .dice-zone .mat-motto b { grid-column: 1 / -1; margin-top: 8px; white-space: nowrap; font: 700 clamp(34px, 12cqw, 50px) / 1.02 var(--font-display); letter-spacing: 0.02em; text-shadow: 0 1.5px 0 rgba(255, 196, 170, 0.22), 0 -1px 0 rgba(30, 6, 2, 0.35); }
+.game .dice-zone .mat-motto .mm-rule { height: 2px; background: currentColor; border-radius: 2px; box-shadow: 0 1.5px 0 rgba(255, 196, 170, 0.2); }
+.game .dice-zone .mat-motto .mm-lys { width: 22px; height: 22px; filter: drop-shadow(0 1.5px 0 rgba(255, 196, 170, 0.22)); }
+@keyframes motto-in { from { opacity: 0; transform: scale(0.96); } }

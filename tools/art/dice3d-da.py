@@ -50,6 +50,13 @@ PATCHES = [
      'let Kn=n.from==="top-left"?Math.min(s,3):s;for(let U=0;U<4&&v.length<Kn;U++){let L=n.spawnSep*(1-U*.08);for(let C of w){if(v.length>=Kn)break;'),
     ('for(let U=v.length,L=1;U<s;U++,L++)v.push([a[0]+(e()-.5)*.4,a[1]+(e()-.5)*.4,1.2*L]);',
      'for(let U=v.length,L=1,K0=v.length;U<s;U++,L++)v.push(n.from==="top-left"&&K0?[v[(U-K0)%K0][0]+(e()-.5)*.15,v[(U-K0)%K0][1]+(e()-.5)*.15,1.12*(1+Math.floor((U-K0)/K0))]:[a[0]+(e()-.5)*.4,a[1]+(e()-.5)*.4,1.2*L]);'),
+    # netteté : faces en 512 px aussi sur mobile (256 px y paraissait pixelisé)
+    ('let m=Math.min(window.innerWidth,window.innerHeight)<600?256:512,', 'let m=512,'),
+    # points nets : bord franc (ni encre baveuse ni halo), encre unie (pas de grain pixel par pixel)
+    ('let tt=(bf(b*90,M*90,i+21)-.5)*.12,dt=1-vr(.84+tt,.97+tt,xt),Nt=1-vr(.9,1,xt)*(1-vr(1,1.22,xt))*.18;',
+     'let dt=1-vr(.94,.985,xt),Nt=1;'),
+    ('B=B*Nt*(1-dt)+_[0]*dt*(.85+N*.3),O=O*Nt*(1-dt)+_[1]*dt*(.85+N*.3),G=G*Nt*(1-dt)+_[2]*dt*(.85+N*.3)',
+     'B=B*(1-dt)+_[0]*dt,O=O*(1-dt)+_[1]*dt,G=G*(1-dt)+_[2]*dt'),
 ]
 for a, b in PATCHES:
     if src.count(a) != 1:

@@ -227,7 +227,9 @@ export function bank(state) {
     ...keptSummary(state, info),
     ...(bonus ? { bonus } : {}),
   };
-  (s.log ??= []).push({ r: s.round, p: s.current, t: 'bank', pts: gained, total: p.score });
+  // k : relances du tour ; left : dés qui restaient à lancer ; hot : mains pleines (statistiques de style, js/stats.js)
+  const left = state.turn.diceLeft - state.turn.selection.length;
+  (s.log ??= []).push({ r: s.round, p: s.current, t: 'bank', pts: gained, total: p.score, k: state.turn.rolls, left: left > 0 ? left : state.diceCount, hot: state.turn.hotDice + (left > 0 ? 0 : 1) });
   if (!s.finalRound && p.score >= s.target) {
     s.finalRound = { by: s.current };
     s.last.reached = true;
@@ -243,7 +245,7 @@ export function farkle(state) {
   p.turns++;
   p.farkles++;
   s.last = { type: 'farkle', player: s.current, points: s.turn.points };
-  (s.log ??= []).push({ r: s.round, p: s.current, t: 'farkle', pts: s.turn.points, total: p.score });
+  (s.log ??= []).push({ r: s.round, p: s.current, t: 'farkle', pts: s.turn.points, total: p.score, k: state.turn.rolls, hot: state.turn.hotDice });
   return endTurn(s);
 }
 

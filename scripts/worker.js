@@ -6,6 +6,9 @@
 //  - /api/profiles, /api/results : profils partagés et trophées (Durable Object SQLite « Profiles »).
 import { DurableObject } from 'cloudflare:workers';
 import { rate, ranks, nameKey, cleanProfileName, START } from './elo.js';
+import { cleanStats, summarize } from './stats.js';
+
+const ELO_RULES = 2; // version des règles de trophées : un changement rejoue l'historique (Profiles.replayRatings)
 
 const CODE_RE = /^[A-HJ-NP-Z2-9]{5}$/; // pas de I, O, 0, 1 : codes lisibles à voix haute
 const MAX_HISTORY = 200;
@@ -266,7 +269,8 @@ function checkResult(b) {
     const bot = !!p.bot;
     const name = cleanProfileName(typeof p.name === 'string' ? p.name : '');
     const guest = !!p.guest || (!bot && !nameKey(name));
-    return { ...(p.pid ? { pid: p.pid } : {}), name, bot, guest, score: p.score };
+    const st = bot ? null : cleanStats(p.st);
+    return { ...(p.pid ? { pid: p.pid } : {}), name, bot, guest, score: p.score, ...(st ? { st } : {}) };
   });
   const num = (x) => (Number.isFinite(x) ? Math.round(x) : null);
   return {
@@ -316,6 +320,40 @@ export class Profiles extends DurableObject {
     this.sql.exec(`CREATE TABLE IF NOT EXISTS live_tables(code TEXT PRIMARY KEY, peers INTEGER NOT NULL, info TEXT, updated_at INTEGER NOT NULL)`);
     // v66 : la tête choisie par le joueur
     if (!this.rows(`PRAGMA table_info(profiles)`).some((c) => c.name === 'head')) this.sql.exec(`ALTER TABLE profiles ADD COLUMN head TEXT`);
+    // v72 : trophées avec expérience et placement (js/elo.js) : tout l'historique est rejoué une fois
+    if (this.row(`SELECT v FROM meta WHERE k = 'elo'`)?.v !== String(ELO_RULES)) this.ctx.storage.transactionSync(() => this.replayRatings());
+  }
+
+  /** Rejoue toutes les parties notées dans l'ordre, avec les règles actuelles de js/elo.js : trophées, parties,
+   *  victoires et écarts enregistrés sont recalculés (les profils supprimés comptent encore pour leurs adversaires). */
+  replayRatings() {
+    const st = new Map(); // pid -> { r, g, w }
+    const get = (pid) => st.get(pid) ?? (st.set(pid, { r: START, g: 0, w: 0 }), st.get(pid));
+    for (const res of this.rows(`SELECT game_id, body, deltas FROM results WHERE rated = 1 ORDER BY ended_at ASC, created_at ASC`)) {
+      const old = JSON.parse(res.deltas);
+      const players = JSON.parse(res.body).players ?? [];
+      const list = old
+        .map((d) => ({ d: { ...d, pid: d.pid || this.byKey(nameKey(d.name))?.id || null }, p: players.find((p) => p.name === d.name) }))
+        .filter((x) => x.d.pid && x.p);
+      if (list.length < 2) continue;
+      const out = rate(list.map(({ d, p }, i) => ({ id: i, rating: get(d.pid).r, score: p.score, games: get(d.pid).g })));
+      const rk = ranks(list.map(({ p }) => p.score));
+      const deltas = out.map((o, i) => {
+        const me = get(list[i].d.pid);
+        me.r = o.after;
+        me.g++;
+        if (rk[i] === 1) me.w++;
+        return { pid: list[i].d.pid, name: list[i].d.name, before: o.before, after: o.after, delta: o.delta, xp: o.xp };
+      });
+      this.sql.exec(`UPDATE results SET deltas = ? WHERE game_id = ?`, JSON.stringify(deltas), res.game_id);
+    }
+    const now = Date.now();
+    for (const p of this.rows(`SELECT id FROM profiles`)) {
+      const x = st.get(p.id) ?? { r: START, g: 0, w: 0 };
+      this.sql.exec(`UPDATE profiles SET trophies = ?, games = ?, wins = ? , updated_at = ? WHERE id = ?`, x.r, x.g, x.w, now, p.id);
+    }
+    this.sql.exec(`INSERT OR REPLACE INTO meta(k, v) VALUES('elo', ?)`, String(ELO_RULES));
+    this.bump();
   }
 
   /* --- accès SQL --- */
@@ -389,6 +427,11 @@ export class Profiles extends DurableObject {
       if (method === 'POST') return this.createProfiles(await this.readBody(request));
       throw new HttpError(405, 'method');
     }
+    const sm = path.match(/^\/api\/profiles\/([^/]+)\/stats$/);
+    if (sm) {
+      if (method !== 'GET') throw new HttpError(405, 'method');
+      return this.profileStats(decodeURIComponent(sm[1]));
+    }
     const pm = path.match(/^\/api\/profiles\/([^/]+)$/);
     if (pm) {
       if (method === 'DELETE') return this.deleteProfile(decodeURIComponent(pm[1]));
@@ -401,6 +444,62 @@ export class Profiles extends DurableObject {
       throw new HttpError(405, 'method');
     }
     throw new HttpError(404, 'not_found');
+  }
+
+  /** Fiche d'un profil : bilan, forme, courbe des trophées, adversaires, style de jeu (js/stats.js). */
+  profileStats(id) {
+    const prof = this.byId(id);
+    if (!prof) throw new HttpError(404, 'not_found');
+    const key = prof.name_key;
+    const games = [];
+    for (const r of this.rows(`SELECT body, deltas, rated FROM results ORDER BY ended_at ASC, created_at ASC`)) {
+      const body = JSON.parse(r.body);
+      const ps = body.players ?? [];
+      const i = ps.findIndex((p) => !p.bot && !p.guest && (p.pid === id || nameKey(p.name) === key));
+      if (i < 0) continue;
+      const me = ps[i];
+      const best = Math.max(...ps.map((p) => p.score));
+      const rank = 1 + ps.filter((p) => p.score > me.score).length;
+      const d = JSON.parse(r.deltas ?? '[]').find((x) => x.pid === id || nameKey(x.name) === key) ?? null;
+      games.push({ at: body.endedAt, mode: body.mode, target: body.target, n: ps.length, score: me.score, win: me.score === best, rank, st: me.st ?? null, d, ps, i });
+    }
+    const n = games.length;
+    const wins = games.filter((g) => g.win).length;
+    // adversaires : face-à-face (meilleur score que l'autre dans la même partie)
+    const opp = new Map();
+    for (const g of games) {
+      g.ps.forEach((p, j) => {
+        if (j === g.i || p.guest) return;
+        const k = p.bot ? `bot:${p.name}` : nameKey(p.name);
+        const o = opp.get(k) ?? { name: p.name, bot: !!p.bot, games: 0, won: 0, lost: 0 };
+        o.games++;
+        if (g.score > p.score) o.won++;
+        else if (g.score < p.score) o.lost++;
+        opp.set(k, o);
+      });
+    }
+    const rivals = [...opp.values()].sort((a, b) => b.games - a.games || a.name.localeCompare(b.name)).slice(0, 6);
+    let streak = 0;
+    for (let k = n - 1; k >= 0 && games[k].win === games[n - 1].win; k--) streak++;
+    const rated = games.filter((g) => g.d && Number.isFinite(g.d.after));
+    return json({
+      v: 1,
+      profile: publicProfile(prof),
+      games: n,
+      wins,
+      avgScore: n ? Math.round(games.reduce((s, g) => s + g.score, 0) / n) : 0,
+      bestScore: n ? Math.max(...games.map((g) => g.score)) : 0,
+      avgRank: n ? +(games.reduce((s, g) => s + g.rank, 0) / n).toFixed(2) : 0,
+      podiums: games.filter((g) => g.rank <= 3 && g.n > 2).length,
+      modes: { classic: games.filter((g) => g.mode !== 'powers').length, powers: games.filter((g) => g.mode === 'powers').length },
+      form: games.slice(-10).map((g) => (g.win ? 'V' : 'D')),
+      streak: n ? { win: games[n - 1].win, n: streak } : null,
+      peak: rated.length ? Math.max(...rated.map((g) => g.d.after)) : prof.trophies,
+      history: rated.slice(-40).map((g) => ({ at: g.at, after: g.d.after, delta: g.d.delta })),
+      rivals,
+      style: summarize(games.map((g) => g.st)),
+      first: n ? games[0].at : null,
+    });
   }
 
   listProfiles(url) {
@@ -541,9 +640,9 @@ export class Profiles extends DurableObject {
       const isRated = rated.length >= 2;
       let deltas = [];
       if (isRated) {
-        const out = rate(rated.map(({ p, prof }, i) => ({ id: i, rating: prof.trophies, score: p.score })));
+        const out = rate(rated.map(({ p, prof }, i) => ({ id: i, rating: prof.trophies, score: p.score, games: prof.games ?? 0 })));
         const rk = ranks(rated.map(({ p }) => p.score));
-        deltas = out.map((d, i) => ({ pid: rated[i].prof.id, name: rated[i].p.name, before: d.before, after: d.after, delta: d.delta }));
+        deltas = out.map((d, i) => ({ pid: rated[i].prof.id, name: rated[i].p.name, before: d.before, after: d.after, delta: d.delta, xp: d.xp }));
         if (!dry) {
           const now = Date.now();
           rated.forEach(({ prof }, i) => {
