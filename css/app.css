@@ -29,8 +29,7 @@
      Toast       #toast > .toast (.toast-main .toast-sub ; .t-good .t-bad .t-accent)
      Scores      .scores > .score (.is-current ; .score-name .score-pts)
      Dé          .die (.pips > i) ; teintes .c-0 … .c-5 ; .has-mark ; états .is-selected .is-bad ;
-                 taille par --die (js/ui/die.js : dieHtml) ; parent .is-rolling (lancer) / .is-shaking
-                 (dés en main, relance tenue)
+                 taille par --die (js/ui/die.js : dieHtml) ; parent .is-rolling (lancer)
      Icônes      .icon (js/ui/icons.js : icon(name))
    ============================================================================= */
 
@@ -85,6 +84,7 @@
   --ui: 200ms;
   --roll: 1000ms;
   --ease: cubic-bezier(0.2, 0.7, 0.2, 1);
+  --ease-sheet: cubic-bezier(0.32, 0.72, 0, 1);
 
   --safe-t: env(safe-area-inset-top, 0px);
   --safe-r: env(safe-area-inset-right, 0px);
@@ -214,7 +214,7 @@ body[data-screen="game"] #shell { padding-bottom: var(--safe-b); }
   margin: 0 auto;
   padding: 16px 16px 24px;
 }
-.screen-in { animation: fade-in var(--ui) var(--ease); }
+.screen-in { animation: fade-in 160ms var(--ease); }
 .action-bar {
   position: sticky;
   bottom: -24px;
@@ -434,7 +434,7 @@ body[data-screen="game"] #shell { padding-bottom: var(--safe-b); }
 /* ---------- Feuille (bas de l'écran ; boîte centrée sur grand écran) ---------- */
 
 #sheet { position: fixed; inset: 0; z-index: 50; }
-.sheet-back { position: absolute; inset: 0; background: rgba(59, 26, 18, 0.45); animation: fade-in var(--ui) var(--ease); }
+.sheet-back { position: absolute; inset: 0; background: rgba(59, 26, 18, 0.45); animation: fade-in 240ms var(--ease); }
 .sheet {
   position: absolute;
   left: 0;
@@ -447,13 +447,13 @@ body[data-screen="game"] #shell { padding-bottom: var(--safe-b); }
   background: var(--bg);
   border-radius: 20px 20px 0 0;
   box-shadow: 0 -2px 0 var(--ink), 0 -10px 30px rgba(59, 26, 18, 0.25);
-  animation: sheet-up 420ms cubic-bezier(0.2, 1.15, 0.3, 1);
+  animation: sheet-up 300ms var(--ease-sheet);
   transition: transform var(--fast);
 }
-/* feuille qui se ferme (copie inerte, js/core.js) : le parchemin s'enroule vers le haut en redescendant */
+/* feuille qui se ferme (copie inerte, js/core.js) : elle redescend d'où elle vient */
 .sheet-ghost { position: fixed; inset: 0; z-index: 49; pointer-events: none; }
-.sheet-ghost .sheet-back { animation: fade-out 240ms var(--ease) forwards; }
-.sheet-ghost .sheet { animation: sheet-down 240ms cubic-bezier(0.5, 0, 0.8, 0.4) forwards; }
+.sheet-ghost .sheet-back { animation: fade-out 200ms var(--ease) forwards; }
+.sheet-ghost .sheet { animation: sheet-down 200ms cubic-bezier(0.4, 0, 1, 1) forwards; }
 .sheet-grab { display: block; width: 36px; height: 4px; margin: 0 auto 8px; border-radius: 999px; background: var(--line); }
 .sheet-x { position: absolute; top: 6px; right: calc(6px + var(--safe-r)); }
 .sheet-title { font: 700 28px / 1.15 var(--font-display); margin: 8px 48px 8px 0; }
@@ -473,10 +473,9 @@ body[data-screen="game"] #shell { padding-bottom: var(--safe-b); }
     border-radius: 20px;
     box-shadow: 0 16px 40px rgba(59, 26, 18, 0.3);
     transform: translate(-50%, -50%);
-    transform-origin: 50% 0;
-    animation: dialog-in 520ms cubic-bezier(0.25, 1.1, 0.35, 1);
+    animation: dialog-in 220ms var(--ease);
   }
-  .sheet-ghost .sheet { animation: dialog-out 220ms cubic-bezier(0.5, 0, 0.8, 0.4) forwards; }
+  .sheet-ghost .sheet { animation: dialog-out 150ms cubic-bezier(0.4, 0, 1, 1) forwards; }
   .sheet-grab { display: none; }
   .sheet-x { top: 8px; right: 8px; }
 }
@@ -586,7 +585,7 @@ body[data-screen="game"] #shell { padding-bottom: var(--safe-b); }
 .die.is-selected { outline: 3px solid var(--sel-ring, var(--accent)); outline-offset: 3px; }
 .die.is-bad { outline: 3px solid var(--bad); outline-offset: 3px; }
 button.die:disabled { cursor: default; }
-/* conteneur de dés : .is-rolling = lancer (rotation, secousse, ≈ --roll) ; .is-shaking = dés en main */
+/* conteneur de dés : .is-rolling = lancer (rotation, secousse, ≈ --roll) */
 .is-rolling > .die {
   --fx: -120%; /* le lancer part d'en bas, à gauche (data-throw="l") ou à droite, dés en l'air (gros, ombre loin) */
   --fy: 150%;
@@ -610,36 +609,19 @@ body:not([data-screen="game"]) #dice-layer { display: none; }
 .dice-zone.is-placed > .die[style*="--x"] { position: absolute; left: calc(var(--x) * 100%); top: calc(var(--y) * 100%); margin: calc(var(--die) / -2) 0 0 calc(var(--die) / -2); transform: rotate(var(--rot)); }
 .dice-zone.is-3d > .die { visibility: hidden; }
 .dice-zone > .die.in3d { opacity: 0; transition: none; }
-.is-shaking > .die { animation: die-shake 260ms ease-in-out infinite alternate; }
-.is-shaking > .die:nth-child(2n) { animation-delay: -130ms; }
 
 /* ---------- Mouvement ---------- */
 
 @keyframes fade-in { from { opacity: 0; } }
 @keyframes fade-out { to { opacity: 0; } }
-/* feuille : elle monte d'un poids et le parchemin se déroule du haut vers le bas */
-@keyframes sheet-up {
-  0% { transform: translateY(40px); clip-path: inset(-40px -40px 82% -40px); opacity: 0.5; }
-  55% { transform: translateY(-4px); clip-path: inset(-40px -40px 0 -40px); opacity: 1; }
-  100% { transform: none; clip-path: inset(-40px); }
-}
-@keyframes sheet-down { to { transform: translateY(30px); clip-path: inset(-40px -40px 85% -40px); opacity: 0; } }
-/* boîte (grand écran) : elle s'abaisse comme un pont-levis, rebondit sur ses chaînes */
-@keyframes dialog-in {
-  0% { transform: translate(-50%, -50%) perspective(900px) rotateX(-80deg); opacity: 0; }
-  45% { opacity: 1; }
-  70% { transform: translate(-50%, -50%) perspective(900px) rotateX(7deg); }
-  86% { transform: translate(-50%, -50%) perspective(900px) rotateX(-2.5deg); }
-  100% { transform: translate(-50%, -50%); }
-}
-@keyframes dialog-out { to { transform: translate(-50%, -50%) perspective(900px) rotateX(-70deg); opacity: 0; } }
-/* panneau (Table, Classement, Règles) : une page de grimoire qui se tourne */
-#pane:not([hidden]) > .pane { transform-origin: 0 50%; animation: page-turn 460ms cubic-bezier(0.25, 1, 0.35, 1); }
-@keyframes page-turn {
-  0% { transform: perspective(1400px) rotateY(28deg) translateX(18px); opacity: 0; }
-  60% { opacity: 1; }
-  100% { transform: none; }
-}
+/* feuille : elle monte du bas de l'écran, sans rebond ; elle y redescend */
+@keyframes sheet-up { from { transform: translateY(100%); } }
+@keyframes sheet-down { to { transform: translateY(100%); } }
+/* boîte (grand écran) : un léger fondu, à peine agrandie */
+@keyframes dialog-in { from { transform: translate(-50%, calc(-50% + 8px)) scale(0.97); opacity: 0; } }
+@keyframes dialog-out { to { transform: translate(-50%, -50%) scale(0.98); opacity: 0; } }
+/* panneau (Table, Classement, Règles) : simple fondu, comme les écrans */
+#pane:not([hidden]) > .pane { animation: fade-in 160ms var(--ease); }
 @keyframes toast-in { from { transform: translateY(-8px); opacity: 0; } }
 @keyframes toast-out { to { transform: translateY(-8px); opacity: 0; } }
 /* lancer : les dés arrivent en l'air (plus gros, ombre loin), touchent le tapis, font un petit saut,
@@ -667,10 +649,6 @@ body:not([data-screen="game"]) #dice-layer { display: none; }
     animation-timing-function: cubic-bezier(0.1, 0.7, 0.25, 1);
   }
   100% { transform: translate(var(--dx, 0%), var(--dy, 0%)) rotate(var(--rot, 0deg)); --h: 0; opacity: 1; }
-}
-@keyframes die-shake {
-  from { transform: translate(-3%, 2%) rotate(-7deg); }
-  to { transform: translate(3%, -2%) rotate(7deg); }
 }
 
 @media (prefers-reduced-motion: reduce) {

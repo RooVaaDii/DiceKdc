@@ -61,22 +61,10 @@
   transition: transform var(--fast) var(--ease), filter var(--fast);
 }
 .mode-banner:active { transform: scale(0.98); filter: brightness(0.97); }
-.mode-banner { animation: mb-unfurl 620ms cubic-bezier(0.25, 1.25, 0.35, 1) calc(var(--k, 0) * 110ms) both; }
-.mode-banner .mb-art { animation: mb-art 560ms cubic-bezier(0.2, 1.5, 0.4, 1) calc(240ms + var(--k, 0) * 110ms) both; }
-@keyframes mb-unfurl {
-  0% { transform: scaleX(0.08) skewY(4deg); opacity: 0; }
-  40% { opacity: 1; }
-  75% { transform: scaleX(1.02) skewY(-0.6deg); }
-  100% { transform: none; }
-}
-@keyframes mb-art { 0% { transform: scale(0.4) rotate(-18deg); opacity: 0; } 100% { transform: none; opacity: 1; } }
-.sm-head { animation: sm-in 480ms cubic-bezier(0.2, 1.3, 0.4, 1) both; }
-.sm-head .sm-art { animation: mb-art 560ms cubic-bezier(0.2, 1.5, 0.4, 1) 80ms both; }
-.sm-details li { animation: sm-line 380ms var(--ease) calc(140ms + var(--i, 0) * 70ms) both; }
-@keyframes sm-in { 0% { transform: translateY(-14px); opacity: 0; } 100% { transform: none; opacity: 1; } }
-@keyframes sm-line { 0% { transform: translateX(-10px); opacity: 0; } 100% { transform: none; opacity: 1; } }
-.p-list > .p-row { animation: row-in 360ms cubic-bezier(0.2, 1.3, 0.4, 1) both; }
-@keyframes row-in { 0% { transform: translateY(-6px) scale(0.97); opacity: 0; } 100% { transform: none; opacity: 1; } }
+.mode-banner { animation: rise-in 260ms var(--ease) calc(var(--k, 0) * 50ms) both; }
+.sm-head, .sm-details { animation: rise-in 240ms var(--ease) both; }
+.p-list > .p-row { animation: fade-in 180ms var(--ease) both; }
+@keyframes rise-in { from { transform: translateY(8px); opacity: 0; } }
 .mb-frame { position: absolute; inset: 0; z-index: -1; pointer-events: none; }
 .mb-frame svg { display: block; width: 100%; height: 100%; overflow: visible; }
 .mb-art { width: 96px; height: 96px; object-fit: contain; filter: drop-shadow(0 2px 0 rgba(59, 26, 18, 0.18)); }

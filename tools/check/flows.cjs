@@ -744,41 +744,28 @@ def(9, 'Migration : anciennes clés semées avant chargement ; la partie reprend
   return notes;
 });
 
-def(10, 'Lancer en maintenant : appui tenu -> dés en main qui tremblent ; relâcher -> lancer = état ; Échap annule', ['F7', 'F20'], async () => {
+def(10, 'Lancer d\'un clic : appui long sans effet particulier (pas de dés en main) ; relâcher = un seul lancer = état', ['F7', 'F20'], async () => {
   const { ctx, page, errors } = await open({ viewport: { width: 393, height: 852 } });
   await setOpt(page, 'roll', 'app');
   await tap(page, '[data-act="setup-start"]');
   const box = await page.locator('#btn-roll').boundingBox();
   const x = box.x + box.width / 2;
   const y = box.y + box.height / 2;
-  const want = (await game(page)).diceCount;
-  const handState = () => page.evaluate(() => ({ shaking: !!document.querySelector('[data-dice-zone].is-shaking'), hand: document.querySelectorAll('[data-dice-zone] .die.in-hand').length }));
-  // Échap pendant la prise : aucun lancer, les dés se calment
+  const shown = await page.evaluate(() => window.__dk.rollsShown);
   await page.mouse.move(x, y);
   await page.mouse.down();
-  await sleep(320);
-  let h = await handState();
-  assert(h.shaking && h.hand === want, `dés en main pendant la prise : ${JSON.stringify(h)}`);
-  await page.keyboard.press('Escape');
+  await sleep(400);
+  assert(!(await game(page)).turn.roll, 'appui : pas encore de lancer');
+  assert(!(await has(page, '[data-dice-zone] .die')), 'appui : pas de dés en main');
   await page.mouse.up();
-  await sleep(60);
-  assert(!(await game(page)).turn.roll, 'Échap : pas de lancer');
-  assert(!(await handState()).shaking, 'Échap : plus de tremblement');
-  // appui tenu puis lâcher : un seul lancer
-  const shown = await page.evaluate(() => window.__dk.rollsShown);
-  await page.mouse.down();
-  await sleep(320);
-  h = await handState();
-  assert(h.shaking, 'prise : dés qui tremblent');
-  await page.mouse.up();
-  await until(page, () => !!window.__dk.game.turn.roll, null, 3000, 'lancer après relâchement');
+  await until(page, () => !!window.__dk.game.turn.roll, null, 3000, 'lancer au clic');
   await sleep(50);
   assert((await page.evaluate(() => window.__dk.rollsShown)) === shown + 1, 'un seul lancer affiché');
   assert(await has(page, '[data-dice-zone].is-rolling, [data-dice-zone].is-3d'), 'lancer animé (.is-rolling ou 3D)');
   const f = await facesMatch(page);
   assert(f.ok, `faces ${f.got} ≠ état ${f.want}`);
   await clean(ctx, errors, 'S10');
-  return [`main : ${want} dés ; Échap sans lancer ; relâcher = 1 lancer, faces = état`];
+  return ['clic = 1 lancer, faces = état ; appui long sans dés en main'];
 });
 
 /* ------------------------------------------------------------------ */

@@ -6,10 +6,9 @@
 // onAct(), settle(), leave(), busyUntil() (fin du lancer affiché, les bots attendent), rollsShown().
 //
 // Repères stables (tools/check/flows.cjs, tools/check/ui.cjs) :
-//   [data-dice-zone]   zone des dés ; .is-rolling pendant un lancer, .is-shaking pendant la relance tenue
+//   [data-dice-zone]   zone des dés ; .is-rolling pendant un lancer
 //   [data-toast-anchor] haut de la zone des dés : les toasts s'y posent
 //   dés du lancer      button.die[data-act="game-toggle"][data-c][data-v], data-key="d<couleur>"
-//   dés en main        .die.in-hand (seulement pendant l'appui tenu sur Lancer / Relancer)
 //   #btn-roll #btn-bank #btn-undo #btn-farkle (vrais dés), #game-burger (data-act="menu-open")
 import * as G from '../game.js';
 import { POWERS } from '../powers.js';
@@ -50,9 +49,6 @@ let coreRef = null;
 const marksOf = (g) => marksFor(g, g.current);
 /** Aspect affiché d'un dé : matière (dés de l'app) ou teinte (vrais dés) s'il porte un pouvoir, ivoire sinon. */
 const tintOf = (g, c) => (c != null && (marksOf(g)[c] || (g.campaign && !g.virtual)) ? dieLook(g, c, g.current) : null);
-/** Face montrée par un dé pas encore lancé : jamais vide. */
-const idleFace = (g, c) => 1 + (c % 6);
-
 /** Ordre d'affichage : les dés à pouvoir en haut, les ordinaires en bas (tri stable). */
 const poweredFirst = (marks, colorOf) => (a, b) => (marks[colorOf(b)] ? 1 : 0) - (marks[colorOf(a)] ? 1 : 0);
 
@@ -73,17 +69,6 @@ function keptDiceOf(g) {
   return kept;
 }
 
-/** Dés du prochain lancer (couleurs encore en main, sans la sélection). */
-function nextColors(g) {
-  const sel = new Set(G.selectionColors(g));
-  let colors = G.handColors(g);
-  if (g.turn.roll) {
-    colors = colors.filter((c) => !sel.has(c));
-    if (!colors.length) colors = Array.from({ length: g.diceCount }, (_, c) => c);
-  }
-  return colors;
-}
-
 /** Place d'un dé lancé sur le tapis : un peu de travers et décalé, comme jeté (même lancer = même place). */
 function scatter(seed, c) {
   let h = 2166136261;
@@ -98,14 +83,8 @@ const placedStyle = (p) => `style="--x:${p.x.toFixed(4)};--y:${p.y.toFixed(4)};-
 /** Dés de l'app : le lancer (à toucher pour garder), ou les dés en main avant de lancer / pendant la prise. */
 function appDice(core, g, interactive) {
   const marks = marksOf(g);
-  if (hold?.active || !g.turn.roll) {
-    // tapis vide avant le lancer : une devise gravée dans le cuir ; les dés n'apparaissent qu'en main (appui tenu)
-    if (!hold?.active) return `<p class="mat-motto" aria-hidden="true"><span class="mm-rule"></span>${lys('mm-lys')}<span class="mm-rule"></span><b>Tentez<br>le sort</b></p>`;
-    return nextColors(g)
-      .sort(poweredFirst(marks, (c) => c))
-      .map((c) => dieHtml(idleFace(g, c), { color: tintOf(g, c), mark: marks[c], cls: 'in-hand', key: `d${c}`, attrs: `data-c="${c}"` }))
-      .join('');
-  }
+  // tapis vide avant le lancer : une devise gravée dans le cuir
+  if (!g.turn.roll) return `<p class="mat-motto" aria-hidden="true"><span class="mm-rule"></span>${lys('mm-lys')}<span class="mm-rule"></span><b>Tentez<br>le sort</b></p>`;
   const chosen = new Set(G.selectionColors(g));
   const seed = rollKey(g);
   const at = V3.placed(seed); // lancer 3D posé : chaque dé sur son cube
@@ -264,9 +243,9 @@ export function render(g, core) {
   const local = core.isLocalTurn();
   const virtual = !!g.virtual;
   const powered = G.isPowers(g);
-  const tdbOn = G.canTdb(g) && !hold?.active;
+  const tdbOn = G.canTdb(g);
   // règles orales : « Trou de bite » ou « Fion », le premier qui le dit
-  const oral = hold?.active ? null : tdbOn ? 'tdb' : G.canFion(g) || G.canCallFion(g) ? 'fion' : null;
+  const oral = tdbOn ? 'tdb' : G.canFion(g) || G.canCallFion(g) ? 'fion' : null;
   const info = G.selectionInfo(g);
   if (picking !== null && (!powered || virtual || !G.colorFree(g, picking))) picking = null;
   const dead = virtual && t.roll && !G.rollScores(g);
@@ -296,20 +275,20 @@ export function render(g, core) {
   else if (dead) {
     selText = powered && modals.hasPlayablePower(g) ? 'Rien ne marque. Un pouvoir peut vous sauver.' : `Rien ne marque. ${t.points ? `${core.fmt(t.points)} points perdus.` : 'Tour perdu.'}`;
     selCls = 'invalid';
-  } else if (virtual) selText = !t.roll ? 'Lancez, ou maintenez pour secouer les dés' : t.rolls === 0 ? 'Gardez un 1, un 5 ou une combinaison' : '';
+  } else if (virtual) selText = !t.roll ? 'Lancez les dés' : t.rolls === 0 ? 'Gardez un 1, un 5 ou une combinaison' : '';
   else selText = ''; // vrais dés : la consigne est déjà sur le plateau
 
   const marks = marksOf(g);
   const keptRow = kept
     .map((d, i) =>
       d.pick
-        ? `<button class="kept-pick${d.bad ? ' is-bad' : ''}" type="button" data-act="game-toggle" data-c="${d.c}" data-key="p${d.c}" aria-pressed="true" aria-label="Reprendre le ${d.v}"${local && !hold?.active ? '' : ' disabled'}>${dieHtml(d.v, { color: tintOf(g, d.c), mark: marks[d.c], cls: 'kept-die is-picked', attrs: `data-c="${d.c}"` })}</button>`
+        ? `<button class="kept-pick${d.bad ? ' is-bad' : ''}" type="button" data-act="game-toggle" data-c="${d.c}" data-key="p${d.c}" aria-pressed="true" aria-label="Reprendre le ${d.v}"${local ? '' : ' disabled'}>${dieHtml(d.v, { color: tintOf(g, d.c), mark: marks[d.c], cls: 'kept-die is-picked', attrs: `data-c="${d.c}"` })}</button>`
         : dieHtml(d.v, { color: tintOf(g, d.c), mark: d.c != null ? marks[d.c] : null, key: `k${i}`, cls: 'kept-die', attrs: d.c == null ? '' : `data-c="${d.c}"` })
     )
     .join('');
   const rolling = Date.now() < rollEnd;
   const rk = rollKey(g);
-  const on3d = virtual && !!t.roll && !hold?.active && (V3.flying(rk) || !!V3.placed(rk));
+  const on3d = virtual && !!t.roll && (V3.flying(rk) || !!V3.placed(rk));
   const zone = virtual ? appDice(core, g, local) : realZone(core, g);
   // dés de l'app rangés en grille équilibrée : 4 -> 2 × 2, 5 et 6 -> 3 par rangée
   const nDice = virtual ? (zone.match(/class="die[ "]/g) || []).length : 3;
@@ -327,7 +306,7 @@ export function render(g, core) {
     <section class="tray" aria-label="Dés" data-key="tray">
       ${frameHtml('cartouche', 'tray-frame')}
       <div class="tray-in" data-toast-anchor>
-      <div class="cluster dice-zone ${virtual ? 'virtual' : 'real'}${rolling && !on3d ? ' is-rolling' : ''}${on3d ? ' is-placed' : ''}${V3.flying(rk) || (wait3d === rk && !!t.roll) ? ' is-3d' : ''}${hold?.active ? ' is-shaking' : ''}" data-dice-zone data-throw="${rolls % 2 ? 'r' : 'l'}" style="--cols:${cols}">${zone}</div>
+      <div class="cluster dice-zone ${virtual ? 'virtual' : 'real'}${rolling && !on3d ? ' is-rolling' : ''}${on3d ? ' is-placed' : ''}${V3.flying(rk) || (wait3d === rk && !!t.roll) ? ' is-3d' : ''}" data-dice-zone data-throw="${rolls % 2 ? 'r' : 'l'}" style="--cols:${cols}">${zone}</div>
       <div class="tray-foot">
         <div class="kept-row" aria-label="${core.plural(kept.length, 'dé')} mis de côté">${keptRow}</div>
         <p class="turn-pts"><span class="turn-k">Ce tour</span> <span class="turn-v num" data-pts="${t.points}">${core.fmt(t.points)}</span></p>
@@ -344,7 +323,7 @@ export function render(g, core) {
       ${tdbAct}
       ${virtual ? '' : `<button id="btn-farkle" class="btn btn-danger" type="button" data-act="game-farkle" ${local ? '' : 'disabled'}>Rien ne marque<small>${t.points ? `perd ${core.fmt(t.points)}` : 'tour perdu'}</small></button>`}
       <button id="btn-bank" class="btn btn-secondary btn-lg btn-ico" type="button" data-act="game-bank" ${local && info.valid ? '' : 'disabled'}>${core.ico('purse')}<span class="btn-t">Encaisser<small>${info.valid ? `+${core.fmt(pending)}` : 'rien à encaisser'}</small></span></button>
-      <button id="btn-roll" class="btn ${c.danger ? 'btn-danger' : 'btn-primary'} btn-lg btn-ico ${c.fn ? 'can-hold' : ''}${hold?.active ? ' is-holding' : ''}" type="button" data-act="${c.act}" ${c.on ? '' : 'disabled'}>${core.ico(c.danger ? 'close' : c.act === 'game-roll' ? 'dice' : 'reroll')}<span class="btn-t">${c.label}${c.sub ? `<small>${c.sub.replace(/(\d+)/, (m) => core.fmt(+m))}</small>` : '<small>choisir des dés</small>'}</span></button>
+      <button id="btn-roll" class="btn ${c.danger ? 'btn-danger' : 'btn-primary'} btn-lg btn-ico" type="button" data-act="${c.act}" ${c.on ? '' : 'disabled'}>${core.ico(c.danger ? 'close' : c.act === 'game-roll' ? 'dice' : 'reroll')}<span class="btn-t">${c.label}${c.sub ? `<small>${c.sub.replace(/(\d+)/, (m) => core.fmt(+m))}</small>` : '<small>choisir des dés</small>'}</span></button>
     </div>
   </main>`;
 }
@@ -400,7 +379,7 @@ V3.onCleared(() => coreRef?.render());
  *  chaque dé HTML est posé, invisible, sur son cube. false : pas de lancer 3D possible (la 2D prend le relais). */
 function throw3d(zone) {
   const g = coreRef?.getGame();
-  if (!g?.virtual || !g.turn.roll || hold?.active) return false;
+  if (!g?.virtual || !g.turn.roll) return false;
   const els = [...zone.querySelectorAll('.die[data-c]')];
   if (!els.length) return false;
   const key = rollKey(g);
@@ -567,7 +546,7 @@ export function after(g, core) {
       rollEnd = Date.now() + SET_MS + ROLL_MS;
       clearTimeout(setTimer);
       rolls++;
-      if (V3.ready() && !hold?.active) {
+      if (V3.ready()) {
         wait3d = key; // pas de dés 2D avant le lancer 3D
         $app()?.querySelector('[data-dice-zone]')?.classList.add('is-3d');
       }
@@ -608,11 +587,9 @@ export function settle() {
   settling = true;
   rollEnd = 0;
   clearTimeout(setTimer);
-  if (hold) cancelHold(false);
 }
 
 export function leave() {
-  if (hold) cancelHold(false);
   shownPts.clear();
   clearInterval(faceTimer);
   clearTimeout(setTimer);
@@ -623,120 +600,6 @@ export function leave() {
 
 export const busyUntil = () => rollEnd;
 export const rollsShown = () => rolls;
-
-/* ------------------------------------------------------------------ */
-/* Relance tenue : appui > 220 ms sur Lancer / Relancer = les dés en   */
-/* main tremblent (vibration si possible) ; lâcher = lancer ; Échap    */
-/* ou pointeur perdu = rien.                                           */
-/* ------------------------------------------------------------------ */
-
-const HOLD_MS = 220;
-let hold = null; // { id, timer, buzz, active, fn }
-let eatClick = false;
-
-function canHold(core) {
-  const g = core.getGame();
-  if (!g || !g.virtual || !core.isLocalTurn() || core.windowOpen()) return null;
-  const c = centreAction(g, true);
-  return c.on && c.fn ? c.fn : null;
-}
-
-function enterHand() {
-  if (!hold || hold.active || !coreRef) return;
-  const fn = canHold(coreRef);
-  if (!fn) {
-    hold = null;
-    return;
-  }
-  hold.active = true;
-  hold.fn = fn;
-  coreRef.vibrate(12);
-  hold.buzz = setInterval(() => coreRef?.vibrate(8), 320);
-  coreRef.render();
-}
-
-function cancelHold(redraw = true) {
-  if (!hold) return;
-  const h = hold;
-  hold = null;
-  clearTimeout(h.timer);
-  clearInterval(h.buzz);
-  const btn = document.getElementById('btn-roll');
-  try {
-    if (btn?.hasPointerCapture(h.id)) btn.releasePointerCapture(h.id);
-  } catch {
-    /* déjà relâché */
-  }
-  if (!h.active) return;
-  eatClick = true;
-  if (redraw) coreRef?.render();
-}
-
-function onPointerDown(e) {
-  const btn = e.target.closest?.('#btn-roll');
-  if (!btn || hold || e.button !== 0 || !e.isPrimary || btn.disabled || !coreRef || !canHold(coreRef)) return;
-  hold = { id: e.pointerId, active: false, fn: null, timer: setTimeout(enterHand, HOLD_MS), buzz: 0 };
-  try {
-    btn.setPointerCapture(e.pointerId);
-  } catch {
-    /* pointeur déjà relâché */
-  }
-}
-
-function onPointerUp(e) {
-  if (!hold || e.pointerId !== hold.id) return;
-  clearTimeout(hold.timer);
-  clearInterval(hold.buzz);
-  if (!hold.active) {
-    hold = null; // appui court : le clic qui suit lance normalement
-    return;
-  }
-  const { fn } = hold;
-  hold = null;
-  eatClick = true;
-  const core = coreRef;
-  if (!core) return;
-  if (!canHold(core) || !core.act(G[fn])) core.render();
-}
-
-function onPointerCancel(e) {
-  if (hold && e.pointerId === hold.id) cancelHold();
-}
-
-document.addEventListener('pointerdown', onPointerDown);
-window.addEventListener('pointerup', onPointerUp, true);
-window.addEventListener('pointercancel', onPointerCancel, true);
-document.addEventListener('contextmenu', (e) => {
-  if (hold) e.preventDefault();
-});
-document.addEventListener('visibilitychange', () => {
-  if (document.hidden && hold) cancelHold();
-});
-// Échap pendant la prise : rien n'est lancé (avant la fermeture des fenêtres d'app.js)
-window.addEventListener(
-  'keydown',
-  (e) => {
-    if (e.key === 'Escape' && hold) {
-      e.preventDefault();
-      e.stopImmediatePropagation();
-      cancelHold();
-    }
-  },
-  true
-);
-// Le clic qui conclut une prise (lâcher, ou Échap puis lâcher) ne lance pas une seconde fois.
-window.addEventListener(
-  'click',
-  (e) => {
-    if (eatClick && e.detail !== 0) {
-      eatClick = false;
-      e.stopImmediatePropagation();
-      e.preventDefault();
-    }
-  },
-  true
-);
-window.addEventListener('pointerdown', () => (eatClick = false), true);
 
 /* ------------------------------------------------------------------ */
 /* Feuilles : barème, fiche d'un joueur                                */

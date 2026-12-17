@@ -322,27 +322,7 @@ document.addEventListener('click', (e) => {
   // table partagée : les gestes du tour ne partent que de l'appareil du joueur qui joue
   if (LOCAL_ONLY.has(a) && !core.isLocalTurn()) return;
   ACTIONS[a]?.(el, core);
-  stampChoice(el);
 });
-
-/* Un choix retenu (segment, puce, fanion du premier joueur) : frappé comme un sceau de cire, après le redessin. */
-const STAMP = '.seg > [role="radio"], .seg > [aria-pressed], .chip[aria-pressed], .p-crown';
-function stampChoice(el) {
-  if (!el.matches?.(STAMP) || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-  requestAnimationFrame(() => {
-    const on = el.isConnected ? el : null;
-    if (!on || !['true'].includes(on.getAttribute('aria-checked') ?? on.getAttribute('aria-pressed'))) return;
-    on.animate(
-      [
-        { transform: 'scale(1.16) rotate(-1.5deg)', filter: 'brightness(1.12)' },
-        { transform: 'scale(0.95) rotate(0.6deg)', offset: 0.45 },
-        { transform: 'scale(1.02)', offset: 0.75 },
-        { transform: 'none', filter: 'none' },
-      ],
-      { duration: 380, easing: 'cubic-bezier(.3,.7,.3,1)' }
-    );
-  });
-}
 
 document.addEventListener('submit', (e) => {
   const form = e.target.dataset.form;

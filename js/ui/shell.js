@@ -79,11 +79,6 @@ export function initShell({ onTab } = {}) {
 export function setTab(name) {
   for (const t of tabs()) {
     const on = t.dataset.tab === name;
-    if (on && !t.classList.contains('is-active') && !matchMedia('(prefers-reduced-motion: reduce)').matches)
-      t.querySelector('.tab-ico')?.animate(
-        [{ transform: 'rotate(0)' }, { transform: 'rotate(-12deg)', offset: 0.2 }, { transform: 'rotate(9deg)', offset: 0.45 }, { transform: 'rotate(-5deg)', offset: 0.68 }, { transform: 'rotate(2deg)', offset: 0.86 }, { transform: 'rotate(0)' }],
-        { duration: 700, easing: 'ease-out' }
-      );
     t.classList.toggle('is-active', on);
     t.setAttribute('aria-pressed', on ? 'true' : 'false');
   }

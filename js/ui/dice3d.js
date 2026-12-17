@@ -370,24 +370,37 @@ function simulate(n, corner, seed) {
     body.quaternion.setFromAxisAngle(new T.Vec3(...axis), ang);
     world.addBody(body);
   };
-  // le tapis et ses quatre bords (plans tournés vers l'intérieur)
+  // le tapis et ses bords (plans tournés vers l'intérieur). La poignée vient de hors du tapis,
+  // presque de hors de l'écran, par le coin bas : les deux bords de ce coin ne se ferment
+  // qu'une fois tous les dés entrés.
   plane([0, 0, 0], [1, 0, 0], -Math.PI / 2, mFloor);
-  plane([b.x0 - 0.5, 0, 0], [0, 1, 0], Math.PI / 2, mWall);
-  plane([b.x1 + 0.5, 0, 0], [0, 1, 0], -Math.PI / 2, mWall);
+  const left = () => plane([b.x0 - 0.5, 0, 0], [0, 1, 0], Math.PI / 2, mWall);
+  const right = () => plane([b.x1 + 0.5, 0, 0], [0, 1, 0], -Math.PI / 2, mWall);
+  const near = () => plane([0, 0, b.z1 + 0.5], [0, 1, 0], Math.PI, mWall);
   plane([0, 0, b.z0 - 0.5], [0, 1, 0], 0, mWall);
-  plane([0, 0, b.z1 + 0.5], [0, 1, 0], Math.PI, mWall);
-  // la poignée part du coin bas (gauche ou droite), en tas serré : 3 au sol au plus, les autres dessus
+  if (corner === 'r') left();
+  else right();
   const sx = corner === 'r' ? -1 : 1;
-  const ox = corner === 'r' ? b.x1 : b.x0;
-  const oz = b.z1;
   const w = b.x1 - b.x0;
   const d = b.z1 - b.z0;
+  // départ : le coin bas de l'écran ramené sur le plan des dés, à 9 dés au plus du coin du tapis
+  const cx = corner === 'r' ? b.x1 : b.x0;
+  const cz = b.z1;
+  const far = view.hit(corner === 'r' ? view.W + view.px : -view.px, view.H + view.px);
+  let ex = far ? far.x - cx : -sx * 6;
+  let ez = far ? far.z - cz : 6;
+  const el = Math.hypot(ex, ez) || 1;
+  const reach = Math.min(9, Math.max(4.5, el));
+  ex = (ex / el) * reach;
+  ez = (ez / el) * reach;
+  const ox = cx + ex;
+  const oz = cz + ez;
   // visée : le côté opposé du tapis, haut ; les dés traversent, tapent la bande et reviennent
   const tx = corner === 'r' ? b.x0 + w * (0.05 + r() * 0.4) : b.x1 - w * (0.05 + r() * 0.4);
   const tz = b.z0 + d * (r() * 0.35);
   const dir = new T.Vec3(tx - ox, 0, tz - oz);
   dir.normalize();
-  const speed = 30 + r() * 10;
+  const speed = 34 + r() * 10;
   const slots = [
     [0, 0],
     [1.06, 0],
@@ -398,20 +411,29 @@ function simulate(n, corner, seed) {
     const lay = Math.floor(i / 3);
     const [a, c] = slots[i % 3];
     const body = new T.Body({ mass: 1, material: mDie, shape: new T.Box(new T.Vec3(0.5, 0.5, 0.5)), linearDamping: 0.1, angularDamping: 0.1, sleepSpeedLimit: 0.2, sleepTimeLimit: 0.15 });
-    body.position.set(ox + sx * (a + (lay ? 0.25 : 0)) + (r() - 0.5) * 0.06, 0.55 + lay * 1.06 + r() * 0.04, oz + c + (r() - 0.5) * 0.06);
+    body.position.set(ox + sx * (a + (lay ? 0.25 : 0)) + (r() - 0.5) * 0.06, 1.6 + lay * 1.06 + r() * 0.3, oz + c + (r() - 0.5) * 0.06);
     body.quaternion.setFromEuler(r() * 6.28, r() * 6.28, r() * 6.28);
-    const sp = speed * (0.85 + r() * 0.3);
-    body.velocity.set(dir.x * sp + (r() - 0.5) * 4, 1.5 + r() * 2.5, dir.z * sp + (r() - 0.5) * 4);
+    const sp = speed * (0.88 + r() * 0.24);
+    body.velocity.set(dir.x * sp + (r() - 0.5) * 3, 2 + r() * 2.5, dir.z * sp + (r() - 0.5) * 3);
     const spin = () => (r() < 0.5 ? -1 : 1) * (16 + r() * 24);
     body.angularVelocity.set(spin(), spin(), spin());
     world.addBody(body);
     bodies.push(body);
   }
+  let sealed = false;
+  const inside = (bd) => bd.position.z < b.z1 - 0.2 && bd.position.x > b.x0 + 0.2 && bd.position.x < b.x1 - 0.2;
   const frames = [];
   const MAX = Math.round(4.8 / STEP);
   const still = (bd) => bd.sleepState === 2 || (bd.velocity.lengthSquared() < 0.02 && bd.angularVelocity.lengthSquared() < 0.02);
   for (let k = 0; k < MAX; k++) {
     world.step(STEP);
+    if (!sealed && bodies.every(inside)) {
+      sealed = true;
+      near();
+      if (corner === 'r') right();
+      else left();
+    }
+    if (!sealed && k * STEP > 1.2) return null;
     if (k % REC === 0) frames.push(bodies.map((bd) => [bd.position.x, bd.position.y, bd.position.z, bd.quaternion.x, bd.quaternion.y, bd.quaternion.z, bd.quaternion.w]));
     if (k > 0.8 / STEP && bodies.every(still)) break;
   }
@@ -581,7 +603,7 @@ export async function throwDice(key, zoneEl, dice, size) {
   const corner = throws++ % 2 ? 'r' : 'l';
   let sim = null;
   const base = (Math.random() * 1e9) | 0;
-  for (let a = 0; a < 16 && !sim; a++) sim = simulate(dice.length, corner, base + a * 7919);
+  for (let a = 0; a < 24 && !sim; a++) sim = simulate(dice.length, corner, base + a * 7919);
   if (!sim) {
     inFlight = null;
     return false;
@@ -716,5 +738,11 @@ window.Dice3D = {
   _test: {
     state: () => ({ count: cubes.size, rolling: !!play }),
     faces: () => [...cubes.values()].map(shownValue),
+    // part des lancers simulés acceptés (n dés, coin), sur la dernière vue cadrée
+    rate: (n, corner, k = 40) => {
+      let ok = 0;
+      for (let i = 0; i < k; i++) if (view && simulate(n, corner, 1000 + i * 7919)) ok++;
+      return ok / k;
+    },
   },
 };
