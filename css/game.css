@@ -62,6 +62,13 @@
   .game:is(.n5, .n6) .scores { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); overflow: visible; }
   .game:is(.n5, .n6) .score { min-width: 0; max-width: none; min-height: 44px; flex-direction: row; align-items: center; justify-content: space-between; gap: 6px; padding: 0 10px; }
   .game:is(.n5, .n6) .score-pts { font-size: var(--fs-17); }
+  /* 7 à 10 joueurs : quatre ou cinq cases par rangée, nom au-dessus des points */
+  .game:is(.n7, .n8, .n9, .n10) .scores { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; overflow: visible; }
+  .game:is(.n9, .n10) .scores { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+  .game:is(.n7, .n8, .n9, .n10) .score { min-width: 0; max-width: none; min-height: 44px; padding: 3px 6px; border-radius: 9px; }
+  .game:is(.n7, .n8, .n9, .n10) .score-name { font-size: 11.5px; }
+  .game:is(.n7, .n8, .n9, .n10) .score-pts { font-size: 16px; }
+  .game:is(.n7, .n8, .n9, .n10) .score.is-last .score-name::after { content: " ·"; }
 }
 
 /* ---------- Plateau ---------- */
@@ -168,6 +175,10 @@
   .game .game-top { grid-row: 1; }
   .game .scores { grid-row: 2; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); overflow: visible; }
   .game.n2 .scores, .game.n4 .scores { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .game:is(.n7, .n8, .n9, .n10) .scores { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; }
+  .game:is(.n7, .n8, .n9, .n10) .score { min-height: 44px; padding: 3px 6px; }
+  .game:is(.n7, .n8, .n9, .n10) .score-name { font-size: 11.5px; }
+  .game:is(.n7, .n8, .n9, .n10) .score-pts { font-size: 16px; }
   .game .score { min-width: 0; max-width: none; }
   .game .powers { grid-row: 3; }
   .game .sel-line { grid-row: 4; align-self: start; }

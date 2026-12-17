@@ -5,7 +5,7 @@ import { POWERS, HAND, KEEP, REROLLS, STEAL, BEGGAR, drawHand, DIE_STYLES, POWER
 export const TARGETS = [1500, 2000, 3000, 4000, 6000, 10000];
 export const DICE_COUNTS = [5, 6];
 export const MIN_PLAYERS = 2;
-export const MAX_PLAYERS = 6;
+export const MAX_PLAYERS = 10;
 export const MODES = ['classic', 'powers'];
 
 const clone = (o) => JSON.parse(JSON.stringify(o));
@@ -20,7 +20,7 @@ function freshTurn(diceCount) {
  * @param {{names:string[], starter:number, target:number, diceCount:number}} cfg
  */
 export function newGame({ names, starter = 0, target = 2000, diceCount = 6, mode = 'classic', virtual = false, bots = [], pids = [], guests = [], rng = Math.random }) {
-  if (names.length < MIN_PLAYERS || names.length > MAX_PLAYERS) throw new RangeError('Il faut de 2 à 6 joueurs.');
+  if (names.length < MIN_PLAYERS || names.length > MAX_PLAYERS) throw new RangeError('Il faut de 2 à 10 joueurs.');
   if (!TARGETS.includes(target)) throw new RangeError('Objectif invalide.');
   if (!DICE_COUNTS.includes(diceCount)) throw new RangeError('Nombre de dés invalide.');
   if (starter < 0 || starter >= names.length) throw new RangeError('Premier joueur invalide.');

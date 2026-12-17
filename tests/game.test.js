@@ -10,7 +10,8 @@ test('création de partie et validations', () => {
   assert.equal(s.current, 1);
   assert.equal(s.turn.diceLeft, 6);
   assert.throws(() => G.newGame({ names: ['Seul'] }));
-  assert.throws(() => G.newGame({ names: ['a', 'b', 'c', 'd', 'e', 'f', 'g'] }));
+  assert.throws(() => G.newGame({ names: 'abcdefghijk'.split('') }));
+  assert.equal(G.newGame({ names: 'abcdefghij'.split('') }).players.length, 10);
   assert.throws(() => G.newGame({ names: ['a', 'b'], target: 2500 }));
   assert.throws(() => G.newGame({ names: ['a', 'b'], diceCount: 4 }));
   assert.equal(G.newGame({ names: ['  ', 'b'] }).players[0].name, 'Joueur 1');

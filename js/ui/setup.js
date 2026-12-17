@@ -156,7 +156,7 @@ function addFromRoster(core, name) {
   else if (s.names.length < G.MAX_PLAYERS) {
     s.names.push(name);
     s.bots.push(null);
-  } else return core.toast('6 joueurs au plus', { now: true });
+  } else return core.toast('10 joueurs au plus', { now: true });
   core.setSetup(s);
   core.render();
 }

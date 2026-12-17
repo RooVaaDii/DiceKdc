@@ -190,6 +190,13 @@ async function main() {
     await click('[data-act="setup-start"]');
     await check('partie (6 joueurs)');
 
+    // 10 joueurs (le maximum)
+    await fresh();
+    for (let k = 0; k < 8; k++) await click('[data-act="setup-add"]');
+    await click('[data-act="setup-opt"][data-key="roll"][data-v="app"]');
+    await click('[data-act="setup-start"]');
+    await check('partie (10 joueurs)');
+
     // tirage des pouvoirs
     await fresh();
     await click('[data-act="setup-opt"][data-key="mode"][data-v="powers"]');
