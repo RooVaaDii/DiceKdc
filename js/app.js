@@ -209,7 +209,8 @@ function announce(ev) {
   } else if (ev.type === 'fion') {
     core.vibrate([40, 30, 120]);
     const by = game.players[ev.by]?.name ?? '';
-    if (ev.by === ev.player) say('Fion !', { tone: 'accent', sub: `${name} fait un brelan de ${ev.face}${ev.hot ? ' : main chaude, il relance tout' : ''}`, ms: 2400, now: true });
+    if (ev.wrong) say('Fion à tort !', { tone: 'bad', sub: ev.by === ev.player ? `${name} : pas de paire, rien ne marque${ev.points ? ` (${fmt(ev.points)} perdus)` : ''}` : `${by} : pas de paire, −${fmt(ev.penalty ?? 0)}`, ms: 2400, now: true });
+    else if (ev.by === ev.player) say('Fion !', { tone: 'accent', sub: `${name} fait un brelan de ${ev.face}${ev.hot ? ' : main chaude, il relance tout' : ''}`, ms: 2400, now: true });
     else say('Fion !', { tone: 'bad', sub: `${by} l'a dit le premier : ${name} perd tout${ev.points ? ` (${fmt(ev.points)})` : ''}`, ms: 2400, now: true });
   } else if (ev.type === 'bank') {
     core.vibrate(ev.points >= 1500 ? [40, 30, 40, 30, 80] : 30);

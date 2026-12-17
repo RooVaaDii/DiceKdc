@@ -97,7 +97,7 @@ Repo `/Users/vadillo_r/Documents/Perso/Dev/DiceKdc`, branch **`minimal`** (cut f
 - **No full re-render flash**: `setApp` morphs the DOM (move `panel.morph`/`morphHtml` from G's work into `js/ui/morph.js` and use it for every screen).
 - **Keep contracts**: keep the `data-act` names and `window.__dk` (`?test=1`), so that `tools/check/flows.cjs` keeps working. Adapt flows.cjs selectors where the DOM changed; never weaken what a scenario asserts. S10 becomes "hold to roll: hold → dice in hand shake → release → roll = state; Escape cancels".
 - **The iOS PWA bottom-gap fix in `css/base.css` and `js/app.js` must survive into the new CSS**: `html, body { height: 100%; height: 100dvh }`, and `@media (display-mode: standalone), (display-mode: fullscreen) { html, body { height: 100vh; height: 100lvh } }`, plus the same for the full-height variable. Never pin a height from innerHeight in installed mode. Apply each safe-area inset exactly once.
-- **Service worker**: CACHE is `des-de-taverne-v63-min` (bump on every release), regenerate the precache (`tools/assets/gen-precache.cjs` may need its sprite checks loosened since sprites are gone), `--check` green. HTML is never cached under asset names.
+- **Service worker**: CACHE is `des-de-taverne-v64-min` (bump on every release), regenerate the precache (`tools/assets/gen-precache.cjs` may need its sprite checks loosened since sprites are gone), `--check` green. HTML is never cached under asset names.
 - `localStorage` keys are unchanged.
 - **Romain's global rules for sub-agents**: headless only, never `open`, never a visible window. Serve with `python3 -m http.server <port> --bind 127.0.0.1` (record the PID, kill it, confirm the port is free). No `npm run build`, no wrangler, no git commit: the coordinator builds, deploys and commits. playwright-core via `NODE_PATH=<dossier node_modules contenant playwright-core>`, Chromium `<chrome-headless-shell>`.
 - **Checks**:
@@ -144,7 +144,7 @@ Done in the third session (2026-12-16):
 - Ranking: the in-game tab is "En cours" (the four tabs fit on a 375 px phone); averages are a styled list. `ui.cjs` now checks the in-game ranking.
 - End screen: the trophy change is its own "Trophées" block (before › after, ±delta), no longer next to the score.
 - A worn look (wood background, grain, torn/worn SVG masks on buttons and cards) and filled gothic icons were tried (56319b3), then removed at Romain's request: back to the plain minimal look of 6129775. The power emblems were kept (js/ui/power-icons.js: `powerIcon(id)`, `powerBadge(id, c, size)`; draft cards, power sheet, table powers, game chips, rules). Romain saw no card reveal in the draft on iPhone with that look; Chromium played it normally, so the likely cause is the masks (`-webkit-mask-box-image` / `mask-border`) on the animated 3D cards in Safari (not verifiable here, no WebKit); do not put masks on animated elements, and check animations on a real iPhone.
-- CACHE `des-de-taverne-v63-min`.
+- CACHE `des-de-taverne-v64-min`.
 
 Done in the fourth session (2026-12-16):
 - Power dice of the app (Powers mode): the three loaded dice of the player show their material instead of a flat tint: obsidian (black, gold pips), marble (veined grey), amber (yellow, black pips), from `dice-styles.js` (`stylesFor`, new `dieLook` / `dieWord`). `dieHtml` and `powerBadge` take a material name in `color` (classes `.m-obsidian`, `.m-marble`, `.m-amber`). Real dice keep the colour tints.
@@ -154,7 +154,7 @@ Done in the fifth session (2026-12-16):
 - Power dice: always a face (dice not yet rolled show 1–6, never a blank square); the power emblem is inlaid over the whole face at low opacity, pips on top (`dieHtml(v, { mark: id })`, `.die-logo`). In Powers mode, real dice too: only the 3 loaded dice differ (obsidian, marble, amber), the 3 others are plain ivory; labels say « dé d’obsidienne », « dé ordinaire » (`dieWord`).
 - Set-aside: kept dice fly in an arc from the throw to the kept row (a fixed copy, the row clips), the remaining dice slide to their new place keeping their old face, then only they roll (`SET_MS` 460 ms, then `ROLL_MS`). While holding to roll, the selection already sits in the kept row.
 - Tray: Romain's leather tray illustration (img/tray-top|mid|bot-v1.webp, cut from his image with the outside made transparent): top (crest) and bottom (fleur-de-lis) keep their proportions, the middle stretches; content sits on the leather (`.tray-in`, margins in cqw, the tray is an inline-size container); in landscape the tray keeps the picture's proportions. Toasts and the bank card anchor on the leather. No CSS mask.
-- `img/` is built, long-cached (versioned names) and precached again. CACHE `des-de-taverne-v63-min`.
+- `img/` is built, long-cached (versioned names) and precached again. CACHE `des-de-taverne-v64-min`.
 
 ### Sixième passe (cache v48)
 - Tapis : l'image entière (bougie, chope, plateau, bourse, dés) sert de fond ; les dés se posent dans le cuir (`.tray-skin`, `img/table-v1.webp`).
@@ -223,3 +223,8 @@ Done in the fifth session (2026-12-16):
   de camp-art.js. Styles : fin de css/campaign.css (variables redéfinies sur `.screen.camp`, `.camp-sheet`).
 - v63 : jusqu'à 10 joueurs (`MAX_PLAYERS`, game.js ; résultats acceptés jusqu'à 10 par le worker). En jeu,
   de 7 à 10 joueurs, les scores passent en 4 (7–8) ou 5 (9–10) cases par rangée en portrait, 4 en paysage.
+- v64 : « Fion » crié à tort (pas de paire sur les 3 dés) : le lanceur ne marque rien (tour perdu), un autre
+  joueur perd 500 points (pas sous 0) et le lanceur continue. `G.canCallFion` (fenêtre : 3 dés lancés, rien
+  de choisi), `G.fionWrong`, `G.fion` y renvoie seul pour les dés de l'app. Le bouton « Fion ! » paraît
+  désormais à chaque fois qu'il reste 3 dés (il ne trahit plus la paire). Vrais dés : après « qui l'a dit »,
+  « y avait-il une paire ? ». Hors campagne (les cris y restent sans malus).

@@ -45,7 +45,7 @@ export function render(_game, core) {
         <p>Le premier qui crie le nom de la règle l'emporte (bouton « Règles orales » en jeu).</p>
         <ul>
           <li><b>Trou de bite</b> : 2, 2, 4, 4, 6, 6 au premier lancer des six dés. Le premier qui le crie gagne : le lanceur rejoue, un autre joueur prend 250 points.</li>
-          <li><b>Fion</b> : il reste 3 dés et le lancer fait une paire. Le premier qui le crie gagne : le lanceur change le 3e dé pour faire un brelan (main chaude, il relance tout) ; si c'est un autre joueur, le lanceur perd tout son tour.</li>
+          <li><b>Fion</b> : il reste 3 dés et le lancer fait une paire. Le premier qui le crie gagne : le lanceur change le 3e dé pour faire un brelan (main chaude, il relance tout) ; si c'est un autre joueur, le lanceur perd tout son tour. Crié sans paire : le lanceur ne marque rien (tour perdu), un autre joueur perd 500 points.</li>
         </ul>
         <h3>La fin</h3>
         <ul>

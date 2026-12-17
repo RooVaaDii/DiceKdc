@@ -56,3 +56,40 @@ test('fion : vrais dés, la face est donnée', () => {
   assert.equal(n.turn.points, 1600);
   assert.equal(n.turn.diceLeft, 6);
 });
+
+test('fion à tort : le lanceur le crie sans paire, rien ne marque', () => {
+  const g0 = threeLeft([3, 4, 6]);
+  assert.equal(G.canCallFion(g0), true);
+  const g = G.fion(g0, 0);
+  assert.equal(g.current, 1, 'tour perdu');
+  assert.equal(g.players[0].score, 0);
+  assert.equal(g.last.wrong, true);
+  assert.equal(g.last.points, 1000);
+  assert.equal(g.log.at(-1).wrong, true);
+});
+
+test('fion à tort : un autre joueur le crie, −500 (pas sous 0), le lanceur continue', () => {
+  const g0 = threeLeft([3, 4, 5]);
+  g0.players[1].score = 1200;
+  const g = G.fion(g0, 1);
+  assert.equal(g.current, 0, 'le lanceur garde la main');
+  assert.equal(g.turn.points, 1000);
+  assert.equal(g.players[1].score, 700);
+  assert.equal(g.last.penalty, 500);
+  assert.equal(g.log.at(-1).t, 'fion-wrong');
+  const z = G.fion(threeLeft([3, 4, 5]), 1);
+  assert.equal(z.players[1].score, 0);
+  assert.equal(z.last.penalty, 0);
+});
+
+test('fion à tort : vrais dés, la table le dit ; jamais avec une vraie paire des dés de l’app', () => {
+  let g = start({ virtual: false });
+  for (let k = 0; k < 3; k++) g = G.addDie(g, 1);
+  g = G.keepAndReroll(g);
+  g.players[1].score = 900;
+  const n = G.fionWrong(g, 1);
+  assert.equal(n.players[1].score, 400);
+  assert.equal(n.current, 0);
+  const p = threeLeft([2, 2, 4]);
+  assert.equal(G.fionWrong(p, 1), p, 'une paire : pas à tort');
+});

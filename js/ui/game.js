@@ -243,7 +243,7 @@ export function render(g, core) {
   const powered = G.isPowers(g);
   const tdbOn = G.canTdb(g) && !hold?.active;
   // règles orales : « Trou de bite » ou « Fion », le premier qui le dit
-  const oral = hold?.active ? null : tdbOn ? 'tdb' : G.canFion(g) ? 'fion' : null;
+  const oral = hold?.active ? null : tdbOn ? 'tdb' : G.canFion(g) || G.canCallFion(g) ? 'fion' : null;
   const info = G.selectionInfo(g);
   if (picking !== null && (!powered || virtual || !G.colorFree(g, picking))) picking = null;
   const dead = virtual && t.roll && !G.rollScores(g);
@@ -266,7 +266,7 @@ export function render(g, core) {
     selText = '2, 2, 4, 4, 6, 6 : le premier qui le dit !';
     selCls = 'tdb';
   } else if (virtual && oral === 'fion') {
-    selText = 'Une paire sur 3 dés : le premier qui le dit !';
+    selText = g.campaign ? 'Une paire sur 3 dés : le premier qui le dit !' : 'Une paire ? Le premier qui crie « Fion »… à tort, ça coûte';
     selCls = 'tdb';
   } else if (cur.bot) selText = `${core.esc(cur.name)} ${t.roll ? 'réfléchit…' : 'prend les dés…'}`;
   else if (!local && core.live.active) selText = `${core.esc(cur.name)} joue${virtual ? '…' : ' sur son appareil…'}`;

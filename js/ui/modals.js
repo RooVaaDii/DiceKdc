@@ -199,7 +199,7 @@ export function openOral(core) {
   const g = core.getGame();
   if (!g) return;
   const tdb = G.canTdb(g);
-  const fion = G.canFion(g);
+  const fion = G.canFion(g) || G.canCallFion(g);
   if (tdb && fion) {
     return core.openModal(
       `<h2 class="sheet-title">Règles orales</h2>
@@ -219,27 +219,49 @@ export function openOral(core) {
 /** « Fion » (une paire sur les 3 derniers dés) : qui l'a dit en premier ? */
 export function openFion(core) {
   const g = core.getGame();
-  if (!g || !G.canFion(g)) return;
+  if (!g || !(G.canFion(g) || G.canCallFion(g))) return;
   const me = core.mySeat();
   if (me != null && g.virtual) return core.act(G.fion, me); // table partagée : le premier qui appuie l'a dit
   const roller = g.current;
   const rName = core.esc(g.players[roller].name);
   const face = G.fionFace(g);
+  // dés de l'app sans paire : celui qui crie a tort
+  const wrong = g.virtual && !face;
+  const what = (i) =>
+    wrong ? (i === roller ? 'à tort : rien ne marque' : `à tort : −${G.FION_WRONG}`)
+    : i === roller ? `brelan${face ? ` de ${face}` : ''}, main chaude` : `tout est perdu pour ${rName}`;
   const who = g.players
     .map((p, i) => ({ p, i }))
     .filter(({ p, i }) => i === roller || !p.bot)
     .sort((a, b) => (a.i === roller ? -1 : b.i === roller ? 1 : 0));
   core.openModal(
     `<h2 class="sheet-title">Fion !</h2>
-    <p class="sheet-text">${face ? `Une paire de ${face} sur les 3 derniers dés. ` : ''}Qui l'a dit en premier ?</p>
+    <p class="sheet-text">${face ? `Une paire de ${face} sur les 3 derniers dés. ` : wrong ? 'Pas de paire sur les 3 derniers dés ! ' : ''}Qui l'a dit en premier ?</p>
     <div class="sheet-actions">
       ${who
         .map(
           ({ p, i }) =>
-            `<button class="btn ${i === roller ? 'btn-primary' : 'btn-secondary'} btn-block" type="button" data-act="menu-fion" data-i="${i}">${core.esc(p.name)}<small>${i === roller ? `brelan${face ? ` de ${face}` : ''}, main chaude` : `tout est perdu pour ${rName}`}</small></button>`
+            `<button class="btn ${i === roller ? 'btn-primary' : 'btn-secondary'} btn-block" type="button" data-act="menu-fion" data-i="${i}">${core.esc(p.name)}<small>${what(i)}</small></button>`
         )
         .join('')}
       <button class="btn btn-ghost btn-block" type="button" data-act="menu-resume">Personne</button>
+    </div>`,
+    'confirm tdb'
+  );
+}
+
+/** Vrais dés : l'app ne voit pas le lancer, y avait-il une paire ? */
+function openFionCheck(core, i) {
+  const g = core.getGame();
+  const roller = g.current;
+  const name = core.esc(g.players[i].name);
+  core.openModal(
+    `<h2 class="sheet-title">Fion !</h2>
+    <p class="sheet-text">${name} l'a dit. Y avait-il une paire sur les 3 dés ?</p>
+    <div class="sheet-actions">
+      <button class="btn btn-primary btn-block" type="button" data-act="menu-fion-yes" data-i="${i}">Oui, une paire<small>${i === roller ? 'brelan, main chaude' : `tout est perdu pour ${core.esc(g.players[roller].name)}`}</small></button>
+      <button class="btn btn-secondary btn-block" type="button" data-act="menu-fion-wrong" data-i="${i}">Non, crié à tort<small>${i === roller ? 'rien ne marque, tour perdu' : `${name} perd ${G.FION_WRONG}`}</small></button>
+      <button class="btn btn-ghost btn-block" type="button" data-act="menu-resume">Annuler</button>
     </div>`,
     'confirm tdb'
   );
@@ -359,9 +381,21 @@ export const actions = {
   'menu-fion': (el, core) => {
     const g = core.getGame();
     const i = Number(el.dataset.i);
+    if (g && !g.virtual && !g.campaign) return openFionCheck(core, i);
     if (g && !g.virtual && i === g.current) return openFionFace(core);
     core.closeModal();
     core.act(G.fion, i);
+  },
+  'menu-fion-yes': (el, core) => {
+    const g = core.getGame();
+    const i = Number(el.dataset.i);
+    if (g && i === g.current) return openFionFace(core);
+    core.closeModal();
+    core.act(G.fion, i);
+  },
+  'menu-fion-wrong': (el, core) => {
+    core.closeModal();
+    core.act(G.fionWrong, Number(el.dataset.i));
   },
   'menu-fion-face': (el, core) => {
     const g = core.getGame();

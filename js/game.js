@@ -321,6 +321,46 @@ export function canFion(state) {
   return !!t.roll && t.roll.length === 3 && pairOf(t.roll) != null;
 }
 
+/**
+ * Peut-on crier « Fion » (même à tort) ? Il reste 3 dés après un lancer, rien de choisi. Hors campagne.
+ * Dés de l'app : vrai aussi sans paire (crier à tort est puni, voir fionWrong).
+ */
+export function canCallFion(state) {
+  if (state?.phase !== 'playing' || state.campaign) return false;
+  const t = state.turn;
+  if (t.diceLeft !== 3 || state.diceCount <= 3 || t.selection.length) return false;
+  if (!t.rolls && !t.hotDice) return false;
+  return !state.virtual || (!!t.roll && t.roll.length === 3);
+}
+
+/** Pénalité d'un autre joueur qui crie « Fion » sans paire. */
+export const FION_WRONG = 500;
+
+/**
+ * « Fion » crié sans paire (dés de l'app : vérifié ; vrais dés : la table le dit). Le lanceur : rien ne
+ * marque, son tour est perdu. Un autre joueur : −500 sur son score (pas sous 0), le lanceur continue.
+ */
+export function fionWrong(state, by) {
+  if (!canCallFion(state) || !Number.isInteger(by) || by < 0 || by >= state.players.length) return state;
+  if (state.virtual && pairOf(state.turn.roll) != null) return state;
+  const roller = state.current;
+  const s = clone(state);
+  if (by === roller) {
+    const p = s.players[roller];
+    p.turns++;
+    p.farkles++;
+    s.last = { type: 'fion', player: roller, by, wrong: true, points: s.turn.points };
+    (s.log ??= []).push({ r: s.round, p: roller, t: 'farkle', fion: by, wrong: true, pts: s.turn.points, total: p.score });
+    return endTurn(s);
+  }
+  const w = s.players[by];
+  const lost = Math.min(FION_WRONG, w.score);
+  w.score -= lost;
+  s.last = { type: 'fion', player: roller, by, wrong: true, penalty: lost };
+  (s.log ??= []).push({ r: s.round, p: by, t: 'fion-wrong', pts: lost, total: w.score });
+  return s;
+}
+
 /** Face de la paire à compléter (dés de l'app), sinon null. */
 export const fionFace = (state) => (state.virtual && state.turn.roll ? pairOf(state.turn.roll) : null);
 
@@ -328,6 +368,7 @@ export const fionFace = (state) => (state.virtual && state.turn.roll ? pairOf(st
  * Applique la règle : `by` l'a dit en premier. Vrais dés et lanceur : `face` est la face de la paire.
  */
 export function fion(state, by, face) {
+  if (state?.virtual && !state.campaign && canCallFion(state) && pairOf(state.turn.roll) == null) return fionWrong(state, by);
   if (!canFion(state) || !Number.isInteger(by) || by < 0 || by >= state.players.length) return state;
   const roller = state.current;
   if (by === roller) {

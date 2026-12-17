@@ -115,6 +115,10 @@ function partie(core) {
         : `<li class="log-row"><span class="lg-name">${name}</span><span class="lg-what">trou de bite : rejoue</span><span class="lg-pts">0</span><span class="lg-total">${fmt(e.total)}</span></li>`;
       continue;
     }
+    if (e.t === 'fion-wrong') {
+      body += `<li class="log-row"><span class="lg-name">${name}</span><span class="lg-what">fion à tort</span><span class="lg-pts down">${e.pts ? '−' + fmt(e.pts) : '0'}</span><span class="lg-total">${fmt(e.total)}</span></li>`;
+      continue;
+    }
     if (e.t === 'steal') {
       body += `<li class="log-row"><span class="lg-name">${name}</span><span class="lg-what">vole ${esc(game.players[e.from]?.name ?? '?')}</span><span class="lg-pts up">+${fmt(e.pts)}</span><span class="lg-total">${fmt(e.total)}</span></li>`;
       continue;
@@ -122,7 +126,7 @@ function partie(core) {
     body +=
       e.t === 'bank'
         ? `<li class="log-row"><span class="lg-name">${name}</span><span class="lg-what">${e.save ? `sauvé (${esc(POWERS[e.save]?.short ?? '')})` : 'encaisse'}</span><span class="lg-pts up">+${fmt(e.pts)}</span><span class="lg-total">${fmt(e.total)}</span></li>`
-        : `<li class="log-row"><span class="lg-name">${name}</span><span class="lg-what">${e.fion != null ? `fion (${esc(game.players[e.fion]?.name ?? '?')})` : 'rien ne marque'}</span><span class="lg-pts down">${e.pts ? '−' + fmt(e.pts) : '0'}</span><span class="lg-total">${fmt(e.total)}</span></li>`;
+        : `<li class="log-row"><span class="lg-name">${name}</span><span class="lg-what">${e.wrong ? 'fion à tort' : e.fion != null ? `fion (${esc(game.players[e.fion]?.name ?? '?')})` : 'rien ne marque'}</span><span class="lg-pts down">${e.pts ? '−' + fmt(e.pts) : '0'}</span><span class="lg-total">${fmt(e.total)}</span></li>`;
   }
   return body + '</ol>';
 }
