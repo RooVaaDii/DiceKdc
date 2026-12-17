@@ -188,7 +188,7 @@ async function main() {
     ['/js/elo.js', /javascript/],
     ['/manifest.webmanifest', /manifest\+json|application\/json/],
     ['/css/app.css', /text\/css/],
-    ['/icons/icon-192-v4.png', /image\/png/],
+    ['/icons/icon-192-v5.png', /image\/png/],
   ];
   for (const [p, re] of types) {
     r = await req('GET', p);
@@ -208,7 +208,7 @@ async function main() {
 
   // --- en-têtes de cache
   const long = /max-age=2592000/;
-  for (const p of ['/icons/icon-192-v4.png', '/js/vendor/qrcode.mjs']) {
+  for (const p of ['/icons/icon-192-v5.png', '/js/vendor/qrcode.mjs']) {
     r = await req('GET', p);
     ok(long.test(r.headers.get('cache-control') || ''), `${p} : cache long`, r.headers.get('cache-control'));
   }

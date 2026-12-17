@@ -11,97 +11,107 @@
   padding: 8px 16px 12px;
 }
 
-/* ---------- Barre du haut : menu, objectif, barème, annuler ---------- */
+/* ---------- Barre du haut : menu, objectif (entre deux fleurs de lys), barème, annuler ---------- */
 
 .game-top { display: grid; grid-template-columns: 44px 44px minmax(0, 1fr) 44px 44px; align-items: center; min-height: 44px; margin: 0 -8px; }
-.game-top .goal { grid-column: 3; }
 .game-top .goal {
-  flex: 1 1 auto;
+  grid-column: 3;
+  display: flex; align-items: center; justify-content: center; gap: 6px;
   min-width: 0;
-  text-align: center;
   white-space: nowrap;
   overflow: hidden;
-  text-overflow: ellipsis;
   color: var(--muted);
 }
-.goal-k { font: 500 var(--fs-15) / 1 var(--font-label); letter-spacing: 0.02em; }
-.goal-v { font: 600 var(--fs-22) / 1 var(--font-display); color: var(--ink); margin-left: 4px; }
-.goal-last { font: 600 var(--fs-22) / 1 var(--font-display); color: var(--accent); }
+.goal-lys { width: 16px; height: 16px; flex: none; color: var(--accent); }
+.goal-k { font: 700 var(--fs-15) / 1 var(--font-label); letter-spacing: 0.04em; }
+.goal-v { font: 700 26px / 1 var(--font-display); color: var(--ink); }
+.goal-last { font: 700 26px / 1 var(--font-display); color: var(--accent); }
 
-/* ---------- Scores : une case par joueur, défilement au-delà de la largeur ---------- */
+/* ---------- Scores : un écusson et une case par joueur ; à deux, face à face sous le fanion « VS » ---------- */
 
-.game .scores { gap: 6px; flex: none; scroll-snap-type: x proximity; }
+.game .scores { gap: 6px; flex: none; scroll-snap-type: x proximity; padding: 2px; margin: -2px; }
 .game .score {
   flex: 1 0 0;
-  min-width: 76px;
-  max-width: 180px;
-  flex-direction: column;
-  align-items: stretch;
-  justify-content: center;
-  gap: 0;
-  min-height: 52px;
-  padding: 4px 10px;
-  border-radius: var(--radius);
-  background: var(--surface);
-  box-shadow: inset 0 0 0 1px var(--line);
+  min-width: 96px;
+  max-width: 200px;
+  flex-direction: row;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 8px;
+  min-height: 56px;
+  padding: 6px 10px 6px 8px;
+  border-radius: 12px;
+  background: transparent;
+  box-shadow: inset 0 0 0 1.5px var(--line-2);
+  color: var(--ink);
   scroll-snap-align: start;
   transition: background-color var(--ui), box-shadow var(--ui);
 }
-.game .score.is-current { background: var(--surface-2); box-shadow: inset 0 0 0 1px var(--gold-line); }
-.game .score.is-last .score-name::after { content: " ·  dernier tour"; color: var(--accent); }
-.game .score-name { display: flex; align-items: center; gap: 4px; min-width: 0; font-size: var(--fs-13); line-height: 1.2; }
-.game .score-n { overflow: hidden; text-overflow: ellipsis; }
-.game .score-me { flex: none; padding: 0 5px; border-radius: 6px; font-size: 10px; line-height: 15px; text-transform: uppercase; letter-spacing: .06em; background: color-mix(in srgb, var(--accent) 22%, transparent); color: var(--accent); }
+.game .score.is-current { background: var(--surface); box-shadow: inset 0 0 0 2.5px var(--ink), 0 3px 0 rgba(59, 26, 18, 0.18); }
+.game .score-crest { width: 30px; height: 34px; flex: none; }
+.game .score-txt { display: flex; flex-direction: column; align-items: flex-start; gap: 1px; min-width: 0; }
+.game .score.is-last .score-name::after { content: " ·  dernier tour"; color: var(--accent); white-space: nowrap; }
+.game .score-name { display: flex; align-items: center; gap: 4px; min-width: 0; max-width: 100%; font: 700 15px / 1.15 var(--font-display); }
+.game .score-n { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.game .score-me { flex: none; padding: 0 5px; border-radius: 6px; font: 700 10px / 15px var(--font); text-transform: uppercase; letter-spacing: .06em; background: var(--accent); color: var(--on-accent); }
 .game .powers.is-mine.is-idle .pw-chip:not(.spent) { opacity: .8; }
 .game .score .icon { width: 14px; height: 14px; }
-.game .score-pts { font: 600 24px / 1.05 var(--font-display); font-variant-numeric: tabular-nums lining-nums; text-align: left; }
+.game .score-pts { font: 800 20px / 1.05 var(--font); font-variant-numeric: tabular-nums lining-nums; text-align: left; }
 .game .score:not(.is-current) .score-pts { color: var(--muted); }
 
-/* 5 ou 6 joueurs en portrait : deux rangées de trois cases compactes (nom à gauche, points à droite) */
+/* à deux : [écusson nom / points]  fanion  [points / nom écusson] */
+.game .scores.is-duel { display: grid; grid-template-columns: minmax(0, 1fr) 56px minmax(0, 1fr); align-items: start; gap: 4px; overflow: visible; }
+.game .scores.is-duel .score { max-width: none; min-width: 0; min-height: 64px; gap: 10px; box-shadow: none; padding: 6px 8px; }
+.game .scores.is-duel .score.is-current { box-shadow: inset 0 0 0 2.5px var(--ink), 0 3px 0 rgba(59, 26, 18, 0.18); }
+.game .scores.is-duel .score-crest { width: 42px; height: 48px; }
+.game .scores.is-duel .score-name { font-size: 22px; }
+.game .scores.is-duel .score-pts { font-size: 22px; }
+.game .scores.is-duel .duel-r { flex-direction: row-reverse; }
+.game .scores.is-duel .duel-r .score-txt { align-items: flex-end; }
+.game .scores.is-duel .duel-r .score-name { flex-direction: row-reverse; }
+.game .scores.is-duel .score.is-last .score-name::after { content: none; }
+.game .scores.is-duel .score.is-last .score-pts::after { content: " · dernier tour"; font: 600 12px / 1 var(--font); color: var(--accent); }
+.duel-vs { align-self: stretch; display: flex; flex-direction: column; align-items: center; margin-bottom: -12px; pointer-events: none; }
+.duel-vs .pennant { width: 52px; height: auto; flex: none; margin-top: -8px; }
+.duel-vs::after { content: ""; flex: 1 1 auto; width: 2.2px; background: var(--ink); }
+.game.mode-powers .duel-vs { margin-bottom: 0; }
+.game.mode-powers .duel-vs::after { display: none; }
+
+/* 5 ou 6 joueurs en portrait : deux rangées de trois cases compactes */
 @media (orientation: portrait), (max-aspect-ratio: 5/4) {
   .game:is(.n5, .n6) .scores { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); overflow: visible; }
-  .game:is(.n5, .n6) .score { min-width: 0; max-width: none; min-height: 44px; flex-direction: row; align-items: center; justify-content: space-between; gap: 6px; padding: 0 10px; }
+  .game:is(.n5, .n6) .score { min-width: 0; max-width: none; min-height: 48px; gap: 6px; padding: 4px 8px 4px 6px; }
+  .game:is(.n5, .n6) .score-crest { width: 22px; height: 25px; }
   .game:is(.n5, .n6) .score-pts { font-size: var(--fs-17); }
-  /* 7 à 10 joueurs : quatre ou cinq cases par rangée, nom au-dessus des points */
+  /* 7 à 10 joueurs : quatre ou cinq cases par rangée, sans écusson */
   .game:is(.n7, .n8, .n9, .n10) .scores { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; overflow: visible; }
   .game:is(.n9, .n10) .scores { grid-template-columns: repeat(5, minmax(0, 1fr)); }
   .game:is(.n7, .n8, .n9, .n10) .score { min-width: 0; max-width: none; min-height: 44px; padding: 3px 6px; border-radius: 9px; }
-  .game:is(.n7, .n8, .n9, .n10) .score-name { font-size: 11.5px; }
+  .game:is(.n7, .n8, .n9, .n10) .score-crest { display: none; }
+  .game:is(.n7, .n8, .n9, .n10) .score-name { font-size: 12.5px; }
   .game:is(.n7, .n8, .n9, .n10) .score-pts { font-size: 16px; }
   .game:is(.n7, .n8, .n9, .n10) .score.is-last .score-name::after { content: " ·"; }
 }
 
-/* ---------- Plateau ---------- */
+/* ---------- Plateau : cartouche crème cerné d'encre, tapis rouille (js/ui/art.js, dessiné à sa taille) ---------- */
 
-/* Fond : l'illustration de Romain (img/table-v2.webp, 887 × 1774 : bougie, chope, plateau de cuir, bourse)
-   couvre tout l'écran, du haut au bas (.table-bg, fixe, derrière tout). game.js (fitTable) règle sa taille
-   et sa place pour que le cuir tombe sous .table-area, puis pose le plateau (.tray) sur le cuir :
-   variables --tb-size, --tb-pos, --tray-l/t/w/h sur <html> (morph ne les efface pas). Pas de masque CSS. */
 .screen.game { position: relative; isolation: isolate; }
-.game .table-bg {
-  position: fixed; inset: 0; z-index: -1; pointer-events: none;
-  /* l'image calée sur le cuir ; derrière (paysage, grands écrans), la même assombrie, en plein écran */
-  background:
-    url("../img/table-v2.webp") var(--tb-pos, center) / var(--tb-size, cover) no-repeat,
-    linear-gradient(rgba(24, 12, 5, 0.78), rgba(24, 12, 5, 0.78)),
-    #2b1709 url("../img/table-v2.webp") center / cover no-repeat;
-}
 .game .table-area { position: relative; flex: 1 1 auto; min-height: 0; }
 .game .tray {
-  position: absolute;
-  left: var(--tray-l, 0px); top: var(--tray-t, 0px); width: var(--tray-w, 100%); height: var(--tray-h, 100%);
+  position: absolute; inset: 0;
   display: flex;
   flex-direction: column;
-  padding: 0;
   container-type: inline-size;
-  background: none;
-  box-shadow: none;
-  border-radius: 0;
+  color: var(--on-accent);
+  --sel-ring: var(--sel);
+  --die-drop: 0 calc(var(--die) * 0.09) 0 rgba(48, 12, 4, 0.4);
 }
-.game .tray-in { position: relative; flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; gap: 6px; padding: 10px 8px 6px; }
-.game .sel-text { text-shadow: 0 1px 3px rgba(0, 0, 0, 0.9), 0 0 8px rgba(0, 0, 0, 0.6); }
-.game .tray .turn-k { color: rgba(246, 236, 221, 0.75); }
-.game .dice-zone { --die: clamp(40px, min(22cqw, 10.5vh), 96px); --dgap: clamp(10px, 4cqw, 20px); flex: 1 1 auto; min-height: 0; justify-content: center; align-content: center; gap: var(--dgap); }
+.tray-frame { position: absolute; inset: 0; z-index: 0; pointer-events: none; }
+.tray-frame svg { width: 100%; height: 100%; overflow: visible; }
+.game .tray-in { position: relative; z-index: 1; flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; gap: 6px; padding: 42px 24px 38px; }
+.game .tray .turn-k { color: rgba(253, 246, 234, 0.8); }
+.game .tray .hint { color: rgba(253, 246, 234, 0.85); }
+.game .dice-zone { --die: clamp(40px, min(20cqw, 10vh), 92px); --dgap: clamp(10px, 4cqw, 20px); flex: 1 1 auto; min-height: 0; justify-content: center; align-content: center; gap: var(--dgap); }
 .game .dice-zone.virtual { width: calc(var(--cols, 3) * var(--die) + (var(--cols, 3) - 1) * var(--dgap) + 16px); max-width: 100%; align-self: center; }
 .game .dice-zone.real { flex-direction: column; flex-wrap: nowrap; gap: 12px; }
 .game .real-tray, .game .pad { justify-content: center; gap: 10px; }
@@ -115,13 +125,14 @@
 /* mis de côté : les dés des lancers précédents, puis la sélection en cours (retoucher = reprendre) */
 .game .kept-row { --die: 30px; display: flex; align-items: center; justify-content: center; min-height: 44px; gap: 4px; }
 .game .kept-pick { flex: 0 1 44px; min-width: 40px; height: 44px; display: grid; place-items: center; padding: 0; border: 0; background: none; color: inherit; cursor: pointer; -webkit-tap-highlight-color: transparent; }
-.game .kept-pick .die { --die: 36px; outline: 3px solid var(--accent); outline-offset: 2px; }
-.game .kept-pick.is-bad .die { outline-color: var(--bad); }
+.game .kept-pick .die { --die: 36px; outline: 3px solid var(--sel); outline-offset: 2px; }
+.game .kept-pick.is-bad .die { outline-color: #ffab95; }
 .game .kept-pick:disabled { cursor: default; }
-.game .kept-pick:focus-visible { outline: 2px solid var(--ink); outline-offset: 0; border-radius: 10px; }
+.game .kept-pick:focus-visible { outline: 2px solid var(--on-accent); outline-offset: 0; border-radius: 10px; }
 .turn-pts { flex: none; align-self: flex-end; display: flex; align-items: baseline; gap: 6px; color: var(--muted); white-space: nowrap; }
-.turn-k { font: 500 var(--fs-15) / 1 var(--font-label); }
-.turn-v { font: 600 var(--fs-22) / 1 var(--font-display); color: var(--accent); }
+.turn-k { font: 700 var(--fs-15) / 1 var(--font-label); letter-spacing: 0.03em; }
+.turn-v { font: 700 26px / 1 var(--font-display); color: var(--accent); }
+.game .tray .turn-v { color: var(--sel); }
 
 /* ---------- Ligne d'aide (points de la sélection, consigne) ---------- */
 
@@ -180,6 +191,11 @@
   .game:is(.n7, .n8, .n9, .n10) .score-name { font-size: 11.5px; }
   .game:is(.n7, .n8, .n9, .n10) .score-pts { font-size: 16px; }
   .game .score { min-width: 0; max-width: none; }
+  .game .scores.is-duel { grid-template-columns: minmax(0, 1fr) 56px minmax(0, 1fr); }
+  .game .scores.is-duel .score-name { font-size: 19px; }
+  .duel-vs { margin-bottom: 0; }
+  .duel-vs::after { display: none; }
+  .duel-vs .pennant { margin-top: -10px; }
   .game .powers { grid-row: 3; }
   .game .sel-line { grid-row: 4; align-self: start; }
   .game .actions { grid-row: 6; }
@@ -194,10 +210,12 @@
   .game .actions .btn-lg { min-height: 52px; }
 }
 
-/* Sur l'illustration : un bouton éteint reste opaque (sinon le décor passe au travers) */
-.game .actions .btn:disabled { opacity: 1; background: #1f1512; color: rgba(246, 236, 221, 0.42); border-color: rgba(246, 236, 221, 0.12); box-shadow: none; }
-.game .actions .btn-danger { background: #1f1512; }
-.game .actions .btn-danger:disabled { color: rgba(240, 128, 128, 0.5); box-shadow: inset 0 0 0 1px rgba(240, 128, 128, 0.3); }
+/* boutons d'action : icône à gauche, libellé gothique et seconde ligne alignés à gauche (comme la maquette) */
+.game .actions .btn-ico { flex-direction: row; justify-content: center; gap: 10px; text-align: left; }
+.game .actions .btn-ico > .icon { width: 26px; height: 26px; }
+.btn-t { display: flex; flex-direction: column; align-items: flex-start; min-width: 0; font-size: 22px; line-height: 1.05; }
+.game .actions .btn-t small { font-size: 13.5px; }
+.game .actions .btn:disabled { opacity: 0.5; }
 
 /* ---------- Campagne : dés pipés (butin), règles orales ---------- */
 .rw-dice { display: grid; grid-template-columns: repeat(6, 1fr); gap: 6px; margin-top: 14px; }
@@ -213,16 +231,16 @@
 .fion-faces { display: grid; grid-template-columns: repeat(6, 1fr); gap: 6px; margin: 8px 0 12px; }
 .fion-face { display: grid; place-items: center; padding: 6px 0; background: none; border: 0; border-radius: var(--radius); cursor: pointer; }
 .fion-face:active { transform: scale(0.94); }
-.adv-intro .advi h3 { font-family: var(--font-display); font-size: var(--fs-17); color: var(--gold); margin: 14px 0 4px; }
+.adv-intro .advi h3 { font-family: var(--font-display); font-size: var(--fs-17); color: var(--accent); margin: 14px 0 4px; }
 .adv-intro .advi ul { margin: 0; padding-left: 18px; display: grid; gap: 4px; }
 .adv-intro .advi-lead { margin: 0 0 4px; }
 .adv-intro .advi-boss { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
 .adv-intro .advi-boss li { display: flex; gap: 8px; align-items: baseline; }
 .adv-intro .advi-boss small { color: var(--muted); }
-.adv-intro .advi-k { flex: none; width: 20px; color: var(--gold); text-align: right; }
+.adv-intro .advi-k { flex: none; width: 20px; color: var(--accent); text-align: right; }
 .adv-intro .sheet-actions { margin-top: 16px; }
 .rw-die.is-off { opacity: .45; }
 .game .pad .pad-sep { flex-basis: 100%; height: 0; }
 .game.is-adventure-real .pad { --die: clamp(40px, min(13vw, 6.5vh), 60px); }
-.game .score-start { flex: none; display: inline-flex; color: var(--gold); }
+.game .score-start { flex: none; display: inline-flex; color: var(--accent); }
 .game .score-start svg { width: 13px; height: 13px; }

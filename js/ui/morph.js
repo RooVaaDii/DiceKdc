@@ -28,6 +28,7 @@ function syncAttrs(a, b) {
 /** Met le nœud vivant `a` à l'image de `b` (même balise) : attributs, texte, enfants. */
 export function morph(a, b) {
   syncAttrs(a, b);
+  if (a.nodeType === 1 && a.hasAttribute('data-morph-keep')) return; // contenu dessiné après coup (cadres)
   morphChildren(a, b);
 }
 

@@ -87,7 +87,7 @@ export const actions = {
   'table-leave': (_el, core) => core.leaveTable(),
   'table-share': (_el, core) => {
     const code = core.live.code;
-    navigator.share?.({ title: 'Dés de Taverne', text: `Rejoins la table ${code}`, url: inviteUrl(code) }).catch(() => {});
+    navigator.share?.({ title: 'Farkle', text: `Rejoins la table ${code}`, url: inviteUrl(code) }).catch(() => {});
   },
   'table-copy': (_el, core) => {
     const url = inviteUrl(core.live.code);

@@ -1,6 +1,6 @@
-# Dés de Taverne
+# Farkle
 
-Compteur de points pour le jeu de dés de taverne (famille Farkle), à jouer **avec de vrais dés**.
+Compteur de points pour le Farkle, à jouer **avec de vrais dés**.
 L'app suit la partie et calcule les points ; c'est une PWA installable et jouable hors ligne.
 
 | Accueil | Partie |

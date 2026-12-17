@@ -1,5 +1,5 @@
 /* =============================================================================
-   Dés de Taverne : jetons et composants partagés (le seul endroit où ils vivent).
+   Farkle : jetons et composants partagés (le seul endroit où ils vivent).
    Les styles propres à un écran vont dans game.css (partie), setup.css (préparation, tirage, fin),
    panes.css (Table, Classement, Règles). Réutiliser ces classes avant d'en créer.
 
@@ -35,28 +35,34 @@
    ============================================================================= */
 
 :root {
-  --bg: #0d060b;
-  --surface: #1b0e17;
-  --surface-2: #2a1824;
-  --ink: #ffffff;
-  --muted: rgba(255, 255, 255, 0.62);
-  --line: rgba(255, 255, 255, 0.1);
-  --accent: #ff488b;
-  --on-accent: #1a0711;
-  --good: #5cc497;
-  --bad: #d96a6a;
-  --ivory: #f4efe6;
-  --pip: #1c1418;
+  /* DA crème et rouille : fond crème, encre brun foncé, rouge rouille (tapis, bouton principal) */
+  --bg: #f6ecdc;
+  --surface: #fcf6ec;
+  --surface-2: #efe1c9;
+  --ink: #3b1a12;
+  --muted: #74513f;
+  --line: rgba(59, 26, 18, 0.2);
+  --line-2: rgba(59, 26, 18, 0.45);
+  --accent: #a8341f;
+  --accent-deep: #7e2313;
+  --on-accent: #fdf6ea;
+  --good: #2e6a37;
+  --bad: #a3261a;
+  --ivory: #fdf7ec;
+  --pip: #3b1a12;
   --die-0: #2b2328;
   --die-1: #9d9ba1;
   --die-2: #fbfaf6;
   --die-3: #7d4fc0;
   --die-4: #f2c41b;
   --die-5: #35a56e;
-  --gold: #c9a45c;
-  --gold-line: rgba(201, 164, 92, 0.28);
+  --gold: #b07d22;
+  --gold-line: rgba(59, 26, 18, 0.3);
+  --lys-rust: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20100%20100%22%3E%3Cpath%20d%3D%22M50%202C55%209%2063%2017%2063%2027C63%2038%2057%2047%2055.5%2056V73H44.5V56C43%2047%2037%2038%2037%2027C37%2017%2045%209%2050%202Z%20M44.5%2060C42%2050%2033%2039%2022%2039C12%2039%205%2045%205%2052C5%2058%209%2063%2014%2066.5C15.5%2067.5%2017%2066.5%2018%2064C19%2061.5%2020%2060%2022%2059C25%2057%2030%2057%2033%2060C36%2063%2038%2067%2039%2072H44.5Z%20M55.5%2060C58%2050%2067%2039%2078%2039C88%2039%2095%2045%2095%2052C95%2058%2091%2063%2086%2066.5C84.5%2067.5%2083%2066.5%2082%2064C81%2061.5%2080%2060%2078%2059C75%2057%2070%2057%2067%2060C64%2063%2062%2067%2061%2072H55.5Z%20M33%2072.5H67C70%2072.5%2072%2075%2073%2076.2C72%2077.5%2070%2080%2067%2080H33C30%2080%2028%2077.5%2027%2076.2C28%2075%2030%2072.5%2033%2072.5Z%20M44%2080H56C56%2087%2053%2092%2050%2098C47%2092%2044%2087%2044%2080Z%20M45%2080C43%2085%2037%2088%2031%2086C33%2085%2035%2083%2036%2080Z%20M55%2080C57%2085%2063%2088%2069%2086C67%2085%2065%2083%2064%2080Z%22%20fill%3D%22%23a8341f%22%2F%3E%3C%2Fsvg%3E");
+  --lys-ink: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20100%20100%22%3E%3Cpath%20d%3D%22M50%202C55%209%2063%2017%2063%2027C63%2038%2057%2047%2055.5%2056V73H44.5V56C43%2047%2037%2038%2037%2027C37%2017%2045%209%2050%202Z%20M44.5%2060C42%2050%2033%2039%2022%2039C12%2039%205%2045%205%2052C5%2058%209%2063%2014%2066.5C15.5%2067.5%2017%2066.5%2018%2064C19%2061.5%2020%2060%2022%2059C25%2057%2030%2057%2033%2060C36%2063%2038%2067%2039%2072H44.5Z%20M55.5%2060C58%2050%2067%2039%2078%2039C88%2039%2095%2045%2095%2052C95%2058%2091%2063%2086%2066.5C84.5%2067.5%2083%2066.5%2082%2064C81%2061.5%2080%2060%2078%2059C75%2057%2070%2057%2067%2060C64%2063%2062%2067%2061%2072H55.5Z%20M33%2072.5H67C70%2072.5%2072%2075%2073%2076.2C72%2077.5%2070%2080%2067%2080H33C30%2080%2028%2077.5%2027%2076.2C28%2075%2030%2072.5%2033%2072.5Z%20M44%2080H56C56%2087%2053%2092%2050%2098C47%2092%2044%2087%2044%2080Z%20M45%2080C43%2085%2037%2088%2031%2086C33%2085%2035%2083%2036%2080Z%20M55%2080C57%2085%2063%2088%2069%2086C67%2085%2065%2083%2064%2080Z%22%20fill%3D%22%233b1a12%22%2F%3E%3C%2Fsvg%3E");
+  --sel: #f3cf72; /* anneau d'un dé choisi sur le tapis */
 
-  --font: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, sans-serif;
+  --font: "Alegreya", Georgia, "Times New Roman", serif;
   --font-display: "Grenze Gotisch", Georgia, serif;
   --font-label: "Alegreya SC", Georgia, serif;
   --fs-13: 13px;
@@ -66,7 +72,7 @@
   --fs-32: 32px;
   --fs-48: 48px;
 
-  --radius: 12px;
+  --radius: 14px;
   --fast: 120ms;
   --ui: 200ms;
   --roll: 600ms;
@@ -80,16 +86,28 @@
   --app-h: 100dvh;
   --tabs-h: 56px;
   --die: 48px; /* taille des dés : héritée, à poser sur un conteneur (ou dieHtml size) */
-  color-scheme: dark;
+  color-scheme: light;
 }
 
-/* ---------- Polices (fonts/, SIL OFL) : deux fichiers, chargés sans bloquer le texte ---------- */
+/* ---------- Polices (fonts/, SIL OFL) : Grenze Gotisch (titres, 600 et 700), Alegreya (texte), Alegreya SC (libellés) ---------- */
 
 @font-face {
   font-family: "Grenze Gotisch";
-  font-weight: 400 700;
+  font-weight: 400 650;
   font-display: swap;
   src: url("../fonts/grenze-gotisch-600.woff2") format("woff2");
+}
+@font-face {
+  font-family: "Grenze Gotisch";
+  font-weight: 651 900;
+  font-display: swap;
+  src: url("../fonts/grenze-gotisch-700.woff2") format("woff2");
+}
+@font-face {
+  font-family: "Alegreya";
+  font-weight: 400 900;
+  font-display: swap;
+  src: url("../fonts/alegreya-var.woff2") format("woff2");
 }
 @font-face {
   font-family: "Alegreya SC";
@@ -113,10 +131,12 @@ html, body { margin: 0; height: 100%; height: 100dvh; }
   html, body { height: 100vh; height: 100lvh; }
   :root { --app-h: 100vh; --app-h: 100lvh; }
 }
+/* iPhone installé (barre d'état « black-translucent », texte blanc) : une bande d'encre sous la barre */
 body {
-  background: var(--bg);
+  background: linear-gradient(var(--ink) 0 var(--safe-t), var(--bg) var(--safe-t)) var(--bg);
   color: var(--ink);
-  font: 400 var(--fs-15)/1.4 var(--font);
+  font: 500 var(--fs-15)/1.4 var(--font);
+  font-variant-numeric: lining-nums;
   -webkit-font-smoothing: antialiased;
   -webkit-text-size-adjust: 100%;
   -webkit-tap-highlight-color: transparent;
@@ -145,12 +165,11 @@ img, svg { display: block; }
 .orn::before {
   content: "";
   display: inline-block;
-  width: 6px;
-  height: 6px;
-  margin: 0 10px 0 2px;
-  vertical-align: 0.2em;
-  background: var(--gold);
-  transform: rotate(45deg);
+  width: 0.8em;
+  height: 0.8em;
+  margin: 0 8px 0 0;
+  vertical-align: -0.05em;
+  background: var(--lys-rust) center / contain no-repeat;
 }
 .muted { color: var(--muted); }
 .num { font-variant-numeric: tabular-nums lining-nums; }
@@ -208,13 +227,13 @@ body[data-screen="game"] #shell { padding-bottom: var(--safe-b); }
 
 .pane { max-width: 560px; margin: 0 auto; padding: 16px 16px 32px; position: relative; }
 .pane-x { position: absolute; top: 8px; right: 8px; }
-.pane-title { font: 600 26px / 1.2 var(--font-display); margin: 6px 52px 16px 0; }
+.pane-title { font: 700 32px / 1.15 var(--font-display); margin: 6px 52px 16px 0; }
 
 #tabs {
   display: flex;
   justify-content: center;
   background: var(--bg);
-  border-top: 1px solid var(--line);
+  border-top: 2px solid var(--line);
   padding: 0 8px var(--safe-b);
 }
 .tab {
@@ -234,8 +253,8 @@ body[data-screen="game"] #shell { padding-bottom: var(--safe-b); }
   letter-spacing: 0.02em;
   transition: color var(--fast);
 }
-.tab.is-active { color: var(--ink); }
-.tab.is-active .icon { color: var(--gold); }
+.tab.is-active { color: var(--ink); font-weight: 700; }
+.tab.is-active .icon { color: var(--accent); }
 .tab-badge {
   position: absolute; top: 6px; left: calc(50% + 8px);
   min-width: 18px; height: 18px; padding: 0 5px; border-radius: 999px;
@@ -255,24 +274,27 @@ body[data-screen="game"] #shell { padding-bottom: var(--safe-b); }
   min-height: 48px;
   padding: 6px 16px;
   border: 0;
-  border-radius: 999px;
-  background: var(--surface-2);
+  border-radius: var(--radius);
+  background: var(--surface);
+  box-shadow: inset 0 0 0 2px var(--ink);
   color: var(--ink);
-  font: 500 17px / 1.15 var(--font-label);
-  letter-spacing: 0.02em;
+  font: 700 19px / 1.1 var(--font-display);
+  letter-spacing: 0.01em;
   text-align: center;
   transition: transform var(--fast) var(--ease), opacity var(--fast), background-color var(--fast);
 }
 .btn > .icon { width: 20px; height: 20px; }
 .btn:has(> .icon) { flex-direction: row; gap: 8px; }
-.btn small { display: block; font: 400 var(--fs-13) / 1.25 var(--font); letter-spacing: 0; opacity: 0.8; font-variant-numeric: tabular-nums; }
-.btn-primary { background: var(--accent); color: var(--on-accent); }
-.btn-secondary { background: var(--surface-2); }
-.btn-ghost { background: transparent; color: var(--ink); }
-.btn-danger { background: transparent; color: var(--bad); box-shadow: inset 0 0 0 1px currentColor; }
+.btn small { display: block; font: 500 var(--fs-13) / 1.25 var(--font); letter-spacing: 0; opacity: 0.85; font-variant-numeric: tabular-nums lining-nums; }
+/* principal : aplat rouille ; secondaire : crème cerné d'encre ; fantôme : sans cadre */
+.btn-primary { background: var(--accent); color: var(--on-accent); box-shadow: none; }
+.btn-secondary { background: var(--surface); }
+.btn-ghost { background: transparent; color: var(--ink); box-shadow: none; }
+.btn-danger { background: transparent; color: var(--bad); box-shadow: inset 0 0 0 2px currentColor; }
+.btn:has(> .icon) > .icon { width: 24px; height: 24px; }
 .btn-lg { min-height: 52px; }
 .btn-block { display: flex; width: 100%; }
-.btn:disabled { opacity: 0.38; }
+.btn:disabled { opacity: 0.42; }
 
 .icon-btn {
   display: inline-grid;
@@ -288,6 +310,7 @@ body[data-screen="game"] #shell { padding-bottom: var(--safe-b); }
   transition: transform var(--fast) var(--ease), background-color var(--fast), opacity var(--fast);
 }
 .icon-btn:disabled { opacity: 0.38; }
+.icon-btn:active:not(:disabled) { background: var(--surface-2); }
 
 /* appui : un léger enfoncement, rien d'autre */
 .btn:active:not(:disabled), .icon-btn:active:not(:disabled), .chip:active:not(:disabled),
@@ -298,19 +321,19 @@ body[data-screen="game"] #shell { padding-bottom: var(--safe-b); }
 .pill {
   display: inline-flex; align-items: center; gap: 6px;
   min-height: 26px; padding: 0 10px; border-radius: 999px;
-  background: var(--surface-2); color: var(--ink); font-size: var(--fs-13); white-space: nowrap;
+  background: var(--surface-2); color: var(--ink); font-size: var(--fs-13); font-weight: 600; white-space: nowrap;
 }
 .chip {
   display: inline-flex; align-items: center; gap: 6px;
-  min-height: 44px; padding: 0 16px; border: 1px solid var(--line); border-radius: 999px;
-  background: var(--surface); color: var(--ink); font-size: var(--fs-15);
+  min-height: 44px; padding: 0 16px; border: 2px solid var(--line-2); border-radius: 999px;
+  background: var(--surface); color: var(--ink); font-size: var(--fs-15); font-weight: 600;
   transition: transform var(--fast) var(--ease), background-color var(--fast);
 }
 .chip > .icon { width: 18px; height: 18px; }
-.chip[aria-pressed="true"] { background: var(--surface-2); border-color: transparent; }
+.chip[aria-pressed="true"] { background: var(--accent); color: var(--on-accent); border-color: var(--accent); }
 
 /* Couleurs des dés (COLOR_NAMES) : --tint pour un aplat, --tint-ink pour ce qui est posé dessus. */
-.c-0 { --tint: var(--die-0); --tint-ink: #ffffff; }
+.c-0 { --tint: var(--die-0); --tint-ink: #f6e7c8; }
 .c-1 { --tint: var(--die-1); --tint-ink: #17121a; }
 .c-2 { --tint: var(--die-2); --tint-ink: #17121a; }
 .c-3 { --tint: var(--die-3); --tint-ink: #ffffff; }
@@ -318,27 +341,27 @@ body[data-screen="game"] #shell { padding-bottom: var(--safe-b); }
 .c-5 { --tint: var(--die-5); --tint-ink: #ffffff; }
 .swatch {
   display: inline-block; flex: none; width: 12px; height: 12px; border-radius: 999px;
-  background: var(--tint, var(--muted)); box-shadow: inset 0 0 0 1px var(--line);
+  background: var(--tint, var(--muted)); box-shadow: inset 0 0 0 1.5px var(--line-2);
 }
 
 /* ---------- Contrôle segmenté ---------- */
 
-.seg { display: flex; gap: 4px; padding: 4px; border-radius: 999px; background: var(--surface); }
+.seg { display: flex; gap: 4px; padding: 4px; border-radius: var(--radius); background: var(--surface); box-shadow: inset 0 0 0 2px var(--line-2); }
 .seg > button {
   flex: 1 1 0;
   min-width: 0;
   min-height: 44px;
   padding: 0 12px;
   border: 0;
-  border-radius: 999px;
+  border-radius: 10px;
   background: transparent;
   color: var(--muted);
   font-size: var(--fs-15);
-  font-weight: 600;
+  font-weight: 700;
   white-space: nowrap;
   transition: background-color var(--fast), color var(--fast), transform var(--fast) var(--ease);
 }
-.seg > [aria-checked="true"], .seg > [aria-selected="true"], .seg > [aria-pressed="true"] { background: var(--surface-2); color: var(--ink); }
+.seg > [aria-checked="true"], .seg > [aria-selected="true"], .seg > [aria-pressed="true"] { background: var(--accent); color: var(--on-accent); }
 .seg > button:disabled { opacity: 0.38; }
 
 /* ---------- Saisie ---------- */
@@ -347,11 +370,12 @@ body[data-screen="game"] #shell { padding-bottom: var(--safe-b); }
   width: 100%;
   min-height: 48px;
   padding: 0 14px;
-  border: 1px solid var(--line);
+  border: 2px solid var(--line-2);
   border-radius: var(--radius);
   background: var(--surface);
   color: var(--ink);
   font-size: var(--fs-17);
+  font-weight: 600;
 }
 .input::placeholder { color: var(--muted); }
 .input:focus { outline: none; border-color: var(--ink); }
@@ -359,18 +383,18 @@ body[data-screen="game"] #shell { padding-bottom: var(--safe-b); }
 
 /* ---------- Listes, cartes ---------- */
 
-.list { background: var(--surface); border-radius: var(--radius); overflow: hidden; }
+.list { background: var(--surface); border-radius: var(--radius); overflow: hidden; box-shadow: inset 0 0 0 2px var(--line-2); }
 .row { display: flex; align-items: center; gap: 12px; min-height: 56px; padding: 6px 8px 6px 16px; }
 .row + .row { border-top: 1px solid var(--line); }
 .row-main { flex: 1 1 auto; min-width: 0; }
 .row-sub { display: block; color: var(--muted); font-size: var(--fs-13); }
 .row-end { flex: none; display: flex; align-items: center; gap: 4px; }
-.card { background: var(--surface); border-radius: var(--radius); padding: 16px; }
+.card { background: var(--surface); border-radius: var(--radius); padding: 16px; box-shadow: inset 0 0 0 2px var(--line-2); }
 
 /* ---------- Feuille (bas de l'écran ; boîte centrée sur grand écran) ---------- */
 
 #sheet { position: fixed; inset: 0; z-index: 50; }
-.sheet-back { position: absolute; inset: 0; background: rgba(5, 2, 4, 0.6); animation: fade-in var(--ui) var(--ease); }
+.sheet-back { position: absolute; inset: 0; background: rgba(59, 26, 18, 0.45); animation: fade-in var(--ui) var(--ease); }
 .sheet {
   position: absolute;
   left: 0;
@@ -380,14 +404,15 @@ body[data-screen="game"] #shell { padding-bottom: var(--safe-b); }
   overflow-y: auto;
   overscroll-behavior: contain;
   padding: 8px calc(16px + var(--safe-r)) calc(16px + var(--safe-b)) calc(16px + var(--safe-l));
-  background: var(--surface);
-  border-radius: var(--radius) var(--radius) 0 0;
+  background: var(--bg);
+  border-radius: 20px 20px 0 0;
+  box-shadow: 0 -2px 0 var(--ink), 0 -10px 30px rgba(59, 26, 18, 0.25);
   animation: sheet-up var(--ui) var(--ease);
   transition: transform var(--fast);
 }
 .sheet-grab { display: block; width: 36px; height: 4px; margin: 0 auto 8px; border-radius: 999px; background: var(--line); }
 .sheet-x { position: absolute; top: 6px; right: calc(6px + var(--safe-r)); }
-.sheet-title { font: 600 26px / 1.2 var(--font-display); margin: 8px 48px 8px 0; }
+.sheet-title { font: 700 28px / 1.15 var(--font-display); margin: 8px 48px 8px 0; }
 .sheet-text { color: var(--muted); margin-bottom: 16px; }
 .sheet-actions { display: flex; flex-direction: column; gap: 8px; margin-top: 16px; }
 .sheet-actions.row-2 { flex-direction: row; }
@@ -401,7 +426,8 @@ body[data-screen="game"] #shell { padding-bottom: var(--safe-b); }
     width: min(480px, calc(100vw - 48px));
     max-height: calc(var(--app-h) - 64px);
     padding: 16px 20px 20px;
-    border-radius: var(--radius);
+    border-radius: 20px;
+    box-shadow: inset 0 0 0 2px var(--ink), 0 16px 40px rgba(59, 26, 18, 0.3);
     transform: translate(-50%, -50%);
     animation: dialog-in var(--ui) var(--ease);
   }
@@ -426,20 +452,21 @@ body[data-screen="game"] #shell { padding-bottom: var(--safe-b); }
   max-width: 520px;
   padding: 8px 14px;
   border-radius: 999px;
-  background: var(--surface-2);
-  color: var(--ink);
+  background: var(--ink);
+  color: var(--on-accent);
   font-size: var(--fs-15);
   line-height: 1.3;
   text-align: center;
-  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.35);
+  box-shadow: 0 6px 20px rgba(59, 26, 18, 0.3);
   animation: toast-in var(--ui) var(--ease);
 }
 .toast.is-out { animation: toast-out 160ms var(--ease) forwards; }
 .toast-main { font-weight: 600; }
-.toast-sub { color: var(--muted); }
-.toast.t-good .toast-main { color: var(--good); }
-.toast.t-bad .toast-main { color: var(--bad); }
-.toast.t-accent .toast-main { color: var(--accent); }
+.toast-main { font-weight: 700; }
+.toast-sub { color: rgba(253, 246, 234, 0.78); }
+.toast.t-good .toast-main { color: #b9dfae; }
+.toast.t-bad .toast-main { color: #ffab95; }
+.toast.t-accent .toast-main { color: #ffcf8a; }
 
 /* ---------- Scores (rangée compacte) ---------- */
 
@@ -478,11 +505,11 @@ body[data-screen="game"] #shell { padding-bottom: var(--safe-b); }
   border-radius: calc(var(--die) * 0.18);
   background: var(--face);
   color: var(--dot);
-  box-shadow: 0 calc(var(--die) * 0.06) calc(var(--die) * 0.16) rgba(0, 0, 0, 0.45);
+  box-shadow: inset 0 0 0 max(1.5px, calc(var(--die) * 0.03)) rgba(59, 26, 18, 0.55), inset 0 calc(var(--die) * -0.07) 0 rgba(59, 26, 18, 0.12), var(--die-drop, 0 calc(var(--die) * 0.07) 0 rgba(59, 26, 18, 0.28));
   transition: transform var(--ui) var(--ease), opacity var(--fast);
 }
 .die:is(.c-0, .c-1, .c-2, .c-3, .c-4, .c-5) { --face: var(--tint); --dot: var(--tint-ink); }
-.die.c-0 { box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.16), 0 calc(var(--die) * 0.06) calc(var(--die) * 0.16) rgba(0, 0, 0, 0.45); }
+.die.c-0 { box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.16), var(--die-drop, 0 calc(var(--die) * 0.07) 0 rgba(59, 26, 18, 0.28)); }
 .die .pips { display: grid; grid-template: repeat(3, 1fr) / repeat(3, 1fr); width: 100%; height: 100%; pointer-events: none; }
 .die .pips i { place-self: center; width: 76%; aspect-ratio: 1; border-radius: 50%; background: currentColor; }
 /* dé à pouvoir : un petit anneau dans le coin */
@@ -497,7 +524,7 @@ body[data-screen="game"] #shell { padding-bottom: var(--safe-b); }
   border: max(1.5px, calc(var(--die) * 0.03)) solid currentColor;
   pointer-events: none;
 }
-.die.is-selected { outline: 3px solid var(--accent); outline-offset: 3px; }
+.die.is-selected { outline: 3px solid var(--sel-ring, var(--accent)); outline-offset: 3px; }
 .die.is-bad { outline: 3px solid var(--bad); outline-offset: 3px; }
 button.die:disabled { cursor: default; }
 /* conteneur de dés : .is-rolling = lancer (rotation, secousse, ≈ --roll) ; .is-shaking = dés en main */
@@ -539,7 +566,7 @@ button.die:disabled { cursor: default; }
   display: inline-grid; place-items: center; flex: none; width: var(--die); height: var(--die);
   border-radius: calc(var(--die) * 0.2);
   background: var(--tint, var(--ivory)); color: var(--tint-ink, var(--pip));
-  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.25), 0 1px 3px rgba(0, 0, 0, 0.4);
+  box-shadow: inset 0 0 0 1.5px rgba(59, 26, 18, 0.55), 0 2px 0 rgba(59, 26, 18, 0.22);
 }
 .pw-badge .pw-ico { width: 74%; height: 74%; }
 .pw-badge.c-0 { box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.18), 0 1px 3px rgba(0, 0, 0, 0.4); }
@@ -561,7 +588,7 @@ button.die:disabled { cursor: default; }
   --tint-ink: #17121a;
 }
 .die:is(.m-obsidian, .m-marble, .m-amber) { --face: var(--tint); --dot: var(--tint-ink); }
-.die.m-obsidian { box-shadow: inset 0 0 0 1px rgba(220, 184, 98, 0.35), 0 calc(var(--die) * 0.06) calc(var(--die) * 0.16) rgba(0, 0, 0, 0.45); }
+.die.m-obsidian { box-shadow: inset 0 0 0 1px rgba(220, 184, 98, 0.35), var(--die-drop, 0 calc(var(--die) * 0.07) 0 rgba(59, 26, 18, 0.28)); }
 .die.m-obsidian .pips i { background: radial-gradient(circle at 35% 30%, #f6df98, #c4973f 65%, #8f6a26); }
 .pw-badge.m-obsidian { box-shadow: inset 0 0 0 1px rgba(220, 184, 98, 0.35), 0 1px 3px rgba(0, 0, 0, 0.4); }
 
@@ -575,13 +602,13 @@ button.die:disabled { cursor: default; }
   display: flex; flex-direction: column; align-items: center; gap: 2px;
   min-width: 200px; max-width: min(320px, 100%); padding: 14px 22px 16px;
   border-radius: 14px; text-align: center;
-  background: var(--surface-2); box-shadow: inset 0 0 0 1px var(--gold-line), 0 14px 40px rgba(0, 0, 0, 0.5);
+  background: var(--surface); box-shadow: inset 0 0 0 2px var(--ink), 0 5px 0 rgba(59, 26, 18, 0.25), 0 14px 40px rgba(59, 26, 18, 0.3);
   animation: bf-in 420ms cubic-bezier(0.2, 1.4, 0.4, 1) both;
 }
 .bank-fx.is-out .bf-card { animation: bf-out 240ms var(--ease) forwards; }
 .bf-art { position: relative; height: var(--art); margin-bottom: 4px; }
 .bf-art .art { height: 100%; width: auto; overflow: visible; animation: bf-art 520ms cubic-bezier(0.2, 1.5, 0.4, 1) 80ms both; }
-.bf-title { font: 600 24px / 1.1 var(--font-display); color: var(--gold); }
+.bf-title { font: 700 26px / 1.1 var(--font-display); color: var(--accent); }
 .bf-amount { font: 600 40px / 1.05 var(--font-display); font-variant-numeric: tabular-nums lining-nums; color: var(--ink); }
 .bf-sub { font-size: var(--fs-13); color: var(--muted); }
 .bf-reached { margin-top: 4px; font-size: var(--fs-13); font-weight: 600; color: var(--accent); }
@@ -591,8 +618,8 @@ button.die:disabled { cursor: default; }
 .tier-3 .bf-card { --art: 92px; }
 .tier-4 .bf-card { --art: 92px; }
 .tier-5 .bf-card { --art: 104px; }
-.tier-6 .bf-card { --art: 116px; box-shadow: inset 0 0 0 1px var(--gold), 0 0 46px rgba(201, 164, 92, 0.35), 0 14px 40px rgba(0, 0, 0, 0.5); }
-.tier-5 .bf-amount, .tier-6 .bf-amount { color: var(--gold); }
+.tier-6 .bf-card { --art: 116px; box-shadow: inset 0 0 0 2px var(--ink), inset 0 0 0 5px var(--sel), 0 5px 0 rgba(59, 26, 18, 0.25), 0 0 46px rgba(243, 207, 114, 0.5); }
+.tier-5 .bf-amount, .tier-6 .bf-amount { color: var(--accent); }
 .tier-6 .bf-title { animation: bf-glow 1.2s ease-in-out 300ms infinite alternate; }
 .bf-art .art-rays { transform-box: view-box; transform-origin: 50% 50%; animation: bf-rays 2.4s ease-out both; }
 /* pièces : jaillissent de l'illustration puis retombent */
@@ -606,7 +633,7 @@ button.die:disabled { cursor: default; }
 @keyframes bf-out { to { transform: scale(0.94) translateY(-10px); opacity: 0; } }
 @keyframes bf-art { 0% { transform: scale(0.3) rotate(-14deg); opacity: 0; } 100% { transform: none; opacity: 1; } }
 @keyframes bf-rays { from { transform: rotate(-30deg) scale(0.7); opacity: 0; } to { transform: none; opacity: 1; } }
-@keyframes bf-glow { from { text-shadow: 0 0 0 rgba(201, 164, 92, 0); } to { text-shadow: 0 0 14px rgba(240, 200, 110, 0.8); } }
+@keyframes bf-glow { from { text-shadow: 0 0 0 rgba(243, 207, 114, 0); } to { text-shadow: 0 0 14px rgba(243, 207, 114, 0.9); } }
 @keyframes bf-coin {
   0% { transform: translate(0, 0) scale(0.4); opacity: 1; }
   45% { transform: translate(var(--x), var(--y)) rotate(var(--r)) scale(var(--s)); opacity: 1; }

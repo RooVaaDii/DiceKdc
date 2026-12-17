@@ -30,7 +30,7 @@ export function powersRulesHtml(core) {
 
 export function render(_game, core) {
   const rows = SCORE_TABLE.map((r) => `<tr><td>${r.what}</td><td>${r.points}</td></tr>`).join('');
-  return `<h2 class="pane-title">Règles de la taverne</h2>
+  return `<h2 class="pane-title">Règles du Farkle</h2>
     <div class="rules-cols">
       <section>
         <h3>Le tour</h3>

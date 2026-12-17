@@ -1,5 +1,5 @@
 // Service worker : tout est mis en cache pour jouer hors ligne.
-const CACHE = 'des-de-taverne-v64-min';
+const CACHE = 'des-de-taverne-v65-min';
 // Liste générée depuis le disque par tools/assets/gen-precache.cjs : ne pas éditer à la main.
 // precache:start
 const ASSETS = [
@@ -26,6 +26,7 @@ const ASSETS = [
   'js/profiles.js',
   'js/rules.js',
   'js/store.js',
+  'js/ui/art.js',
   'js/ui/bank-art.js',
   'js/ui/bank-fx.js',
   'js/ui/camp-art.js',
@@ -45,13 +46,15 @@ const ASSETS = [
   'js/ui/shell.js',
   'js/ui/table.js',
   'js/vendor/qrcode.mjs',
-  'icons/apple-touch-icon-v4.png',
-  'icons/icon-192-v4.png',
-  'icons/icon-512-v4.png',
-  'icons/icon-maskable-512-v4.png',
-  'icons/icon-v4.svg',
+  'icons/apple-touch-icon-v5.png',
+  'icons/icon-192-v5.png',
+  'icons/icon-512-v5.png',
+  'icons/icon-maskable-512-v5.png',
+  'icons/icon-v5.svg',
   'fonts/alegreya-sc-500.woff2',
+  'fonts/alegreya-var.woff2',
   'fonts/grenze-gotisch-600.woff2',
+  'fonts/grenze-gotisch-700.woff2',
   'img/camp/brigands-card.webp',
   'img/camp/brigands.webp',
   'img/camp/chevalier_noir-card.webp',
@@ -62,7 +65,6 @@ const ASSETS = [
   'img/camp/cls-voleur.webp',
   'img/camp/loups-card.webp',
   'img/camp/loups.webp',
-  'img/camp/parchemin.webp',
   'img/camp/sanglier-card.webp',
   'img/camp/sanglier.webp',
   'img/camp/seigneur_brigand-card.webp',

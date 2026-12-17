@@ -3,6 +3,7 @@
 import * as CUI from './campaign.js';
 import { minPlayers } from '../core.js';
 import * as G from '../game.js';
+import { lys } from './art.js';
 import * as S from '../store.js';
 import * as BOT from '../bot.js';
 
@@ -100,6 +101,7 @@ export function render(_game, core) {
   const rows = setup.names.map((value, i) => row(core, setup, i, value, ph[i])).join('');
   return `
   <main class="screen setup">
+    <header class="app-head"><span class="ah-rule" aria-hidden="true"></span>${lys('ah-lys')}<h1 class="ah-title">Farkle</h1>${lys('ah-lys')}<span class="ah-rule" aria-hidden="true"></span></header>
     <div class="stack" style="--gap:24px">
       <section class="stack sec-players" aria-labelledby="h-players">
         ${head('h-players', 'Joueurs')}
@@ -137,7 +139,7 @@ export function render(_game, core) {
       </section>
     </div>
     <div class="action-bar setup-foot">
-      <button class="btn btn-primary btn-lg setup-start" type="button" data-act="setup-start">Jouer</button>
+      <button class="btn btn-primary btn-lg setup-start" type="button" data-act="setup-start">${core.ico('dice')}Jouer</button>
     </div>
   </main>`;
 }

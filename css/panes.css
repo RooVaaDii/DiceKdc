@@ -6,11 +6,11 @@
 #pane .pane-title { margin-right: 0; }
 
 .pane-text { color: var(--muted); margin-bottom: 12px; }
-.pane h3 { font: 600 22px / 1.2 var(--font-display); margin: 20px 0 8px; }
-.pane h3::before { content: ""; display: inline-block; width: 6px; height: 6px; margin: 0 10px 0 2px; vertical-align: 0.2em; background: var(--gold); transform: rotate(45deg); }
+.pane h3 { font: 700 24px / 1.2 var(--font-display); margin: 22px 0 8px; display: flex; align-items: center; gap: 8px; }
+.pane h3::before { content: ""; width: 18px; height: 18px; flex: none; background: var(--lys-rust) center / contain no-repeat; }
 .pane h4 { font: 500 var(--fs-17) / 1.2 var(--font-label); margin: 16px 0 6px; }
 .pane ul:not(.list):not(.pw-rules) li { position: relative; padding-left: 16px; margin: 4px 0; color: var(--ink); }
-.pane ul:not(.list):not(.pw-rules) li::before { content: ""; position: absolute; left: 2px; top: 0.6em; width: 4px; height: 4px; background: var(--gold); transform: rotate(45deg); }
+.pane ul:not(.list):not(.pw-rules) li::before { content: ""; position: absolute; left: 2px; top: 0.6em; width: 5px; height: 5px; background: var(--accent); transform: rotate(45deg); }
 
 /* ---------- Table ---------- */
 
@@ -42,7 +42,7 @@
 .troph-row, .rs-row { display: flex; align-items: center; gap: 12px; min-height: 56px; padding: 6px 12px 6px 16px; }
 .troph-row + .troph-row, .rs-row + .rs-row { border-top: 1px solid var(--line); }
 .tr-pos { width: 24px; text-align: center; font: 600 20px / 1 var(--font-display); color: var(--muted); }
-.troph-row:first-child .tr-pos { color: var(--gold); }
+.troph-row:first-child .tr-pos { color: var(--accent); }
 .tr-name, .rs-name { flex: 1 1 auto; min-width: 0; }
 .tr-stats, .rs-stats { display: block; color: var(--muted); font-size: var(--fs-13); }
 .tr-troph { display: inline-flex; align-items: center; gap: 4px; font: 600 20px / 1 var(--font-display); }
@@ -68,12 +68,12 @@
 .ex { color: var(--muted); font-size: var(--fs-13); margin-top: 8px; }
 .pw-rules { display: flex; flex-direction: column; gap: 8px; }
 .pw-rules li { display: flex; gap: 10px; align-items: flex-start; color: var(--muted); }
-.pw-rules .pw-ico { flex: none; width: 24px; height: 24px; color: var(--gold); }
+.pw-rules .pw-ico { flex: none; width: 24px; height: 24px; color: var(--accent); }
 .pw-rules b { color: var(--ink); font-family: var(--font-display); font-size: 19px; font-weight: 600; }
 .pw-tier small { font-family: var(--font); font-size: var(--fs-13); letter-spacing: 0; }
 .pw-tier.r-uncommon { color: var(--good); }
 .pw-tier.r-rare { color: #86b3e8; }
-.pw-tier.r-legend { color: var(--gold); }
+.pw-tier.r-legend { color: var(--accent); }
 @media (min-width: 900px) {
   .rules-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 32px; }
 }
@@ -87,5 +87,5 @@
 .pw-rules .pw-badge { flex: none; }
 .pw-rarity-t { font-size: var(--fs-13); color: var(--muted); }
 .pw-rarity-t.r-rare { color: #86b3e8; }
-.pw-rarity-t.r-legend { color: var(--gold); }
+.pw-rarity-t.r-legend { color: var(--accent); }
 .pw-odds { font-size: var(--fs-13); margin: 8px 0 4px; }

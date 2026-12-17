@@ -19,6 +19,7 @@ import { marksFor, dieLook, dieWord, AFFINITY } from '../dice-styles.js';
 import { dieHtml, showFace } from './die.js';
 import * as modals from './modals.js';
 import { powerBadge } from './power-icons.js';
+import { lys, pennant, crest, frameHtml, drawFrames } from './art.js';
 import * as CUI from './campaign.js';
 import * as C from '../campaign/engine.js';
 
@@ -181,22 +182,25 @@ function realZone(core, g) {
 function scoreboard(core, g) {
   const queue = G.lastTurnQueue(g);
   const me = core.mySeat();
+  const duel = g.players.length === 2;
   const items = g.players
     .map((p, i) => {
       const on = i === g.current;
       const last = queue.includes(i) && !on;
-      return `<button class="score ${on ? 'is-current' : ''} ${last ? 'is-last' : ''}" type="button" data-key="p${i}" data-act="game-profile" data-i="${i}" ${on ? 'aria-current="true"' : ''} aria-label="${core.esc(p.name)}${i === g.starter ? ' (a commencé)' : ''}, ${core.fmt(p.score)} points${last ? ', dernier tour' : ''}">
-        <span class="score-name">${i === g.starter ? `<span class="score-start" title="A commencé">${core.ico('star')}</span>` : ''}${p.bot ? core.ico('bot', 'score-bot') : ''}<span class="score-n">${core.esc(p.name)}</span>${i === me ? '<span class="score-me">vous</span>' : ''}</span><span class="score-pts" data-pts="${p.score}">${core.fmt(p.score)}</span>
+      const name = `<span class="score-name">${i === g.starter ? `<span class="score-start" title="A commencé">${core.ico('star')}</span>` : ''}${p.bot ? core.ico('bot', 'score-bot') : ''}<span class="score-n">${core.esc(p.name)}</span>${i === me ? '<span class="score-me">vous</span>' : ''}</span>`;
+      return `<button class="score ${on ? 'is-current' : ''} ${last ? 'is-last' : ''}${duel ? ` duel-${i ? 'r' : 'l'}` : ''}" type="button" data-key="p${i}" data-act="game-profile" data-i="${i}" ${on ? 'aria-current="true"' : ''} aria-label="${core.esc(p.name)}${i === g.starter ? ' (a commencé)' : ''}, ${core.fmt(p.score)} points${last ? ', dernier tour' : ''}">
+        ${crest(p.name, on, 'score-crest')}<span class="score-txt">${name}<span class="score-pts" data-pts="${p.score}">${core.fmt(p.score)}</span></span>
       </button>`;
-    })
-    .join('');
+    });
+  // à deux : face à face, le fanion « VS » suspendu au-dessus du tapis
+  const board = duel ? `${items[0]}<span class="duel-vs">${pennant('VS')}</span>${items[1]}` : items.join('');
   return `<header class="game-top">
     <button id="game-burger" class="icon-btn" type="button" data-act="menu-open" aria-haspopup="dialog" aria-label="Menu de la partie">${core.ico('menu')}</button>
-    ${`<p class="goal" aria-label="${g.finalRound ? 'Dernier tour' : `Objectif ${core.fmt(g.target)} points`}">${g.finalRound ? '<span class="goal-last">Dernier tour</span>' : `<span class="goal-k">Objectif</span> <span class="goal-v num">${core.fmt(g.target)}</span>`}</p>`}
+    ${`<p class="goal" aria-label="${g.finalRound ? 'Dernier tour' : `Objectif ${core.fmt(g.target)} points`}">${lys('goal-lys')}${g.finalRound ? '<span class="goal-last">Dernier tour</span>' : `<span class="goal-k">Objectif</span> <span class="goal-v num">${core.fmt(g.target)}</span>`}${lys('goal-lys')}</p>`}
     <button class="icon-btn sel-open" type="button" data-act="game-bareme" aria-haspopup="dialog" aria-label="Barème des points">${core.ico('book')}</button>
     <button id="btn-undo" class="icon-btn" type="button" data-act="undo" ${core.canUndo() ? '' : 'disabled'} aria-label="Annuler la dernière action">${core.ico('undo')}</button>
   </header>
-  <div class="scores" aria-label="Scores">${items}</div>`;
+  <div class="scores${duel ? ' is-duel' : ''}" aria-label="Scores">${board}</div>`;
 }
 
 /** Pouvoirs du joueur qui joue ; à une table partagée, ceux du joueur de cet appareil (toujours en vue). */
@@ -296,11 +300,11 @@ export function render(g, core) {
 
   return `
   <main class="screen game n${g.players.length} ${cur.bot ? 'bot-turn' : ''} ${virtual ? 'mode-virtual' : 'mode-real'} ${powered ? 'mode-powers' : ''} ${picking !== null ? 'is-picking' : ''} ${dead ? 'is-dead' : ''} ${g.campaign ? `is-campaign${virtual ? '' : ' is-adventure-real'}` : ''}" data-dice="${g.diceCount}">
-    <span class="table-bg" aria-hidden="true"></span>
     ${g.campaign ? CUI.fightTop(g, core) : scoreboard(core, g)}
     ${powerChips(core, g)}
     <div class="table-area">
-    <section class="card tray" aria-label="Dés" data-key="tray">
+    <section class="tray" aria-label="Dés" data-key="tray">
+      ${frameHtml('cartouche', 'tray-frame')}
       <div class="tray-in" data-toast-anchor>
       <div class="cluster dice-zone ${virtual ? 'virtual' : 'real'}${rolling ? ' is-rolling' : ''}${hold?.active ? ' is-shaking' : ''}" data-dice-zone style="--cols:${cols}">${zone}</div>
       <div class="tray-foot">
@@ -318,8 +322,8 @@ export function render(g, core) {
     <div class="actions">
       ${tdbAct}
       ${virtual ? '' : `<button id="btn-farkle" class="btn btn-danger" type="button" data-act="game-farkle" ${local ? '' : 'disabled'}>Rien ne marque<small>${t.points ? `perd ${core.fmt(t.points)}` : 'tour perdu'}</small></button>`}
-      <button id="btn-bank" class="btn btn-secondary btn-lg" type="button" data-act="game-bank" ${local && info.valid ? '' : 'disabled'}>Encaisser<small>${info.valid ? `+${core.fmt(pending)}` : 'rien à encaisser'}</small></button>
-      <button id="btn-roll" class="btn ${c.danger ? 'btn-danger' : 'btn-primary'} btn-lg ${c.fn ? 'can-hold' : ''}${hold?.active ? ' is-holding' : ''}" type="button" data-act="${c.act}" ${c.on ? '' : 'disabled'}>${c.label}${c.sub ? `<small>${c.sub.replace(/(\d+)/, (m) => core.fmt(+m))}</small>` : '<small>choisir des dés</small>'}</button>
+      <button id="btn-bank" class="btn btn-secondary btn-lg btn-ico" type="button" data-act="game-bank" ${local && info.valid ? '' : 'disabled'}>${core.ico('purse')}<span class="btn-t">Encaisser<small>${info.valid ? `+${core.fmt(pending)}` : 'rien à encaisser'}</small></span></button>
+      <button id="btn-roll" class="btn ${c.danger ? 'btn-danger' : 'btn-primary'} btn-lg btn-ico ${c.fn ? 'can-hold' : ''}${hold?.active ? ' is-holding' : ''}" type="button" data-act="${c.act}" ${c.on ? '' : 'disabled'}>${core.ico(c.danger ? 'close' : c.act === 'game-roll' ? 'dice' : 'reroll')}<span class="btn-t">${c.label}${c.sub ? `<small>${c.sub.replace(/(\d+)/, (m) => core.fmt(+m))}</small>` : '<small>choisir des dés</small>'}</span></button>
     </div>
   </main>`;
 }
@@ -474,55 +478,10 @@ function revealCurrent() {
   if (l < box.scrollLeft || l + cur.offsetWidth > box.scrollLeft + box.clientWidth) box.scrollTo({ left: Math.max(0, l - 24), behavior: reduced() ? 'auto' : 'smooth' });
 }
 
-/* ---------- Fond : l'illustration couvre l'écran, le cuir sous les dés ---------- */
-
-const BG = { w: 887, h: 1774, leather: { x: 112, y: 452, w: 666, h: 852 } }; // img/table-v2.webp, cuir dans les coutures
-
-/** Taille et place du fond, puis du plateau sur le cuir (variables CSS sur <html>, voir css/game.css). */
-function fitTable() {
-  const app = $app();
-  const bg = app?.querySelector('.game .table-bg');
-  const area = app?.querySelector('.game .table-area');
-  if (!bg || !area) return;
-  const b = bg.getBoundingClientRect();
-  const a = area.getBoundingClientRect();
-  if (!b.width || !a.width || !a.height) return;
-  const L = BG.leather;
-  const portrait = b.height >= b.width * 1.2;
-  // portrait : l'image couvre tout l'écran ; sinon le cuir couvre la zone du plateau
-  const s = portrait ? Math.max(b.width / BG.w, b.height / BG.h) : Math.min(a.width / L.w, a.height / L.h);
-  const iw = BG.w * s;
-  const ih = BG.h * s;
-  // le centre du cuir sur le centre de la zone du plateau, sans laisser de vide au bord de l'écran
-  let x = a.left + a.width / 2 - b.left - (L.x + L.w / 2) * s;
-  let y = a.top + a.height / 2 - b.top - (L.y + L.h / 2) * s;
-  if (portrait) x = (b.width - iw) / 2;
-  if (iw >= b.width) x = Math.min(0, Math.max(b.width - iw, x));
-  if (ih >= b.height) y = Math.min(0, Math.max(b.height - ih, y));
-  // plateau = le cuir, coupé à la zone libre
-  const lx = b.left + x + L.x * s;
-  const ly = b.top + y + L.y * s;
-  const l = Math.max(lx, a.left);
-  const t = Math.max(ly, a.top);
-  const r = Math.min(lx + L.w * s, a.right);
-  const d = Math.min(ly + L.h * s, a.bottom);
-  const st = document.documentElement.style;
-  st.setProperty('--tb-size', `${iw.toFixed(1)}px ${ih.toFixed(1)}px`);
-  st.setProperty('--tb-pos', `${x.toFixed(1)}px ${y.toFixed(1)}px`);
-  st.setProperty('--tray-l', `${(l - a.left).toFixed(1)}px`);
-  st.setProperty('--tray-t', `${(t - a.top).toFixed(1)}px`);
-  st.setProperty('--tray-w', `${Math.max(0, r - l).toFixed(1)}px`);
-  st.setProperty('--tray-h', `${Math.max(0, d - t).toFixed(1)}px`);
-}
-if (typeof window !== 'undefined') {
-  addEventListener('resize', () => fitTable());
-  addEventListener('orientationchange', () => setTimeout(fitTable, 120));
-}
-
 export function after(g, core) {
   coreRef = core;
   if (g.campaign) CUI.afterFight(g, core);
-  fitTable();
+  drawFrames($app() ?? document);
   countUp(core);
   revealCurrent();
   if (!g.virtual) {
