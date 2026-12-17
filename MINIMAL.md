@@ -97,7 +97,7 @@ Repo `/Users/vadillo_r/Documents/Perso/Dev/DiceKdc`, branch **`minimal`** (cut f
 - **No full re-render flash**: `setApp` morphs the DOM (move `panel.morph`/`morphHtml` from G's work into `js/ui/morph.js` and use it for every screen).
 - **Keep contracts**: keep the `data-act` names and `window.__dk` (`?test=1`), so that `tools/check/flows.cjs` keeps working. Adapt flows.cjs selectors where the DOM changed; never weaken what a scenario asserts. S10 becomes "hold to roll: hold → dice in hand shake → release → roll = state; Escape cancels".
 - **The iOS PWA bottom-gap fix in `css/base.css` and `js/app.js` must survive into the new CSS**: `html, body { height: 100%; height: 100dvh }`, and `@media (display-mode: standalone), (display-mode: fullscreen) { html, body { height: 100vh; height: 100lvh } }`, plus the same for the full-height variable. Never pin a height from innerHeight in installed mode. Apply each safe-area inset exactly once.
-- **Service worker**: CACHE is `des-de-taverne-v68-min` (bump on every release), regenerate the precache (`tools/assets/gen-precache.cjs` may need its sprite checks loosened since sprites are gone), `--check` green. HTML is never cached under asset names.
+- **Service worker**: CACHE is `des-de-taverne-v69-min` (bump on every release), regenerate the precache (`tools/assets/gen-precache.cjs` may need its sprite checks loosened since sprites are gone), `--check` green. HTML is never cached under asset names.
 - `localStorage` keys are unchanged.
 - **Romain's global rules for sub-agents**: headless only, never `open`, never a visible window. Serve with `python3 -m http.server <port> --bind 127.0.0.1` (record the PID, kill it, confirm the port is free). No `npm run build`, no wrangler, no git commit: the coordinator builds, deploys and commits. playwright-core via `NODE_PATH=<dossier node_modules contenant playwright-core>`, Chromium `<chrome-headless-shell>`.
 - **Checks**:
@@ -144,17 +144,17 @@ Done in the third session (2026-12-16):
 - Ranking: the in-game tab is "En cours" (the four tabs fit on a 375 px phone); averages are a styled list. `ui.cjs` now checks the in-game ranking.
 - End screen: the trophy change is its own "Trophées" block (before › after, ±delta), no longer next to the score.
 - A worn look (wood background, grain, torn/worn SVG masks on buttons and cards) and filled gothic icons were tried (56319b3), then removed at Romain's request: back to the plain minimal look of 6129775. The power emblems were kept (js/ui/power-icons.js: `powerIcon(id)`, `powerBadge(id, c, size)`; draft cards, power sheet, table powers, game chips, rules). Romain saw no card reveal in the draft on iPhone with that look; Chromium played it normally, so the likely cause is the masks (`-webkit-mask-box-image` / `mask-border`) on the animated 3D cards in Safari (not verifiable here, no WebKit); do not put masks on animated elements, and check animations on a real iPhone.
-- CACHE `des-de-taverne-v68-min`.
+- CACHE `des-de-taverne-v69-min`.
 
 Done in the fourth session (2026-12-16):
 - Power dice of the app (Powers mode): the three loaded dice of the player show their material instead of a flat tint: obsidian (black, gold pips), marble (veined grey), amber (yellow, black pips), from `dice-styles.js` (`stylesFor`, new `dieLook` / `dieWord`). `dieHtml` and `powerBadge` take a material name in `color` (classes `.m-obsidian`, `.m-marble`, `.m-amber`). Real dice keep the colour tints.
-- Bank animation by tier (js/ui/bank-fx.js, art in js/ui/bank-art.js, taken from the first manuscript DA): < 250 « Quelques piécettes », 250 « Petite bourse », 500 « Belle bourse », 750 « Grosse bourse », 1 000 « Beau butin ! » (chest), 1 500 « Un trésor ! » (glowing chest), 3 000 « Légendaire ! » (crown). A card over the tray, count-up, coins thrown (more per tier), never blocks taps; bots wait for it (`bankBusyUntil`). It replaces the bank toast.
+- (v69 : remplacé par les 5 illustrations « Belle bourse ! » fournies, img/bank, paliers 50 / 200 / 400 / 600 / 800 pts.) Bank animation by tier (js/ui/bank-fx.js, art in js/ui/bank-art.js, taken from the first manuscript DA): < 250 « Quelques piécettes », 250 « Petite bourse », 500 « Belle bourse », 750 « Grosse bourse », 1 000 « Beau butin ! » (chest), 1 500 « Un trésor ! » (glowing chest), 3 000 « Légendaire ! » (crown). A card over the tray, count-up, coins thrown (more per tier), never blocks taps; bots wait for it (`bankBusyUntil`). It replaces the bank toast.
 
 Done in the fifth session (2026-12-16):
 - Power dice: always a face (dice not yet rolled show 1–6, never a blank square); the power emblem is inlaid over the whole face at low opacity, pips on top (`dieHtml(v, { mark: id })`, `.die-logo`). In Powers mode, real dice too: only the 3 loaded dice differ (obsidian, marble, amber), the 3 others are plain ivory; labels say « dé d’obsidienne », « dé ordinaire » (`dieWord`).
 - Set-aside: kept dice fly in an arc from the throw to the kept row (a fixed copy, the row clips), the remaining dice slide to their new place keeping their old face, then only they roll (`SET_MS` 460 ms, then `ROLL_MS`). While holding to roll, the selection already sits in the kept row.
 - Tray: Romain's leather tray illustration (img/tray-top|mid|bot-v1.webp, cut from his image with the outside made transparent): top (crest) and bottom (fleur-de-lis) keep their proportions, the middle stretches; content sits on the leather (`.tray-in`, margins in cqw, the tray is an inline-size container); in landscape the tray keeps the picture's proportions. Toasts and the bank card anchor on the leather. No CSS mask.
-- `img/` is built, long-cached (versioned names) and precached again. CACHE `des-de-taverne-v68-min`.
+- `img/` is built, long-cached (versioned names) and precached again. CACHE `des-de-taverne-v69-min`.
 
 ### Sixième passe (cache v48)
 - Tapis : l'image entière (bougie, chope, plateau, bourse, dés) sert de fond ; les dés se posent dans le cuir (`.tray-skin`, `img/table-v1.webp`).
@@ -255,3 +255,10 @@ Done in the fifth session (2026-12-16):
   par `scatter` dans js/ui/game.js) ; lancer refait (arrivée en l'air, contact, petit saut, glissé sans secousse finale,
   `--h` anime l'ombre) ; fanion VS redessiné (barre à boules, anneau, bannière carrée) ; icônes d'onglets bicolores
   (trait encre, aplats rouille à l'actif) ; « Ce tour » centré au bas du tapis.
+- v69 : lancer en 3D (Dice3D three.js de l'ancienne branche, `js/vendor/dice3d.bundle.js` patché par
+  `tools/art/dice3d-da.py` : dés crème façon dessin animé, ombrage en aplats, contour encre, coins plus ronds ;
+  `js/ui/dice3d.js` pose les dés DOM là où les dés 3D s'arrêtent, repli CSS sans WebGL) ; résultat de tour
+  illustré par les 5 « Belle bourse ! » (`tools/art/bank.py` → img/bank/tier-0..4.webp) ; écran « La partie
+  commence ! » (js/ui/intro.js : bannière, trompettes, têtes des adversaires, ruban, château) ; bordures
+  supprimées au profit de plaques à fond translucide aux coins creusés ; accueil : habitués limités aux 6 plus
+  joués (« Tous »), ajout de joueur à la suite de la liste ; Classement en partie : croix de fermeture.

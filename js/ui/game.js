@@ -15,7 +15,8 @@ import * as G from '../game.js';
 import { POWERS } from '../powers.js';
 import { SCORE_TABLE } from '../rules.js';
 import * as BOT from '../bot.js';
-import { marksFor, dieLook, dieWord, AFFINITY } from '../dice-styles.js';
+import { marksFor, dieLook, dieWord, styleOf, AFFINITY } from '../dice-styles.js';
+import * as V3 from './dice3d.js';
 import { dieHtml, showFace } from './die.js';
 import * as modals from './modals.js';
 import { powerBadge } from './power-icons.js';
@@ -90,6 +91,9 @@ function scatter(seed, c) {
   return `style="--rot:${(r(0) * 13).toFixed(1)}deg;--dx:${(r(1) * 7).toFixed(1)}%;--dy:${(r(2) * 7).toFixed(1)}%"`;
 }
 
+/** Dé posé là où son cube 3D s'est arrêté (fractions de la zone des dés, angle en degrés). */
+const placedStyle = (p) => `style="--x:${p.x.toFixed(4)};--y:${p.y.toFixed(4)};--rot:${p.rot.toFixed(1)}deg"`;
+
 /** Dés de l'app : le lancer (à toucher pour garder), ou les dés en main avant de lancer / pendant la prise. */
 function appDice(core, g, interactive) {
   const marks = marksOf(g);
@@ -101,6 +105,7 @@ function appDice(core, g, interactive) {
   }
   const chosen = new Set(G.selectionColors(g));
   const seed = rollKey(g);
+  const at = V3.placed(seed); // lancer 3D posé : chaque dé sur son cube
   return g.turn.roll
     .filter((d) => !chosen.has(d.c))
     .sort(poweredFirst(marks, (d) => d.c))
@@ -110,7 +115,8 @@ function appDice(core, g, interactive) {
         mark: marks[d.c],
         tag: 'button',
         key: `d${d.c}`,
-        attrs: `${scatter(seed, d.c)} data-act="game-toggle" data-c="${d.c}" aria-pressed="false" aria-label="Garder ${d.v}${marks[d.c] ? ` (dé ${dieWord(g, d.c)})` : ''}"${interactive ? '' : ' disabled'}`,
+        cls: V3.shows(seed, d.c, d.v) ? 'in3d' : '',
+        attrs: `${at?.has(d.c) ? placedStyle(at.get(d.c)) : scatter(seed, d.c)} data-act="game-toggle" data-c="${d.c}" aria-pressed="false" aria-label="Garder ${d.v}${marks[d.c] ? ` (dé ${dieWord(g, d.c)})` : ''}"${interactive ? '' : ' disabled'}`,
       })
     )
     .join('');
@@ -299,6 +305,8 @@ export function render(g, core) {
     )
     .join('');
   const rolling = Date.now() < rollEnd;
+  const rk = rollKey(g);
+  const on3d = virtual && !!t.roll && !hold?.active && (V3.flying(rk) || !!V3.placed(rk));
   const zone = virtual ? appDice(core, g, local) : realZone(core, g);
   // dés de l'app rangés en grille équilibrée : 4 -> 2 × 2, 5 et 6 -> 3 par rangée
   const nDice = virtual ? (zone.match(/class="die[ "]/g) || []).length : 3;
@@ -316,7 +324,7 @@ export function render(g, core) {
     <section class="tray" aria-label="Dés" data-key="tray">
       ${frameHtml('cartouche', 'tray-frame')}
       <div class="tray-in" data-toast-anchor>
-      <div class="cluster dice-zone ${virtual ? 'virtual' : 'real'}${rolling ? ' is-rolling' : ''}${hold?.active ? ' is-shaking' : ''}" data-dice-zone data-throw="${rolls % 2 ? 'r' : 'l'}" style="--cols:${cols}">${zone}</div>
+      <div class="cluster dice-zone ${virtual ? 'virtual' : 'real'}${rolling && !on3d ? ' is-rolling' : ''}${on3d ? ' is-placed' : ''}${V3.flying(rk) ? ' is-3d' : ''}${hold?.active ? ' is-shaking' : ''}" data-dice-zone data-throw="${rolls % 2 ? 'r' : 'l'}" style="--cols:${cols}">${zone}</div>
       <div class="tray-foot">
         <div class="kept-row" aria-label="${core.plural(kept.length, 'dé')} mis de côté">${keptRow}</div>
         <p class="turn-pts"><span class="turn-k">Ce tour</span> <span class="turn-v num" data-pts="${t.points}">${core.fmt(t.points)}</span></p>
@@ -364,6 +372,7 @@ function showRoll(count = true) {
   if (count) rolls++;
   const zone = $app()?.querySelector('[data-dice-zone]');
   if (!zone || reduced()) return;
+  if (V3.ready() && throw3d(zone)) return;
   rollEnd = Date.now() + ROLL_MS;
   zone.dataset.throw = rolls % 2 ? 'r' : 'l';
   zone.classList.remove('is-rolling');
@@ -379,6 +388,36 @@ function showRoll(count = true) {
     if (done) clearInterval(faceTimer);
   }, 85);
   rollTimer = setTimeout(() => $app()?.querySelector('[data-dice-zone]')?.classList.remove('is-rolling'), ROLL_MS);
+}
+
+V3.onCleared(() => coreRef?.render());
+
+/** Lancer en 3D (js/ui/dice3d.js) : les dés HTML se cachent, les cubes roulent ; à l'arrêt, nouveau rendu où
+ *  chaque dé HTML est posé, invisible, sur son cube. false : pas de lancer 3D possible (la 2D prend le relais). */
+function throw3d(zone) {
+  const g = coreRef?.getGame();
+  if (!g?.virtual || !g.turn.roll || hold?.active) return false;
+  const els = [...zone.querySelectorAll('.die[data-c]')];
+  if (!els.length) return false;
+  const key = rollKey(g);
+  const marks = marksOf(g);
+  const dice = els.map((el) => {
+    const c = Number(el.dataset.c);
+    return { c, v: Number(el.dataset.v), style: marks[c] ? styleOf(g, c, g.current) : 'bone' };
+  });
+  clearTimeout(rollTimer);
+  clearInterval(faceTimer);
+  zone.classList.remove('is-rolling');
+  zone.classList.add('is-placed', 'is-3d'); // la zone prend tout le tapis avant d'être mesurée
+  const size = els[0].offsetWidth || 60; // taille des dés posés (css/game.css : .is-placed)
+  rollEnd = Date.now() + 3200;
+  V3.throwDice(key, zone, dice, size).then((ok) => {
+    const now = coreRef?.getGame();
+    if (!now?.turn?.roll || rollKey(now) !== key) return; // un autre lancer a pris la place
+    rollEnd = Date.now();
+    coreRef?.render();
+  });
+  return true;
 }
 
 /* ---------- Avant / après le rendu : dés gardés qui glissent (FLIP), scores qui comptent ---------- */
@@ -415,7 +454,7 @@ function playFlip(f) {
     if (!b.width || !a.width) continue;
     const ghost = el.cloneNode(true);
     ghost.removeAttribute('data-key');
-    ghost.classList.remove('is-picked');
+    ghost.classList.remove('is-picked', 'in3d');
     ghost.classList.add('die-ghost');
     Object.assign(ghost.style, { position: 'fixed', left: `${a.left}px`, top: `${a.top}px`, margin: '0', zIndex: '40', pointerEvents: 'none' });
     ghost.style.setProperty('--die', `${a.width}px`);
@@ -502,8 +541,10 @@ export function after(g, core) {
   revealCurrent();
   if (!g.virtual) {
     lastKey = null;
+    V3.clear();
     return;
   }
+  V3.preload();
   const key = rollKey(g);
   const sameGame = lastKey !== null && lastKey.split(':')[0] === g.id;
   const fresh = (key !== lastKey || fortuneOnce(g)) && !!g.turn.roll;
@@ -523,6 +564,9 @@ export function after(g, core) {
   } else if (fresh) rolls++;
   settling = false;
   lastKey = key;
+  // cubes 3D : seuls restent ceux dont le dé HTML est encore sur le tapis, avec la même face
+  const keep = new Set([...($app()?.querySelectorAll('[data-dice-zone] .die.in3d[data-c]') ?? [])].map((el) => Number(el.dataset.c)));
+  V3.prune(key, keep);
 }
 
 /* ------------------------------------------------------------------ */
@@ -547,6 +591,7 @@ export function leave() {
   clearTimeout(setTimer);
   lastKey = null;
   rollEnd = 0;
+  V3.clear();
 }
 
 export const busyUntil = () => rollEnd;

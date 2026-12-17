@@ -107,6 +107,7 @@ const hooks = {
   onUndo: () => {}, // annulation (locale ou de la table) : couper les animations, reposer les dés
   onLive: () => {}, // la table en direct a changé (statut, appareils)
   onPane: () => {}, // panneau ouvert / fermé (onglet actif)
+  onStart: () => {}, // nouvelle partie lancée sur cet appareil (annonce des adversaires)
   panes: {}, // nom -> vue de panneau { render(game, core, arg), after?, sync? }
 };
 export function configure(h) {
@@ -339,6 +340,7 @@ export function startGame() {
   resetGame(
     G.newGame({ names, bots: setup.bots, pids, guests, heads: names.map((n) => headOf(n)), starter: setup.starter, target: setup.target, diceCount: setup.diceCount, mode: setup.mode, virtual: setup.roll === 'app' })
   );
+  hooks.onStart(game);
 }
 
 /** Reprend les joueurs et réglages d'une partie pour préparer la suivante. */
@@ -366,6 +368,7 @@ export function rematch() {
   profiles.flush({ force: true });
   if (game?.campaign) return quitToSetup();
   resetGame(G.rematch(game));
+  hooks.onStart(game);
 }
 
 /* ------------------------------------------------------------------ */

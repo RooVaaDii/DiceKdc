@@ -43,7 +43,9 @@ function row(core, setup, i, value, name) {
     </li>`;
 }
 
-/** Habitués de l'appareil d'abord, puis les autres profils partagés ; chacun avec ses trophées. */
+/** Joueurs connus (habitués de l'appareil et profils partagés), les plus joués d'abord ; 6 en vue, « Tous » pour le reste. */
+let showAllKnown = false;
+const KNOWN_SHOWN = 6;
 function chips(core, setup) {
   if (setup.names.length >= G.MAX_PLAYERS) return '';
   const used = new Set(core.placeholders(setup.names).map((n) => n.trim().toLowerCase()));
@@ -53,17 +55,25 @@ function chips(core, setup) {
     .list()
     .filter((p) => p?.name && !used.has(p.name.toLowerCase()) && !seen.has(p.name.toLowerCase()))
     .map((p) => p.name);
-  const list = [...roster.slice(0, 8), ...shared].slice(0, 14);
-  if (!list.length) return '';
-  return `<div class="cluster setup-chips" aria-label="Joueurs connus">
+  const games = (n) => core.profiles.byName(n)?.games ?? 0;
+  const rank = new Map(roster.map((n, k) => [n, k]));
+  const all = [...roster, ...shared].sort((a, b) => games(b) - games(a) || (rank.get(a) ?? 99) - (rank.get(b) ?? 99));
+  if (!all.length) return '';
+  const list = showAllKnown ? all : all.slice(0, KNOWN_SHOWN);
+  const more = all.length - KNOWN_SHOWN;
+  return `<div class="stack setup-known" style="--gap:6px">
+    <h3 class="hint">Habitués</h3>
+    <div class="cluster setup-chips" aria-label="Joueurs connus">
     ${list
-      .map((n, k) => {
+      .map((n) => {
         const p = trophiesOf(core, n);
-        return `<button class="chip ${k < Math.min(roster.length, 8) ? 'is-regular' : 'is-shared'}" type="button" data-act="setup-roster" data-name="${core.esc(n)}">${core.ico('plus')}<span>${core.esc(n)}</span>${
+        return `<button class="chip known-chip" type="button" data-act="setup-roster" data-name="${core.esc(n)}">${headHtml(core.headOf(n), 'chip-head')}<span>${core.esc(n)}</span>${
           p ? `<span class="chip-troph muted num">${trophyHtml(core, p)}</span>` : ''
         }</button>`;
       })
       .join('')}
+    ${more > 0 ? `<button class="chip chip-more" type="button" data-act="setup-known-more">${showAllKnown ? 'Moins' : `Tous (${all.length})`}</button>` : ''}
+    </div>
   </div>`;
 }
 
@@ -108,16 +118,15 @@ export function render(_game, core) {
     <div class="stack" style="--gap:24px">
       <section class="stack sec-players" aria-labelledby="h-players">
         ${head('h-players', 'Joueurs')}
-        <ol class="list p-list">${rows}</ol>
-        <p class="hint">Touchez l'étoile du joueur qui commence.</p>
-        ${
+        <ol class="list p-list">${rows}${
           n < G.MAX_PLAYERS
-            ? `<div class="cluster setup-add">
-          <button class="btn btn-secondary" type="button" data-act="setup-add">${core.ico('plus')}Un joueur</button>
-          <button class="btn btn-secondary" type="button" data-act="setup-add-bot">${core.ico('bot')}Un bot</button>
-        </div>`
+            ? `<li class="p-add">
+          <button class="btn btn-ghost" type="button" data-act="setup-add">${core.ico('plus')}Un joueur</button>
+          <button class="btn btn-ghost" type="button" data-act="setup-add-bot">${core.ico('bot')}Un bot</button>
+        </li>`
             : ''
-        }
+        }</ol>
+        <p class="hint">Touchez le fanion du joueur qui commence.</p>
         ${chips(core, setup)}
         ${bannerHtml(core)}
         ${core.live.active ? '' : `<button class="btn btn-ghost setup-join" type="button" data-act="setup-join">${core.ico('table')}Rejoindre une table</button>`}
@@ -232,6 +241,10 @@ export const actions = {
   'setup-start': (_el, core) => core.startGame(),
   'camp-heroic': (el, core) => save(core, (s) => (s.heroic = !s.heroic)),
   'setup-join': (_el, core) => core.openPane('table'),
+  'setup-known-more': (_el, core) => {
+    showAllKnown = !showAllKnown;
+    core.render();
+  },
   'setup-history': (_el, core) => core.openPane('classement'),
   'setup-rules': (_el, core) => core.openPane('regles'),
   'setup-powers-rules': (_el, core) => core.openPane('regles', { powers: true }),

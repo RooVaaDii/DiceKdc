@@ -143,12 +143,18 @@ const shell = (page) => has(page, '#shell');
 async function facesMatch(page) {
   // Dice3D : faces lues sur les maillages affichés -> attendre la fin du lancer (sinon faces en vol)
   await page
-    .waitForFunction(() => (!window.Dice3D?._test?.state || !window.Dice3D._test.state().rolling) && !document.querySelector('[data-dice-zone].is-rolling'), null, { timeout: 6000, polling: 50 })
+    .waitForFunction(() => {
+      let rolling = false;
+      try { rolling = !!window.Dice3D?._test?.state?.().rolling; } catch { /* Dice3D pas encore monté */ }
+      return !rolling && !document.querySelector('[data-dice-zone].is-rolling, [data-dice-zone].is-3d');
+    }, null, { timeout: 6000, polling: 50 })
     .catch(() => {});
   return page.evaluate(() => {
     const roll = window.__dk.game.turn.roll ?? [];
     const want = roll.map((d) => d.v).sort().join(',');
-    if (window.Dice3D?._test?.faces) {
+    let on3d = false; // Dice3D chargé ET des cubes posés (sinon le lancer a été montré en 2D)
+    try { on3d = window.Dice3D?._test?.state?.().count > 0; } catch { /* pas encore monté */ }
+    if (on3d) {
       const f = window.Dice3D._test.faces();
       const got = (Array.isArray(f) ? f : []).map((x) => (typeof x === 'number' ? x : x.v ?? x.value)).sort().join(',');
       return { ok: got === want, got, want, via: 'Dice3D' };
@@ -756,7 +762,7 @@ def(10, 'Lancer en maintenant : appui tenu -> dés en main qui tremblent ; relâ
   await until(page, () => !!window.__dk.game.turn.roll, null, 3000, 'lancer après relâchement');
   await sleep(50);
   assert((await page.evaluate(() => window.__dk.rollsShown)) === shown + 1, 'un seul lancer affiché');
-  assert(await has(page, '[data-dice-zone].is-rolling'), 'lancer animé (.is-rolling)');
+  assert(await has(page, '[data-dice-zone].is-rolling, [data-dice-zone].is-3d'), 'lancer animé (.is-rolling ou 3D)');
   const f = await facesMatch(page);
   assert(f.ok, `faces ${f.got} ≠ état ${f.want}`);
   await clean(ctx, errors, 'S10');

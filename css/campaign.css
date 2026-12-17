@@ -439,8 +439,8 @@ button.node-boss { background: radial-gradient(120% 80% at 30% 0%, rgba(255, 200
 }
 :is(.camp, .camp-sheet) .btn-secondary:not(:disabled), :is(.camp, .camp-sheet) .btn-ghost {
   color: var(--ink);
-  background: var(--surface);
-  box-shadow: inset 0 0 0 2px var(--ink);
+  background: var(--zone);
+  box-shadow: none;
   text-shadow: none;
 }
 :is(.camp, .camp-sheet) .chip { color: var(--ink); background: var(--surface); border-color: var(--line-2); box-shadow: none; }
@@ -455,13 +455,13 @@ button.node-boss { background: radial-gradient(120% 80% at 30% 0%, rgba(255, 200
 .camp :is(.party, .vic-heroes, .tav-heroes, .card, .list, .seal-break),
 .camp-sheet :is(.card, .list, .al-sum) {
   background: var(--surface);
-  box-shadow: inset 0 0 0 2px var(--line-2);
+  box-shadow: none; background: var(--zone);
   border-radius: var(--radius);
 }
 .camp :is(.class-card, .talent-card, .relic-card, button.node, .scroll-card, .chronicle) {
   color: var(--ink);
   background: var(--surface);
-  box-shadow: inset 0 0 0 2px var(--line-2);
+  box-shadow: none; background: var(--zone);
   border-radius: var(--radius);
 }
 .camp .class-card.on { box-shadow: inset 0 0 0 2.5px var(--accent), 0 0 0 2px var(--accent); }
@@ -485,7 +485,7 @@ button.node-boss { background: radial-gradient(120% 80% at 30% 0%, rgba(255, 200
 
 /* route, actes */
 .route::before { border-left-color: var(--line-2); }
-.step-n, .acts-track li { color: var(--ink); background: var(--surface); box-shadow: inset 0 0 0 2px var(--line-2); text-shadow: none; }
+.step-n, .acts-track li { color: var(--ink); background: var(--surface); box-shadow: none; background: var(--zone); text-shadow: none; }
 .step.done .step-n, .acts-track li.done { color: var(--on-accent); background: var(--ink); box-shadow: none; }
 .step.now .step-n, .acts-track li.now { color: var(--accent); box-shadow: inset 0 0 0 2.5px var(--accent); }
 @keyframes camp-glow { to { box-shadow: inset 0 0 0 2.5px var(--accent), 0 0 0 4px rgba(168, 52, 31, 0.18); } }
@@ -514,8 +514,8 @@ img.enemy-card { display: block; width: 100%; height: auto; filter: none; }
 
 .game.is-campaign .foe {
   color: var(--ink);
-  background: var(--surface);
-  box-shadow: inset 0 0 0 2px var(--ink);
+  background: var(--zone);
+  box-shadow: none;
   border-radius: var(--radius);
   padding: 8px 12px 8px 8px;
 }
@@ -536,7 +536,7 @@ img.enemy-card { display: block; width: 100%; height: auto; filter: none; }
 .game.is-campaign .fh {
   color: var(--ink);
   background: var(--surface);
-  box-shadow: inset 0 0 0 2px var(--line-2);
+  box-shadow: none; background: var(--zone);
   border-radius: 10px;
 }
 .game.is-campaign .fh.is-current { background: var(--surface); box-shadow: inset 0 0 0 2.5px var(--accent); }
@@ -548,8 +548,8 @@ img.enemy-card { display: block; width: 100%; height: auto; filter: none; }
 /* feuilles de campagne */
 .camp-sheet .al-sum b { color: var(--accent); }
 .camp-sheet :is(.hs-talents, .foe-deck) b { color: var(--accent); }
-.camp-sheet .icon-btn { color: var(--ink); box-shadow: inset 0 0 0 1.5px var(--line-2); }
-.camp-sheet .sheet-x { box-shadow: inset 0 0 0 2px var(--ink); }
+.camp-sheet .icon-btn { color: var(--ink); background: var(--zone); }
+.camp-sheet .sheet-x { background: var(--zone); }
 .camp .spoil { color: var(--accent); }
 .camp .spoil b { color: var(--ink); }
 .camp .seal-break b { color: var(--accent); }

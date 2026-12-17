@@ -24,6 +24,7 @@ import * as shell from './ui/shell.js';
 import { morphHtml } from './ui/morph.js';
 import { powerEventsOf } from './power-events.js';
 import { bankFx, bankBusyUntil } from './ui/bank-fx.js';
+import { playIntro, introBusyUntil } from './ui/intro.js';
 
 const $app = document.getElementById('app');
 
@@ -104,7 +105,7 @@ let fast = false; // ?test=1 : bots sans attente (window.__dk.fast)
 function botDelay(g) {
   if (fast) return 30;
   const now = Date.now();
-  const air = Math.max(0, gameView.busyUntil?.() ?? 0, bankBusyUntil()) - now;
+  const air = Math.max(0, gameView.busyUntil?.() ?? 0, bankBusyUntil(), introBusyUntil()) - now;
   if (g.phase === 'draft') return Math.max(1100, draftView.busyUntil() - now + 900);
   // 2-2, 4-4, 6-6 au premier lancer : laisser aux joueurs le temps de crier « Trou de bite »
   if (G.canTdb(g) && g.virtual) return Math.max(4200, air + 3000);
@@ -428,6 +429,7 @@ configure({
   onUndo: () => gameView.settle?.(),
   onLive,
   onPane,
+  onStart: (g) => !testMode && playIntro(g),
   panes: PANES,
 });
 

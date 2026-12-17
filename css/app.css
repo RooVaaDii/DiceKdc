@@ -48,7 +48,7 @@
   --on-accent: #fdf6ea;
   --good: #2e6a37;
   --bad: #a3261a;
-  --ivory: #fdf7ec;
+  --ivory: #f4e5cb;
   --pip: #3b1a12;
   --die-0: #2b2328;
   --die-1: #9d9ba1;
@@ -215,7 +215,7 @@ body[data-screen="game"] #shell { padding-bottom: var(--safe-b); }
   margin: 16px -16px -24px;
   padding: 12px 16px 16px;
   background: var(--bg);
-  border-top: 1px solid var(--line);
+  box-shadow: 0 -10px 16px -12px rgba(59, 26, 18, 0.25);
   display: flex;
   gap: 8px;
 }
@@ -229,7 +229,7 @@ body[data-screen="game"] #shell { padding-bottom: var(--safe-b); }
   display: flex;
   justify-content: center;
   background: var(--bg);
-  border-top: 2px solid var(--line);
+  background: rgba(116, 81, 63, 0.07);
   padding: 0 8px var(--safe-b);
 }
 .tab {
@@ -265,6 +265,26 @@ body[data-screen="game"] #shell { padding-bottom: var(--safe-b); }
 .tab-badge.s-connecting { background: var(--muted); }
 .tab-badge.s-offline { background: var(--bad); }
 
+/* ---------- Plaques : fond teinté à coins creusés (pas de bordure) ----------
+   Une zone se lit par son fond (--fill, voile brun léger par défaut), pas par un trait. Les coins sont creusés
+   en quart de cercle (--n), comme le tapis et le choix des contrôles segmentés : quatre dégradés radiaux,
+   sans masque (sûr avec les transformations, Safari compris). */
+:root { --zone: rgba(116, 81, 63, 0.09); --zone-2: rgba(116, 81, 63, 0.16); --n: 7px; }
+.btn, .chip, .seg, .input, .list, .card, .notched, .troph-row, .rs-row, .past-game, .ot-row, .pw-card, .game .score {
+  --fill: var(--zone);
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  background:
+    radial-gradient(circle at 0 0, #0000 var(--n), var(--fill) calc(var(--n) + 0.5px)) 0 0 / var(--n) var(--n) no-repeat,
+    radial-gradient(circle at 100% 0, #0000 var(--n), var(--fill) calc(var(--n) + 0.5px)) 100% 0 / var(--n) var(--n) no-repeat,
+    radial-gradient(circle at 0 100%, #0000 var(--n), var(--fill) calc(var(--n) + 0.5px)) 0 100% / var(--n) var(--n) no-repeat,
+    radial-gradient(circle at 100% 100%, #0000 var(--n), var(--fill) calc(var(--n) + 0.5px)) 100% 100% / var(--n) var(--n) no-repeat,
+    linear-gradient(var(--fill), var(--fill)) 50% 0 / calc(100% - 2 * var(--n)) 100% no-repeat,
+    linear-gradient(var(--fill), var(--fill)) 0 50% / var(--n) calc(100% - 2 * var(--n)) no-repeat,
+    linear-gradient(var(--fill), var(--fill)) 100% 50% / var(--n) calc(100% - 2 * var(--n)) no-repeat;
+}
+
 /* ---------- Boutons ---------- */
 
 .btn {
@@ -275,10 +295,6 @@ body[data-screen="game"] #shell { padding-bottom: var(--safe-b); }
   gap: 0;
   min-height: 48px;
   padding: 6px 16px;
-  border: 0;
-  border-radius: var(--radius);
-  background: var(--surface);
-  box-shadow: inset 0 0 0 2px var(--ink);
   color: var(--ink);
   font: 700 19px / 1.1 var(--font-display);
   letter-spacing: 0.01em;
@@ -288,11 +304,12 @@ body[data-screen="game"] #shell { padding-bottom: var(--safe-b); }
 .btn > .icon { width: 20px; height: 20px; }
 .btn:has(> .icon) { flex-direction: row; gap: 8px; }
 .btn small { display: block; font: 500 var(--fs-13) / 1.25 var(--font); letter-spacing: 0; opacity: 0.85; font-variant-numeric: tabular-nums lining-nums; }
-/* principal : aplat rouille ; secondaire : crème cerné d'encre ; fantôme : sans cadre */
-.btn-primary { background: var(--accent); color: var(--on-accent); box-shadow: none; }
-.btn-secondary { background: var(--surface); }
-.btn-ghost { background: transparent; color: var(--ink); box-shadow: none; }
-.btn-danger { background: transparent; color: var(--bad); box-shadow: inset 0 0 0 2px currentColor; }
+/* principal : plaque rouille ; secondaire : plaque voilée ; fantôme : sans fond ; danger : plaque voilée de rouge */
+.btn-primary { --fill: var(--accent); color: var(--on-accent); }
+.btn-secondary { --fill: var(--zone); }
+.btn-ghost { background: none; color: var(--ink); }
+.btn-danger { --fill: rgba(168, 52, 31, 0.1); color: var(--bad); }
+.btn:focus-visible, .chip:focus-visible, .input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .btn:has(> .icon) > .icon { width: 24px; height: 24px; }
 .btn-lg { min-height: 52px; }
 .btn-block { display: flex; width: 100%; }
@@ -327,12 +344,12 @@ body[data-screen="game"] #shell { padding-bottom: var(--safe-b); }
 }
 .chip {
   display: inline-flex; align-items: center; gap: 6px;
-  min-height: 44px; padding: 0 16px; border: 2px solid var(--line-2); border-radius: 999px;
-  background: var(--surface); color: var(--ink); font-size: var(--fs-15); font-weight: 600;
+  min-height: 44px; padding: 0 16px;
+  color: var(--ink); font-size: var(--fs-15); font-weight: 600;
   transition: transform var(--fast) var(--ease), background-color var(--fast);
 }
 .chip > .icon { width: 18px; height: 18px; }
-.chip[aria-pressed="true"] { background: var(--accent); color: var(--on-accent); border-color: var(--accent); }
+.chip[aria-pressed="true"] { --fill: var(--accent); color: var(--on-accent); }
 
 /* Couleurs des dés (COLOR_NAMES) : --tint pour un aplat, --tint-ink pour ce qui est posé dessus. */
 .c-0 { --tint: var(--die-0); --tint-ink: #f6e7c8; }
@@ -348,7 +365,7 @@ body[data-screen="game"] #shell { padding-bottom: var(--safe-b); }
 
 /* ---------- Contrôle segmenté ---------- */
 
-.seg { display: flex; gap: 4px; padding: 3px; border-radius: var(--radius); background: var(--surface); box-shadow: inset 0 0 0 1px var(--line); }
+.seg { display: flex; gap: 4px; padding: 3px; }
 .seg > button {
   flex: 1 1 0;
   min-width: 0;
@@ -382,26 +399,25 @@ body[data-screen="game"] #shell { padding-bottom: var(--safe-b); }
   width: 100%;
   min-height: 48px;
   padding: 0 14px;
-  border: 2px solid var(--line-2);
-  border-radius: var(--radius);
-  background: var(--surface);
   color: var(--ink);
   font-size: var(--fs-17);
   font-weight: 600;
 }
 .input::placeholder { color: var(--muted); }
-.input:focus { outline: none; border-color: var(--ink); }
+.input:focus { outline: none; --fill: var(--zone-2); }
 .row > .input { flex: 1 1 auto; width: auto; min-width: 0; }
 
 /* ---------- Listes, cartes ---------- */
 
-.list { background: var(--surface); border-radius: var(--radius); overflow: hidden; box-shadow: inset 0 0 0 2px var(--line-2); }
+.list { overflow: hidden; }
 .row { display: flex; align-items: center; gap: 12px; min-height: 56px; padding: 6px 8px 6px 16px; }
-.row + .row { border-top: 1px solid var(--line); }
+/* entre deux lignes : un filet du fond de page, pas un trait */
+.row + .row { border-top: 2px solid var(--bg); }
+.list .input { --fill: rgba(252, 246, 236, 0.7); }
 .row-main { flex: 1 1 auto; min-width: 0; }
 .row-sub { display: block; color: var(--muted); font-size: var(--fs-13); }
 .row-end { flex: none; display: flex; align-items: center; gap: 4px; }
-.card { background: var(--surface); border-radius: var(--radius); padding: 16px; box-shadow: inset 0 0 0 2px var(--line-2); }
+.card { padding: 16px; }
 
 /* ---------- Feuille (bas de l'écran ; boîte centrée sur grand écran) ---------- */
 
@@ -439,7 +455,7 @@ body[data-screen="game"] #shell { padding-bottom: var(--safe-b); }
     max-height: calc(var(--app-h) - 64px);
     padding: 16px 20px 20px;
     border-radius: 20px;
-    box-shadow: inset 0 0 0 2px var(--ink), 0 16px 40px rgba(59, 26, 18, 0.3);
+    box-shadow: 0 16px 40px rgba(59, 26, 18, 0.3);
     transform: translate(-50%, -50%);
     animation: dialog-in var(--ui) var(--ease);
   }
@@ -512,7 +528,7 @@ body[data-screen="game"] #shell { padding-bottom: var(--safe-b); }
 .die {
   --face: var(--ivory);
   --dot: var(--pip);
-  --rim: rgba(59, 26, 18, 0.16);
+  --rim: rgba(59, 26, 18, 0.9);
   --side: rgba(120, 66, 28, 0.2);
   --h: 0;
   position: relative;
@@ -522,14 +538,14 @@ body[data-screen="game"] #shell { padding-bottom: var(--safe-b); }
   height: var(--die);
   padding: calc(var(--die) * 0.13) calc(var(--die) * 0.14) calc(var(--die) * 0.21);
   border: 0;
-  border-radius: calc(var(--die) * 0.2);
+  border-radius: calc(var(--die) * 0.24);
   background: var(--face);
   color: var(--dot);
   box-shadow:
     inset calc(var(--die) * 0.03) calc(var(--die) * 0.035) calc(var(--die) * 0.04) rgba(255, 255, 255, 0.55),
     inset 0 calc(var(--die) * -0.115) calc(var(--die) * 0.025) calc(var(--die) * -0.01) rgba(59, 26, 18, 0.12),
     inset 0 calc(var(--die) * -0.095) 0 var(--side),
-    inset 0 0 0 max(1px, calc(var(--die) * 0.012)) var(--rim),
+    inset 0 0 0 max(1.5px, calc(var(--die) * 0.03)) var(--rim),
     calc(var(--die) * (var(--drop-k, 0.45) * 0.1 + 0.2 * var(--h))) calc(var(--die) * (var(--drop-k, 0.45) * 0.14 + 0.3 * var(--h))) calc(var(--die) * (var(--drop-k, 0.45) * 0.1 + 0.24 * var(--h))) rgba(48, 10, 4, calc(var(--drop-a, 0.2) - 0.14 * var(--h)));
   transition: transform var(--ui) var(--ease), opacity var(--fast);
 }
@@ -568,6 +584,14 @@ button.die:disabled { cursor: default; }
 .is-rolling > .die:nth-child(6) { --k: 2; --spin2: 0.7; --fy: 180%; }
 /* dés de l'app posés sur le tapis : de travers et décalés (js/ui/game.js : scatter) */
 .dice-zone.virtual > .die[style*="--rot"] { transform: translate(var(--dx), var(--dy)) rotate(var(--rot)); }
+/* lancer 3D (js/ui/dice3d.js) : calque WebGL au-dessus du tapis ; la zone prend tout le tapis, chaque dé HTML
+   est posé sur son cube (--x, --y : fractions de la zone ; --rot), invisible (.in3d) tant que le cube est là */
+#dice-layer { position: fixed; inset: 0; z-index: 1; pointer-events: none; }
+body:not([data-screen="game"]) #dice-layer { display: none; }
+.dice-zone.virtual.is-placed { display: block; position: relative; width: auto; max-width: none; align-self: stretch; }
+.dice-zone.is-placed > .die[style*="--x"] { position: absolute; left: calc(var(--x) * 100%); top: calc(var(--y) * 100%); margin: calc(var(--die) / -2) 0 0 calc(var(--die) / -2); transform: rotate(var(--rot)); }
+.dice-zone.is-3d > .die { visibility: hidden; }
+.dice-zone > .die.in3d { opacity: 0; transition: none; }
 .is-shaking > .die { animation: die-shake 260ms ease-in-out infinite alternate; }
 .is-shaking > .die:nth-child(2n) { animation-delay: -130ms; }
 
@@ -652,49 +676,26 @@ button.die:disabled { cursor: default; }
   pointer-events: none;
 }
 .bf-card {
-  --art: 84px;
-  display: flex; flex-direction: column; align-items: center; gap: 2px;
-  min-width: 200px; max-width: min(320px, 100%); padding: 14px 22px 16px;
-  border-radius: 14px; text-align: center;
-  background: var(--surface); box-shadow: inset 0 0 0 2px var(--ink), 0 5px 0 rgba(59, 26, 18, 0.25), 0 14px 40px rgba(59, 26, 18, 0.3);
+  display: flex; flex-direction: column; align-items: center; text-align: center;
+  width: min(300px, 92%); max-height: 100%;
   animation: bf-in 420ms cubic-bezier(0.2, 1.4, 0.4, 1) both;
 }
 .bank-fx.is-out .bf-card { animation: bf-out 240ms var(--ease) forwards; }
-.bf-art { position: relative; height: var(--art); margin-bottom: 4px; }
-.bf-art .art { height: 100%; width: auto; overflow: visible; animation: bf-art 520ms cubic-bezier(0.2, 1.5, 0.4, 1) 80ms both; }
-.bf-title { font: 700 26px / 1.1 var(--font-display); color: var(--accent); }
-.bf-amount { font: 600 40px / 1.05 var(--font-display); font-variant-numeric: tabular-nums lining-nums; color: var(--ink); }
+/* illustration détourée (img/bank) : posée telle quelle, plus grande aux paliers hauts */
+.bf-art { display: block; width: var(--art, 76%); height: auto; max-height: 58vh; object-fit: contain; filter: drop-shadow(0 6px 10px rgba(48, 10, 4, 0.35)); animation: bf-art 520ms cubic-bezier(0.2, 1.5, 0.4, 1) 60ms both; }
+.tier-1 .bf-card { --art: 80%; }
+.tier-2 .bf-card { --art: 86%; }
+.tier-3 .bf-card { --art: 94%; }
+.tier-4 .bf-card { --art: 100%; }
+.bf-plaque { margin-top: -6px; padding: 6px 18px 8px; border-radius: 10px; background: rgba(252, 246, 236, 0.94); box-shadow: 0 4px 14px rgba(48, 10, 4, 0.3); }
+.bf-amount { font: 600 34px / 1.05 var(--font-display); font-variant-numeric: tabular-nums lining-nums; color: var(--accent); }
 .bf-sub { font-size: var(--fs-13); color: var(--muted); }
-.bf-reached { margin-top: 4px; font-size: var(--fs-13); font-weight: 600; color: var(--accent); }
-.tier-0 .bf-card { --art: 54px; }
-.tier-1 .bf-card { --art: 70px; }
-.tier-2 .bf-card { --art: 80px; }
-.tier-3 .bf-card { --art: 92px; }
-.tier-4 .bf-card { --art: 92px; }
-.tier-5 .bf-card { --art: 104px; }
-.tier-6 .bf-card { --art: 116px; box-shadow: inset 0 0 0 2px var(--ink), inset 0 0 0 5px var(--sel), 0 5px 0 rgba(59, 26, 18, 0.25), 0 0 46px rgba(243, 207, 114, 0.5); }
-.tier-5 .bf-amount, .tier-6 .bf-amount { color: var(--accent); }
-.tier-6 .bf-title { animation: bf-glow 1.2s ease-in-out 300ms infinite alternate; }
-.bf-art .art-rays { transform-box: view-box; transform-origin: 50% 50%; animation: bf-rays 2.4s ease-out both; }
-/* pièces : jaillissent de l'illustration puis retombent */
-.bf-coins { position: absolute; left: 50%; top: 45%; width: 0; height: 0; }
-.bf-coin {
-  position: absolute; left: -7px; top: -7px; width: 14px; height: 14px; border-radius: 50%;
-  background: radial-gradient(circle at 35% 30%, #f6df98, #c4973f 65%, #8f6a26); box-shadow: 0 0 0 1px rgba(42, 29, 20, 0.6);
-  opacity: 0; animation: bf-coin 1.1s cubic-bezier(0.25, 0.6, 0.4, 1) var(--d) forwards;
-}
+.bf-reached { margin-top: 2px; font-size: var(--fs-13); font-weight: 600; color: var(--accent); }
 @keyframes bf-in { 0% { transform: scale(0.6) translateY(16px); opacity: 0; } 100% { transform: none; opacity: 1; } }
 @keyframes bf-out { to { transform: scale(0.94) translateY(-10px); opacity: 0; } }
 @keyframes bf-art { 0% { transform: scale(0.3) rotate(-14deg); opacity: 0; } 100% { transform: none; opacity: 1; } }
-@keyframes bf-rays { from { transform: rotate(-30deg) scale(0.7); opacity: 0; } to { transform: none; opacity: 1; } }
-@keyframes bf-glow { from { text-shadow: 0 0 0 rgba(243, 207, 114, 0); } to { text-shadow: 0 0 14px rgba(243, 207, 114, 0.9); } }
-@keyframes bf-coin {
-  0% { transform: translate(0, 0) scale(0.4); opacity: 1; }
-  45% { transform: translate(var(--x), var(--y)) rotate(var(--r)) scale(var(--s)); opacity: 1; }
-  100% { transform: translate(calc(var(--x) * 1.2), calc(var(--y) + 120px)) rotate(calc(var(--r) * 1.6)) scale(var(--s)); opacity: 0; }
-}
 @media (prefers-reduced-motion: reduce) {
-  .bf-card, .bf-art .art, .bf-art .art-rays, .tier-6 .bf-title { animation: none; }
+  .bf-card, .bf-art { animation: none; }
 }
 
 /* emblème du pouvoir sur le dé (dieHtml mark = id) : en grand sur toute la face, en filigrane, comme incrusté */
@@ -706,3 +707,68 @@ button.die:disabled { cursor: default; }
 /* Tête de joueur (js/heads.js) : le capybara détouré, posé tel quel (ni cercle ni cadre), calé en bas. */
 .head { position: relative; display: block; flex: none; aspect-ratio: 1; }
 .head img { display: block; width: 100%; height: 100%; object-fit: contain; object-position: 50% 100%; pointer-events: none; -webkit-user-drag: none; }
+
+/* ---------- Annonce de début de partie (js/ui/intro.js) : chaque pièce entre à son tour ---------- */
+.intro {
+  position: fixed; inset: 0; z-index: 70; display: grid; place-items: center; overflow: hidden;
+  padding: calc(var(--safe-t) + 14px) 14px calc(var(--safe-b) + 14px); background: var(--bg); color: var(--ink); text-align: center;
+  animation: in-fade 240ms var(--ease) both;
+}
+.intro.is-out { animation: in-out 420ms var(--ease) forwards; }
+/* cadre fin rouille aux coins creusés (dégradés : pas de bordure ni de masque) */
+.in-frame {
+  position: absolute; inset: calc(var(--safe-t) + 12px) 12px calc(var(--safe-b) + 12px); pointer-events: none;
+  --c: rgba(168, 52, 31, 0.75); --r: 16px;
+  background:
+    linear-gradient(var(--c), var(--c)) var(--r) 0 / calc(100% - 2 * var(--r)) 1.6px no-repeat,
+    linear-gradient(var(--c), var(--c)) var(--r) 100% / calc(100% - 2 * var(--r)) 1.6px no-repeat,
+    linear-gradient(var(--c), var(--c)) 0 var(--r) / 1.6px calc(100% - 2 * var(--r)) no-repeat,
+    linear-gradient(var(--c), var(--c)) 100% var(--r) / 1.6px calc(100% - 2 * var(--r)) no-repeat,
+    radial-gradient(circle at 0 0, #0000 calc(var(--r) - 1px), var(--c) calc(var(--r) - 0.6px), var(--c) var(--r), #0000 calc(var(--r) + 0.6px)) 0 0 / var(--r) var(--r) no-repeat,
+    radial-gradient(circle at 100% 0, #0000 calc(var(--r) - 1px), var(--c) calc(var(--r) - 0.6px), var(--c) var(--r), #0000 calc(var(--r) + 0.6px)) 100% 0 / var(--r) var(--r) no-repeat,
+    radial-gradient(circle at 0 100%, #0000 calc(var(--r) - 1px), var(--c) calc(var(--r) - 0.6px), var(--c) var(--r), #0000 calc(var(--r) + 0.6px)) 0 100% / var(--r) var(--r) no-repeat,
+    radial-gradient(circle at 100% 100%, #0000 calc(var(--r) - 1px), var(--c) calc(var(--r) - 0.6px), var(--c) var(--r), #0000 calc(var(--r) + 0.6px)) 100% 100% / var(--r) var(--r) no-repeat;
+  animation: in-fade 400ms var(--ease) both;
+}
+.in-col { position: relative; display: flex; flex-direction: column; align-items: center; width: min(400px, 100%); max-height: 100%; }
+.in-lys { width: 30px; height: 30px; margin-bottom: 4px; animation: in-pop 420ms cubic-bezier(0.2, 1.5, 0.4, 1) 120ms both; }
+.in-stage { position: relative; width: 100%; aspect-ratio: 360 / 250; max-height: 38vh; }
+.in-herald { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.in-herald g { transform-box: fill-box; }
+.in-banner { transform-origin: 50% 0; animation: in-swing 1000ms cubic-bezier(0.3, 1.4, 0.4, 1) 150ms both; }
+.in-trump.l { transform-origin: 100% 100%; animation: in-trump-l 650ms cubic-bezier(0.2, 1.3, 0.4, 1) 520ms both; }
+.in-trump.r { transform-origin: 0 100%; animation: in-trump-r 650ms cubic-bezier(0.2, 1.3, 0.4, 1) 520ms both; }
+.in-rays { transform-origin: 50% 60%; animation: in-rays 900ms ease-out 900ms both, in-blink 700ms ease-in-out 1800ms infinite alternate; }
+.in-fighters { position: absolute; left: 0; right: 0; bottom: -4%; display: flex; justify-content: center; align-items: flex-end; gap: 4%; }
+.in-p { flex: none; animation: in-up 560ms cubic-bezier(0.2, 1.4, 0.4, 1) calc(850ms + var(--i) * 110ms) both; }
+.in-head { width: clamp(84px, 33vw, 150px); }
+.in-p.l { animation-name: in-left; }
+.in-p.r { animation-name: in-right; }
+.in-p.r .in-head img { transform: scaleX(-1); }
+.intro.n3 .in-head, .intro.n4 .in-head { width: clamp(56px, 19vw, 92px); }
+.intro.n5 .in-head, .intro.n6 .in-head { width: clamp(44px, 14vw, 70px); }
+.intro.n5 .in-fighters, .intro.n6 .in-fighters { flex-wrap: wrap; gap: 0 2%; }
+.in-ribbon { position: relative; z-index: 1; width: 100%; aspect-ratio: 360 / 112; margin-top: -2%; transform-origin: 50% 50%; animation: in-unfurl 520ms cubic-bezier(0.25, 1.2, 0.4, 1) 1150ms both; }
+.in-ribbon-art { position: absolute; inset: 0; width: 100%; height: 100%; }
+.in-title { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; font: 700 29px var(--font-display); fill: var(--ink); animation: in-fade 300ms var(--ease) 1450ms both; }
+.in-names { display: flex; flex-wrap: wrap; justify-content: center; align-items: baseline; gap: 2px 8px; margin-top: 10px; padding: 0 8px; font: 700 clamp(20px, 6vw, 28px) / 1.15 var(--font-display); color: var(--accent); animation: in-up2 420ms var(--ease) 1550ms both; }
+.in-names i { font: 500 var(--fs-15) / 1 var(--font-label); font-style: normal; color: var(--muted); letter-spacing: 0.04em; }
+.in-goal { margin-top: 4px; font: 500 var(--fs-15) / 1.2 var(--font-label); letter-spacing: 0.04em; color: var(--muted); animation: in-up2 420ms var(--ease) 1680ms both; }
+.in-rule { display: flex; align-items: center; gap: 10px; width: 60%; margin: 10px 0 2px; animation: in-fade 400ms var(--ease) 1700ms both; }
+.in-rule span { flex: 1 1 0; height: 1.5px; background: rgba(59, 26, 18, 0.35); }
+.in-lys2 { width: 20px; height: 20px; flex: none; }
+.in-castle { width: 100%; max-height: 16vh; animation: in-rise 900ms var(--ease) 300ms both; }
+@keyframes in-fade { from { opacity: 0; } }
+@keyframes in-out { to { opacity: 0; transform: scale(1.03); } }
+@keyframes in-pop { from { transform: scale(0); opacity: 0; } }
+@keyframes in-swing { 0% { transform: translateY(-120%); } 55% { transform: translateY(3%) rotate(3deg); } 75% { transform: rotate(-1.5deg); } 100% { transform: none; } }
+@keyframes in-trump-l { from { transform: translate(-60%, 20%) rotate(-25deg); opacity: 0; } }
+@keyframes in-trump-r { from { transform: translate(60%, 20%) rotate(25deg); opacity: 0; } }
+@keyframes in-rays { from { transform: scale(0.4); opacity: 0; } }
+@keyframes in-blink { to { opacity: 0.45; } }
+@keyframes in-up { from { transform: translateY(40%) scale(0.7); opacity: 0; } }
+@keyframes in-left { from { transform: translateX(-120%) rotate(-10deg); opacity: 0; } }
+@keyframes in-right { from { transform: translateX(120%) rotate(10deg); opacity: 0; } }
+@keyframes in-unfurl { from { transform: scaleX(0.1); opacity: 0; } }
+@keyframes in-up2 { from { transform: translateY(14px); opacity: 0; } }
+@keyframes in-rise { from { transform: translateY(40px); opacity: 0; } }

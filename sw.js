@@ -1,5 +1,5 @@
 // Service worker : tout est mis en cache pour jouer hors ligne.
-const CACHE = 'des-de-taverne-v68-min';
+const CACHE = 'des-de-taverne-v69-min';
 // Liste générée depuis le disque par tools/assets/gen-precache.cjs : ne pas éditer à la main.
 // precache:start
 const ASSETS = [
@@ -28,15 +28,16 @@ const ASSETS = [
   'js/rules.js',
   'js/store.js',
   'js/ui/art.js',
-  'js/ui/bank-art.js',
   'js/ui/bank-fx.js',
   'js/ui/camp-art.js',
   'js/ui/campaign.js',
+  'js/ui/dice3d.js',
   'js/ui/die.js',
   'js/ui/draft.js',
   'js/ui/feedback.js',
   'js/ui/game.js',
   'js/ui/icons.js',
+  'js/ui/intro.js',
   'js/ui/modals.js',
   'js/ui/morph.js',
   'js/ui/over.js',
@@ -46,6 +47,7 @@ const ASSETS = [
   'js/ui/setup.js',
   'js/ui/shell.js',
   'js/ui/table.js',
+  'js/vendor/dice3d.bundle.js',
   'js/vendor/qrcode.mjs',
   'icons/apple-touch-icon-v6.png',
   'icons/icon-192-v6.png',
@@ -54,6 +56,11 @@ const ASSETS = [
   'fonts/alegreya-sc-500.woff2',
   'fonts/alegreya-var.woff2',
   'fonts/taverne-fraktur-700.woff2',
+  'img/bank/tier-0.webp',
+  'img/bank/tier-1.webp',
+  'img/bank/tier-2.webp',
+  'img/bank/tier-3.webp',
+  'img/bank/tier-4.webp',
   'img/camp/brigands-card.webp',
   'img/camp/brigands.webp',
   'img/camp/chevalier_noir-card.webp',
