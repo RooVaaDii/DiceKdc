@@ -21,14 +21,16 @@ export const lys = (cls = '') => `<svg class="lys${cls ? ` ${cls}` : ''}" viewBo
 
 /** Fanion suspendu à un fil : le texte en gothique crème sur la bannière rouille. */
 export function pennant(text, cls = '') {
-  return `<svg class="pennant${cls ? ` ${cls}` : ''}" viewBox="0 0 64 104" aria-hidden="true" focusable="false">
-  <path d="M32 0V11" stroke="${INK}" stroke-width="2.2"/>
-  <circle cx="32" cy="13.5" r="3.2" fill="${CREAM}" stroke="${INK}" stroke-width="2"/>
-  <path d="M8 19H56" stroke="${INK}" stroke-width="4" stroke-linecap="round"/>
-  <path d="M12 20.5H52V70L32 84L12 70Z" fill="${RUST}" stroke="${INK}" stroke-width="2.4" stroke-linejoin="round"/>
-  <path d="M16 24.5H48V67.6L32 78.6L16 67.6Z" fill="none" stroke="#f0c9a8" stroke-opacity=".55" stroke-width="1.2" stroke-linejoin="round"/>
-  <text x="32" y="${text.length > 2 ? 55 : 57}" text-anchor="middle" font-family="UnifrakturCook, Georgia, serif" font-weight="700" font-size="${text.length > 2 ? 22 : 28}" fill="${CREAM}">${text}</text>
-  <path d="M32 84V104" stroke="${INK}" stroke-width="2.2"/>
+  const long = text.length > 2;
+  return `<svg class="pennant${cls ? ` ${cls}` : ''}" viewBox="0 0 72 100" aria-hidden="true" focusable="false">
+  <path d="M36 0V12.5M36 80V100" stroke="${INK}" stroke-width="2"/>
+  <path d="M12 21.5H60V66L36 80L12 66Z" fill="${RUST}"/>
+  <path d="M12 66L36 80L60 66" fill="none" stroke="${RUST_DEEP}" stroke-opacity=".5" stroke-width="1.2" stroke-linejoin="round"/>
+  <path d="M8 19.5H64" stroke="${INK}" stroke-width="2.6" stroke-linecap="round"/>
+  <circle cx="6.5" cy="19.5" r="3.4" fill="${INK}"/><circle cx="65.5" cy="19.5" r="3.4" fill="${INK}"/>
+  <circle cx="36" cy="15.6" r="3.3" fill="none" stroke="${INK}" stroke-width="2"/>
+  <path d="M32 21.5A4 4 0 0 0 40 21.5Z" fill="${CREAM}" stroke="${INK}" stroke-width="1.4" stroke-linejoin="round"/>
+  <text x="36" y="${long ? 55 : 57.5}" text-anchor="middle" font-family="Alegreya, Georgia, serif" font-weight="900" font-size="${long ? 21 : 27}" letter-spacing="${long ? 0 : 0.5}" fill="${CREAM}">${text}</text>
 </svg>`;
 }
 
@@ -40,7 +42,7 @@ export function crest(letter, on = false, cls = '') {
   return `<svg class="crest-svg${cls ? ` ${cls}` : ''}" viewBox="0 0 50 56" aria-hidden="true" focusable="false">
   <path d="M4 5C14 7 20 4 25 2C30 4 36 7 46 5V26C46 40 37 49 25 54C13 49 4 40 4 26Z" fill="${fill}" stroke="${INK}" stroke-width="2.6" stroke-linejoin="round"/>
   <path d="M9 10C17 11 21 9 25 7.5C29 9 33 11 41 10V26C41 37 34 44 25 48.5C16 44 9 37 9 26Z" fill="none" stroke="${on ? '#f0c9a8' : RUST}" stroke-opacity="${on ? 0.6 : 0.5}" stroke-width="1.3"/>
-  <text x="25" y="34.5" text-anchor="middle" font-family="UnifrakturCook, Georgia, serif" font-weight="700" font-size="24" fill="${ink}">${L}</text>
+  <text x="25" y="34.5" text-anchor="middle" font-family="'Taverne Fraktur', Georgia, serif" font-weight="700" font-size="24" fill="${ink}">${L}</text>
 </svg>`;
 }
 

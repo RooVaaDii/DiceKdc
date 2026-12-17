@@ -76,7 +76,7 @@
 .game .scores.is-duel .score.is-last .score-name::after { content: none; }
 .game .scores.is-duel .score.is-last .score-pts::after { content: " · dernier tour"; font: 600 12px / 1 var(--font); color: var(--accent); }
 .duel-vs { align-self: stretch; display: flex; flex-direction: column; align-items: center; margin-bottom: -12px; pointer-events: none; }
-.duel-vs .pennant { width: 52px; height: auto; flex: none; margin-top: -8px; }
+.duel-vs .pennant { width: 60px; height: auto; flex: none; margin-top: -8px; }
 .duel-vs::after { content: ""; flex: 1 1 auto; width: 2.2px; background: var(--ink); }
 .game.mode-powers .duel-vs { margin-bottom: 0; }
 .game.mode-powers .duel-vs::after { display: none; }
@@ -108,7 +108,8 @@
   container-type: inline-size;
   color: var(--on-accent);
   --sel-ring: var(--sel);
-  --die-drop: 0 calc(var(--die) * 0.09) 0 rgba(48, 12, 4, 0.4);
+  --drop-k: 1.35;
+  --drop-a: 0.5;
 }
 .tray-frame { position: absolute; inset: 0; z-index: 0; pointer-events: none; }
 .tray-frame svg { width: 100%; height: 100%; overflow: visible; }
@@ -116,7 +117,7 @@
 .game .tray-in { position: relative; z-index: 1; flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; gap: 6px; padding: 42px 24px 38px; }
 .game .tray .turn-k { color: rgba(253, 246, 234, 0.8); }
 .game .tray .hint { color: rgba(253, 246, 234, 0.85); }
-.game .dice-zone { --die: clamp(40px, min(20cqw, 10vh), 92px); --dgap: clamp(10px, 4cqw, 20px); flex: 1 1 auto; min-height: 0; justify-content: center; align-content: center; gap: var(--dgap); }
+.game .dice-zone { --die: clamp(40px, min(20cqw, 10vh), 92px); --dgap: clamp(14px, 6cqw, 28px); flex: 1 1 auto; min-height: 0; justify-content: center; align-content: center; gap: var(--dgap); }
 .game .dice-zone.virtual { width: calc(var(--cols, 3) * var(--die) + (var(--cols, 3) - 1) * var(--dgap) + 16px); max-width: 100%; align-self: center; }
 .game .dice-zone.real { flex-direction: column; flex-wrap: nowrap; gap: 12px; }
 .game .real-tray, .game .pad { justify-content: center; gap: 10px; }
@@ -135,6 +136,8 @@
 .game .kept-pick:disabled { cursor: default; }
 .game .kept-pick:focus-visible { outline: 2px solid var(--on-accent); outline-offset: 0; border-radius: 10px; }
 .turn-pts { flex: none; align-self: flex-end; display: flex; align-items: baseline; gap: 6px; color: var(--muted); white-space: nowrap; }
+/* sur le tapis : centré, au-dessus de l'encoche du bas, loin des coins du cadre */
+.game .tray .turn-pts { align-self: center; gap: 8px; margin-bottom: 14px; }
 .turn-k { font: 700 var(--fs-15) / 1 var(--font-label); letter-spacing: 0.03em; }
 .turn-v { font: 700 26px / 1 var(--font-display); color: var(--accent); }
 .game .tray .turn-v { color: var(--sel); }

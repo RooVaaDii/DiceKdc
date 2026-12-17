@@ -26,7 +26,7 @@ import * as C from '../campaign/engine.js';
 
 const $app = () => document.getElementById('app');
 const reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
-const ROLL_MS = 900;
+const ROLL_MS = 1000;
 
 /* ------------------------------------------------------------------ */
 /* État local de la vue                                                */
@@ -82,6 +82,14 @@ function nextColors(g) {
   return colors;
 }
 
+/** Place d'un dé lancé sur le tapis : un peu de travers et décalé, comme jeté (même lancer = même place). */
+function scatter(seed, c) {
+  let h = 2166136261;
+  for (const ch of `${seed}#${c}`) h = Math.imul(h ^ ch.charCodeAt(0), 16777619);
+  const r = (k) => (((h >>> (k * 5)) & 1023) / 1023) * 2 - 1; // -1 … 1
+  return `style="--rot:${(r(0) * 13).toFixed(1)}deg;--dx:${(r(1) * 7).toFixed(1)}%;--dy:${(r(2) * 7).toFixed(1)}%"`;
+}
+
 /** Dés de l'app : le lancer (à toucher pour garder), ou les dés en main avant de lancer / pendant la prise. */
 function appDice(core, g, interactive) {
   const marks = marksOf(g);
@@ -92,6 +100,7 @@ function appDice(core, g, interactive) {
       .join('');
   }
   const chosen = new Set(G.selectionColors(g));
+  const seed = rollKey(g);
   return g.turn.roll
     .filter((d) => !chosen.has(d.c))
     .sort(poweredFirst(marks, (d) => d.c))
@@ -101,7 +110,7 @@ function appDice(core, g, interactive) {
         mark: marks[d.c],
         tag: 'button',
         key: `d${d.c}`,
-        attrs: `data-act="game-toggle" data-c="${d.c}" aria-pressed="false" aria-label="Garder ${d.v}${marks[d.c] ? ` (dé ${dieWord(g, d.c)})` : ''}"${interactive ? '' : ' disabled'}`,
+        attrs: `${scatter(seed, d.c)} data-act="game-toggle" data-c="${d.c}" aria-pressed="false" aria-label="Garder ${d.v}${marks[d.c] ? ` (dé ${dieWord(g, d.c)})` : ''}"${interactive ? '' : ' disabled'}`,
       })
     )
     .join('');
@@ -362,13 +371,13 @@ function showRoll(count = true) {
   zone.classList.add('is-rolling');
   clearTimeout(rollTimer);
   clearInterval(faceTimer);
-  const settleAt = Date.now() + ROLL_MS * 0.55;
+  const settleAt = Date.now() + ROLL_MS * 0.5; // faces fixées au petit saut
   const dice = () => [...($app()?.querySelectorAll('[data-dice-zone] .die[data-v]') ?? [])];
   faceTimer = setInterval(() => {
     const done = Date.now() >= settleAt;
     for (const el of dice()) showFace(el, done ? el.dataset.v : 1 + Math.floor(Math.random() * 6));
     if (done) clearInterval(faceTimer);
-  }, 60);
+  }, 85);
   rollTimer = setTimeout(() => $app()?.querySelector('[data-dice-zone]')?.classList.remove('is-rolling'), ROLL_MS);
 }
 
@@ -448,7 +457,9 @@ function slideRest(f, oldFaces) {
     const a = was.rect;
     const b = el.getBoundingClientRect();
     if (!b.width || (Math.abs(a.left - b.left) < 1 && Math.abs(a.top - b.top) < 1)) continue;
-    el.animate([{ transform: `translate(${a.left - b.left}px, ${a.top - b.top}px)` }, { transform: 'none' }], { duration: 260, delay: oldFaces ? 120 : 40, easing: 'cubic-bezier(0.2, 0.7, 0.2, 1)', fill: 'backwards' });
+    const base = getComputedStyle(el).transform;
+    const rest = base === 'none' ? '' : ` ${base}`;
+    el.animate([{ transform: `translate(${a.left - b.left}px, ${a.top - b.top}px)${rest}` }, { transform: rest || 'none' }], { duration: 260, delay: oldFaces ? 120 : 40, easing: 'cubic-bezier(0.2, 0.7, 0.2, 1)', fill: 'backwards' });
   }
 }
 
