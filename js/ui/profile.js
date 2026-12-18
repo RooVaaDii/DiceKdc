@@ -299,10 +299,28 @@ function countUp(el) {
   requestAnimationFrame(step);
 }
 
+/** Vignettes de récompense (bannières miniatures, ~20 par page) : effets en pause tant qu'elles sont hors de l'écran. */
+let idleIo = null;
+function idleOffscreen(el) {
+  idleIo?.disconnect();
+  idleIo = null;
+  if (typeof IntersectionObserver === 'undefined') return;
+  const minis = el.querySelectorAll('.pro-body .plate-mini');
+  if (!minis.length) return;
+  idleIo = new IntersectionObserver((list) => {
+    for (const e of list) e.target.classList.toggle('is-idle', !e.isIntersecting);
+  }, { rootMargin: '120px' });
+  for (const m of minis) {
+    m.classList.add('is-idle');
+    idleIo.observe(m);
+  }
+}
+
 export function after(el, core) {
   if (!st.id) return;
   liveShine(true);
   mountFx(el);
+  idleOffscreen(el);
   if (st.load === 'idle' && !isEssai()) load(core);
   const p = profileOf(core);
   if (!st.entered && p) {

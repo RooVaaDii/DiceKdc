@@ -244,6 +244,10 @@
 /* ---------- Onglets, éditeur ---------- */
 
 .pro-tabs { position: sticky; top: 0; z-index: 3; background: var(--bg); }
+/* Moi : 4 onglets dans 358 px. Libellés resserrés pour tenir sans déborder (plus de défilement de côté) */
+.pro-tabs:has(> :nth-child(4)) > button { padding: 0 2px; font-size: var(--fs-13); overflow: hidden; text-overflow: ellipsis; }
+/* vignettes de récompense hors de l'écran : effets à l'arrêt (js/ui/profile.js, after) */
+.pro-body .plate-mini.is-idle, .pro-body .plate-mini.is-idle * { animation-play-state: paused !important; }
 /* changement d'onglet : le contenu glisse à peine, sans repartir du transparent (sinon l'écran clignote) */
 .pro-body { display: grid; gap: 12px; animation: pro-swap 180ms var(--ease); }
 @keyframes pro-swap { from { opacity: 0.6; transform: translateY(4px); } }
