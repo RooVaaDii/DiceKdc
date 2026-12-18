@@ -7,6 +7,7 @@ import { minPlayers } from '../core.js';
 import * as G from '../game.js';
 import { lys, frameHtml, drawFrames } from './art.js';
 import { headHtml, headGridHtml, canPickHead } from '../heads.js';
+import { headNeed, RULE } from '../unlocks.js';
 import * as S from '../store.js';
 import * as BOT from '../bot.js';
 
@@ -287,10 +288,19 @@ function openHeads(core, i) {
   core.openModal(
     `<h2 class="sheet-title">La tête de ${core.esc(name)}</h2>
     <p class="sheet-text">Elle suit ce nom à chaque partie, sur tous les appareils.</p>
-    <div class="head-grid">${headGridHtml({ cur, unlocked: new Set(core.profiles.byName(name)?.unlocks ?? []), act: 'setup-head-pick', extra: `data-i="${i}"` })}</div>
+    <div class="head-grid">${lockedTappable(headGridHtml({ cur, unlocked: new Set(core.profiles.byName(name)?.unlocks ?? []), act: 'setup-head-pick', extra: `data-i="${i}"` }))}</div>
     ${core.profiles.byName(name) ? `<button class="btn btn-secondary btn-block" type="button" data-act="setup-profile" data-id="${core.profiles.byName(name).id}">${core.ico('edit')}Profil et armoiries</button>` : ''}`,
     'heads'
   );
+}
+
+/** Têtes verrouillées : touchables (aria-disabled au lieu de disabled), pour dire au toucher comment les débloquer. */
+const lockedTappable = (html) => html.replace(/ disabled>/g, ' aria-disabled="true">');
+
+/** Toucher une tête verrouillée : la condition de déblocage, en bref. */
+function lockedHeadToast(core, id) {
+  const rule = RULE[headNeed(id)];
+  core.toast('Tête verrouillée', { sub: rule ? rule.desc ?? `Atteindre ${rule.label}.` : '', now: true });
 }
 
 export const actions = {
@@ -301,7 +311,7 @@ export const actions = {
   },
   'setup-head-pick': (el, core) => {
     const name = rowName(core, Number(el.dataset.i));
-    if (!canPickHead(el.dataset.h, new Set(core.profiles.byName(name)?.unlocks ?? []), core.headOf(name))) return;
+    if (!canPickHead(el.dataset.h, new Set(core.profiles.byName(name)?.unlocks ?? []), core.headOf(name))) return lockedHeadToast(core, el.dataset.h);
     core.closeModal();
     core.pickHead(name, el.dataset.h);
   },

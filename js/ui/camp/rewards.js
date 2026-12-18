@@ -33,8 +33,6 @@ const words = (s) =>
 const RELIC_ART = { cor: 'le', fer: 'le', banniere: 'la', calice: 'le', bourse: 'la', dent: 'la', sablier: 'le', enclume: 'la', graal: 'le', couronne: 'la', lanterne: 'la' };
 const takeRelic = (id) => `Prendre ${RELIC_ART[id] ?? 'la relique'} ${D.RELICS[id].name}`;
 
-/** Ennemi au féminin (même règle que la chronique du moteur). */
-const feminine = (e) => e.name.startsWith('La ') || e.name.startsWith('Morgane');
 
 /* ------------------------------------------------------------------ */
 /* Suite n sur m : les choix d'après combat (héritiers, talents, dés    */
@@ -254,7 +252,7 @@ export const screens = {
     const sp = c.spoils;
     const e = D.ENEMIES[sp.enemy];
     SUITE.set(fightKey(c), c.queue.length);
-    const done = `${sp.tier === 'boss' ? 'Boss vaincu' : sp.tier === 'elite' ? 'Élite vaincue' : feminine(e) ? 'Vaincue' : 'Vaincu'} en ${n1(sp.rounds, 'manche')}`;
+    const done = `${sp.tier === 'boss' ? 'Boss vaincu' : sp.tier === 'elite' ? 'Élite vaincue' : D.agree(e, 'Vaincu')} en ${n1(sp.rounds, 'manche')}`;
     const blow = blowText(g, sp.blow, core);
     const seals = sp.seals ?? [];
     const next = nextText(g, core);
@@ -311,7 +309,7 @@ export const screens = {
       <div class="ck-rw-stage is-defeat" data-key="stage"><span class="ck-rw-art">${enemyCard(sp.enemy)}</span></div>
       <header class="over-head ck-rw-head">
         <h1 class="ck-rw-title">La compagnie bat en retraite</h1>
-        <p class="ck-rw-sub">${core.esc(e.name)} l’emporte en ${n1(sp.rounds, 'manche')}</p>
+        <p class="ck-rw-sub">${core.esc(e.name)} ${D.verb(e, 'l’emporte')} en ${n1(sp.rounds, 'manche')}</p>
       </header>
       ${fatal}
       <section class="ck-rw-sec">${sectionH('Ce que ça coûte', core)}
@@ -579,10 +577,10 @@ function announceActor(g, core) {
   }
   const changed = c.actor !== lastActor;
   lastActor = c.actor;
-  if (c.screen === 'heir' || !changed || g.players.length < 2) return;
+  if (!changed || g.players.length < 2) return;
   const seated = core.mySeat?.() != null || (core.live?.takenByOthers?.().size ?? 0) > 0;
   if (seated) return; // chaque joueur a son appareil : l'écran le dit déjà
-  const what = c.screen === 'talent' ? 'un talent à choisir' : 'un dé pipé à prendre';
+  const what = c.screen === 'heir' ? 'un héritier à choisir' : c.screen === 'talent' ? 'un talent à choisir' : 'un dé pipé à prendre';
   core.toast(`À ${g.players[c.actor].name}`, { sub: `Passez-lui l’appareil : ${what}.`, ms: 2400, now: true });
 }
 

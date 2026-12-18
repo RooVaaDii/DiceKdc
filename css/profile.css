@@ -21,10 +21,10 @@
 
 .pro { display: grid; gap: 14px; }
 .pro-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-.pro .pro-try { min-height: 36px; padding: 4px 12px; font-size: 14px; }
+.pro .pro-try { min-height: 44px; padding: 4px 12px; font-size: 14px; }
 .pro-essai { margin: 6px auto 0; max-width: 34ch; text-align: center; font-size: 13px; color: var(--muted, #7a6a5a); }
 .rank-essai { display: flex; margin: 18px auto 4px; font-size: 14px; }
-.pro .pf-back { justify-self: start; gap: 6px; min-height: 36px; padding: 4px 10px 4px 6px; font-size: 15px; }
+.pro .pf-back { justify-self: start; gap: 6px; min-height: 44px; padding: 4px 10px 4px 6px; font-size: 15px; }
 .pro .pf-back .icon { width: 18px; height: 18px; }
 
 /* vitrine : la bannière, puis l'avancée des paliers */
@@ -34,15 +34,16 @@
    le panneau (560px au plus) laisse assez de place autour. */
 @media (max-width: 619px) { .pro-show { padding-inline: max(10px, calc(7.7% - 13.5px)); } }
 .pro-got { display: grid; gap: 3px; margin: 0; padding: 0 4px; }
-.pro-got small { font-size: 12px; color: var(--muted); }
+.pro-got small { font-size: var(--fs-13); color: var(--muted); }
 .pro-got-bar { position: relative; height: 8px; border-radius: 999px; background: var(--zone-2); overflow: hidden; }
 .pro-got-bar::after { content: ""; position: absolute; inset: 0; transform-origin: 0 50%; transform: scaleX(var(--at)); background: linear-gradient(90deg, #d9a73a, var(--accent)); border-radius: inherit; }
 
 /* entrée : la bannière arrive en ressort, les médailles tombent, la barre se remplit */
-.pro-enter .pro-plate { animation: plate-in 640ms var(--spring) both; }
-.pro-enter .plate-medals li { animation: medal-drop 520ms var(--spring) both; animation-delay: calc(420ms + var(--i) * 90ms); }
-.pro-enter .plate-xp i::before, .pro-enter .pro-got-bar::after { animation: bar-fill 900ms var(--ease) 300ms both; }
-.pro-enter .plate-face { animation: head-pop 560ms var(--spring) 160ms both; }
+/* remplissage « backwards » : l'état final est l'état de repos, l'animation quitte la page une fois jouée */
+.pro-enter .pro-plate { animation: plate-in 640ms var(--spring) backwards; }
+.pro-enter .plate-medals li { animation: medal-drop 520ms var(--spring) backwards; animation-delay: calc(420ms + var(--i) * 90ms); }
+.pro-enter .plate-xp i::before, .pro-enter .pro-got-bar::after { animation: bar-fill 900ms var(--ease) 300ms backwards; }
+.pro-enter .plate-face { animation: head-pop 560ms var(--spring) 160ms backwards; }
 @keyframes plate-in { 0% { opacity: 0; transform: translateY(-18px) scale(0.86) rotate(-2deg); } 100% { opacity: 1; transform: none; } }
 @keyframes head-pop { 0% { opacity: 0; transform: translateY(30%) scale(0.6); } 100% { opacity: 1; transform: none; } }
 @keyframes medal-drop { 0% { opacity: 0; transform: translateY(-26px) rotate(-14deg) scale(0.6); } 100% { opacity: 1; transform: none; } }
@@ -134,7 +135,9 @@
   text-shadow: 0 0.35cqw 0 rgba(0, 0, 0, 0.3);
 }
 .is-light .plate-name { text-shadow: 0 0.3cqw 0 rgba(255, 255, 255, 0.5); }
-.plate-rename { display: flex; align-items: center; gap: 1cqw; min-width: 0; padding: 0; border: 0; background: none; color: inherit; text-align: left; }
+.plate-rename { position: relative; display: flex; align-items: center; gap: 1cqw; min-width: 0; padding: 0; border: 0; background: none; color: inherit; text-align: left; }
+/* zone de toucher de 44 px de haut au moins, centrée sur le nom, sans rien changer au dessin */
+.plate-rename::before { content: ""; position: absolute; inset: min(0px, calc(50% - 22px)) 0; }
 .plate-pen-ico { width: 3.6cqw; height: 3.6cqw; flex: none; opacity: 0.65; }
 .plate-troph { display: inline-flex; align-items: center; gap: 1.2cqw; font: 700 5.6cqw / 1 var(--font-display); }
 .plate-troph .icon { width: 5cqw; height: 5cqw; color: #f2c14e; filter: drop-shadow(0 0.25cqw 0 rgba(0, 0, 0, 0.3)); }
@@ -246,13 +249,22 @@
 .pro-tabs { position: sticky; top: 0; z-index: 3; background: var(--bg); }
 /* Moi : 4 onglets dans 358 px. Libellés resserrés pour tenir sans déborder (plus de défilement de côté) */
 .pro-tabs:has(> :nth-child(4)) > button { padding: 0 2px; font-size: var(--fs-13); overflow: hidden; text-overflow: ellipsis; }
-/* vignettes de récompense hors de l'écran : effets à l'arrêt (js/ui/profile.js, after) */
-.pro-body .plate-mini.is-idle, .pro-body .plate-mini.is-idle * { animation-play-state: paused !important; }
+/* vignettes de récompense hors de l'écran : animations retirées, elles reprennent à l'approche (js/ui/profile.js,
+   idleOffscreen) ; en pause, elles restaient comptées et suivies par le navigateur */
+.pro-body .plate-mini.is-idle, .pro-body .plate-mini.is-idle * { animation: none !important; }
+/* Exploits, au téléphone et à la tablette : les rubriques loin de l'écran ne sont ni mises en page ni peintes ;
+   hauteur estimée d'après le nombre de paliers (js/ui/profile.js : --rows), puis la dernière mesurée.
+   Pas sur l'ordinateur : la page y répartit les rubriques sur deux colonnes (css/wide-profile.css). */
+@media (max-width: 1099px) {
+  .pro-group { content-visibility: auto; contain-intrinsic-size: auto 0px auto calc(var(--rows, 6) * 62px + 40px); }
+}
 /* changement d'onglet : le contenu glisse à peine, sans repartir du transparent (sinon l'écran clignote) */
-.pro-body { display: grid; gap: 12px; animation: pro-swap 180ms var(--ease); }
+.pro-body { display: grid; gap: 12px; }
+/* seulement à l'arrivée et au changement d'onglet (js/ui/profile.js : st.swap), pas à chaque retouche des armoiries */
+.pro-body.is-swap { animation: pro-swap 180ms var(--ease); }
 @keyframes pro-swap { from { opacity: 0.6; transform: translateY(4px); } }
 .pro-kinds { display: flex; flex-wrap: wrap; gap: 4px; }
-.pro-kind { min-height: 38px; padding: 0 12px; font-size: 14px; }
+.pro-kind { min-height: 44px; padding: 0 12px; font-size: 14px; }
 .pro-kind[aria-selected="true"] { --fill: var(--accent); color: var(--on-accent); }
 .pro-edit { display: grid; gap: 10px; }
 .pro-targets > button { display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
@@ -270,7 +282,7 @@
 .sw {
   position: relative; display: grid; justify-items: center; align-content: start; gap: 4px;
   padding: 8px 2px 6px; border: 0; border-radius: 12px; background: none; color: var(--ink);
-  font: 600 12.5px / 1.15 var(--font); text-align: center;
+  font: 600 13px / 1.15 var(--font); text-align: center;
   transition: transform 260ms var(--spring), background-color var(--fast);
 }
 .sw > span { max-width: 100%; overflow-wrap: anywhere; }
@@ -307,8 +319,9 @@
   position: sticky; bottom: 0; z-index: 3; display: grid; grid-template-columns: 1fr 1.4fr; gap: 8px;
   margin: 0 -16px; padding: 10px 16px calc(10px + var(--safe-b, 0px));
   background: linear-gradient(transparent, var(--bg) 22%);
-  animation: save-up 300ms var(--spring) both;
 }
+/* la barre remonte à son apparition seulement (js/ui/profile.js : st.bar) */
+.pro-save.is-new { animation: save-up 300ms var(--spring) backwards; }
 @keyframes save-up { from { transform: translateY(100%); opacity: 0; } }
 
 /* ---------- Exploits ---------- */
@@ -318,12 +331,12 @@
 .pro-track { position: relative; width: calc(var(--n) * 96px + 40px); height: 190px; }
 .pro-rail, .pro-fill { position: absolute; left: 20px; right: 20px; top: 74px; height: 10px; border-radius: 999px; }
 .pro-rail { background: var(--zone-2); box-shadow: inset 0 1px 2px rgba(59, 26, 18, 0.25); }
-.pro-fill { right: auto; width: calc((100% - 40px) * var(--at)); background: linear-gradient(90deg, #d9a73a, var(--accent)); animation: road-fill 1100ms var(--ease) both; }
+.pro-fill { right: auto; width: calc((100% - 40px) * var(--at)); background: linear-gradient(90deg, #d9a73a, var(--accent)); animation: road-fill 1100ms var(--ease) backwards; }
 @keyframes road-fill { from { width: 0; } }
-.pro-me { position: absolute; top: 0; left: calc(20px + (100% - 40px) * var(--at)); display: grid; justify-items: center; transform: translateX(-50%); animation: me-in 1100ms var(--ease) both; }
+.pro-me { position: absolute; top: 0; left: calc(20px + (100% - 40px) * var(--at)); display: grid; justify-items: center; transform: translateX(-50%); animation: me-in 1100ms var(--ease) backwards; }
 @keyframes me-in { from { left: 20px; } }
 .pro-me-head { width: 40px; }
-.pro-me b { margin-top: -4px; padding: 1px 6px; border-radius: 999px; background: var(--ink); color: var(--bg); font: 700 12px / 1.3 var(--font); }
+.pro-me b { margin-top: -4px; padding: 1px 6px; border-radius: 999px; background: var(--ink); color: var(--bg); font: 700 13px / 1.3 var(--font); }
 .pro-me::after { content: ""; width: 2px; height: 10px; background: var(--ink); }
 .pro-node {
   position: absolute; top: 58px; left: calc(20px + (100% - 40px) * var(--k)); transform: translateX(-50%);
@@ -331,7 +344,7 @@
 }
 .pro-node-medal { width: 36px; height: 42px; transition: transform 260ms var(--spring); }
 .pro-node:not(.is-done) .pro-node-medal { filter: grayscale(1) opacity(0.55); }
-.pro-node.is-done .pro-node-medal { animation: medal-drop 500ms var(--spring) both; animation-delay: calc(var(--i) * 70ms); }
+.pro-node.is-done .pro-node-medal { animation: medal-drop 500ms var(--spring) backwards; animation-delay: calc(var(--i) * 70ms); }
 .pro-node small { font: 700 13px var(--font-display); }
 .pro-node:active .pro-node-medal { transform: scale(0.88); }
 .pro-node .pro-rewards { justify-content: center; }
@@ -344,13 +357,14 @@
 .pro-rule:not(.is-done) .pro-rule-medal { filter: grayscale(1) opacity(0.5); }
 .pro-rule .row-main { display: grid; gap: 2px; min-width: 0; }
 .pro-rule .row-main small { color: var(--muted); font-size: 13px; }
-.pro-bar { position: relative; display: block; height: 14px; margin-top: 3px; border-radius: 999px; background: var(--zone-2); overflow: hidden; }
-.pro-bar::before { content: ""; position: absolute; inset: 0; transform-origin: 0 50%; transform: scaleX(var(--at)); background: linear-gradient(90deg, #d9a73a, var(--accent)); border-radius: inherit; animation: bar-fill 800ms var(--ease) both; }
-.pro-bar small { position: relative; display: block; padding: 0 8px; font: 700 11px / 14px var(--font) !important; color: var(--ink) !important; }
+.pro-bar { position: relative; display: block; height: 16px; margin-top: 3px; border-radius: 999px; background: var(--zone-2); overflow: hidden; }
+.pro-bar::before { content: ""; position: absolute; inset: 0; transform-origin: 0 50%; transform: scaleX(var(--at)); background: linear-gradient(90deg, #d9a73a, var(--accent)); border-radius: inherit; animation: bar-fill 800ms var(--ease) backwards; }
+.pro-bar small { position: relative; display: block; padding: 0 8px; font: 700 13px / 16px var(--font) !important; color: var(--ink) !important; }
 .pro-rewards { list-style: none; display: flex; gap: 2px; margin: 0; padding: 0; flex: none; }
 .pane .pro-rewards li { margin: 0; padding: 0; }
 .pane .pro-rewards li::before { display: none; }
 .pro-reward { display: grid; justify-items: center; }
+.pro-reward small { font-size: var(--fs-13); }
 .pro-reward .sw-arms { width: 26px; height: 32px; }
 .pro-reward .sw-tinct { width: 24px; height: 24px; }
 .pro-reward .sw-tinct .sw-arms { width: 40px; height: 48px; }
@@ -362,7 +376,7 @@
 
 /* feuille d'un palier */
 .pro-rulesheet { display: grid; justify-items: center; gap: 8px; text-align: center; }
-.pro-rs-medal { width: 76px; height: 89px; animation: medal-drop 520ms var(--spring) both; }
+.pro-rs-medal { width: 76px; height: 89px; animation: medal-drop 520ms var(--spring) backwards; }
 .pro-rulesheet:not(.is-done) .pro-rs-medal { filter: grayscale(1) opacity(0.6); }
 .pro-rulesheet .sheet-title, .pro-rulesheet .sheet-text { margin: 0; }
 .pro-rs-ok { margin: 0; padding: 2px 12px; border-radius: 999px; background: var(--good); color: #fff; font-weight: 700; }
@@ -375,18 +389,19 @@
 .pro-rs-rewards .sw-tinct .sw-arms { width: 72px; height: 86px; }
 .pro-rs-rewards .sw-fx { width: 54px; height: 54px; }
 .pro-rs-rewards .sw-plate { width: 150px; }
-.pro-rs-rewards small { font-size: 12.5px; color: var(--muted); }
+.pro-rs-rewards small { font-size: var(--fs-13); color: var(--muted); }
 .pro-rename-form { display: grid; gap: 8px; }
 .pro-rename-form .join-err { min-height: 1.2em; margin: 0; color: var(--bad); font-size: 13px; }
 
 /* ---------- Révélation ---------- */
 
 .reveal {
-  position: fixed; inset: 0; z-index: 100; display: grid; place-items: center; overflow: hidden;
+  position: fixed; inset: 0; z-index: 100; overflow: hidden;
   background: radial-gradient(circle at 50% 42%, rgba(80, 36, 20, 0.86), rgba(22, 10, 6, 0.95) 70%);
   color: #fdf6ea; opacity: 0; transition: opacity 240ms var(--ease); cursor: pointer; -webkit-tap-highlight-color: transparent;
 }
 .reveal.is-in { opacity: 1; }
+.reveal:focus { outline: none; }
 .reveal.is-out { opacity: 0; transition-duration: 200ms; }
 .rv-rays {
   position: absolute; left: 50%; top: 40%; width: 180vmax; height: 180vmax; margin: -90vmax 0 0 -90vmax; pointer-events: none;
@@ -395,7 +410,14 @@
   animation: rays 18s linear infinite;
 }
 @keyframes rays { to { transform: rotate(360deg); } }
-.rv-stage { position: relative; display: grid; justify-items: center; width: min(340px, 88vw); }
+/* la carte défile quand elle dépasse l'écran (téléphone couché, petit écran) ; centrée sinon (marges automatiques :
+   un centrage qui ne coupe jamais le haut). Tout autour, les zones sûres ; le haut de la carte (ruban, médaille) est
+   étroit et centré, il passe à côté du bouton « Tout passer ». */
+.rv-scroll {
+  position: absolute; inset: 0; display: grid; overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain;
+  padding: calc(var(--safe-t, 0px) + 20px) calc(var(--safe-r, 0px) + 16px) calc(var(--safe-b, 0px) + 20px) calc(var(--safe-l, 0px) + 16px);
+}
+.rv-stage { position: relative; display: grid; justify-items: center; width: min(340px, 100%); margin: auto; }
 .rv-card { position: relative; display: grid; justify-items: center; gap: 6px; width: 100%; text-align: center; }
 .rv-ribbon {
   margin: 0 0 4px; padding: 6px 22px 7px; background: var(--accent); color: #fff6dd;
@@ -416,12 +438,12 @@
 .rv-rewards .sw-tinct .sw-arms { width: 76px; height: 90px; }
 .rv-rewards .sw-fx { width: 56px; height: 56px; }
 .rv-rewards .sw-plate { width: 120px; }
-.rv-rewards small { display: grid; font-size: 11px; color: rgba(253, 246, 234, 0.65); }
+.rv-rewards small { display: grid; font-size: 13px; color: rgba(253, 246, 234, 0.65); }
 .rv-rewards small b { font: 700 14px var(--font-display); color: #fdf6ea; }
 .rv-sparks { position: absolute; left: 50%; top: 120px; width: 0; height: 0; pointer-events: none; }
 .rv-sparks i { position: absolute; width: 10px; height: 10px; margin: -5px; background: #ffd56b; clip-path: polygon(50% 0, 62% 38%, 100% 50%, 62% 62%, 50% 100%, 38% 62%, 0 50%, 38% 38%); opacity: 0; }
-.rv-tap { position: absolute; left: 0; right: 0; bottom: -64px; margin: 0; font-size: 13px; color: rgba(253, 246, 234, 0.6); }
-.rv-skip { position: absolute; top: calc(12px + var(--safe-t, 0px)); right: 12px; min-height: 40px; padding: 0 14px; border: 0; border-radius: 999px; background: rgba(253, 246, 234, 0.12); color: #fdf6ea; font: 600 14px var(--font); }
+.rv-tap { justify-self: stretch; margin: 40px 0 0; font-size: 13px; text-align: center; color: rgba(253, 246, 234, 0.6); }
+.rv-skip { position: absolute; top: calc(12px + var(--safe-t, 0px)); right: calc(12px + var(--safe-r, 0px)); min-height: 44px; padding: 0 14px; border: 0; border-radius: 999px; background: rgba(253, 246, 234, 0.12); color: #fdf6ea; font: 600 14px var(--font); }
 
 .is-pop .rv-ribbon { animation: ribbon-in 420ms var(--spring) 160ms both; }
 .is-pop .rv-medal { animation: medal-pop 640ms var(--spring) both; }
@@ -442,10 +464,25 @@
 .rv-sum .rv-rewards .sw-tinct { width: 32px; height: 32px; }
 .rv-sum .rv-rewards .sw-fx { width: 36px; height: 36px; }
 .rv-sum .rv-rewards .sw-plate { width: 76px; }
-.rv-sum .rv-rewards small b { font-size: 12px; }
+.rv-sum .rv-rewards small b { font-size: 13px; }
 .is-pop .rv-medals li { animation: medal-drop 460ms var(--spring) both; animation-delay: calc(240ms + var(--i) * 60ms); }
 .is-pop .rv-sum .rv-rewards li { animation-delay: calc(400ms + var(--i) * 60ms); }
 .rv-sum ~ .rv-sparks { top: 30px; }
+/* écran bas (téléphone couché) : la médaille à gauche, le texte à droite ; le récapitulatif s'élargit */
+@media (max-height: 500px) {
+  .rv-scroll { padding-top: calc(var(--safe-t, 0px) + 14px); padding-bottom: calc(var(--safe-b, 0px) + 12px); }
+  .rv-stage { width: min(560px, 100%); }
+  .rv-card:not(.rv-sum) { grid-template-columns: 124px minmax(0, 1fr); column-gap: 22px; justify-items: start; align-items: center; text-align: left; }
+  .rv-card:not(.rv-sum) > * { grid-column: 2; }
+  .rv-card:not(.rv-sum) > .rv-medal { grid-column: 1; grid-row: 1 / span 5; width: 120px; height: 140px; }
+  .rv-card:not(.rv-sum) .rv-rewards { justify-content: flex-start; }
+  .rv-card:not(.rv-sum) ~ .rv-sparks { left: 62px; top: 50%; }
+  .rv-title { font-size: 28px; }
+  .rv-sum { gap: 4px; }
+  .rv-sum .rv-medals { gap: 0 2px; }
+  .rv-sum .rv-mini { width: 34px; height: 40px; }
+  .rv-tap { margin-top: 14px; }
+}
 @keyframes medal-pop {
   0% { opacity: 0; transform: scale(0.2) rotate(-20deg); }
   55% { opacity: 1; transform: scale(1.12, 0.94) rotate(4deg); }
@@ -473,7 +510,7 @@
 /* cimier au milieu du bord haut : le texte descend un peu */
 .fr-or .plate-main, .fr-royal .plate-main { padding-top: 3.6cqw; gap: 0.7cqw; }
 .pro-top-r { display: flex; align-items: center; gap: 2px; }
-.pro-me-tag { font-size: 12.5px; color: var(--muted); padding: 0 6px; }
+.pro-me-tag { font-size: var(--fs-13); color: var(--muted); padding: 0 6px; }
 
 /* ---------- Bannière fine (classement) : 300 × 52, sans XP, buste plus petit qui dépasse en haut ---------- */
 .plate-slim { aspect-ratio: 300 / 52; }
@@ -580,6 +617,6 @@
 .pro-camp .btn-sm { flex: none; }
 .pro-camp.is-won .row-main b { color: var(--muted); }
 .pro-camp-none { display: grid; justify-items: center; gap: 10px; padding: 18px 12px; text-align: center; }
-.pro-camp-note { text-align: center; font-size: 12.5px; }
+.pro-camp-note { text-align: center; font-size: var(--fs-13); }
 .moi-none { display: grid; gap: 12px; padding: 24px 4px; text-align: center; max-width: 420px; margin: 0 auto; }
 .moi-none .pane-title { margin: 0; }

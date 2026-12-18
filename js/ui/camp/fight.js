@@ -10,6 +10,7 @@ import * as D from '../../campaign/data.js';
 import { dieHtml } from '../die.js';
 import { enemyArt, classArt } from '../camp-art.js';
 import { icon } from '../icons.js';
+import { morphHtml } from '../morph.js';
 import { hearts, intentIcon, scarsText, sectionH } from './kit.js';
 
 const nCoeurs = (n) => `${n} cœur${n > 1 ? 's' : ''}`;
@@ -22,7 +23,7 @@ const nCoeurs = (n) => `${n} cœur${n > 1 ? 's' : ''}`;
 export function intentText(g, it) {
   if (!it) return '';
   const names = (it.targets ?? []).map((t) => g.players[t]?.name).filter(Boolean);
-  const to = it.to === 'all' ? 'à toute la compagnie' : names.length ? `à ${names.join(', ')}` : '';
+  const to = it.to === 'all' ? 'à toute la compagnie' : names.length ? `à ${names.length < 2 ? names[0] : `${names.slice(0, -1).join(', ')} et ${names.at(-1)}`}` : '';
   // dégâts réels : coup de base, rage et bonus de l'acte (le moteur frappe it.n + extra, voir endRound)
   const extra = (g.campaign.fight?.enrage ?? 0) + (C.actOf(g.campaign)?.dmg ?? 0);
   const n = (x) => nCoeurs(x + extra);
@@ -120,7 +121,7 @@ export function fightTop(g, core) {
     <button id="btn-undo" class="icon-btn" type="button" data-act="undo" ${core.canUndo() ? '' : 'disabled'} aria-label="Annuler la dernière action">${core.ico('undo')}</button>
   </header>
   <section class="card foe tier-${f.tier}${f.phase === 2 ? ' is-phase2' : ''}" data-key="foe" aria-label="${core.esc(e.name)}, ${core.fmt(f.hp)} PV sur ${core.fmt(f.maxHp)}">
-    <button class="foe-art" type="button" data-act="camp-foe" aria-label="${core.esc(e.name)} : ses coups et ses règles">${enemyArt(f.enemy)}</button>
+    <button class="foe-art" type="button" data-act="camp-foe" aria-label="${core.esc(e.name)} : ${D.enemyPl(e) ? 'leurs' : 'ses'} coups et ${D.enemyPl(e) ? 'leurs' : 'ses'} règles">${enemyArt(f.enemy)}</button>
     <div class="foe-main">
       <div class="foe-id"><div class="foe-name"><b>${core.esc(e.name)}</b>${TIER[f.tier] ? `<span class="pill foe-tier">${TIER[f.tier]}</span>` : ''}</div>
       ${tags.length ? `<div class="foe-tags">${tags.map((x) => `<span class="pill">${x}</span>`).join('')}</div>` : ''}
@@ -232,14 +233,20 @@ function drawBank(core, again = false) {
   // même défilement, le focus reste sur le bouton touché)
   const box = again && document.querySelector('#sheet:not([hidden]) > .sheet.cf-bank');
   if (box) {
+    // morph : seuls les nœuds qui changent sont touchés (un bouclier déjà donné ne rejoue pas son entrée)
     const top = box.scrollTop;
-    const a = document.activeElement;
-    const was = a && box.contains(a) && a.dataset.act ? `[data-act="${a.dataset.act}"][data-i="${a.dataset.i ?? ''}"]${a.dataset.d ? `[data-d="${a.dataset.d}"]` : ''}` : null;
-    for (const el of [...box.children]) if (!el.matches('.sheet-grab, .sheet-x')) el.remove();
-    box.insertAdjacentHTML('beforeend', html);
+    // tête posée par openModal (poignée, Fermer et les blancs entre eux) recopiée telle quelle : l'appariement par
+    // position reste aligné, rien n'est recréé
+    const lead = [];
+    for (const n of box.childNodes) {
+      if (n.nodeType === 1 && !n.matches('.sheet-grab, .sheet-x')) break;
+      lead.push(n.nodeType === 1 ? n.outerHTML : n.nodeType === 3 ? n.nodeValue : '');
+    }
+    const head = lead.join('');
+    morphHtml(box, head + html);
     box.scrollTop = top;
-    const back = was && box.querySelector(was);
-    (back && !back.disabled ? back : box.querySelector('.sheet-x'))?.focus({ preventScroll: true });
+    const a = document.activeElement;
+    if (!a || !box.contains(a) || a.disabled) box.querySelector('.sheet-x')?.focus({ preventScroll: true });
     return;
   }
   core.openModal(html, 'cf-bank ck-sheet');

@@ -1,0 +1,168 @@
+/* Grand écran (tablette et ordinateur), L4 : grille de l'écran de jeu, scores en colonne, journal, taille des dés.
+   Liée dans index.html avec media="(min-width: 700px) and (min-height: 600px)" : rien sous ce seuil.
+   Place reçue : @container app (…) ou @container pane (…), pas @media (min-width) ; ordinateur seul :
+   @media (min-width: 1100px). Jetons et coquille : css/app.css, css/wide-shell.css.
+
+   Ordinateur (PLAN 3.4)
+     .screen.game   [ tapis minmax(0, 1fr) ] [ colonne ]  ; la colonne et sa gouttière font exactement --dock,
+                    la largeur du panneau : un panneau ouvert en partie la recouvre sans que le tapis bouge (les
+                    dés 3D n'ont pas à être recadrés, PLAN 4.1). Grille complète, indépendante de l'orientation
+                    (elle ne s'appuie pas sur le bloc paysage de css/game.css).
+     colonne        barre du haut, scores (ou ennemi et héros en campagne), pouvoirs, ligne d'aide, journal
+                    (rangée élastique, défilement interne ; rendu par js/ui/game.js sur ordinateur seulement),
+                    actions.
+     dés            posés : clamp(56px, min(12cqw, 11vh), 104px) (88 px à 1 280 × 800, 99 px à 1 440 × 900) ;
+                    mis de côté : 36 à 40 px.
+   Tablette : disposition de css/game.css (portrait : une colonne ; paysage : deux), dés posés jusqu'à 96 px.
+   Tablette et ordinateur : anneau de focus des dés posés (.die-ring, frère du dé, mêmes --x / --y / --rot) : le dé
+   HTML reste invisible au-dessus de son cube 3D, l'anneau se voit à sa place quand il a le focus clavier. */
+
+/* ---------- Anneau de focus des dés posés en 3D (js/ui/game.js : appDice) ---------- */
+.dice-zone.is-placed > .die-ring {
+  position: absolute;
+  left: calc(var(--x) * 100%);
+  top: calc(var(--y) * 100%);
+  width: var(--die);
+  height: var(--die);
+  margin: calc(var(--die) / -2) 0 0 calc(var(--die) / -2);
+  transform: rotate(var(--rot));
+  border-radius: 22%;
+  outline: 3px solid var(--on-accent);
+  outline-offset: 5px;
+  opacity: 0;
+  pointer-events: none;
+}
+.dice-zone.is-placed > .die:focus-visible + .die-ring { opacity: 1; }
+
+/* ============================================================================= */
+/* Tablette (700 à 1 099 px) : dés posés jusqu'à 96 px (70 aujourd'hui)            */
+/* ============================================================================= */
+@media (max-width: 1099.98px) {
+  .game .dice-zone.is-placed { --die: clamp(34px, min(13cqw, 8vh), 96px); }
+}
+
+/* ============================================================================= */
+/* Ordinateur (1 100 px et plus)                                                   */
+/* ============================================================================= */
+@media (min-width: 1100px) {
+  /* ---------- Grille : tapis à gauche, colonne de droite calée sur le panneau ---------- */
+  /* gouttière de 36 px : le tapis s'arrête 16 px avant la zone du panneau, la colonne commence 20 px après ;
+     retrait de 16 px à droite : 20 + colonne + 16 = --dock, la colonne tient sous un panneau ouvert */
+  .screen.game {
+    max-width: none;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) calc(var(--dock) - 36px);
+    grid-template-rows: auto minmax(0, max-content) auto minmax(0, 1fr) auto;
+    grid-template-areas: "mat top" "mat scores" "mat sel" "mat log" "mat act";
+    column-gap: 36px;
+    row-gap: 8px;
+    padding: 12px 16px 16px;
+  }
+  .screen.game:has(> .powers) {
+    grid-template-rows: auto minmax(0, max-content) auto auto minmax(0, 1fr) auto;
+    grid-template-areas: "mat top" "mat scores" "mat pw" "mat sel" "mat log" "mat act";
+  }
+  /* campagne (css/camp-fight.css, même ordre) : l'ennemi et les héros à la place des scores ; pas de journal,
+     la rangée élastique reste vide sous la ligne d'aide */
+  .screen.game.is-campaign {
+    grid-template-rows: auto auto auto auto minmax(0, 1fr) auto;
+    grid-template-areas: "mat top" "mat foe" "mat heroes" "mat sel" "mat log" "mat act";
+  }
+  .screen.game.is-campaign:has(> .powers) {
+    grid-template-rows: auto auto auto auto auto minmax(0, 1fr) auto;
+    grid-template-areas: "mat top" "mat foe" "mat heroes" "mat pw" "mat sel" "mat log" "mat act";
+  }
+  .screen.game > .table-area { grid-area: mat; height: 100%; }
+  .screen.game > .game-top { grid-area: top; }
+  /* les scores prennent leur hauteur, le journal le reste ; fenêtre basse et beaucoup de joueurs (10 à
+     1 100 × 600) : la liste des scores défile, les actions restent en bas de l'écran */
+  .screen.game > .scores { grid-area: scores; min-height: 0; }
+  .screen.game > .foe { grid-area: foe; }
+  .screen.game > .fheroes { grid-area: heroes; }
+  .screen.game > .powers { grid-area: pw; }
+  .screen.game > .sel-line { grid-area: sel; align-self: start; }
+  .screen.game > .game-log { grid-area: log; }
+  .screen.game > .actions { grid-area: act; }
+
+  /* ---------- Dés ---------- */
+  .screen.game .dice-zone { --die: clamp(36px, min(20cqw, 17vh), 104px); }
+  .screen.game .dice-zone.is-placed { --die: clamp(56px, min(12cqw, 11vh), 104px); }
+  .screen.game .pad { --die: clamp(44px, min(7vw, 14vh), 72px); max-width: none; }
+  .screen.game .kept-row { --die: 36px; min-height: 52px; gap: 6px; }
+  .screen.game .kept-pick { flex-basis: 52px; height: 52px; }
+  .screen.game .kept-pick .die { --die: 40px; }
+
+  /* ---------- Scores en colonne à partir de 3 joueurs : une rangée par joueur ---------- */
+  /* à deux, le face-à-face sous le fanion « VS » de css/game.css reste tel quel */
+  .screen.game:not(.n2) .scores {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    overflow: hidden auto;
+    overscroll-behavior: contain;
+    scrollbar-width: thin;
+    scrollbar-color: var(--line-2) transparent;
+    padding: 4px; /* le contour de focus d'une rangée n'est pas rogné */
+    margin: -4px;
+  }
+  .screen.game:not(.n2) .score {
+    flex: none;
+    width: 100%;
+    min-width: 0;
+    max-width: none;
+    min-height: 48px;
+    gap: 10px;
+    padding: 4px 14px 4px 8px;
+    border-radius: 0;
+  }
+  .screen.game:not(.n2) .score-crest { display: block; width: 36px; height: 36px; margin: 0; }
+  .screen.game:not(.n2) .score-txt { flex: 1 1 auto; flex-direction: row; align-items: center; gap: 12px; }
+  .screen.game:not(.n2) .score-name { flex: 1 1 auto; font-size: var(--fs-17); }
+  .screen.game:not(.n2) .score-pts { flex: none; margin-left: auto; font-size: 20px; text-align: right; }
+  /* 7 à 10 joueurs : rangées de 44 px sans écusson (cible tactile entière) */
+  .screen.game:is(.n7, .n8, .n9, .n10) .score { min-height: 44px; padding-block: 2px; }
+  .screen.game:is(.n7, .n8, .n9, .n10) .score-crest { display: none; }
+  .screen.game:is(.n7, .n8, .n9, .n10) .score-name { font-size: var(--fs-15); }
+  .screen.game:is(.n7, .n8, .n9, .n10) .score-pts { font-size: var(--fs-17); }
+  /* rangées larges : « dernier tour » suit le nom, « vous » reste à côté du nom (css/game.css les place autrement
+     sur téléphone et tablette) */
+  .screen.game:not(.n2) .score.is-last .score-name::after { content: " ·  dernier tour"; color: var(--accent); white-space: nowrap; }
+  .screen.game:not(.n2) .score.is-last .score-pts::after { content: none; }
+  .screen.game:is(.n7, .n8, .n9, .n10) .score-name > .score-me { position: static; box-shadow: none; }
+
+  /* ---------- Journal de la partie (js/ui/game.js ; contenu : js/ui/ranking.js, logHtml) ---------- */
+  /* 7 à 10 joueurs sur une fenêtre basse : la colonne ne garde pas 90 px pour le journal, il s'efface (les scores
+     passent avant) */
+  @media (max-height: 769.98px) {
+    .screen.game:is(.n7, .n8, .n9, .n10) > .game-log { display: none; }
+  }
+  @media (max-height: 819.98px) {
+    .screen.game:is(.n7, .n8, .n9, .n10):has(> .powers) > .game-log { display: none; }
+  }
+  .game-log.card {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    margin-top: 4px;
+    padding: 10px 6px 0 14px;
+  }
+  .game-log .gl-title { flex: none; margin: 0 8px 2px 0; font: 500 var(--fs-15) / 1.2 var(--font-label); letter-spacing: 0.03em; color: var(--muted); }
+  .game-log .gl-scroll {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-width: thin;
+    scrollbar-color: var(--line-2) transparent;
+    padding: 0 8px 10px 0;
+  }
+  .game-log .gl-empty { margin: 4px 0 0; font-size: var(--fs-15); color: var(--muted); }
+  .game-log .log { gap: 0; }
+  .game-log .log-round { margin: 10px 0 2px; font-size: var(--fs-13); }
+  .game-log .log-round:first-child { margin-top: 4px; }
+  .game-log .log-row { gap: 10px; padding: 3px 0; font-size: var(--fs-15); line-height: 1.25; }
+  .game-log .lg-name { max-width: 40%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .game-log .lg-what { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .game-log .lg-pts { flex: none; min-width: 4.5ch; text-align: right; font-weight: 600; }
+  .game-log .lg-total { flex: none; min-width: 5ch; text-align: right; color: var(--muted); font-variant-numeric: tabular-nums; }
+}

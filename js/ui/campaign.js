@@ -36,6 +36,8 @@ export function render(g, core) {
 
 /** Écrans hors combat : entrées en cascade, barres d'XP qui se remplissent, compteurs, sceaux. */
 let campShown = '';
+let campScreen = null; // écran de campagne affiché (carte, taverne…) : remise en haut au changement
+
 export function after(g, core) {
   const c = g?.campaign;
   if (!c) return;
@@ -48,6 +50,13 @@ export function after(g, core) {
   // chaque module y gère lui-même ce cas (placement de la carte sur l'étape du jour, etc.)
   const root = document.querySelector('#app .camp') ?? document.querySelector('#app .screen');
   if (!root) return;
+  // nouvel écran de campagne : il part du haut (l'écran est mis à jour sur place et gardait le défilement de la
+  // carte : taverne ouverte déjà défilée, titre et or cachés). La carte se recale ensuite sur l'étape (afterShown).
+  if (c.screen !== campScreen) {
+    campScreen = c.screen;
+    const sc = document.querySelector('#app .screen');
+    if (sc) sc.scrollTop = 0;
+  }
   if (reduced()) {
     for (const m of [START, ROUTE, REWARDS]) m.afterShown?.(g, core, root);
     return;

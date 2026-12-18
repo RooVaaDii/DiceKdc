@@ -24,6 +24,8 @@ import { headHtml } from '../heads.js';
 import * as CUI from './campaign.js';
 import { strikeLabel } from './camp/fight.js';
 import * as C from '../campaign/engine.js';
+import { isDesk, isWide } from './wide.js';
+import { logHtml } from './ranking.js';
 
 const $app = () => document.getElementById('app');
 const reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -91,6 +93,9 @@ function appDice(core, g, interactive) {
   const chosen = new Set(G.selectionColors(g));
   const seed = rollKey(g);
   const at = V3.placed(seed); // lancer 3D posé : chaque dé sur son cube
+  // tablette et ordinateur : un anneau frère de chaque dé posé, à sa place, visible quand le dé a le focus clavier
+  // (le dé reste invisible au-dessus de son cube ; css/wide-game.css). Rien sur téléphone : DOM inchangé.
+  const ring = at && isWide();
   // rien ne marque : le dé qui peut sauver le tour (Sorcière, Ange gardien), touché, propose son pouvoir (aucun indice à l'écran)
   const saves = interactive && !G.rollScores(g) ? new Map(G.rescues(g).filter((r) => r.c != null && r.id !== 'mendiant').map((r) => [r.c, r])) : new Map();
   const dice = g.turn.roll
@@ -99,7 +104,7 @@ function appDice(core, g, interactive) {
     .map((d) => {
       const save = saves.get(d.c);
       const pos = at?.has(d.c) ? placedStyle(at.get(d.c)) : scatter(seed, d.c);
-      return dieHtml(d.v, {
+      const html = dieHtml(d.v, {
         color: tintOf(g, d.c),
         mark: marks[d.c],
         tag: 'button',
@@ -109,6 +114,7 @@ function appDice(core, g, interactive) {
           ? `${pos} data-act="game-rescue" data-id="${save.id}" data-c="${d.c}" aria-label="Dé ${dieWord(g, d.c)}"`
           : `${pos} data-act="game-toggle" data-c="${d.c}" aria-pressed="false" aria-label="Garder ${d.v}${marks[d.c] ? ` (dé ${dieWord(g, d.c)})` : ''}"${interactive ? '' : ' disabled'}`,
       });
+      return ring && at.has(d.c) ? `${html}<span class="die-ring" data-key="r${d.c}" ${pos} aria-hidden="true"></span>` : html;
     })
     .join('');
   return dice;
@@ -195,9 +201,15 @@ function scoreboard(core, g) {
     .map((p, i) => {
       const on = i === g.current;
       const last = queue.includes(i) && !on;
-      const name = `<span class="score-name">${i === g.starter ? `<span class="score-start" title="A commencé">${core.ico('star')}</span>` : ''}${p.bot ? core.ico('bot', 'score-bot') : ''}<span class="score-n">${core.esc(p.name)}</span>${i === me ? '<span class="score-me">vous</span>' : ''}</span>`;
+      // drapeau « a commencé », bot et « vous » : posés sur l'écusson (le nom garde toute la largeur) ; en double
+      // dans le nom, pour les cases sans écusson (7 joueurs et plus, css/game.css)
+      const start = i === g.starter ? `<span class="score-start" title="A commencé">${core.ico('star')}</span>` : '';
+      const bot = p.bot ? core.ico('bot', 'score-bot') : '';
+      const mine = i === me ? '<span class="score-me">vous</span>' : '';
+      const name = `<span class="score-name">${start}${bot}<span class="score-n">${core.esc(p.name)}</span>${mine}</span>`;
+      const crest = headHtml(core.headOf(p), `score-crest${on ? ' on' : ''}`).replace(/<\/span>$/, `${start}${bot}${mine}</span>`);
       return `<button class="score ${on ? 'is-current' : ''} ${last ? 'is-last' : ''}${duel ? ` duel-${i ? 'r' : 'l'}` : ''}" type="button" data-key="p${i}" data-act="game-profile" data-i="${i}" ${on ? 'aria-current="true"' : ''} aria-label="${core.esc(p.name)}${i === g.starter ? ' (a commencé)' : ''}, ${core.fmt(p.score)} points${last ? ', dernier tour' : ''}">
-        ${headHtml(core.headOf(p), `score-crest${on ? ' on' : ''}`)}<span class="score-txt">${name}<span class="score-pts" data-pts="${p.score}">${core.fmt(p.score)}</span></span>
+        ${crest}<span class="score-txt">${name}<span class="score-pts" data-pts="${p.score}">${core.fmt(p.score)}</span></span>
       </button>`;
     });
   // à deux : face à face, le fanion « VS » suspendu au-dessus du tapis
@@ -228,6 +240,17 @@ function powerChips(core, g) {
       return `<button class="chip pw-chip ${spent ? 'spent' : ''} ${ready ? 'ready' : ''}" type="button" data-key="${pw.id}" data-act="game-power" data-id="${pw.id}" data-seat="${who}" aria-label="${core.esc(POWERS[pw.id].name)}, dé ${dieWord(g, pw.c, who)}${spent ? ', utilisé' : ''}">${powerBadge(pw.id, dieLook(g, pw.c, who), '22px')}<span class="pwc-n">${core.esc(POWERS[pw.id].short)}</span></button>`;
     })
     .join('')}</section>`;
+}
+
+/** Ordinateur : journal des tours (le plus récent en haut, par manche), dans la rangée élastique de la colonne de
+ *  droite. Rendu sur ordinateur seulement (DOM du téléphone et de la tablette inchangé) ; pas en campagne. */
+function gameLog(core, g) {
+  if (g.campaign || !isDesk()) return '';
+  const log = logHtml(core, g, { limit: 120 });
+  return `<section class="card game-log" data-key="log" aria-label="Journal de la partie">
+      <h2 class="gl-title">Journal</h2>
+      <div class="gl-scroll">${log || '<p class="gl-empty">Aucun tour joué.</p>'}</div>
+    </section>`;
 }
 
 function deadMessage(dead) {
@@ -331,7 +354,7 @@ export function render(g, core) {
       <p class="sel-text ${selCls}" aria-live="polite">${selText}</p>
       ${tdbBtn}
       <button class="icon-btn sel-clear" type="button" data-act="game-clear" aria-label="Vider la sélection" ${canClear ? '' : 'disabled'}>${core.ico('close')}</button>
-    </div>
+    </div>${gameLog(core, g)}
     <div class="actions">
       ${tdbAct}
       ${virtual ? '' : `<button id="btn-farkle" class="btn btn-danger" type="button" data-act="game-farkle" ${local ? '' : 'disabled'}>Rien ne marque<small>${t.points ? `perd ${core.fmt(t.points)}` : 'tour perdu'}</small></button>`}
@@ -654,7 +677,15 @@ function countUp(core) {
 function revealCurrent() {
   const box = $app()?.querySelector('.game .scores');
   const cur = box?.querySelector('.score.is-current');
-  if (!box || !cur || box.scrollWidth <= box.clientWidth) return;
+  if (!box || !cur) return;
+  // ordinateur, fenêtre basse et beaucoup de joueurs : la colonne des scores défile en hauteur (css/wide-game.css)
+  if (isDesk() && box.scrollHeight > box.clientHeight + 1) {
+    const B = box.getBoundingClientRect();
+    const R = cur.getBoundingClientRect();
+    if (R.top < B.top || R.bottom > B.bottom) box.scrollTo({ top: Math.max(0, box.scrollTop + R.top - B.top - 8), behavior: reduced() ? 'auto' : 'smooth' });
+    return;
+  }
+  if (box.scrollWidth <= box.clientWidth) return;
   const l = cur.offsetLeft - box.offsetLeft;
   if (l < box.scrollLeft || l + cur.offsetWidth > box.scrollLeft + box.clientWidth) box.scrollTo({ left: Math.max(0, l - 24), behavior: reduced() ? 'auto' : 'smooth' });
 }
@@ -677,7 +708,10 @@ export function after(g, core) {
   // essai réussit plus tard, la zone repasse en 3D (une seule fois : jamais d'aller-retour 2D / caché).
   V3.preload().then((ok) => {
     const zone = $app()?.querySelector('[data-dice-zone].virtual');
-    if (!zone || ok === zone.classList.contains('gl')) return;
+    if (!zone) return;
+    // 3D prête après coup (rechargement en plein tour) : un lancer resté sans cubes part en 3D
+    if (ok && zone.classList.contains('gl')) return void queueMicrotask(rescue3d);
+    if (ok === zone.classList.contains('gl')) return;
     if (!ok && !warned3d) coreRef?.toast?.('Dés 3D indisponibles', { sub: V3.lastError || 'WebGL refusé par l’appareil', tone: 'bad', ms: 4000 });
     if (!ok) warned3d = true;
     coreRef?.render();
@@ -747,6 +781,7 @@ export function leave() {
   clearTimeout(setTimer);
   lastKey = null;
   rollEnd = 0;
+  wait3d = null;
   V3.clear();
 }
 

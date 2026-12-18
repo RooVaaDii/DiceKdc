@@ -220,6 +220,7 @@ function stop({ clean = true } = {}) {
 /* ---------- Annonces ---------- */
 
 const foeName = (g) => D.ENEMIES[g.campaign.fight?.enemy]?.name ?? 'L’ennemi';
+const foe = (g) => D.ENEMIES[g.campaign.fight?.enemy] ?? { name: 'L’ennemi' };
 const pname = (g, i) => g.players[i]?.name ?? '';
 
 /** Ce qu'un coup de l'ennemi a fait à un héros, en quelques mots. */
@@ -239,7 +240,7 @@ function unitLine(g, u) {
 function lineOf(g, b) {
   switch (b.t) {
     case 'counter':
-      return [`${foeName(g)} contre-attaque`, { tone: 'bad', sub: unitLine(g, b.units[0]), ms: 1900 }];
+      return [`${foeName(g)} ${D.verb(foe(g), 'contre-attaque')}`, { tone: 'bad', sub: unitLine(g, b.units[0]), ms: 1900 }];
     case 'missed':
       return ['L’ennemi l’a crié avant vous !', { tone: 'bad', sub: `${b.e.rule === 'tdb' ? 'Trou de bite' : 'Fion'} oublié${b.units[0] ? ` · ${unitLine(g, b.units[0])}` : ''}`, ms: 2400 }];
     case 'cry':
@@ -249,7 +250,7 @@ function lineOf(g, b) {
     case 'break':
       return ['Boucliers brisés !', { tone: 'bad', ms: 1800 }];
     case 'enrage':
-      return [`${foeName(g)} enrage`, { tone: 'bad', sub: `Ses coups font ${b.e.n} cœur${b.e.n > 1 ? 's' : ''} de plus`, ms: 2000 }];
+      return [`${foeName(g)} ${D.verb(foe(g), 'enrage')}`, { tone: 'bad', sub: `${D.enemyPl(foe(g)) ? 'Leurs' : 'Ses'} coups font ${b.e.n} cœur${b.e.n > 1 ? 's' : ''} de plus`, ms: 2000 }];
     case 'gold':
       return b.e.k === 'foiled' ? [`${b.e.name} déjoué`, { tone: 'good', sub: 'quelqu’un a frappé de 500 points ou plus', ms: 1800 }] : [`${-b.e.n} pièces volées`, { tone: 'bad', ms: 1800 }];
     default:

@@ -93,8 +93,10 @@ function candidates(core) {
   return out;
 }
 
-export function openAsk(core) {
+/** `{ update: true }` (app.js, profils changés) : feuille déjà ouverte mise à jour sur place, saisie gardée. */
+export function openAsk(core, opts) {
   const names = candidates(core);
+  const typed = opts?.update ? document.querySelector('#sheet:not([hidden]) > .sheet.me-ask .me-new input')?.value ?? '' : '';
   core.openModal(
     `<h2 class="sheet-title">Qui es-tu ?</h2>
     <p class="sheet-text">Ton profil sera toujours le premier joueur sur cet appareil.</p>
@@ -111,11 +113,12 @@ export function openAsk(core) {
         : ''
     }
     <form class="me-new" data-form="me-new" autocomplete="off">
-      <input class="input" name="name" maxlength="18" placeholder="${names.length ? 'Ou un nouveau nom' : 'Ton nom'}" aria-label="Nouveau nom" enterkeyhint="done" autocapitalize="words" spellcheck="false">
+      <input class="input" name="name" maxlength="18" value="${core.esc(typed)}" placeholder="${names.length ? 'Ou un nouveau nom' : 'Ton nom'}" aria-label="Nouveau nom" enterkeyhint="done" autocapitalize="words" spellcheck="false">
       <button class="btn btn-primary" type="submit">C’est moi</button>
     </form>
     <button class="btn btn-ghost btn-block me-later" type="button" data-act="me-later">Plus tard</button>`,
-    'me-ask'
+    'me-ask',
+    opts
   );
 }
 

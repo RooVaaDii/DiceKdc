@@ -122,6 +122,18 @@ export const SCARS_TO_DIE = 3; // au 3e cicatrice, le héros tombe pour de bon
  * Passifs (rules) : armor n (toujours), regen n (par manche), min n (toujours).
  * hp : PV pour 2 joueurs (× joueurs / 2). phase2 : intentions sous 50 % de PV.
  */
+/** Accords d'un ennemi : féminin, pluriel (champ gram « fs | fp | ms | mp », sinon d'après l'article du nom). */
+export const enemyFem = (e) => (e.gram ? e.gram[0] === 'f' : e.name.startsWith('La ') || e.name.startsWith('Morgane'));
+export const enemyPl = (e) => !!e.gram && e.gram[1] === 'p';
+/** Participe ou adjectif accordé : agree(e, 'vaincu') -> vaincu, vaincue, vaincus, vaincues. */
+export const agree = (e, w) => w + (enemyFem(e) ? 'e' : '') + (enemyPl(e) ? 's' : '');
+/** Verbe du 1er groupe ou être au présent : verb(e, 'contre-attaque') -> contre-attaque / contre-attaquent. */
+export const verb = (e, w) => (!enemyPl(e) ? w : w === 'est' ? 'sont' : `${w}nt`);
+/** « face à » + nom : « face aux Goules », « face au Troll du pont », « face à la Liche ». */
+/** « de » + nom : « des Goules », « du Troll du pont », « de la Liche ». */
+export const ofName = (name) => (name.startsWith('Les ') ? `des ${name.slice(4)}` : name.startsWith('Le ') ? `du ${name.slice(3)}` : `de ${name.replace(/^La /, 'la ')}`);
+export const toName = (name) => (name.startsWith('Les ') ? `aux ${name.slice(4)}` : name.startsWith('Le ') ? `au ${name.slice(3)}` : `à ${name.replace(/^La /, 'la ')}`);
+
 export const ENEMIES = {
   // ---- Acte I : la forêt de Brumevieille ----
   loups: {
@@ -139,6 +151,7 @@ export const ENEMIES = {
   },
   brigands: {
     name: 'Les Brigands',
+    gram: 'mp', // genre et nombre (accords : « Les Goules contre-attaquent »)
     title: 'Coupe-jarrets du vieux chemin',
     tier: 'fight',
     hp: 1700,
@@ -199,6 +212,7 @@ export const ENEMIES = {
   // ---- Acte II : les marais de Morteau ----
   goules: {
     name: 'Les Goules',
+    gram: 'fp', // genre et nombre (accords : « Les Goules contre-attaquent »)
     title: 'Mangeuses de morts',
     tier: 'fight',
     hp: 2000,
@@ -211,6 +225,7 @@ export const ENEMIES = {
   },
   feux_follets: {
     name: 'Les Feux follets',
+    gram: 'mp', // genre et nombre (accords : « Les Goules contre-attaquent »)
     title: 'Lueurs qui égarent',
     tier: 'fight',
     hp: 1900,
@@ -258,6 +273,7 @@ export const ENEMIES = {
   // ---- Acte III : le pic du Dragon ----
   gargouilles: {
     name: 'Les Gargouilles',
+    gram: 'fp', // genre et nombre (accords : « Les Goules contre-attaquent »)
     title: 'Gardiennes de pierre',
     tier: 'fight',
     hp: 2300,
@@ -270,6 +286,7 @@ export const ENEMIES = {
   },
   cultistes: {
     name: 'Les Cultistes',
+    gram: 'mp', // genre et nombre (accords : « Les Goules contre-attaquent »)
     title: 'Adorateurs de la flamme',
     tier: 'fight',
     hp: 2200,
@@ -318,6 +335,7 @@ export const ENEMIES = {
   // ---- Acte secret (sceau) : la crypte ----
   spectres: {
     name: 'Les Spectres',
+    gram: 'mp', // genre et nombre (accords : « Les Goules contre-attaquent »)
     title: 'Âmes en peine',
     tier: 'fight',
     hp: 2600,

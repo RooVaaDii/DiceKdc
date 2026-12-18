@@ -12,6 +12,8 @@ import { icon } from './ui/icons.js';
 import * as H from './heads.js';
 import * as U from './unlocks.js';
 import { toast as showToast, clearToasts } from './ui/feedback.js';
+import { isDesk } from './ui/wide.js';
+import { morphHtml } from './ui/morph.js';
 
 const params = new URLSearchParams(location.search);
 /** `?test=1` : crochet de test (window.__dk) et rythme rapide des bots possible. */
@@ -566,18 +568,84 @@ export const hideToast = clearToasts;
 const $modal = () => document.getElementById('sheet');
 const $pane = () => document.getElementById('pane');
 
-export function openModal(html, cls = '') {
-  const m = $modal();
-  // sans coquille V2, un panneau vit dans la feuille : une autre feuille le remplace
-  if (pane && !$pane() && !String(cls).split(' ').includes('pane')) dropPane();
-  m.innerHTML = `<div class="sheet-back" data-act="close"></div>
-    <div class="sheet ${cls}" role="dialog" aria-modal="true">
+/* Focus d'une feuille : retenu dedans (Tab et Maj+Tab bouclent), rendu à l'élément d'origine à la fermeture. */
+let opener = null; // élément qui avait le focus avant l'ouverture (une feuille qui en remplace une autre le garde)
+const FOCUSABLE = 'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+function sheetFocusables() {
+  const box = $modal()?.querySelector('.sheet');
+  if (!box) return [];
+  return [...box.querySelectorAll(FOCUSABLE)].filter((el) => el.getClientRects().length && getComputedStyle(el).visibility !== 'hidden');
+}
+function trapTab(e) {
+  if (e.key !== 'Tab' || !modalOpen()) return;
+  const list = sheetFocusables();
+  if (!list.length) return;
+  const first = list[0];
+  const lastEl = list[list.length - 1];
+  const inside = $modal().contains(document.activeElement);
+  if (e.shiftKey && (!inside || document.activeElement === first)) {
+    e.preventDefault();
+    lastEl.focus();
+  } else if (!e.shiftKey && (!inside || document.activeElement === lastEl)) {
+    e.preventDefault();
+    first.focus();
+  }
+}
+/** Élément encore à l'écran qui peut reprendre le focus : jamais un champ de saisie (le clavier du téléphone s'ouvrirait). */
+function canRefocus(el) {
+  return !!el && el.isConnected && !el.disabled && !el.matches('input, textarea, select, [contenteditable]') && !el.closest('#sheet, [hidden], [inert]') && !!el.getClientRects().length;
+}
+function restoreFocus() {
+  const el = opener;
+  opener = null;
+  if (canRefocus(el)) el.focus({ preventScroll: true });
+}
+if (typeof document !== 'undefined') document.addEventListener('keydown', trapTab);
+
+/** Contenu de la feuille (sous .sheet) : poignée, Fermer, puis le HTML de la vue. */
+const sheetInner = (html) => `
       <span class="sheet-grab" aria-hidden="true"></span>
       <button class="sheet-x icon-btn" type="button" data-act="close" aria-label="Fermer">${ico('close')}</button>
       ${html}
-    </div>`;
+    `;
+
+/**
+ * Ouvre une feuille. `update: true` : si la même feuille (mêmes classes) est déjà ouverte, elle est mise à jour sur
+ * place (morphHtml) au lieu d'être recréée : même nœud .sheet, pas d'entrée ni de fondu rejoués, défilement et focus
+ * gardés. Réservé aux rafraîchissements d'une feuille par l'appli (table en direct, profils arrivés) : un geste du
+ * joueur qui ouvre une autre feuille sous la même classe (« confirm tdb », « cf-cry »…) la recrée toujours.
+ */
+export function openModal(html, cls = '', { update = false } = {}) {
+  const m = $modal();
+  if (update && patchModal(m, html, cls)) return;
+  // sans coquille V2, un panneau vit dans la feuille : une autre feuille le remplace
+  if (pane && !$pane() && !String(cls).split(' ').includes('pane')) dropPane();
+  if (m.hidden) {
+    const a = document.activeElement;
+    opener = a && a !== document.body && !m.contains(a) ? a : null;
+  }
+  m.innerHTML = `<div class="sheet-back" data-act="close"></div>
+    <div class="sheet ${cls}" role="dialog" aria-modal="true">${sheetInner(html)}</div>`;
   m.hidden = false;
   m.querySelector('.sheet-x').focus({ preventScroll: true });
+}
+
+/** Met à jour sur place la feuille ouverte si elle porte exactement ces classes ; false sinon (à ouvrir). */
+function patchModal(m, html, cls) {
+  const box = !m.hidden && m.querySelector(':scope > .sheet');
+  if (!box) return false;
+  const want = ['sheet', ...String(cls).split(/\s+/).filter(Boolean)];
+  const has = [...box.classList];
+  if (want.length !== has.length || !want.every((c) => box.classList.contains(c))) return false;
+  const top = box.scrollTop;
+  const a = document.activeElement;
+  const inside = !!a && box.contains(a);
+  morphHtml(box, sheetInner(html));
+  box.scrollTop = top;
+  // le focus reste sur le même bouton ; s'il a disparu ou s'est désactivé, il revient sur Fermer
+  const now = document.activeElement;
+  if (inside && (!now || !box.contains(now) || now.disabled)) box.querySelector('.sheet-x')?.focus({ preventScroll: true });
+  return true;
 }
 
 /** La feuille qui se ferme part en copie inerte hors de #sheet (le vrai calque est libre aussitôt) et s'y enroule. */
@@ -596,14 +664,18 @@ function sheetOut(m) {
 export function closeModal() {
   const m = $modal();
   if (!m) return;
+  const was = !m.hidden;
   sheetOut(m);
   m.hidden = true;
   m.innerHTML = '';
+  if (was) restoreFocus();
   if (pane && !$pane()) dropPane();
 }
 
 function dropPane() {
   pane = null;
+  paneWide = false;
+  markPaneWidth();
   hooks.onPane(null);
 }
 
@@ -613,10 +685,51 @@ let pane = null; // { name, arg } du panneau ouvert
 export const paneName = () => pane?.name ?? null;
 export const paneOpen = () => !!pane;
 
+/*
+ * Largeur du panneau sur ordinateur (css/wide-shell.css) : <body data-pane="col"> en colonne à droite de #app,
+ * "page" sur les colonnes 2 et 3 (toujours pour le Profil et Moi ; à la demande, bouton Agrandir, pour le
+ * Classement et les Règles). Attribut absent quand aucun panneau n'est ouvert. Sans effet sous 1 100 px.
+ */
+const PAGE_PANES = new Set(['profil', 'moi']);
+const WIDE_PANES = new Set(['classement', 'regles']);
+let paneWide = false; // Agrandir : gardé d'un panneau à l'autre jusqu'à la fermeture
+export const paneIsPage = () => !!pane && (PAGE_PANES.has(pane.name) || (paneWide && WIDE_PANES.has(pane.name)));
+function markPaneWidth() {
+  if (typeof document === 'undefined') return;
+  if (pane) document.body.dataset.pane = paneIsPage() ? 'page' : 'col';
+  else delete document.body.dataset.pane;
+}
+/** Bouton Agrandir / Réduire de l'en-tête du panneau (ordinateur seulement). */
+function wideBtn() {
+  if (!pane || !WIDE_PANES.has(pane.name) || !isDesk()) return '';
+  const on = paneWide;
+  const path = on ? 'M10 4v6H4M14 20v-6h6M10 10 4 4M14 14l6 6' : 'M4 10V4h6M20 14v6h-6M4 4l6 6M20 20l-6-6';
+  return `<button class="pane-wide icon-btn" type="button" data-act="pane-wide" aria-pressed="${on}" aria-label="${on ? 'Réduire en colonne' : 'Agrandir en page'}" title="${on ? 'Réduire' : 'Agrandir'}"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="${path}"/></svg></button>`;
+}
+/** Agrandir (page) ou réduire (colonne) le Classement et les Règles sur ordinateur. */
+export function togglePaneWide(on = !paneWide) {
+  if (!pane || !WIDE_PANES.has(pane.name)) return;
+  paneWide = !!on;
+  const kb = document.activeElement?.matches?.('.pane-wide');
+  drawPane(true, true);
+  hooks.onPane(pane.name);
+  // le bouton est redessiné : au clavier, le focus le suit
+  if (kb) $pane()?.querySelector('.pane-wide')?.focus({ preventScroll: true });
+}
+/** Redessine le panneau ouvert en entier (en-tête compris), même défilement : changement de palier. */
+export function redrawPane() {
+  if (pane) drawPane(true, true);
+}
+
 /** Ouvre un panneau (table, classement, regles) dans #pane (à défaut, dans la feuille #sheet). */
+let paneOpener = null; // élément qui avait le focus à l'ouverture du panneau (rendu à la fermeture)
 export function openPane(name, arg) {
   const view = hooks.panes[name];
   if (!view) return;
+  if (!pane) {
+    const a = document.activeElement;
+    paneOpener = a && a !== document.body && !a.closest('#pane, #sheet') ? a : null;
+  }
   pane = { name, arg };
   drawPane();
   hooks.onPane(name);
@@ -652,12 +765,13 @@ function markPlates(root) {
   for (const el of root.querySelectorAll('.plate')) if (!plateSrc.has(el)) plateSrc.set(el, plateKey(el));
 }
 
-function drawPane(keepScroll = false) {
+function drawPane(keepScroll = false, full = false) {
   const view = hooks.panes[pane.name];
   const inner = view.render(game, core, pane.arg);
   const el = $pane();
   const body = el?.querySelector(`:scope > .pane.pane-${pane.name} > .pane-body`);
-  if (el && keepScroll && body && !el.hidden) {
+  markPaneWidth();
+  if (el && keepScroll && body && !el.hidden && !full) {
     const top = el.scrollTop;
     patchPaneBody(body, inner);
     el.scrollTop = top;
@@ -667,7 +781,7 @@ function drawPane(keepScroll = false) {
   if (el) {
     const top = keepScroll ? el.scrollTop : 0;
     el.innerHTML = `<section class="pane pane-${pane.name}" role="dialog" aria-modal="false" aria-label="${esc(view.title ?? pane.name)}">
-        <button class="pane-x icon-btn" type="button" data-act="close" aria-label="Fermer">${ico('close')}</button>
+        <button class="pane-x icon-btn" type="button" data-act="close" aria-label="Fermer">${ico('close')}</button>${wideBtn()}
         <div class="pane-body">${inner}</div>
       </section>`;
     el.hidden = false;
@@ -697,14 +811,29 @@ export function refreshPane(name = null, arg) {
 export function closePane() {
   if (!pane) return;
   pane = null;
+  paneWide = false;
+  markPaneWidth();
   const el = $pane();
+  const back = paneOpener;
+  paneOpener = null;
+  let lost = false;
   if (el) {
+    const a = document.activeElement;
+    // focus dans le panneau, ou perdu (sur téléphone, l'écran est masqué sous le panneau) alors qu'un geste l'a ouvert ;
+    // pas un panneau ouvert d'office (Classement à droite sur ordinateur) que l'appli referme d'elle-même
+    lost = el.contains(a) || ((!a || a === document.body) && !!back);
     el.hidden = true;
     el.innerHTML = '';
   } else {
     closeModal();
   }
   hooks.onPane(null);
+  // le focus revient à ce qui a ouvert le panneau, à défaut au menu de la partie ou à l'onglet actif.
+  // Après onPane : sur téléphone, l'écran (#app) n'est de nouveau affiché qu'à ce moment.
+  if (lost && !modalOpen()) {
+    const to = [back, document.getElementById('game-burger'), document.querySelector('#app [data-act="menu-open"]'), document.querySelector('#tabs .tab[aria-pressed="true"]')].find(canRefocus);
+    to?.focus({ preventScroll: true });
+  }
 }
 
 /** Fermer : la feuille d'abord, puis le panneau. */
@@ -738,6 +867,9 @@ export const core = {
   refreshPane,
   paneName,
   paneOpen,
+  paneIsPage,
+  togglePaneWide,
+  redrawPane,
   modalOpen,
   windowOpen,
   closeTop,

@@ -132,7 +132,7 @@ button.map-node.is-later { width: 44px; height: 44px; place-items: center; }
 .ck-ware .row-end { align-self: flex-start; }
 .ck-ware-main { display: grid; gap: 2px; }
 .ck-ware-top { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
-.ck-ware .pill.pw-rarity { font-size: var(--fs-13); }
+.ck-ware .pill.pw-rarity, .ck-rw-power .pill.pw-rarity { font-size: var(--fs-13); }
 .ck-forwho { display: grid; gap: 8px; padding: 10px 4px 4px; }
 .ck-forwho-q { font: 700 var(--fs-15) / 1.2 var(--font-label); letter-spacing: 0.04em; color: var(--muted); }
 .ck-tav-note { text-align: center; }

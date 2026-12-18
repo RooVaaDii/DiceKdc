@@ -182,47 +182,92 @@ export function classArt(id, cls = '') {
 }
 
 /* ------------------------------------------------------------------ */
-/* Petites icônes (grille 24, couleur du texte)                        */
+/* Petites icônes : la langue de js/ui/icons.js (grille 24, trait 2,1   */
+/* à bouts et angles ronds, couleur du texte, zone utile 3,5 à 20,5).   */
+/* Les seuls aplats sont des points pleins (pommeaux, orbites, flamme), */
+/* comme les points du dé de l'app. Entre deux traits parallèles, un    */
+/* jour de 1,9 en général (lisible à 18 px), 0,9 au plus serré, hors   */
+/* pointes effilées (embouchure du cor, col du sablier).                */
 /* ------------------------------------------------------------------ */
 
-const ico = (d, cls = '') => `<svg class="ico camp-ico${cls ? ` ${cls}` : ''}" viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`;
+const ico = (d, cls = '') =>
+  `<svg class="ico camp-ico${cls ? ` ${cls}` : ''}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">${d}</svg>`;
 const F = 'fill="currentColor"';
+/** Point plein (sans trait). */
+const dot = (cx, cy, r) => `<circle cx="${cx}" cy="${cy}" r="${r}" ${F} stroke="none"/>`;
 
+/** Sablier à sable tombé (relique « sablier » ; même dessin que l'intention « charge » de icons.js). */
+const HOURGLASS = `<path d="M6 3.5h12M6 20.5h12"/><path d="M7.5 3.5c0 4.5 4.5 5.5 4.5 8.5s-4.5 4-4.5 8.5M16.5 3.5c0 4.5-4.5 5.5-4.5 8.5s4.5 4 4.5 8.5"/><path d="M9.5 19.5h5L12 16z" ${F} stroke="none"/>`;
+
+/** Classes : heaume, croix latine, dague, chapeau pointu, luth. */
 const CLASS_ICONS = {
-  chevalier: `<path ${F} d="M12 2l7 3v6c0 5-3 9-7 11-4-2-7-6-7-11V5z" opacity=".35"/><path ${F} d="M11 5h2v10h3v2h-3v4h-2v-4H8v-2h3z"/>`,
-  pretre: `<path ${F} d="M10.5 3h3v5h5v3h-5v10h-3V11h-5V8h5z"/><path d="M4 4l2 2M20 4l-2 2M3 12h1M20 12h1" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/>`,
-  voleur: `<path ${F} d="M18.5 3.5l2 2-9 9-2-2zM9 13l2 2-3 3 1 1-2 2-4-4 2-2 1 1z"/>`,
-  mage: `<path ${F} d="M12 2l1.8 4.6L18.5 8l-4.7 1.4L12 14l-1.8-4.6L5.5 8l4.7-1.4z"/><path d="M12 14v8" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>`,
-  barde: `<path ${F} d="M15 3l3 3-1.5 1.5-.8-.8-4.4 4.4a4.5 4.5 0 1 1-2.4-2.4l4.4-4.4-.8-.8z"/><circle cx="7.5" cy="16.5" r="1.4" fill="#000" opacity=".4"/>`,
+  // heaume : cloche à fond plat, fente et ventail en croix
+  chevalier: `<path d="M5.5 20.5V10a6.5 6.5 0 0 1 13 0v10.5z"/><path d="M8.5 12h7M12 12v5"/>`,
+  // croix latine évidée (bras de 4)
+  pretre: `<path d="M10 3.5h4v5h4.5v4H14v8h-4v-8H5.5v-4H10z"/>`,
+  // dague en biais : lame évidée, garde, fusée, pommeau
+  voleur: `<path d="M10.75 16.25l8-8 1-4-4 1-8 8"/><path d="M6.25 11.75l6 6M9.25 14.75l-3.5 3.5"/>${dot(4.75, 19.25, 1.6)}`,
+  // chapeau de mage : cône à pointe tombante, bandeau, large bord
+  mage: `<path d="M3.5 19.5h17"/><path d="M6.5 19.5l5-15 5 2.5-3 1.5 4 11"/><path d="M7.8 15.5h8.25"/>`,
+  // luth : caisse en poire, rosace, manche, chevillier
+  barde: `<ellipse cx="9.3" cy="14.7" rx="6.3" ry="5" transform="rotate(-45 9.3 14.7)"/>${dot(9.3, 14.7, 1.4)}<path d="M13.75 10.25l4.5-4.5M17 4.5l2.5 2.5"/>`,
 };
 export const classIcon = (id) => ico(CLASS_ICONS[id] ?? CLASS_ICONS.chevalier, `cls-${id}`);
 
+/**
+ * Lieux de la carte (cartouches de camp-orn.js, 15 à 26 px) : une progression lisible d'un coup d'œil,
+ * combat (deux épées croisées) → élite (crâne casqué) → boss (crâne couronné) ; et la chope, le « ? », le coffre.
+ */
+const SKULL_EYES = `${dot(9.2, 14, 1.7)}${dot(14.8, 14, 1.7)}`;
 const PLACE_ICONS = {
-  fight: `<path ${F} d="M4 3l9 9-1.5 1.5L2.5 4.5zM20 3l-9 9 1.5 1.5 9-9zM5 15l4 4-2 2-1-1-2 2-1-1 2-2-1-1zM19 15l-4 4 2 2 1-1 2 2 1-1-2-2 1-1z"/>`,
-  elite: `<path ${F} d="M12 2c-5 0-8 3.5-8 8 0 3 1.5 5 3 6v3h10v-3c1.5-1 3-3 3-6 0-4.5-3-8-8-8zm-3 7a2 2 0 1 1 0 4 2 2 0 0 1 0-4zm6 0a2 2 0 1 1 0 4 2 2 0 0 1 0-4zM9 20h6v2H9z"/>`,
-  boss: `<path ${F} d="M3 7l4.5 3.5L12 4l4.5 6.5L21 7l-2 11H5zM5 19h14v2H5z"/>`,
-  tavern: `<path ${F} d="M5 6h10v14H5zM15 9h2.5a2.5 2.5 0 0 1 2.5 2.5v3a2.5 2.5 0 0 1-2.5 2.5H15v-2h2.5a.5.5 0 0 0 .5-.5v-3a.5.5 0 0 0-.5-.5H15z"/><path ${F} d="M5 4c1-1.5 3-1.5 4 0 1-1.5 3-1.5 4 0 .8-.6 1.6-.6 2 0v2H5z" opacity=".6"/>`,
-  event: `<path ${F} d="M6 3h10a3 3 0 0 1 3 3v12a3 3 0 0 1-3 3H6V3zm4 4a2.6 2.6 0 0 0-2.6 2.4h2a.6.6 0 0 1 1.2 0c0 .9-1.6 1-1.6 3h2c0-1 1.6-1.4 1.6-3A2.6 2.6 0 0 0 10 7zm-1 8v2h2v-2z"/>`,
-  treasure: `<path ${F} d="M3 10a5 5 0 0 1 5-5h8a5 5 0 0 1 5 5v1H3zM3 12h18v8H3zm8 2v3h2v-3z"/>`,
+  // deux épées croisées : celle du dessus entière, celle du dessous passe derrière (pointe en haut, garde en bas)
+  fight: `<path d="M15 18L4 7l-.5-3.5L7 4l11 11"/><path d="M14 19l5-5M16.5 16.5L20 20"/><path d="M14.3 6.8L17 4l3.5-.5L20 7l-2.8 2.8"/><path d="M10 19l-5-5M7.5 16.5L4 20"/>${dot(20, 20, 1.6)}${dot(4, 20, 1.6)}`,
+  // crâne casqué : calotte et nervure, orbites pleines, mâchoire à deux dents
+  elite: `<path d="M4.5 11.5a7.5 7.5 0 0 1 15 0z"/><path d="M12 4v7.5"/><path d="M5.5 11.5c-.4.8-.7 1.7-.7 2.7 0 1.8.9 3.3 2.2 4.1v2.2h10v-2.2c1.3-.8 2.2-2.3 2.2-4.1 0-1-.3-1.9-.7-2.7"/>${dot(9, 15, 1.5)}${dot(15, 15, 1.5)}<path d="M10.3 20.5v-2M13.7 20.5v-2"/>`,
+  // crâne couronné : couronne à trois pointes posée sur le crâne
+  boss: `<path d="M6.5 9.5L5 4l3.8 2.8L12 3.5l3.2 3.3L19 4l-1.5 5.5z"/><path d="M6.5 9.5C5.4 10.7 4.8 12.1 4.8 13.7c0 2 1 3.6 2.2 4.4v2.4h10v-2.4c1.2-.8 2.2-2.4 2.2-4.4 0-1.6-.6-3-1.7-4.2"/>${SKULL_EYES}<path d="M10.3 20.5v-2.2M13.7 20.5v-2.2"/>`,
+  // chope cerclée, mousse qui déborde, anse
+  tavern: `<path d="M5.5 8.5h10v10a2 2 0 0 1-2 2h-6a2 2 0 0 1-2-2z"/><path d="M15.5 11h1.5a2.5 2.5 0 0 1 2.5 2.5v1.5a2.5 2.5 0 0 1-2.5 2.5h-1.5"/><path d="M5 8.5c-.6-1.9.7-3.6 2.6-3.4.6-1.3 2-1.9 3.4-1.6 1 .3 1.8 1 2.1 1.9 1.8-.2 3 1.4 2.4 3.1"/><path d="M5.5 12.5h10M5.5 16.5h10"/>`,
+  // rencontre : un point d'interrogation (le cartouche lui sert de cadre)
+  event: `<path d="M8.8 8.6a3.4 3.4 0 1 1 4.9 3.1c-1 .5-1.7 1.4-1.7 2.6v1"/>${dot(12, 19.3, 1.5)}`,
+  // coffre : couvercle bombé, caisse, moraillon
+  treasure: `<path d="M4 11V9.5a5 5 0 0 1 5-5h6a5 5 0 0 1 5 5V11"/><path d="M4 11h16v7.5a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2z"/><path d="M10.5 11v2.5a1.5 1.5 0 0 0 3 0V11"/>`,
 };
 export const placeIcon = (p) => ico(PLACE_ICONS[p] ?? PLACE_ICONS.fight, `pl-${p}`);
 
+/** Reliques (listes de choix, médaille, coffre) : l'objet lui-même, en une silhouette. */
 const RELIC_ICONS = {
-  cor: `<path ${F} d="M3 14c6 0 10-4 13-9l2 1-1 3c2 2 3 5 3 8h-3c0-2-1-4-2-5-3 3-7 4-12 4z"/>`,
-  fer: `<path ${F} d="M6 3h3v8a3 3 0 0 0 6 0V3h3v8a6 6 0 0 1-12 0z"/><circle cx="7.5" cy="6" r=".8" fill="#000" opacity=".5"/><circle cx="16.5" cy="6" r=".8" fill="#000" opacity=".5"/>`,
-  banniere: `<path ${F} d="M5 2h2v20H5zM7 3h12l-3 4 3 4H7z"/>`,
-  calice: `<path ${F} d="M6 3h12c0 5-2 8-5 9v5h3v3H8v-3h3v-5c-3-1-5-4-5-9z"/>`,
-  bourse: `<path ${F} d="M9 3h6l-2 3c4 1 7 5 7 9 0 4-3 6-8 6s-8-2-8-6c0-4 3-8 7-9z"/>`,
-  dent: `<path ${F} d="M7 3c4 0 9 2 10 6 1 5-3 10-7 12 1-4 0-8-2-11-1-2-2-4-1-7z"/>`,
-  sablier: `<path ${F} d="M6 2h12v2c0 4-3 6-4.5 8C15 14 18 16 18 20v2H6v-2c0-4 3-6 4.5-8C9 10 6 8 6 4z"/>`,
-  enclume: `<path ${F} d="M3 7h13c2 0 4 1 5 3h-6c0 2-1 3-3 4v3h4v3H6v-3h4v-3c-3-1-5-3-7-7z"/>`,
-  graal: `<path ${F} d="M5 3h14c0 6-3 9-6 10v4h4v3H7v-3h4v-4C8 12 5 9 5 3zm7 2l1 2 2 .3-1.5 1.4.4 2.2-1.9-1-1.9 1 .4-2.2L9 7.3l2-.3z"/>`,
-  couronne: `<path ${F} d="M3 8l4 3 5-6 5 6 4-3-2 10H5zm2 11h14v2H5z"/><path d="M10 13l4-3" stroke="#000" stroke-width="1" opacity=".4"/>`,
-  lanterne: `<path ${F} d="M10 2h4v2h2v2l2 3v9l-2 3H8l-2-3V9l2-3V4h2z"/><path d="M12 10c1.5 2 2 3 2 4a2 2 0 0 1-4 0c0-1 .5-2 2-4z" fill="#ffd24a"/>`,
+  // cor de chasse : tube qui s'évase, embouchure à gauche, pavillon à droite
+  cor: `<path d="M3.5 10Q10 24 19.5 12"/><path d="M5.5 9.5Q11 18 16 8.5"/><path d="M15.3 7.8l4.9 4.9M3.5 10l2-.5"/>`,
+  // fer à cheval, ouverture en haut
+  fer: `<path d="M5 5h4v6.5a3 3 0 0 0 6 0V5h4v6.5a7 7 0 0 1-14 0z"/>`,
+  // gonfanon pendu à sa traverse, queue fendue, losange au centre
+  banniere: `<path d="M4.5 4.5h15"/><path d="M7 4.5V19l5-3.5 5 3.5V4.5"/><path d="M12 7.5l2 2.8-2 2.8-2-2.8z" ${F} stroke="none"/>`,
+  // calice : coupe, tige à nœud, pied
+  calice: `<path d="M6.5 4h11v2.5a5.5 5.5 0 0 1-11 0z"/><path d="M12 12v8.5M8 20.5h8M10.5 16.5h3"/>`,
+  // bourse de cuir : col froncé, lien, panse
+  bourse: `<path d="M9 7.5h6"/><path d="M9.5 7.5L7.5 4h9l-2 3.5"/><path d="M9.5 7.5C6.2 10 4.5 13 4.5 15.8a4.7 4.7 0 0 0 4.7 4.7h5.6a4.7 4.7 0 0 0 4.7-4.7c0-2.8-1.7-5.8-5-8.3"/>`,
+  // croc de dragon : racine large, pointe recourbée
+  dent: `<path d="M6 3.5h12c-.5 7.5-3.5 13.5-9 17 .5-4.5-.5-9.5-3-17z"/>`,
+  sablier: HOURGLASS,
+  // enclume : bigorne à gauche, table, taille, pied
+  enclume: `<path d="M3.5 5.5h15a2 2 0 0 1 2 2V10h-3c-1 0-2.25 1.3-2.25 3v2.5h3.25v4h-11v-4h3.25V13c0-2-3.5-3-7.25-7.5z"/>`,
+  // graal : coupe plus petite, rayons au-dessus
+  graal: `<path d="M7.5 8.5h9v1a4.5 4.5 0 0 1-9 0z"/><path d="M12 14v6.5M8.5 20.5h7"/><path d="M12 3.5V5M7.5 4l.8 1.1M16.5 4l-.8 1.1"/>`,
+  // couronne brisée : couronne fendue, bandeau
+  couronne: `<path d="M5 17L3.5 7.5 8 11l4-6.5 4 6.5 4.5-3.5L19 17z"/><path d="M5 20.5h14"/><path d="M12.5 17l-1.2-2.6 1.7-1.9-.9-2.5"/>`,
+  // lanterne : anneau, chapeau, cage, flamme pleine
+  lanterne: `<path d="M10 5.5a2 2 0 0 1 4 0"/><path d="M7.5 8.5L9 5.5h6l1.5 3z"/><path d="M8 8.5h8v12H8zM6.5 20.5h11"/><path d="M12 11c1.3 1.6 1.9 2.7 1.9 3.8a1.9 1.9 0 0 1-3.8 0c0-1.1.6-2.2 1.9-3.8z" ${F} stroke="none"/>`,
 };
 export const relicIcon = (id) => `<span class="relic-ico">${ico(RELIC_ICONS[id] ?? RELIC_ICONS.cor)}</span>`;
 
-export const heartIcon = () => ico(`<path ${F} d="M12 21s-8-5.2-8-11a4.5 4.5 0 0 1 8-2.8A4.5 4.5 0 0 1 20 10c0 5.8-8 11-8 11z"/>`, 'heart');
-export const shieldIcon = () => ico(`<path ${F} d="M12 2l8 3v6c0 5.5-3.5 9.5-8 11-4.5-1.5-8-5.5-8-11V5z"/>`, 'shield');
+/** Cœur et bouclier pleins (compteurs de l'ancienne interface) : les tracés de icons.js, remplis. */
+export const heartIcon = () => ico(`<path ${F} d="M12 20s-7.5-4.6-7.5-10.2A4.3 4.3 0 0 1 12 7.2a4.3 4.3 0 0 1 7.5 2.6C19.5 15.4 12 20 12 20z"/>`, 'heart');
+export const shieldIcon = () => ico(`<path ${F} d="M12 3.5l7 2.6v5.4c0 4.6-3 8-7 9.5-4-1.5-7-4.9-7-9.5V6.1z"/>`, 'shield');
+/**
+ * Sceau de cire (32 à 72 px), rosace à douze lobes centrée sur l'anneau. Mêmes trois enfants qu'avant (disque,
+ * anneau, étoile) : css/camp-rewards.css les recolore dans .ck-rw. Couleurs en jetons : disque rouille (--accent), anneau et étoile rouille sombre
+ * (--accent-deep, par la couleur du svg).
+ */
 export const sealIcon = () =>
-  `<svg class="ico seal-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 1.5l2 1.6 2.5-.5 1 2.4 2.4 1-.5 2.5 1.6 2-1.6 2 .5 2.5-2.4 1-1 2.4-2.5-.5-2 1.6-2-1.6-2.5.5-1-2.4-2.4-1 .5-2.5L1.5 12l1.6-2-.5-2.5 2.4-1 1-2.4 2.5.5z" fill="#9b1c1c"/><circle cx="12" cy="12" r="5.5" fill="none" stroke="#5e0e0e" stroke-width="1.2"/><path d="M12 8.5l1 2.3 2.5.2-1.9 1.6.6 2.4L12 13.7 9.8 15l.6-2.4-1.9-1.6 2.5-.2z" fill="#5e0e0e"/></svg>`;
+  `<svg class="ico seal-ico" viewBox="0 0 24 24" style="color:var(--accent-deep)" aria-hidden="true" focusable="false"><path d="M12 1.5L14.33 3.31L17.25 2.91L18.36 5.64L21.09 6.75L20.69 9.67L22.5 12L20.69 14.33L21.09 17.25L18.36 18.36L17.25 21.09L14.33 20.69L12 22.5L9.67 20.69L6.75 21.09L5.64 18.36L2.91 17.25L3.31 14.33L1.5 12L3.31 9.67L2.91 6.75L5.64 5.64L6.75 2.91L9.67 3.31z" style="fill:var(--accent)"/><circle cx="12" cy="12" r="5.5" fill="none" stroke="currentColor" stroke-width="1.2"/><path d="M12 8.5l1 2.3 2.5.2-1.9 1.6.6 2.4L12 13.7 9.8 15l.6-2.4-1.9-1.6 2.5-.2z" fill="currentColor"/></svg>`;

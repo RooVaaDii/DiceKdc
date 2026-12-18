@@ -39,6 +39,7 @@ export function unseenOf(p) {
 
 const queue = []; // [{ name, look, ids }]
 let open = null;
+let before = null; // élément qui avait le focus à l'ouverture : il le retrouve à la fermeture
 
 /** Montre les nouveautés d'un profil (s'il y en a), après celles déjà en file. */
 export function revealFor(core, p) {
@@ -101,8 +102,12 @@ function next(core) {
     open.setAttribute('role', 'dialog');
     open.setAttribute('aria-modal', 'true');
     open.setAttribute('aria-label', 'Nouveautés débloquées');
-    open.innerHTML = `<i class="rv-rays" aria-hidden="true"></i><div class="rv-stage"></div><button class="rv-skip" type="button">Tout passer</button>`;
+    open.tabIndex = -1;
+    // .rv-scroll : la carte défile quand elle dépasse l'écran (css/profile.css)
+    open.innerHTML = `<i class="rv-rays" aria-hidden="true"></i><div class="rv-scroll"><div class="rv-stage"></div></div><button class="rv-skip" type="button">Tout passer</button>`;
+    before = document.activeElement;
     document.body.appendChild(open);
+    open.focus({ preventScroll: true });
     open.addEventListener('click', (e) => {
       e.stopPropagation();
       if (e.target.closest('.rv-skip')) {
@@ -122,6 +127,7 @@ function show(core) {
   const k = Number(open.dataset.k);
   const stage = open.querySelector('.rv-stage');
   stage.innerHTML = card(core, item, k);
+  open.querySelector('.rv-scroll').scrollTop = 0;
   // relance des animations à chaque carte
   stage.classList.remove('is-pop');
   void stage.offsetWidth;
@@ -157,6 +163,11 @@ function close() {
   el.classList.remove('is-in');
   el.classList.add('is-out');
   setTimeout(() => el.remove(), 220);
+  // le focus revient où il était (sinon il tomberait sur body avec le bouton touché, retiré de la page)
+  const back = before;
+  before = null;
+  if (back?.isConnected && back !== document.body && typeof back.focus === 'function') back.focus({ preventScroll: true });
+  else if (el.contains(document.activeElement)) document.activeElement.blur();
 }
 
 export const revealOpen = () => !!open;

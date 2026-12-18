@@ -5,7 +5,7 @@
 // (cimier, rivets, coins, rubans, runes, braises) ; l'effet animé (js/ui/fx.js) tourne autour du cadre.
 // Tout est dimensionné en cqw : la même plaque sert en grand (profil) et en vignette (éditeur, révélation).
 import { LYS } from './art.js';
-import { TINCTURES, armsSvg, medalSvg, medalSlotSvg, partSwatch } from './arms.js';
+import { TINCTURES, armsSvg, medalSvg, medalSlotSvg, partSwatch, sharedSvg } from './arms.js';
 import { RICH, richField, richLayers } from './fields.js';
 import { headHtml } from '../heads.js';
 import { fxHtml } from './fx.js';
@@ -473,13 +473,13 @@ export function plateHtml(p, look, o = {}) {
   const decor = DECORS[look.decor] ? `<svg class="plate-decor dc-${look.decor}" viewBox="0 0 160 80" aria-hidden="true">${DECORS[look.decor]}</svg>` : '';
   const sparks = F.fx === 'sparks' && !o.mini ? `<span class="plate-sparks" aria-hidden="true">${Array.from({ length: 7 }, (_, i) => `<i style="--i:${i}"></i>`).join('')}</span>` : '';
   return `<div class="plate fr-${frame} lvl-${F.lvl}${light ? ' is-light' : ''}${look.crown === 'rayons' ? ' has-rays' : ''}${o.slim ? ' plate-slim' : ''}${o.cls ? ` ${o.cls}` : ''}" style="--a:${base};--b:${alt};--bw:${f1(F.w / 3)}cqw;${room(frame, look)}" role="img" aria-label="Bannière de ${esc(p.name)}, niveau ${level}">
-    <span class="plate-in f-${look.field}${BUSY.has(look.field) ? ' is-busy' : ''}" aria-hidden="true">${RICH.has(look.field) ? `<svg class="plate-rich" viewBox="0 0 300 ${H}" preserveAspectRatio="xMidYMid slice">${richField(look.field, base, alt, 300, H, o.mini ? 'mini' : true)}</svg>` : ''}${(o.mini ? [] : richLayers(look.field, 300, H))
+    <span class="plate-in f-${look.field}${BUSY.has(look.field) ? ' is-busy' : ''}" aria-hidden="true">${RICH.has(look.field) ? `<svg class="plate-rich" viewBox="0 0 300 ${H}" preserveAspectRatio="xMidYMid slice">${o.mini ? sharedSvg(`rich:${look.field}:${base}:${alt}:${H}`, () => richField(look.field, base, alt, 300, H, 'mini')) : richField(look.field, base, alt, 300, H, true)}</svg>` : ''}${(o.mini ? [] : richLayers(look.field, 300, H))
       .map((l) => (l.html ? l.html : `<svg class="plate-rich rf-layer ${l.cls}" viewBox="${l.box ?? `0 0 300 ${H}`}" preserveAspectRatio="xMidYMid ${l.box ? 'meet' : 'slice'}"${l.style ? ` style="${l.style}"` : ''}>${l.svg}</svg>`))
       .join('')}<i class="plate-light"></i>${decor}</span>
-    <svg class="plate-frame" viewBox="0 0 300 ${H}" preserveAspectRatio="none" aria-hidden="true">${F.svg()}</svg>
+    <svg class="plate-frame" viewBox="0 0 300 ${H}" preserveAspectRatio="none" aria-hidden="true">${sharedSvg(`frame:${frame}:${H}`, F.svg)}</svg>
     ${SHINY.has(frame) ? shineHtml(F.w) : ''}
-    ${F.over ? `<svg class="plate-over plate-over-${frame}" viewBox="0 0 300 ${H}" preserveAspectRatio="none" aria-hidden="true">${F.over()}</svg>` : ''}
-    <span class="plate-arms" aria-hidden="true">${armsSvg(look, { still: true, mini: !!o.mini })}</span>
+    ${F.over ? `<svg class="plate-over plate-over-${frame}" viewBox="0 0 300 ${H}" preserveAspectRatio="none" aria-hidden="true">${sharedSvg(`over:${frame}:${H}`, F.over)}</svg>` : ''}
+    <span class="plate-arms" aria-hidden="true">${armsSvg(look, { still: true, mini: !!o.mini, share: !!o.mini })}</span>
     ${o.edit ? `<button class="plate-head" type="button" data-act="pro-head" aria-label="Changer de tête">${head}<i class="plate-pen">${icon('edit')}</i></button>` : `<span class="plate-head">${head}</span>`}
     <i class="plate-sep plate-sep-1" aria-hidden="true"></i>
     <span class="plate-main">

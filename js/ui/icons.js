@@ -34,24 +34,24 @@ const PATHS = {
   lock: '<rect x="5" y="10.5" width="14" height="10" rx="2.5"/><path d="M8 10.5V8a4 4 0 0 1 8 0v2.5"/><path d="M12 14.5v2.5"/>',
   edit: '<path d="M4.5 19.5l1-4.5L15.8 4.7a2.1 2.1 0 0 1 3 3L8.5 18z"/><path d="M13.5 7l3 3"/>',
   gear: '<circle cx="12" cy="12" r="3.2"/><path d="M12 2.8l1.6 2.4 2.8-.8.4 2.9 2.7 1.1-1.3 2.6 1.3 2.6-2.7 1.1-.4 2.9-2.8-.8L12 21.2l-1.6-2.4-2.8.8-.4-2.9-2.7-1.1L5.8 13 4.5 10.4l2.7-1.1.4-2.9 2.8.8z"/>',
-  // campagne (js/ui/camp/kit.js) : moins, pièce, fiole, XP, cicatrice, lit, cœur, bouclier
+  // campagne (js/ui/camp/kit.js) : moins, pièces, fiole, XP, cicatrice, lit, cœur, bouclier
   minus: '<path d="M5 12h14"/>',
-  coin: '<circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4.5"/>',
-  potion: '<path d="M9.5 3.5h5M10.5 3.5v5L6 15.5a4 4 0 0 0 3.4 5h5.2a4 4 0 0 0 3.4-5l-4.5-7v-5"/><path d="M7.5 14.5h9"/>',
+  coin: '<path d="M10.5 4.5A6.5 6.5 0 0 1 19.5 13.5"/><circle cx="10" cy="14" r="6.5"/><circle cx="10" cy="14" r="3"/>',
+  potion: '<path d="M9 3.5h6M10 3.5v5.34A6 6 0 1 0 14 8.84V3.5"/><path d="M6.5 15h11"/>',
   xp: '<path d="M12 3.5l2.2 6.3 6.3 2.2-6.3 2.2L12 20.5l-2.2-6.3L3.5 12l6.3-2.2z"/>',
   scar: '<path d="M5 19L19 5"/><path d="M8 12.5l3.5 3.5M11 9.5l3.5 3.5M14 6.5l3.5 3.5"/>',
   bed: '<path d="M3.5 7v13M3.5 16.5h17V20"/><path d="M3.5 13h17v3.5"/><path d="M20.5 13v-1.5a3 3 0 0 0-3-3H11v4.5"/><circle cx="7" cy="10.5" r="1.8"/>',
   heart: '<path d="M12 20s-7.5-4.6-7.5-10.2A4.3 4.3 0 0 1 12 7.2a4.3 4.3 0 0 1 7.5 2.6C19.5 15.4 12 20 12 20z"/>',
   shield: '<path d="M12 3.5l7 2.6v5.4c0 4.6-3 8-7 9.5-4-1.5-7-4.9-7-9.5V6.1z"/>',
   // intentions de l'ennemi (kit.js : INTENT_ICON) : coup, saignée, charge, garde, renforts, soin, brise, rage, vol
-  sword: '<path d="M14.5 4.5h5v5L9 20l-1.5-1.5L5.5 20.5 3.5 18.5l2-2L4 15z"/><path d="M7 13.5l3.5 3.5"/>',
-  drop: '<path d="M12 3.5c3.6 4.6 6 7.8 6 10.8a6 6 0 0 1-12 0c0-3 2.4-6.2 6-10.8z"/>',
-  hourglass: '<path d="M6.5 3.5h11M6.5 20.5h11"/><path d="M7.5 3.5c0 4.5 4.5 5.5 4.5 8.5s-4.5 4-4.5 8.5M16.5 3.5c0 4.5-4.5 5.5-4.5 8.5s4.5 4 4.5 8.5"/>',
-  guard: '<path d="M6 21V4"/><path d="M6 4.5h12l-2.5 4 2.5 4H6"/><path d="M14.5 21v-4M12.5 19h4"/>',
+  sword: '<path d="M9 18l11-11 .5-3.5L17 4 6 15"/><path d="M10 19l-5-5M7.5 16.5L4 20"/><circle cx="4" cy="20" r="1.6" fill="currentColor" stroke="none"/>',
+  drop: '<path d="M12 3.5c3.6 4.6 6 7.8 6 10.8a6 6 0 0 1-12 0c0-3 2.4-6.2 6-10.8z"/><path d="M9.2 14.3a2.8 2.8 0 0 0 2.8 2.8"/>',
+  hourglass: '<path d="M6 3.5h12M6 20.5h12"/><path d="M7.5 3.5c0 4.5 4.5 5.5 4.5 8.5s-4.5 4-4.5 8.5M16.5 3.5c0 4.5-4.5 5.5-4.5 8.5s4.5 4 4.5 8.5"/><path d="M9.5 19.5h5L12 16z" fill="currentColor" stroke="none"/>',
+  guard: '<path d="M5.5 9.5a3.5 3.5 0 0 1 7 0V11h-7z"/><path d="M3.5 20.5c.6-3.2 2.8-5 5.5-5s4.9 1.8 5.5 5"/><path d="M18.5 20.5V7"/><path d="M18.5 3.5L17 7h3z"/>',
   heal: '<path d="M9.5 3.5h5v6h6v5h-6v6h-5v-6h-6v-5h6z"/>',
   shatter: '<path d="M12 3.5l7 2.6v5.4c0 4.6-3 8-7 9.5-4-1.5-7-4.9-7-9.5V6.1z"/><path d="M12 3.5l-1.5 5 3 3-2 4 .5 5"/>',
-  skull: '<path d="M12 3.5a7.5 7.5 0 0 0-7.5 7.5c0 2.6 1.3 4.4 3 5.5v4h9v-4c1.7-1.1 3-2.9 3-5.5A7.5 7.5 0 0 0 12 3.5z"/><circle cx="9" cy="11.5" r="1.6"/><circle cx="15" cy="11.5" r="1.6"/><path d="M10.5 20.5v-2.5M13.5 20.5v-2.5"/>',
-  steal: '<circle cx="10" cy="12" r="6.5"/><circle cx="10" cy="12" r="3"/><path d="M17 8.5l3.5 3.5-3.5 3.5"/>',
+  skull: '<path d="M12 3.5a7.5 7.5 0 0 0-7.5 7.5c0 2.6 1.3 4.4 3 5.5v4h9v-4c1.7-1.1 3-2.9 3-5.5A7.5 7.5 0 0 0 12 3.5z"/><circle cx="9" cy="11.5" r="1.9" fill="currentColor" stroke="none"/><circle cx="15" cy="11.5" r="1.9" fill="currentColor" stroke="none"/><path d="M10.5 20.5v-2.5M13.5 20.5v-2.5"/>',
+  steal: '<circle cx="9.5" cy="14.5" r="6"/><circle cx="9.5" cy="14.5" r="2.6"/><path d="M16 8l4-4M15 4h5v5"/>',
 };
 
 /** Ancien nom -> nom actuel (appels hérités : core.ico('scroll'), 'swords'…). */

@@ -7,6 +7,7 @@ import { dieHtml } from './die.js';
 import { powerBadge } from './power-icons.js';
 import { dieLook, dieWord } from '../dice-styles.js';
 import { rulesHtml as campRulesHtml } from './camp/start.js';
+import { actions as setupActions } from './setup.js';
 
 const rarityOf = (id) => POWERS[id].rarity;
 const rarityTag = (id) => `<span class="pill pw-rarity r-${rarityOf(id)}">${RARITIES[rarityOf(id)].label}</span>`;
@@ -290,8 +291,11 @@ function openFionFace(core) {
   );
 }
 
-/** Table partagée : chaque appareil choisit le joueur qu'il tient. Il ne joue que ses tours, et voit ses pouvoirs. */
-export function openSeat(core) {
+/**
+ * Table partagée : chaque appareil choisit le joueur qu'il tient. Il ne joue que ses tours, et voit ses pouvoirs.
+ * `{ update: true }` (app.js, onLive) : feuille déjà ouverte mise à jour sur place (places prises, pairs arrivés).
+ */
+export function openSeat(core, opts) {
   const g = core.getGame();
   if (!g) return;
   const taken = core.live.takenByOthers();
@@ -310,7 +314,8 @@ export function openSeat(core) {
         .join('')}
       <button class="btn btn-ghost btn-block" type="button" data-act="seat-pick" data-name="*">Plusieurs joueurs sur cet appareil</button>
     </div>`,
-    'confirm seat'
+    'confirm seat',
+    opts
   );
 }
 
@@ -378,6 +383,8 @@ export const actions = {
   'menu-pause': (_el, core) => {
     const won = core.getGame()?.campaign?.result === 'won';
     core.quitToSetup();
+    // page Campagne, onglet Reprendre (même après un rechargement, où l'accueil montrerait les bannières)
+    if (!won) setupActions['setup-opt']({ dataset: { key: 'mode', v: 'adventure', tab: 'resume' } }, core);
     if (!won) core.toast('Campagne en pause', { sub: 'Reprenez-la depuis Campagnes en cours.', ms: 2400, now: true });
   },
   'menu-quit-yes': (_el, core) => core.quitToSetup(),

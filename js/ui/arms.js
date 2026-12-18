@@ -31,6 +31,63 @@ let uid = 0;
 const r1 = (n) => Math.round(n * 10) / 10;
 
 /* ------------------------------------------------------------------ */
+/* Dessins partagés                                                    */
+/* ------------------------------------------------------------------ */
+
+/**
+ * Un dessin répété à l'identique (médaille d'un palier, cadre, écu et fond d'une vignette) est posé une seule fois
+ * dans la page, dans un <defs> caché, puis repris par <use> : l'onglet Exploits en montrait des centaines de copies.
+ * Restent dessinés sur place : ce qui porte une classe (une règle CSS pourrait dépendre de l'endroit où il est posé,
+ * ce qu'un <use> ne suit pas) ou une animation SMIL ; et tout, hors navigateur (tests).
+ * Identifiants faits de lettres seules : js/core.js (plateKey) gomme les chiffres des identifiants pour comparer
+ * deux bannières, deux dessins différents ne doivent pas s'y confondre.
+ */
+const SHARED = new Map(); // clé → identifiant, ou null (dessin à poser sur place)
+let shareDefs = null;
+let shareN = 0;
+const letters = (n) => {
+  let s = '';
+  do {
+    s = String.fromCharCode(97 + (n % 26)) + s;
+    n = Math.floor(n / 26);
+  } while (n);
+  return s;
+};
+export function sharedSvg(key, draw) {
+  if (typeof document === 'undefined' || !document.body) return draw();
+  if (shareDefs && !shareDefs.isConnected) {
+    SHARED.clear();
+    shareDefs = null;
+  }
+  let id = SHARED.get(key);
+  if (id === undefined) {
+    const svg = draw();
+    if (/\sclass=|<animate|<set\s/.test(svg)) {
+      SHARED.set(key, null);
+      return svg;
+    }
+    if (!shareDefs) {
+      document.body.insertAdjacentHTML('beforeend', '<svg class="svg-shared" width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false"><defs></defs></svg>');
+      shareDefs = document.body.lastElementChild.firstElementChild;
+    }
+    id = `sh-${letters(shareN++)}`;
+    shareDefs.insertAdjacentHTML('beforeend', `<g id="${id}">${svg}</g>`);
+    SHARED.set(key, id);
+  }
+  return id ? `<use href="#${id}"/>` : draw();
+}
+/** Retire les dessins partagés que plus rien n'utilise (après un rendu : la page ne garde que ce qu'elle montre). */
+export function pruneShared() {
+  if (!shareDefs?.isConnected) return;
+  const used = new Set([...document.getElementsByTagName('use')].map((u) => u.getAttribute('href')));
+  for (const g of [...shareDefs.children]) {
+    if (used.has(`#${g.id}`)) continue;
+    for (const [k, v] of SHARED) if (v === g.id) SHARED.delete(k);
+    g.remove();
+  }
+}
+
+/* ------------------------------------------------------------------ */
 /* Contours                                                            */
 /* ------------------------------------------------------------------ */
 
@@ -371,6 +428,16 @@ function crownSvg(id, behind) {
  * @param o.kind 'shield' (écu) ou 'banner' (bannière suspendue) ; o.crown : dessiner le cimier ; o.cls : classe
  */
 export function armsSvg(look, o = {}) {
+  const crown = o.crown ? look.crown ?? 'aucun' : 'aucun';
+  const { vb } = shieldBox(crown);
+  const place = o.place ? ` x="${o.place[0]}" y="${o.place[1]}" width="${o.place[2]}" height="${o.place[3]}"` : '';
+  // o.share : écu fixe répété à l'identique (vignettes d'une même page), dessiné une fois (sharedSvg)
+  const mode = o.mini ? 'mini' : o.still ? 'still' : 'live';
+  const key = `arms:${mode}:${crown}:${look.shape}:${look.field}:${look.t1}:${look.t2}:${look.ct}:${look.charge}`;
+  const body = o.share && mode !== 'live' ? sharedSvg(key, () => armsBody(look, mode, crown)) : armsBody(look, mode, crown);
+  return `<svg class="arms arms-shield${o.cls ? ` ${o.cls}` : ''}"${place} viewBox="${vb}" aria-hidden="true" focusable="false">${body}</svg>`;
+}
+function armsBody(look, mode, crown) {
   const id = `ar${++uid}`;
   const H = 120;
   const outline = SHAPES[look.shape] ?? SHAPES.classique;
@@ -378,18 +445,16 @@ export function armsSvg(look, o = {}) {
   const a = paint(look.t1, `${id}a`, defs);
   const b = paint(look.t2, `${id}b`, defs);
   const ct = TINCTURES[look.ct] ?? TINCTURES.or;
-  let field = RICH.has(look.field) ? richField(look.field, TINCTURES[look.t1] ?? TINCTURES.gueules, TINCTURES[look.t2] ?? TINCTURES.or, 100, H, o.mini ? 'mini' : o.still ? 'still' : 'live') : fieldSvg(look.field, a, b, H);
+  // fond riche fixe (vignette, écu posé) : le même sous tous les écus d'une page qui le portent, dessiné une fois
+  const rich = () => richField(look.field, TINCTURES[look.t1] ?? TINCTURES.gueules, TINCTURES[look.t2] ?? TINCTURES.or, 100, H, mode);
+  let field = RICH.has(look.field) ? (mode === 'live' ? rich() : sharedSvg(`arms-field:${mode}:${look.field}:${look.t1}:${look.t2}`, rich)) : fieldSvg(look.field, a, b, H);
   if (look.field === 'bordure') field += `<path d="${outline}" fill="${a}" stroke="${INK}" stroke-width="1.6" transform="translate(50 ${H / 2}) scale(.78) translate(-50 ${-H / 2})"/>`;
   const cy = look.field === 'cercle' ? H * 0.46 + 4 : look.shape === 'rond' ? 60 : 54;
   const size = look.field === 'cercle' ? H * 0.52 : look.field === 'bordure' ? 50 : look.shape === 'losange' ? 46 : 60;
   const charge = chargeSvg(look.charge, ct, { y: cy, size });
   // liseré de métal : argent si le meuble est d'argent, or sinon
   const rim = look.ct === 'argent' ? ['#ffffff', '#d4d6dc', '#9ea2ac', '#e8e9ec', '#6c707a'] : ['#fff2b8', '#e3b246', '#a8741c', '#f2d27a', '#7a5010'];
-  const crown = o.crown ? look.crown ?? 'aucun' : 'aucun';
-  const { vb } = shieldBox(crown);
-  const place = o.place ? ` x="${o.place[0]}" y="${o.place[1]}" width="${o.place[2]}" height="${o.place[3]}"` : '';
-  return `<svg class="arms arms-shield${o.cls ? ` ${o.cls}` : ''}"${place} viewBox="${vb}" aria-hidden="true" focusable="false">
-  <defs>${defs.join('')}<clipPath id="${id}c"><path d="${outline}"/></clipPath>
+  return `<defs>${defs.join('')}<clipPath id="${id}c"><path d="${outline}"/></clipPath>
     <linearGradient id="${id}g" x1="0" y1="0" x2=".6" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".3"/><stop offset=".4" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#2a1208" stop-opacity=".3"/></linearGradient>
     <linearGradient id="${id}r" x1="0" y1="0" x2=".3" y2="1">${rim.map((c, i) => `<stop offset="${[0, 0.35, 0.5, 0.65, 1][i]}" stop-color="${c}"/>`).join('')}</linearGradient>
     <pattern id="${id}p" width="10" height="10" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><path d="M0 5H10M5 0V10" stroke="#000" stroke-opacity=".07" stroke-width=".8"/><circle cx="5" cy="5" r="1" fill="#fff" fill-opacity=".12"/></pattern></defs>
@@ -401,8 +466,7 @@ export function armsSvg(look, o = {}) {
   <path d="${outline}" fill="none" stroke="url(#${id}r)" stroke-width="5.6" stroke-linejoin="round"/>
   <path d="${outline}" fill="none" stroke="#fff" stroke-opacity=".5" stroke-width="1" stroke-linejoin="round" transform="translate(-.6 -.8)"/>
   <path d="${outline}" fill="none" stroke="${INK}" stroke-opacity=".8" stroke-width="1.3" stroke-linejoin="round" transform="translate(50 ${H / 2}) scale(.95) translate(-50 ${-H / 2})"/>
-  ${crownSvg(crown, false)}
-</svg>`;
+  ${crownSvg(crown, false)}`;
 }
 
 function shieldBox(crown) {
@@ -575,10 +639,15 @@ function medalMark(rule) {
   return '';
 }
 
-/** Médaille d'un palier (boîte 60 × 70). */
+/** Médaille d'un palier (boîte 60 × 70), dessinée une fois par page (sharedSvg). */
 export function medalSvg(ruleId, cls = '') {
   const rule = RULE[ruleId];
   if (!rule) return '';
+  const tier = (MEDAL[ruleId] ?? ['lys', 2])[1];
+  return `<svg class="medal medal-${rule.group} medal-t${tier}${cls ? ` ${cls}` : ''}" viewBox="0 0 60 70" aria-hidden="true" focusable="false">${sharedSvg(`medal:${ruleId}`, () => medalBody(rule))}</svg>`;
+}
+function medalBody(rule) {
+  const ruleId = rule.id;
   const g = `md${++uid}`;
   const [ic, tier] = MEDAL[ruleId] ?? ['lys', 2];
   const t = TIERS[tier];
@@ -595,8 +664,7 @@ export function medalSvg(ruleId, cls = '') {
     ? `<path d="${B.ring}" pathLength="100" fill="none" stroke="${t.rim[2]}" stroke-width="2.5" stroke-linecap="round" stroke-dasharray="0 3.57" transform="translate(.25 .35)"/>
        <path d="${B.ring}" pathLength="100" fill="none" stroke="${t.rim[0]}" stroke-width="1.7" stroke-linecap="round" stroke-dasharray="0 3.57"/>`
     : `<path d="${B.ring}" fill="none" stroke="${t.rim[2]}" stroke-opacity=".55" stroke-width=".9"/>`;
-  return `<svg class="medal medal-${rule.group} medal-t${tier}${cls ? ` ${cls}` : ''}" viewBox="0 0 60 70" aria-hidden="true" focusable="false">
-  <defs><linearGradient id="${g}m" x1="0" y1="0" x2=".55" y2="1"><stop offset="0" stop-color="${t.rim[0]}"/><stop offset=".42" stop-color="${t.rim[1]}"/><stop offset=".6" stop-color="${t.rim[1]}"/><stop offset="1" stop-color="${t.rim[2]}"/></linearGradient>
+  return `<defs><linearGradient id="${g}m" x1="0" y1="0" x2=".55" y2="1"><stop offset="0" stop-color="${t.rim[0]}"/><stop offset=".42" stop-color="${t.rim[1]}"/><stop offset=".6" stop-color="${t.rim[1]}"/><stop offset="1" stop-color="${t.rim[2]}"/></linearGradient>
     <radialGradient id="${g}d" cx=".58" cy=".66" r=".85"><stop offset="0" stop-color="${t.face[0]}"/><stop offset=".55" stop-color="${t.face[1]}"/><stop offset="1" stop-color="${t.face[2]}"/></radialGradient>
     <clipPath id="${g}c"><path d="${B.face}"/></clipPath>${t.orn.milled ? `<clipPath id="${g}o"><path d="${B.out}"/></clipPath>` : ''}</defs>
   ${B.back ? B.back(t) : ''}
@@ -611,14 +679,14 @@ export function medalSvg(ruleId, cls = '') {
   ${icon(t.emb, 0.55, 0.7, 0.6)}${icon(t.ink)}
   <path d="M${fx - 14} ${fy - 8}A17 17 0 0 1 ${fx + 2} ${fy - 17}" fill="none" stroke="#fff" stroke-opacity="${t.hl}" stroke-width="2" stroke-linecap="round"/>
   ${o.glint ? mGlint(fx - 11, fy - 12, 3.4) : ''}${o.glint > 1 ? mGlint(fx + 12, fy + 10, 2.4) : ''}
-  ${o.crest ? mCrest(o.crest, B.top, g) : ''}
-</svg>`;
+  ${o.crest ? mCrest(o.crest, B.top, g) : ''}`;
 }
 
 /** Emplacement de médaille vide (gris, cadenas). */
 export function medalSlotSvg(cls = '') {
-  return `<svg class="medal medal-slot${cls ? ` ${cls}` : ''}" viewBox="0 0 60 70" aria-hidden="true" focusable="false">
-  <path d="M7 5H53V30C53 51 42 61 30 67C18 61 7 51 7 30Z" fill="#b9b0a4" fill-opacity=".55" stroke="${INK}" stroke-opacity=".35" stroke-width="2" stroke-linejoin="round"/>
-  <g transform="translate(20 22)" fill="none" stroke="${INK}" stroke-opacity=".45" stroke-width="2.4"><rect x="1" y="9" width="18" height="14" rx="3" fill="${INK}" fill-opacity=".35" stroke="none"/><path d="M4.5 9V6a5.5 5.5 0 0 1 11 0v3"/></g>
-</svg>`;
+  return `<svg class="medal medal-slot${cls ? ` ${cls}` : ''}" viewBox="0 0 60 70" aria-hidden="true" focusable="false">${sharedSvg(
+    'medal-slot',
+    () => `<path d="M7 5H53V30C53 51 42 61 30 67C18 61 7 51 7 30Z" fill="#b9b0a4" fill-opacity=".55" stroke="${INK}" stroke-opacity=".35" stroke-width="2" stroke-linejoin="round"/>
+  <g transform="translate(20 22)" fill="none" stroke="${INK}" stroke-opacity=".45" stroke-width="2.4"><rect x="1" y="9" width="18" height="14" rx="3" fill="${INK}" fill-opacity=".35" stroke="none"/><path d="M4.5 9V6a5.5 5.5 0 0 1 11 0v3"/></g>`
+  )}</svg>`;
 }

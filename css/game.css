@@ -46,15 +46,28 @@
 }
 .game .score.is-current { --fill: rgba(168, 52, 31, 0.13); }
 .game .score-crest { width: 40px; height: 40px; flex: none; margin: -4px 0 -2px; }
-.game .score-txt { display: flex; flex-direction: column; align-items: flex-start; gap: 1px; min-width: 0; }
-.game .score.is-last .score-name::after { content: " ·  dernier tour"; color: var(--accent); white-space: nowrap; }
+.game .score-txt { display: flex; flex-direction: column; align-items: flex-start; gap: 1px; min-width: 0; max-width: 100%; }
 .game .score-name { display: flex; align-items: center; gap: 4px; min-width: 0; max-width: 100%; font: 700 15px / 1.15 var(--font-display); }
 .game .score-n { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.game .score-me { flex: none; padding: 0 5px; border-radius: 6px; font: 700 10px / 15px var(--font); text-transform: uppercase; letter-spacing: .06em; background: var(--accent); color: var(--on-accent); }
+.game .score-me { flex: none; padding: 0 4px; border-radius: 6px; font: 700 var(--fs-13) / 16px var(--font); background: var(--accent); color: var(--on-accent); }
 .game .powers.is-mine.is-idle .pw-chip:not(.spent) { opacity: .8; }
 .game .score .icon { width: 14px; height: 14px; }
-.game .score-pts { font: 800 20px / 1.05 var(--font); font-variant-numeric: tabular-nums lining-nums; text-align: left; }
+.game .score-pts { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 800 20px / 1.05 var(--font); font-variant-numeric: tabular-nums lining-nums; text-align: left; }
 .game .score:not(.is-current) .score-pts { color: var(--muted); }
+/* dernier tour à jouer : après les points, jamais aux dépens du nom ; cases serrées (plus bas) : le point seul,
+   l'objectif en haut de l'écran dit déjà « Dernier tour » */
+.game .score.is-last .score-pts::after { content: " · dernier tour"; font: 600 var(--fs-13) / 1 var(--font); color: var(--accent); }
+/* drapeau « a commencé », bot et « vous » posés sur l'écusson (js/ui/game.js : scoreboard), le nom garde la
+   largeur ; leur double dans le nom ne sert qu'aux cases sans écusson (7 joueurs et plus) */
+.game .score-name > :is(.score-start, .score-bot, .score-me) { display: none; }
+.game .score-crest > :is(.score-start, .score-bot) {
+  position: absolute; z-index: 1; display: grid; place-items: center; width: 18px; height: 18px; margin: 0;
+  border-radius: 50%; background: var(--bg); box-shadow: 0 0 0 1.5px var(--bg);
+}
+.game .score-crest > .score-start { top: -3px; left: -3px; color: var(--accent); }
+.game .score-crest > .score-bot { right: -3px; bottom: -1px; padding: 2px; color: var(--ink); }
+.game .score-crest > .score-start svg { width: 12px; height: 12px; }
+.game .score-crest > .score-me { position: absolute; z-index: 1; left: 50%; bottom: -6px; transform: translateX(-50%); box-shadow: 0 0 0 1.5px var(--bg); }
 
 /* à deux : [écusson nom / points]  fanion  [points / nom écusson] */
 .game .scores.is-duel { display: grid; grid-template-columns: minmax(0, 1fr) 56px minmax(0, 1fr); align-items: start; gap: 4px; overflow: visible; }
@@ -65,13 +78,17 @@
 .game .scores.is-duel .score-crest { width: 58px; height: 58px; }
 .game .scores.is-duel .duel-r .head img { transform: scaleX(-1); }
 .game .scores.is-duel .score-name { font-size: 20px; }
-.game .scores.is-duel .score-start .icon { width: 11px; height: 11px; }
 .game .scores.is-duel .score-pts { font-size: 22px; }
 .game .scores.is-duel .duel-r { flex-direction: row-reverse; }
 .game .scores.is-duel .duel-r .score-txt { align-items: flex-end; }
 .game .scores.is-duel .duel-r .score-name { flex-direction: row-reverse; }
-.game .scores.is-duel .score.is-last .score-name::after { content: none; }
-.game .scores.is-duel .score.is-last .score-pts::after { content: " · dernier tour"; font: 600 12px / 1 var(--font); color: var(--accent); }
+.game .scores.is-duel .duel-r .score-pts { text-align: right; }
+.game .scores.is-duel .duel-l .score-crest > .score-start { left: -2px; }
+/* à droite, l'image est retournée : les marques de l'écusson passent de l'autre côté */
+.game .scores.is-duel .duel-r .score-crest > .score-start { left: auto; right: -2px; }
+.game .scores.is-duel .duel-r .score-crest > .score-bot { right: auto; left: -2px; }
+/* à deux, « dernier tour » sur sa propre ligne sous les points : la case a la hauteur */
+.game .scores.is-duel .score.is-last .score-pts::after { content: "dernier tour"; display: block; margin-top: 2px; }
 .duel-vs { align-self: stretch; display: flex; flex-direction: column; align-items: center; margin-bottom: -12px; pointer-events: none; }
 .duel-vs .pennant { position: relative; z-index: 1; width: 60px; height: auto; flex: none; margin-top: -8px; }
 /* la tige sous la bannière : un seul trait, de la pointe (cachée dessous) jusqu'au lys du tapis, même épaisseur que l'attache */
@@ -79,20 +96,41 @@
 .game.mode-powers .duel-vs { margin-bottom: 0; }
 .game.mode-powers .duel-vs::after { flex: none; height: 18px; }
 
+/* 7 joueurs et plus, partout : pas d'écusson, le drapeau, le bot et « vous » reviennent dans le nom */
+.game:is(.n7, .n8, .n9, .n10) .score-name > .score-start { display: inline-flex; }
+.game:is(.n7, .n8, .n9, .n10) .score-name > .score-bot { display: inline-block; flex: none; margin-right: 0; }
+.game:is(.n7, .n8, .n9, .n10) .score-name > .score-me { display: block; }
+/* téléphone et tablette : « vous » en onglet sur le coin de la case, le nom garde sa place (l'ordinateur, en
+   rangées larges, le garde à côté du nom : css/wide-game.css) */
+.game:is(.n7, .n8, .n9, .n10) .score { position: relative; }
+.game:is(.n7, .n8, .n9, .n10) .score-name > .score-me { position: absolute; z-index: 1; top: -10px; right: 3px; box-shadow: 0 0 0 1.5px var(--bg); }
+.game:is(.n7, .n8, .n9, .n10) .score:has(.score-name > .score-me) { padding-top: 8px; padding-bottom: 1px; }
+
 /* 5 ou 6 joueurs en portrait : deux rangées de trois cases compactes */
 @media (orientation: portrait), (max-aspect-ratio: 5/4) {
   .game:is(.n5, .n6) .scores { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); overflow: visible; }
   .game:is(.n5, .n6) .score { min-width: 0; max-width: none; min-height: 48px; gap: 6px; padding: 4px 8px 4px 6px; }
   .game:is(.n5, .n6) .score-crest { width: 28px; height: 28px; }
   .game:is(.n5, .n6) .score-pts { font-size: var(--fs-17); }
+  .game:is(.n5, .n6, .n7, .n8, .n9, .n10) .score.is-last .score-pts::after { content: " ·"; font: inherit; }
   /* 7 à 10 joueurs : quatre ou cinq cases par rangée, sans écusson */
   .game:is(.n7, .n8, .n9, .n10) .scores { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; overflow: visible; }
   .game:is(.n9, .n10) .scores { grid-template-columns: repeat(5, minmax(0, 1fr)); }
   .game:is(.n7, .n8, .n9, .n10) .score { min-width: 0; max-width: none; min-height: 44px; padding: 3px 6px; border-radius: 9px; }
+  .game:is(.n9, .n10) .score { padding-inline: 4px; }
   .game:is(.n7, .n8, .n9, .n10) .score-crest { display: none; }
-  .game:is(.n7, .n8, .n9, .n10) .score-name { font-size: 12.5px; }
+  .game:is(.n7, .n8, .n9, .n10) .score-name { font-size: var(--fs-13); }
   .game:is(.n7, .n8, .n9, .n10) .score-pts { font-size: 16px; }
-  .game:is(.n7, .n8, .n9, .n10) .score.is-last .score-name::after { content: " ·"; }
+}
+/* téléphone debout : 3 joueurs en trois cases compactes, 4 joueurs en deux rangées de deux (quatre de front ne
+   laissaient qu'une lettre au nom, et la quatrième case sortait de l'écran) */
+@media (orientation: portrait) and (max-width: 479.98px) {
+  .game:is(.n3, .n4) .scores { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); overflow: visible; }
+  .game.n4 .scores { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .game:is(.n3, .n4) .score { min-width: 0; max-width: none; min-height: 48px; gap: 6px; padding: 4px 8px 4px 6px; }
+  .game:is(.n3, .n4) .score-crest { width: 28px; height: 28px; }
+  .game:is(.n3, .n4) .score-pts { font-size: var(--fs-17); }
+  .game.n3 .score.is-last .score-pts::after { content: " ·"; font: inherit; }
 }
 
 /* ---------- Plateau : cartouche crème cerné d'encre, tapis rouille (js/ui/art.js, dessiné à sa taille) ---------- */
@@ -194,10 +232,13 @@
   .game .game-top { grid-row: 1; }
   .game .scores { grid-row: 2; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); overflow: visible; }
   .game.n2 .scores, .game.n4 .scores { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  /* 7 à 10 joueurs : sans écusson (il ne laissait que 12 à 34 px au nom) */
   .game:is(.n7, .n8, .n9, .n10) .scores { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; }
   .game:is(.n7, .n8, .n9, .n10) .score { min-height: 44px; padding: 3px 6px; }
-  .game:is(.n7, .n8, .n9, .n10) .score-name { font-size: 11.5px; }
+  .game:is(.n7, .n8, .n9, .n10) .score-crest { display: none; }
+  .game:is(.n7, .n8, .n9, .n10) .score-name { font-size: var(--fs-13); }
   .game:is(.n7, .n8, .n9, .n10) .score-pts { font-size: 16px; }
+  .game:is(.n3, .n5, .n6, .n7, .n8, .n9, .n10) .score.is-last .score-pts::after { content: " ·"; font: inherit; }
   .game .score { min-width: 0; max-width: none; }
   .game .scores.is-duel { grid-template-columns: minmax(0, 1fr) 56px minmax(0, 1fr); }
   .game .scores.is-duel .score-name { font-size: 18px; }
@@ -217,7 +258,15 @@
   .screen.game { padding-top: 4px; padding-bottom: 8px; row-gap: 6px; }
   .game .score { min-height: 44px; }
   .game .score-pts { font-size: var(--fs-17); }
+  /* trois cases de front dans une colonne de 300 px : écusson réduit, le nom garde 57 px */
+  .game:is(.n3, .n5, .n6) .score { gap: 4px; padding: 4px 6px 4px 4px; }
+  .game:is(.n3, .n5, .n6) .score-crest { width: 26px; height: 26px; }
+  /* à deux : 6 px de plus pour le nom (« Perceval » entier) */
+  .game .scores.is-duel .score { gap: 5px; padding: 5px 3px; }
+  .game .scores.is-duel .score-crest { width: 40px; height: 40px; }
   .game .actions .btn-lg { min-height: 52px; }
+  /* trois puces de pouvoir dans 300 px : « Percepteur », « Alchimiste » entiers */
+  .game .powers .pw-chip { gap: 4px; padding: 0 4px; font-size: var(--fs-13); }
 }
 
 /* boutons d'action : icône à gauche, libellé gothique et seconde ligne alignés à gauche (comme la maquette) */

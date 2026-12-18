@@ -363,7 +363,7 @@ function hurt(s, i, n, from) {
       f.falls.push({ to: i, n: lost, blocked, from, intent: from === 'intent' ? (f.intent?.name ?? null) : null, round: f.round });
     }
     fx(c, { k: 'down', to: i });
-    chron(c, `${s.players[i].name} tombe sous les coups de ${f ? D.ENEMIES[f.enemy].name : 'l’ennemi'}.`);
+    chron(c, `${s.players[i].name} tombe sous les coups ${f ? D.ofName(D.ENEMIES[f.enemy].name) : 'de l’ennemi'}.`);
   }
   return lost;
 }
@@ -743,7 +743,7 @@ function winFight(s, rng) {
   // blow : le coup qui l'a abattu ({ by, n, absorbed, why, flat, round }) ; fall : le dernier coup reçu par chaque
   // héros tombé pendant le combat ({ to, n, blocked, from, intent, round }), dans l'ordre où ils sont tombés
   c.spoils = { enemy: f.enemy, tier, xp, gold, before, seals: broken, rounds: s.round, dealtBy: f.dealtBy, deaths, blow: f.blow ?? null, fall: f.falls ?? [] };
-  chron(c, `${e.name} est vaincu${e.name.startsWith('La ') || e.name.startsWith('Morgane') ? 'e' : ''} en ${s.round} manche${s.round > 1 ? 's' : ''}. +${xp} XP, +${gold} or.`);
+  chron(c, `${e.name} ${D.verb(e, 'est')} ${D.agree(e, 'vaincu')} en ${s.round} manche${s.round > 1 ? 's' : ''}. +${xp} XP, +${gold} or.`);
   broken.forEach((id) => chron(c, `Un sceau se brise : ${D.SEALS[id].name}.`));
   c.fight = null;
   c.queue = queue;
@@ -780,7 +780,7 @@ function loseFight(s) {
     h.down = false;
     h.shields = 0;
   });
-  chron(c, `Défaite face à ${D.ENEMIES[f.enemy].name}. La compagnie bat en retraite (−${lost} or, une cicatrice chacun).`);
+  chron(c, `Défaite face ${D.toName(D.ENEMIES[f.enemy].name)}. La compagnie bat en retraite (−${lost} or, une cicatrice chacun).`);
   const deaths = bury(s);
   c.heroes.forEach((h) => h.cls && (h.hearts = maxHearts(c, h)));
   // retour sur la carte : le même lieu est à refaire

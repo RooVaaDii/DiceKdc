@@ -1,0 +1,69 @@
+/* =============================================================================
+   Survol et focus (PLAN 3.8). Liée dans index.html avec media="(hover: hover) and (pointer: fine)" : souris ou
+   pavé, quelle que soit la largeur de la fenêtre ; rien sur un écran tactile.
+   Jetons de css/app.css : un survol assombrit le voile d'une plaque (--zone -> --zone-2), jamais d'ombre ni de
+   rebond. L'appui (scale .97) reste celui de css/app.css.
+   ============================================================================= */
+
+/* ---------- Plaques et boutons ---------- */
+.btn-secondary:hover:not(:disabled),
+.chip:hover:not(:disabled):not([aria-pressed="true"]),
+.pw-card:hover:not(.full),
+.rs-row[data-act]:hover,
+.past-game[data-act]:hover,
+.ot-row[data-act]:hover,
+.troph-row:not(.is-plate)[data-act]:hover,
+.game button.score:hover:not(.is-current) { --fill: var(--zone-2); }
+
+/* bouton fantôme : il prend au survol la plaque voilée des autres boutons (coins creusés, css/app.css) */
+.btn-ghost:hover:not(:disabled) {
+  --fill: var(--zone);
+  background:
+    radial-gradient(circle at 0 0, #0000 var(--n), var(--fill) calc(var(--n) + 0.5px)) 0 0 / var(--n) var(--n) no-repeat,
+    radial-gradient(circle at 100% 0, #0000 var(--n), var(--fill) calc(var(--n) + 0.5px)) 100% 0 / var(--n) var(--n) no-repeat,
+    radial-gradient(circle at 0 100%, #0000 var(--n), var(--fill) calc(var(--n) + 0.5px)) 0 100% / var(--n) var(--n) no-repeat,
+    radial-gradient(circle at 100% 100%, #0000 var(--n), var(--fill) calc(var(--n) + 0.5px)) 100% 100% / var(--n) var(--n) no-repeat,
+    linear-gradient(var(--fill), var(--fill)) 50% 0 / calc(100% - 2 * var(--n)) 100% no-repeat,
+    linear-gradient(var(--fill), var(--fill)) 0 50% / var(--n) calc(100% - 2 * var(--n)) no-repeat,
+    linear-gradient(var(--fill), var(--fill)) 100% 50% / var(--n) calc(100% - 2 * var(--n)) no-repeat;
+}
+
+.btn-primary:hover:not(:disabled),
+.btn-danger:hover:not(:disabled) { filter: brightness(1.06); }
+
+.icon-btn:hover:not(:disabled) { background-color: var(--zone); }
+
+.seg > button:not([aria-checked="true"], [aria-selected="true"], [aria-pressed="true"]):hover:not(:disabled) {
+  background-color: var(--zone);
+  color: var(--ink);
+}
+
+/* rangées d'une liste qui ouvrent quelque chose */
+.row[data-act]:hover,
+.row[role="button"]:hover { background-color: var(--zone); }
+
+/* ---------- Onglets (barre du bas ou rail) ---------- */
+.tab { border-radius: 12px; }
+.tab:hover { color: var(--ink); background-color: var(--zone); }
+.tab:not(.is-active):hover .tab-ico .f { opacity: 0.3; }
+
+/* ---------- Bannières : elles se soulèvent à peine ---------- */
+.mode-banner, .troph-row.is-plate { transition: transform var(--fast) var(--ease), filter var(--fast), translate var(--fast) var(--ease); }
+.mode-banner:hover, .troph-row.is-plate:hover { translate: 0 -2px; }
+
+/* ---------- Vignettes : un voile rouille ---------- */
+.sw:hover:not([aria-pressed="true"]),
+.head-pick:hover:not([aria-pressed="true"]):not(.is-locked),
+.pro-node:hover { background-color: rgba(168, 52, 31, 0.08); }
+.pro-node { border-radius: 12px; }
+
+/* ---------- Curseur ---------- */
+[role="button"]:not([aria-disabled="true"]), .tr-plate, .dice-zone button.die:not(:disabled) { cursor: pointer; }
+
+/* ---------- Focus sur fond rouille ou sombre (tapis, bannières, révélation, écrans de campagne) : contour crème ---------- */
+:is(.tray, .plate, .reveal, .screen.camp, .bank-fx) :focus-visible { outline-color: var(--on-accent); }
+
+@media (prefers-reduced-motion: reduce) {
+  .mode-banner, .troph-row.is-plate { transition: none; }
+  .mode-banner:hover, .troph-row.is-plate:hover { translate: none; }
+}

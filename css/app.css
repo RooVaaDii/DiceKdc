@@ -261,9 +261,9 @@ body[data-screen="game"] #shell { padding-bottom: var(--safe-b); }
 .tab-ico .d { fill: var(--surface); stroke: none; }
 .tab.is-active .tab-ico .f { fill: var(--accent); opacity: 1; }
 .tab-badge {
-  position: absolute; top: 6px; left: calc(50% + 8px);
-  min-width: 18px; height: 18px; padding: 0 5px; border-radius: 999px;
-  background: var(--good); color: var(--bg); font-size: 11px; font-weight: 600; line-height: 18px; text-align: center;
+  position: absolute; top: 5px; left: calc(50% + 8px);
+  min-width: 20px; height: 20px; padding: 0 6px; border-radius: 999px;
+  background: var(--good); color: var(--bg); font-size: var(--fs-13); font-weight: 700; line-height: 20px; text-align: center;
 }
 .tab-badge.s-connecting { background: var(--muted); }
 .tab-badge.s-offline { background: var(--bad); }
@@ -797,7 +797,8 @@ body:not([data-screen="game"]) #die-ghosts { display: none; }
     radial-gradient(circle at 100% 100%, #0000 calc(var(--r) - 1px), var(--c) calc(var(--r) - 0.6px), var(--c) var(--r), #0000 calc(var(--r) + 0.6px)) 100% 100% / var(--r) var(--r) no-repeat;
   animation: in-fade 400ms var(--ease) both;
 }
-.in-col { position: relative; display: flex; flex-direction: column; align-items: center; width: min(400px, 100%); max-height: 100%; }
+.in-col { position: relative; display: flex; flex-direction: column; align-items: center; width: min(400px, 100%); max-height: calc(100dvh - var(--safe-t) - var(--safe-b) - 28px); }
+.in-col > * { flex-shrink: 0; }
 .in-lys { width: 30px; height: 30px; margin-bottom: 4px; animation: in-pop 320ms var(--ease) 80ms both; }
 .in-stage { position: relative; width: 100%; aspect-ratio: 360 / 250; max-height: 38vh; }
 .in-herald { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
@@ -825,6 +826,32 @@ body:not([data-screen="game"]) #die-ghosts { display: none; }
 .in-rule span { flex: 1 1 0; height: 1.5px; background: rgba(59, 26, 18, 0.35); }
 .in-lys2 { width: 20px; height: 20px; flex: none; }
 .in-castle { width: 100%; max-height: 16vh; animation: in-rise 600ms var(--ease) 200ms both; }
+/* fenêtre basse : le château, seul, cède de sa hauteur pour que la colonne tienne dans le cadre */
+.in-col > .in-castle { flex-shrink: 1; min-height: 0; }
+/* téléphone couché : la scène à gauche ; à droite, le ruban, les noms, l'objectif, le trait et le château
+   (en une colonne, tout dépassait du cadre par le bas : 457 px de haut pour 345) */
+@media (orientation: landscape) and (max-height: 500px) {
+  .in-col {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    grid-template-rows: 1fr repeat(6, auto) 1fr;
+    column-gap: 24px;
+    justify-items: center;
+    align-items: center;
+    width: min(640px, 100%);
+  }
+  .in-stage { grid-column: 1; grid-row: 1 / -1; max-height: none; }
+  .in-col > :not(.in-stage) { grid-column: 2; }
+  .in-lys { grid-row: 2; width: 24px; height: 24px; }
+  .in-ribbon { grid-row: 3; margin-top: 0; }
+  .in-names { grid-row: 4; margin-top: 6px; font-size: clamp(18px, 5.5vh, 24px); }
+  .in-goal { grid-row: 5; }
+  .in-rule { grid-row: 6; margin-top: 8px; }
+  .in-castle { grid-row: 7; max-height: 15vh; }
+  .in-head { width: clamp(72px, 28vh, 104px); }
+  .intro.n3 .in-head, .intro.n4 .in-head { width: clamp(48px, 16vh, 64px); }
+  .intro.n5 .in-head, .intro.n6 .in-head { width: clamp(40px, 12vh, 48px); }
+}
 @keyframes in-fade { from { opacity: 0; } }
 @keyframes in-out { to { opacity: 0; } }
 @keyframes in-pop { from { transform: scale(0.6); opacity: 0; } }

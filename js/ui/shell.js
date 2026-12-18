@@ -2,11 +2,13 @@
 // glissé vers le bas pour fermer la feuille (#sheet).
 //
 // La barre est dans index.html (#tabs) ; elle est masquée en partie par le CSS (body[data-screen="game"]),
-// le menu ≡ de l'écran de jeu la remplace. Pendant le tirage et sur l'écran de fin, « Jouer » ouvre le
+// le menu ≡ de l'écran de jeu la remplace (sur ordinateur, elle devient un rail à gauche et reste visible :
+// css/wide-shell.css). Pendant le tirage et sur l'écran de fin, « Jouer » ouvre le
 // menu de la partie (data-act="menu-open", traité par app.js).
 //
 // Contrat : initShell({ onTab }), setTab(name), setLiveBadge({ active, status, peers }).
 import { getGame, paneOpen, core } from '../core.js';
+import { sheetCentered } from './wide.js';
 
 const $ = (id) => document.getElementById(id);
 const tabs = () => [...document.querySelectorAll('#tabs .tab[data-tab]')];
@@ -35,6 +37,8 @@ let drag = null; // { id, y0, el }
 function onSheetDown(e) {
   const el = e.target.closest?.('#sheet .sheet');
   if (!el || e.button !== 0) return;
+  // feuille centrée (boîte au milieu, à partir de 700 × 520) : pas de glissé, son transform la centre
+  if (sheetCentered()) return;
   // depuis la poignée, ou n'importe où si la feuille n'a pas défilé (hors contrôles)
   const grab = e.target.closest('.sheet-grab') || (el.scrollTop <= 0 && !e.target.closest('button, input, a, [data-act], .no-drag'));
   if (!grab) return;

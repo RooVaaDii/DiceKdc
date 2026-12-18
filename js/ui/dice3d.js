@@ -326,7 +326,7 @@ function tryLoad() {
       layer.setAttribute('aria-hidden', 'true');
       document.body.appendChild(layer);
       renderer = new T.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'high-performance' });
-      renderer.setPixelRatio(Math.min(3, window.devicePixelRatio || 1));
+      renderer.setPixelRatio(pixelRatio(innerWidth, innerHeight));
       renderer.outputColorSpace = T.SRGBColorSpace;
       renderer.toneMapping = T.NoToneMapping;
       renderer.setClearColor(0x000000, 0);
@@ -375,10 +375,21 @@ function tryLoad() {
     });
 }
 
+/** Densité du rendu : celle de l'écran (3 au plus), plafonnée pour que le calque, de la taille de la fenêtre, reste
+ *  sous 5 millions de pixels (grand écran en densité 2 : 3 840 × 2 160 sans plafond). Sans effet sur téléphone. */
+const MAX_PIXELS = 5e6;
+const pixelRatio = (W, H) => Math.min(3, window.devicePixelRatio || 1, Math.sqrt(MAX_PIXELS / Math.max(1, W * H)));
+
 /** Recadre la vue sur la zone des dés après un changement de taille ; les dés posés gardent leur place sur le tapis. */
 function refit() {
   const zoneEl = document.querySelector('[data-dice-zone]');
   if (!view || !zoneEl || !frame(zoneEl, view.px)) return false;
+  // un dé posé hors du nouveau tapis (fenêtre rétrécie, palier changé) : on efface, l'app repose les dés dedans
+  const b = view.bounds;
+  if (!inFlight) for (const cube of cubes.values()) {
+    const { x, z } = cube.root.position;
+    if (x < b.x0 - 0.05 || x > b.x1 + 0.05 || z < b.z0 - 0.05 || z > b.z1 + 0.05) return false;
+  }
   if (landed && !inFlight) for (const cube of cubes.values()) landed.at.set(cube.c, spotOf(cube));
   draw();
   return true;
@@ -390,6 +401,8 @@ function frame(zoneEl, px, loose = false) {
   const H = innerHeight;
   const Z = zoneEl.getBoundingClientRect();
   if (!Z.width || !Z.height) return null;
+  const pr = pixelRatio(W, H);
+  if (renderer.getPixelRatio() !== pr) renderer.setPixelRatio(pr);
   renderer.setSize(W, H, false);
   const tilt = (16 * Math.PI) / 180;
   const fov = (camera.fov * Math.PI) / 180;
@@ -866,6 +879,7 @@ export function clear() {
   token++;
   inFlight = null;
   shownKey = null;
+  landed = null; // sinon le même lancer passe pour « posé » au retour (pause, reprise) et reste sans cubes
   play?.resolve?.(false);
   play = null;
   if (phase !== 'ready') return;

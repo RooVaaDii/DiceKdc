@@ -149,8 +149,7 @@ export function chronicle(c, core) {
 export function companySheet(g, core) {
   const c = g.campaign;
   const relics = c.relics ?? [];
-  return `<button class="icon-btn sheet-x" type="button" data-act="close" aria-label="Fermer">${icon('close')}</button>
-    <h2 class="sheet-title">${core.esc(c.name)}</h2>
+  return `<h2 class="sheet-title">${core.esc(c.name)}</h2>
     <p class="sheet-text ck-purse"><span>${icon('coin')}<b class="num">${c.gold}</b> or</span><span>${icon('potion')}<b class="num">${c.potions}</b> ${c.potions > 1 ? 'potions' : 'potion'}</span></p>
     ${sectionH('Héros', core)}
     <div class="list ck-heroes">${c.heroes.map((_, i) => heroRow(g, i, core)).join('')}</div>

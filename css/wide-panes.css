@@ -1,0 +1,137 @@
+/* Grand écran (tablette et ordinateur), L2 : Classement en colonne et en grille, tableaux Parties et Habitués, Règles, Table.
+   Liée dans index.html avec media="(min-width: 700px) and (min-height: 600px)" : rien sous ce seuil.
+   Place reçue : @container app (…) ou @container pane (…), pas @media (min-width) ; ordinateur seul :
+   @media (min-width: 1100px). Jetons et coquille : css/app.css, css/wide-shell.css.
+
+   Panneau en colonne (ordinateur, <body data-pane="col">) : #pane de --dock (422 px à 1 280, 475 à 1 440), qui rogne
+   à ses bords (overflow-x: hidden). Panneau en page (bouton Agrandir, <body data-pane="page">) : colonnes 2 et 3.
+   Les gabarits propres à la page (tableaux, Règles en trois colonnes) ne sont rendus qu'en page sur ordinateur
+   (js/ui/ranking.js : asTable, js/ui/rules.js) ; ailleurs, le DOM est celui du téléphone. */
+
+/* ============================================================================= */
+/* Classement : bannières                                                         */
+/* ============================================================================= */
+
+/* Effet d'une bannière (.plate-fx) : il dépasse de 9 % de sa largeur de chaque côté (PLAN 4.3). En colonne, la marge de
+   droite le laisse entier : 30 px de rangée + la marge du panneau (16 px) pour une bannière de 330 px au plus. */
+@media (min-width: 1100px) {
+  #pane .troph-row.is-plate { padding-right: 30px; }
+  /* la liste mord un peu sur la marge du panneau : quelques pixels de bannière en plus (à gauche, le rang et sa
+     marge, 42 px, couvrent l'effet) */
+  body[data-pane="col"] #pane .troph-list { margin-inline: -6px -10px; }
+}
+
+/* Souris : la poubelle, révélée par un glissé sur écran tactile, loge dans la marge droite de la rangée (elle ne
+   recouvre jamais la bannière) et paraît au survol et au focus de la rangée. Elle est dans l'ordre de tabulation
+   (js/ui/ranking.js). Le glissé reste possible. */
+@media (hover: hover) and (pointer: fine) {
+  #pane .troph-row.is-plate { padding-right: 52px; }
+  .troph-row.is-plate .tr-del { right: 4px; color: var(--muted); }
+  .troph-row.is-plate:is(:hover, :focus-within) .tr-del { --so: 1; pointer-events: auto; }
+  .troph-row.is-plate .tr-del:is(:hover, :focus-visible) { color: var(--bad); }
+}
+
+/* ============================================================================= */
+/* Règles et Table : la place vient du panneau, pas de la fenêtre                 */
+/* ============================================================================= */
+
+/* deux colonnes seulement si le panneau les loge (css/panes.css les pose dès 900 px de fenêtre, colonne de 422 px
+   comprise) : tablette oui (deux colonnes de 308 px), colonne de l'ordinateur non */
+#pane .rules-cols { display: block; }
+@container pane (min-width: 600px) {
+  #pane .rules-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 32px; }
+}
+
+/* Table : le QR et le code s'empilent dans un panneau étroit (css/panes.css les met en ligne dès 700 px de fenêtre) */
+@container pane (max-width: 599px) {
+  #pane .invite { flex-direction: column; align-items: center; }
+  #pane .invite-info { text-align: center; }
+  #pane .live-status { justify-content: center; }
+}
+
+/* ============================================================================= */
+/* Ordinateur, panneau agrandi (bouton Agrandir) : Classement et Règles en page   */
+/* ============================================================================= */
+@media (min-width: 1100px) {
+  body[data-pane="page"] #pane :is(.pane-classement, .pane-regles) { max-width: 1600px; padding: 16px 24px 24px; }
+
+  /* ---------- Classement : en-tête sur une ligne (titre, onglets ; Agrandir et Fermer à droite) ---------- */
+  body[data-pane="page"] #pane .pane-classement .pane-body {
+    display: grid;
+    grid-template-columns: auto minmax(0, 520px) minmax(0, 1fr);
+    align-items: center;
+    column-gap: 32px;
+    padding-top: 6px;
+  }
+  body[data-pane="page"] #pane .pane-classement .pane-body > * { grid-column: 1 / -1; }
+  body[data-pane="page"] #pane .pane-classement .pane-body > .pane-title { grid-column: 1; margin: 0; }
+  body[data-pane="page"] #pane .pane-classement .pane-body > .rank-tabs { grid-column: 2; margin: 0; }
+  body[data-pane="page"] #pane .pane-classement .rank-body { margin-top: 24px; }
+  body[data-pane="page"] #pane .pane-classement .rank-essai { justify-self: center; }
+
+  /* ---------- Trophées : grille de bannières (2 colonnes à 1 280 et 1 440, 3 à partir de 1 600) ----------
+     Lecture de gauche à droite puis de haut en bas (ordre du DOM). La gouttière (48 px) loge l'effet des deux
+     voisines, qui peuvent s'y croiser. */
+  body[data-pane="page"] #pane .troph-list {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(440px, 1fr));
+    column-gap: 48px;
+    align-items: start;
+  }
+  body[data-pane="page"] #pane .troph-row.is-plate .tr-plate { max-width: 560px; }
+  /* hauteur d'une cellule (bannière de 460 à 560 px) : la barre de défilement ne saute pas quand une rangée hors de
+     l'écran est suspendue (content-visibility) */
+  body[data-pane="page"] #pane .troph-row.is-plate { contain-intrinsic-size: auto 142px; }
+  body[data-pane="page"] #pane .rank-more { display: flex; width: min(528px, 100%); margin: 12px auto 0; }
+  body[data-pane="page"] #pane .rank-body[data-tab="trophees"] .rank-sync { text-align: center; }
+  body[data-pane="page"] #pane .rank-body[data-tab="trophees"] .empty { text-align: center; }
+
+  /* ---------- Parties et Habitués : tableaux (js/ui/ranking.js : partiesTable, habituesTable) ----------
+     Rangées .list > .row (fonds et filets du fond de page de css/app.css) ; les colonnes sont une grille partagée. */
+  .rk-table { margin-bottom: 12px; }
+  .rk-table > .row {
+    display: grid;
+    align-items: center;
+    column-gap: 20px;
+    min-height: 48px;
+    padding: 6px 12px 6px 16px;
+  }
+  .rt-past > .row { grid-template-columns: 8.5rem 11rem minmax(9rem, 13rem) minmax(0, 1fr); }
+  .rt-regulars > .row { grid-template-columns: minmax(11rem, 1.6fr) repeat(6, minmax(5.5rem, 1fr)) 44px; }
+  .rk-table > .rt-head { min-height: 44px; font: 500 var(--fs-13) / 1.2 var(--font-label); letter-spacing: 0.04em; color: var(--muted); }
+  .rk-table small { font-size: var(--fs-13); }
+  .rt-c { min-width: 0; }
+  .rt-date, .rt-mode { display: grid; gap: 1px; line-height: 1.25; }
+  .rt-date small, .rt-mode small { color: var(--muted); }
+  .rt-n { text-align: right; font-variant-numeric: tabular-nums lining-nums; }
+  .rt-troph { display: inline-flex; align-items: center; justify-content: flex-end; gap: 3px; }
+  .rt-act { display: flex; justify-content: flex-end; }
+  .rt-name-c { display: flex; align-items: center; gap: 10px; font-weight: 600; }
+  .rt-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .rt-head-ico { width: 32px; }
+  .rt-p { display: inline-flex; align-items: center; gap: 6px; min-width: 0; }
+  .rt-p .num { font-weight: 600; }
+  .rt-p.win .rt-name { font-weight: 700; }
+  .rt-who { display: flex; flex-wrap: wrap; gap: 4px 20px; }
+  .rt-win { display: flex; flex-wrap: wrap; gap: 2px 12px; }
+  .rt-win .win-ico { width: 18px; height: 18px; color: var(--accent); }
+
+  /* ---------- En cours : moyennes à gauche, journal à droite ---------- */
+  body[data-pane="page"] #pane .rank-body[data-tab="partie"] {
+    display: grid;
+    grid-template-columns: minmax(0, 420px) minmax(0, 640px);
+    column-gap: 48px;
+    align-items: start;
+  }
+  body[data-pane="page"] #pane .rank-body[data-tab="partie"] .avg-list { margin-bottom: 0; }
+  body[data-pane="page"] #pane .rank-body[data-tab="partie"] .log > :first-child { margin-top: 0; }
+
+  /* ---------- Règles : trois colonnes équilibrées, le barème en tête de la première ----------
+      Le barème ne se coupe pas ; la liste des pouvoirs, en bloc (et non en
+     flex), se répartit sur les colonnes. */
+  .rules-page { columns: 3; column-gap: 32px; }
+  .rules-page h3, .rules-page h4 { break-after: avoid; }
+  .rules-page .pw-rules li, .rules-scale { break-inside: avoid; }
+  .rules-page .pw-rules { display: block; }
+  .rules-page .pw-rules li + li { margin-top: 8px; }
+}

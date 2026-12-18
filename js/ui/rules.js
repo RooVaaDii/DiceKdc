@@ -2,6 +2,7 @@
 import { SCORE_TABLE } from '../rules.js';
 import { POWERS, RARITIES, RARITY_ORDER, POWER_DIE, DIE_STYLES } from '../powers.js';
 import { powerBadge } from './power-icons.js';
+import { isDesk } from './wide.js';
 
 const DIE_TITLE = { obsidian: 'Dé d’obsidienne (noir)', marble: 'Dé de marbre (gris)', amber: 'Dé d’ambre (jaune)' };
 
@@ -30,9 +31,7 @@ export function powersRulesHtml(core) {
 
 export function render(_game, core) {
   const rows = SCORE_TABLE.map((r) => `<tr><td>${r.what}</td><td>${r.points}</td></tr>`).join('');
-  return `<h2 class="pane-title">Règles du Farkle</h2>
-    <div class="rules-cols">
-      <section>
+  const turn = `
         <h3>Le tour</h3>
         <ul>
           <li>Lancez les dés, puis mettez de côté au moins un dé qui marque.</li>
@@ -52,12 +51,26 @@ export function render(_game, core) {
           <li>Dès qu'un joueur atteint l'objectif, ceux qui n'ont pas joué dans la manche ont un dernier tour.</li>
           <li>Le meilleur score gagne ; l'égalité est possible.</li>
         </ul>
-      </section>
-      <section>
+      `;
+  const scale = `
         <h3>Le barème</h3>
         <table class="score-table"><tbody>${rows}</tbody></table>
         <p class="ex">Ex. : quatre 2 = 400, cinq 2 = 800, six 2 = 1 600.</p>
-      </section>
+      `;
+  // Agrandi sur ordinateur (bouton Agrandir) : trois colonnes équilibrées, le barème en tête de la première
+  // (css/wide-panes.css). Ailleurs : le gabarit d'origine.
+  if (isDesk() && core.paneIsPage?.()) {
+    return `<h2 class="pane-title">Règles du Farkle</h2>
+    <div class="rules-page">
+      <section class="rules-scale">${scale}</section>
+      <section class="rules-turn">${turn}</section>
+      <section class="rules-powers" id="rules-powers">${powersRulesHtml(core)}</section>
+    </div>`;
+  }
+  return `<h2 class="pane-title">Règles du Farkle</h2>
+    <div class="rules-cols">
+      <section>${turn}</section>
+      <section>${scale}</section>
     </div>
     <section class="rules-powers" id="rules-powers">${powersRulesHtml(core)}</section>`;
 }

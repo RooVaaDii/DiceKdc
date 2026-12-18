@@ -28,7 +28,7 @@
 .p-troph { display: inline-flex; align-items: center; gap: 3px; color: var(--muted); font-size: var(--fs-13); }
 .p-troph:empty { display: none; }
 .troph-ico { width: 14px; height: 14px; color: var(--accent); }
-.p-bot { min-height: 40px; padding: 0 12px; font-size: var(--fs-13); }
+.p-bot { min-height: 44px; padding: 0 12px; font-size: var(--fs-13); }
 .chip-head { width: 26px; margin: -4px 0 -2px -6px; }
 .chip-more { color: var(--muted); }
 .setup-join { align-self: center; }
@@ -117,7 +117,7 @@
 .pw-color { min-height: 40px; }
 
 /* raretés : une pastille, une couleur sobre */
-.pw-rarity { font-size: 12px; min-height: 22px; padding: 0 8px; }
+.pw-rarity { font-size: var(--fs-13); min-height: 22px; padding: 0 8px; }
 .r-uncommon.pw-rarity, .pw-item.r-uncommon { color: var(--good); }
 .r-rare.pw-rarity, .pw-item.r-rare { color: #2f5a93; }
 .r-legend.pw-rarity, .pw-item.r-legend { color: var(--on-accent); background: var(--accent); }
@@ -181,5 +181,5 @@
 .head-pick.is-locked > span:not(.head-lock) { color: var(--muted, #7a6a5c); }
 .head-lock { position: absolute; top: 4px; right: calc(50% - 40px); display: grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; background: var(--ink, #2a1712); color: var(--bg, #f8ecdc); box-shadow: 0 0 0 2px var(--bg, #f8ecdc); }
 .head-lock .icon { width: 15px; height: 15px; }
-.head-pick .head-need { max-width: 84px; font: 500 11px / 1.15 var(--font); color: var(--muted, #7a6a5c); text-align: center; }
+.head-pick .head-need { max-width: 84px; font: 500 var(--fs-13) / 1.15 var(--font); color: var(--muted, #7a6a5c); text-align: center; }
 .rv-rewards .rv-head, .pro-reward .pro-reward-head { width: 56px; }

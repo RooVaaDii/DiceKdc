@@ -333,8 +333,7 @@ function showResult() {
 function openJournal(core) {
   const c = core.getGame().campaign;
   core.openModal(
-    `<button class="icon-btn sheet-x" type="button" data-act="close" aria-label="Fermer">${icon('close')}</button>
-    <h2 class="sheet-title">Chronique</h2>
+    `<h2 class="sheet-title">Chronique</h2>
     <p class="sheet-text">${core.esc(c.name)}</p>
     ${c.chronicle.length ? chronicle(c, core) : '<p class="hint">Rien encore : l’histoire commence.</p>'}`,
     'ck-sheet ck-journal-sheet'

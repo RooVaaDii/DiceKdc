@@ -12,6 +12,7 @@ import { icon } from '../icons.js';
 import { headHtml } from '../../heads.js';
 import { CONFIRM_TWICE, ckScreen, topBar, playerBand, choiceList, choiceButton, heroRow, picked, unpick, actions as KIT_ACTIONS } from './kit.js';
 import { leave, enter, chosen } from './motion.js';
+import { suiteOf } from './rewards.js';
 
 const ROMAN = ['I', 'II', 'III', 'IV', 'V'];
 const n1 = (n, one, many = `${one}s`) => `${n} ${n > 1 ? many : one}`;
@@ -176,7 +177,7 @@ function heirScreen(g, core) {
     : choiceButton(key, items, core, { act: 'camp-heir', idle: 'Choisissez son héritier' });
   return ckScreen(
     'heir',
-    `${topBar(g, core, { k: 'Génération', v: h.gen })}
+    `${(() => { const su = suiteOf(g); return su ? topBar(g, core, { k: 'Suite', v: `${su.n} sur ${su.m}` }) : topBar(g, core, { k: 'Génération', v: h.gen }); })()}
     ${playerBand(g, i, core, { sub: away ? `${name} choisit son héritier` : 'Choisissez votre héritier' })}
     <header class="cs-heir-head">
       <h1 class="cs-title">Le ${core.esc(String(h.heirOf ?? 'héros').toLowerCase())} de ${name} est mort</h1>

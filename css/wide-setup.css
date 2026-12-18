@@ -1,0 +1,77 @@
+/* Grand écran (tablette et ordinateur), L2 : accueil, page d'un mode sur deux colonnes, tirage en grille, fin de partie.
+   Liée dans index.html avec media="(min-width: 700px) and (min-height: 600px)" : rien sous ce seuil.
+   Place reçue : @container app (…) ou @container pane (…), pas @media (min-width) ; ordinateur seul :
+   @media (min-width: 1100px). Jetons et coquille : css/app.css, css/wide-shell.css.
+
+   Largeurs : css/wide-shell.css pose .screen à 680 px au plus (sélecteur .screen:not(.game):not(.camp)) ; les
+   surcharges ci-dessous passent par #app pour l'emporter. La barre d'actions (.action-bar) reste collée en bas avec
+   ses marges négatives calées sur le remplissage de .screen (16 et 24 px), qu'on ne change pas (PLAN 4.3). */
+
+/* ---------- Jouer, accueil : la colonne des modes reste à 640 px, centrée (le cadre des bannières est dessiné pour
+   ce format) ---------- */
+#app .screen.setup-home { max-width: 672px; }
+
+/* ---------- Jouer, page d'un mode : joueurs et réglages côte à côte dès 900 px de place ----------
+   Classique et Pouvoirs. La campagne (.mode-adventure, bloc .sm-camp) appartient aux lots de la campagne : elle
+   garde sa colonne. Panneau ouvert à 1 280 (774 px de place) : une colonne, comme sur tablette.
+   En-tête sur une ligne : « Les modes » (et « Les 21 pouvoirs » dessous), le mode, puis ses détails au-dessus des
+   réglages. Pistes : les liens (max-content) et le mode remplissent la moitié gauche, les détails (et leur gouttière
+   de 48 px) la droite, sur les mêmes lignes que les deux colonnes du corps. À 1 280 × 800 avec quatre joueurs, tout
+   tient sans défiler. */
+@container app (min-width: 900px) {
+  #app .screen.setup-mode:not(.mode-adventure) {
+    max-width: 1120px;
+    display: grid;
+    grid-template-columns: max-content minmax(0, 1fr) calc(50% + 24px);
+    align-content: start;
+  }
+  #app .setup-mode:not(.mode-adventure) > * { grid-column: 1 / -1; }
+  #app .setup-mode:not(.mode-adventure) > .sm-top { grid-column: 1; grid-row: 1 / 3; align-self: center; margin: 0 16px 0 -6px; }
+  #app .setup-mode:not(.mode-adventure) > .sm-head { grid-column: 2; grid-row: 1 / 3; align-self: center; margin-bottom: 0; }
+  #app .setup-mode:not(.mode-adventure) > .sm-details { grid-column: 3; grid-row: 1 / 3; align-self: center; margin: 0; padding-left: 48px; }
+  /* Pouvoirs : « Les 21 pouvoirs » sous « Les modes », dans la même marge */
+  #app .setup-mode:not(.mode-adventure) > .sm-more { grid-column: 1; grid-row: 2; justify-self: start; align-self: start; margin: 0 16px 0 -6px; }
+  #app .setup-mode:not(.mode-adventure):has(> .sm-more) > .sm-top { grid-row: 1; align-self: end; }
+  #app .setup-mode:not(.mode-adventure) > .stack {
+    margin-top: 22px;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: 48px;
+    row-gap: 24px;
+    align-items: start;
+  }
+  /* le bouton Jouer garde la largeur de la colonne d'avant, centré dans la barre */
+  #app .setup-mode:not(.mode-adventure) > .setup-foot { justify-content: center; }
+  #app .setup-mode:not(.mode-adventure) > .setup-foot > .btn { flex: 0 1 528px; }
+}
+
+/* ---------- Tirage des pouvoirs : cartes en grille, 2 colonnes dès 700 px de place, 3 dès 1 000 ---------- */
+@container app (min-width: 700px) {
+  #app .draft-cards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  #app .draft-actions { justify-content: center; }
+  #app .draft-actions > .btn { flex: 0 1 240px; }
+}
+@container app (min-width: 1000px) {
+  #app .screen.draft { max-width: 1120px; }
+  #app .draft-cards { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+
+/* ---------- Fin de partie : classement de la partie à gauche, trophées à droite, dès 900 px de place ----------
+   Panneau ouvert à côté (moins de 900 px) : une colonne. Sans bloc de trophées : une colonne aussi. */
+@container app (min-width: 900px) {
+  #app .screen.over:has(> .over-troph, > .over-note) {
+    max-width: 1040px;
+    display: grid;
+    grid-template-columns: minmax(0, 560px) minmax(0, 400px);
+    justify-content: center;
+    column-gap: 48px;
+    align-content: start;
+  }
+  #app .screen.over:has(> .over-troph, > .over-note) > * { grid-column: 1 / -1; }
+  #app .screen.over:has(> .over-troph, > .over-note) > .over-head { grid-row: 1; }
+  #app .screen.over:has(> .over-troph, > .over-note) > .rk-list { grid-column: 1; grid-row: 2; }
+  #app .screen.over:has(> .over-troph, > .over-note) > :is(.over-troph, .over-note) { grid-column: 2; grid-row: 2; align-self: start; margin-top: 16px; }
+  #app .screen.over:has(> .over-troph, > .over-note) > .over-undo { grid-row: 3; justify-self: center; }
+  #app .screen.over > .over-actions { justify-content: center; }
+  #app .screen.over > .over-actions > .btn { flex: 0 1 260px; }
+}

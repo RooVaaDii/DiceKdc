@@ -2,11 +2,12 @@
 // puis trois onglets : Armoiries (éditeur), Exploits (route des trophées, paliers) et Statistiques.
 // Les armoiries sont validées par le serveur (PATCH /api/profiles/:id { look }) d'après les paliers atteints.
 import * as U from '../unlocks.js';
+import { RULE, headNeed } from '../unlocks.js';
 import { headHtml, headGridHtml, canPickHead } from '../heads.js';
-import { medalSvg } from './arms.js';
+import { medalSvg, pruneShared } from './arms.js';
 import { plateHtml, partPreview, liveShine } from './plate.js';
 import { mountFx } from './fx.js';
-import { statsHtml } from './ranking.js';
+import { statsHtml, scrollRoot } from './ranking.js';
 import { revealFor } from './reveal.js';
 import { meName } from './me.js';
 import * as CSTORE from '../campaign/store.js';
@@ -46,7 +47,9 @@ const KIND_LABEL = { head: 'Tête', shape: 'Écu', field: 'Fond', tincture: 'Cou
 // état du panneau (un seul profil ouvert à la fois)
 let st = fresh(null);
 function fresh(id) {
-  return { id, from: null, load: 'idle', data: null, tab: id === 'essai' ? 'armes' : 'exploits', kind: 'field', target: 't1', draft: null, saving: false, entered: false };
+  // swap : le contenu glisse à l'arrivée et au changement d'onglet, pas à chaque retouche (vignette, enregistrement) ;
+  // bar : barre Enregistrer déjà montrée (elle ne remonte qu'à son apparition)
+  return { id, from: null, load: 'idle', data: null, tab: id === 'essai' ? 'armes' : 'exploits', kind: 'field', target: 't1', draft: null, saving: false, entered: false, swap: true, bar: false };
 }
 
 // Profil d'essai : tout est débloqué, rien ne part au serveur (armoiries, nom et tête gardés sur l'appareil).
@@ -133,8 +136,9 @@ function editor(core, p, look) {
   }
   const dirty = st.draft && !same(st.draft, U.lookOf(p.name, p));
   const bar = dirty
-    ? `<div class="pro-save"><button class="btn btn-secondary" type="button" data-act="pro-cancel">Annuler</button><button class="btn btn-primary" type="button" data-act="pro-save"${st.saving ? ' disabled' : ''}>${st.saving ? 'Envoi…' : 'Enregistrer'}</button></div>`
+    ? `<div class="pro-save${st.bar ? '' : ' is-new'}"><button class="btn btn-secondary" type="button" data-act="pro-cancel">Annuler</button><button class="btn btn-primary" type="button" data-act="pro-save"${st.saving ? ' disabled' : ''}>${st.saving ? 'Envoi…' : 'Enregistrer'}</button></div>`
     : '';
+  st.bar = !!dirty;
   return `${kinds}<div class="pro-edit" data-kind="${st.kind}">${body}</div>${bar}`;
 }
 
@@ -188,7 +192,7 @@ function exploits(core, p, look) {
     .map(([g, label]) => {
       const rules = U.RULES.filter((r) => r.group === g);
       const n = rules.filter((r) => unlocked.has(r.id)).length;
-      return `<section class="pf-sec"><h3 class="pf-h">${label}<small class="pro-n">${n} / ${rules.length}</small></h3><ul class="list pro-rules">${rules
+      return `<section class="pf-sec pro-group" style="--rows:${rules.length}"><h3 class="pf-h">${label}<small class="pro-n">${n} / ${rules.length}</small></h3><ul class="list pro-rules">${rules
         .map((r) => {
           const own = unlocked.has(r.id);
           const pr = facts ? U.progressOf(r, facts) : { cur: own ? r.goal : 0, goal: r.goal, done: own };
@@ -236,6 +240,7 @@ export function render(_game, core, arg) {
   }
   const look = st.draft ?? U.lookOf(p.name, p);
   let body;
+  if (st.tab !== 'armes') st.bar = false;
   if (st.tab === 'armes') body = editor(core, p, look);
   else if (st.tab === 'exploits') body = exploits(core, p, look);
   else if (st.tab === 'camps') body = campaigns(core, p);
@@ -248,7 +253,7 @@ export function render(_game, core, arg) {
   return `<div class="pro${st.entered ? '' : ' pro-enter'}" data-tab="${st.tab}">${back}
     ${showcase(core, p, look)}
     <div class="seg pro-tabs" role="tablist">${(mine ? MINE_TABS : TABS).map(([k, label]) => `<button type="button" role="tab" data-act="pro-tab" data-tab="${k}" aria-selected="${k === st.tab}">${label}</button>`).join('')}</div>
-    <div class="pro-body">${body}</div></div>`;
+    <div class="pro-body${st.swap ? ' is-swap' : ''}">${body}</div></div>`;
 }
 
 /** Campagnes du joueur gardées sur l'appareil (les siennes arrivent des autres appareils : js/campaign/cloud.js). */
@@ -299,7 +304,12 @@ function countUp(el) {
   requestAnimationFrame(step);
 }
 
-/** Vignettes de récompense (bannières miniatures, ~20 par page) : effets en pause tant qu'elles sont hors de l'écran. */
+/**
+ * Vignettes de récompense (bannières miniatures, ~20 par page) : hors de l'écran, leurs animations sont retirées
+ * (css/profile.css : .is-idle), elles reprennent à l'approche. La racine est le conteneur qui défile (#pane) : avec
+ * la fenêtre pour racine, la marge ne servait à rien (le panneau rogne ce qui dépasse). Sur la route des trophées,
+ * qui défile de côté, ce qui sort de la route est rogné par elle et compte comme hors de l'écran.
+ */
 let idleIo = null;
 function idleOffscreen(el) {
   idleIo?.disconnect();
@@ -309,7 +319,7 @@ function idleOffscreen(el) {
   if (!minis.length) return;
   idleIo = new IntersectionObserver((list) => {
     for (const e of list) e.target.classList.toggle('is-idle', !e.isIntersecting);
-  }, { rootMargin: '120px' });
+  }, { root: scrollRoot(el.querySelector('.pro-body')), rootMargin: '120px 0px' });
   for (const m of minis) {
     m.classList.add('is-idle');
     idleIo.observe(m);
@@ -318,6 +328,8 @@ function idleOffscreen(el) {
 
 export function after(el, core) {
   if (!st.id) return;
+  st.swap = false;
+  pruneShared();
   liveShine(true);
   mountFx(el);
   idleOffscreen(el);
@@ -346,8 +358,8 @@ function openHeads(core, p) {
   const cur = headOfP(core, p);
   core.openModal(
     `<h2 class="sheet-title">La tête de ${core.esc(p.name)}</h2>
-    <p class="sheet-text">Elle suit ce profil à chaque partie, sur tous les appareils.</p>
-    <div class="head-grid">${headGridHtml({ cur, unlocked: unlockedOf(p), act: 'pro-head-pick' })}</div>`,
+    <p class="sheet-text pro-head-say" role="status">Elle suit ce profil à chaque partie, sur tous les appareils.</p>
+    <div class="head-grid">${headGridHtml({ cur, unlocked: unlockedOf(p), act: 'pro-head-pick' }).replace(/\sdisabled>/g, ' aria-disabled="true">')}</div>`,
     'heads'
   );
 }
@@ -431,13 +443,15 @@ function edit(core, fn) {
 }
 
 export const actions = {
-  'pro-back': (_el, core) => (st.from ? core.openPane(st.from, st.from === 'profil' ? { id: st.back } : undefined) : core.closePane()),
+  // Retour : le Classement reprend sa position et le focus revient sur la rangée touchée (js/ui/ranking.js)
+  'pro-back': (_el, core) => (st.from ? core.openPane(st.from, st.from === 'profil' ? { id: st.back } : st.from === 'classement' ? { back: true } : undefined) : core.closePane()),
   'pro-essai': (_el, core) => {
     const back = st.id;
     core.openPane('profil', { id: ESSAI, from: here(core) });
     st.back = back;
   },
   'pro-tab': (el, core) => {
+    st.swap = st.tab !== el.dataset.tab;
     st.tab = el.dataset.tab;
     core.refreshPane(here(core));
     if (st.tab === 'camps') core.syncCampaigns?.();
@@ -500,7 +514,15 @@ export const actions = {
   },
   'pro-head-pick': (el, core) => {
     const p = profileOf(core);
-    if (!p || !canPickHead(el.dataset.h, unlockedOf(p), headOfP(core, p))) return;
+    if (!p) return;
+    if (!canPickHead(el.dataset.h, unlockedOf(p), headOfP(core, p))) {
+      // tête verrouillée (touchable, aria-disabled) : la feuille dit ce qui la débloque (un toast passerait dessous)
+      const r = RULE[headNeed(el.dataset.h)];
+      const name = (el.getAttribute('aria-label') ?? '').split(' : ')[0] || 'Cette tête';
+      const say = document.querySelector('.pro-head-say');
+      if (say) say.textContent = `${name} est verrouillée${r ? ` : à débloquer avec le palier « ${r.label} »` : ''}.`;
+      return;
+    }
     core.closeModal();
     if (p?.essai) essaiStore.set({ head: el.dataset.h });
     else if (p) core.pickHead(p.name, el.dataset.h).then(() => core.refreshPane(here(core)));

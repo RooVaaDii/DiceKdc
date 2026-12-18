@@ -28,6 +28,8 @@ import { morphHtml } from './ui/morph.js';
 import { powerEventsOf } from './power-events.js';
 import { bankFx, farkleFx, bankBusyUntil } from './ui/bank-fx.js';
 import { playIntro, introBusyUntil } from './ui/intro.js';
+import * as keys from './ui/keys.js';
+import { isDesk, onTier } from './ui/wide.js';
 
 const $app = document.getElementById('app');
 
@@ -81,8 +83,11 @@ function render() {
   if (screen === 'setup' && shownScreen && shownScreen !== 'setup' && !testMode) meView.ensureMe(core);
   if (shownScreen === screen) view.before?.(g, core);
   setApp(view.render(g, core), screen);
+  const prevScreen = shownScreen;
   shownScreen = screen;
   view.after?.(g, core);
+  keys.decorate();
+  if (prevScreen !== screen) deskScreen(screen);
   rankingView.sync(core, 'game');
   keepAwake(!!g && g.phase !== 'over');
   scheduleBot();
@@ -255,7 +260,8 @@ function campAnnounce() {}
 function onLive() {
   const { live } = core;
   // choix du joueur ouvert : les places prises ailleurs changent en direct
-  if (document.querySelector('#sheet:not([hidden]) .seat-list')) modals.openSeat(core);
+  // (mise à jour sur place : même feuille, ni entrée ni fondu rejoués, focus et défilement gardés)
+  if (document.querySelector('#sheet:not([hidden]) .seat-list')) modals.openSeat(core, { update: true });
   if (getGame()) render();
   else {
     const el = $app.querySelector('.table-banner');
@@ -297,7 +303,8 @@ function onProfiles() {
   core.syncCampaigns?.();
   profileView.sync(core);
   // « Qui es-tu ? » ouvert avant l'arrivée des profils : on les propose
-  if (document.querySelector('#sheet:not([hidden]) > .sheet.me-ask') && !document.activeElement?.matches?.('.me-new input')) meView.openAsk(core);
+  // (mise à jour sur place, comme le choix du joueur de la table : la feuille n'est pas reconstruite)
+  if (document.querySelector('#sheet:not([hidden]) > .sheet.me-ask') && !document.activeElement?.matches?.('.me-new input')) meView.openAsk(core, { update: true });
   // paliers atteints pendant la partie (ou la campagne) : révélés une fois le résultat compté
   if (g && (g.phase === 'over' || (g.campaign && g.phase !== 'playing' && g.phase !== 'draft'))) revealPlayers(core, g.players);
 }
@@ -309,20 +316,72 @@ function onPane(name) {
   } catch (e) {
     console.warn('[shell]', e);
   }
-  if (!name) scheduleBot();
+  if (!name) {
+    docked = false;
+    scheduleBot();
+    // ordinateur, écran Jouer : le Classement reprend sa place à droite (sauf s'il a été refermé)
+    if (isDesk()) queueMicrotask(dock);
+  }
 }
 
 /** Onglets de la coquille : Jouer (menu pendant une partie), Table, Classement, Règles. */
 function onTab(name) {
   if (name === 'jouer') {
     // partie terminée : l'écran de fin est déjà là (Fermer / Revanche), pas de menu d'abandon
-    if (core.paneOpen()) core.closePane();
-    else if (getGame() && getGame().phase !== 'over') modals.openMenu(core);
+    if (core.paneOpen()) {
+      dockClosing();
+      core.closePane();
+    } else if (getGame() && getGame().phase !== 'over') modals.openMenu(core);
     return;
   }
   // onglet déjà ouvert : on remonte en haut du panneau, sans le refermer
   if (core.paneName() === name) document.getElementById('pane')?.scrollTo({ top: 0, behavior: 'smooth' });
-  else core.openPane(name);
+  else {
+    if (name === 'classement') dockPref(true);
+    docked = false;
+    core.openPane(name);
+  }
+}
+
+/* ---------- Ordinateur (js/ui/wide.js, css/wide-shell.css) ---------- */
+
+// Classement ouvert d'office à droite de l'écran Jouer (D3) : refermable, choix gardé sur l'appareil.
+const DOCK_KEY = 'des-de-taverne.classement-ouvert.v1';
+let docked = false; // le panneau ouvert l'a été d'office (et non par l'onglet)
+const dockWanted = () => S.read(DOCK_KEY) !== false;
+function dockPref(open) {
+  if (isDesk()) S.write(DOCK_KEY, !!open);
+}
+/** Fermeture voulue par le joueur (bouton fermer, Échap, onglet Jouer) : le Classement ne revient plus d'office. */
+function dockClosing() {
+  if (isDesk() && core.paneName() === 'classement' && !core.modalOpen()) dockPref(false);
+}
+/** Écran Jouer, aucun panneau, aucune feuille : le Classement s'ouvre à droite. */
+function dock() {
+  if (!isDesk() || document.body.dataset.screen !== 'setup' || core.paneOpen() || core.modalOpen() || revealOpen() || !dockWanted()) return;
+  core.openPane('classement');
+  docked = true;
+}
+/** Changement d'écran sur ordinateur : un panneau en colonne se ferme en entrant en partie (il couvrirait les
+ *  boutons et ferait attendre les bots) ; de retour à l'écran Jouer, le Classement revient à droite. */
+function deskScreen(screen) {
+  if (!isDesk()) return;
+  if (['game', 'draft', 'camp'].includes(screen) && core.paneOpen() && !core.paneIsPage()) {
+    docked = false;
+    core.closePane();
+  }
+  if (screen === 'setup') queueMicrotask(dock);
+}
+/** Changement de palier (fenêtre redimensionnée) : en-tête du panneau (Agrandir), écrans, Classement d'office. */
+function onTierChange(now) {
+  if (now !== 'desk' && docked && core.paneName() === 'classement') {
+    // hors ordinateur, le panneau couvrirait l'écran Jouer : celui ouvert d'office se referme
+    docked = false;
+    core.closePane();
+  }
+  core.redrawPane();
+  render();
+  dock();
 }
 
 
@@ -341,7 +400,11 @@ document.addEventListener('click', (e) => {
   const el = e.target.closest('[data-act]');
   if (!el || el.disabled) return;
   const a = el.dataset.act;
-  if (a === 'close') return core.closeTop();
+  if (a === 'close') {
+    dockClosing();
+    return core.closeTop();
+  }
+  if (a === 'pane-wide') return core.togglePaneWide();
   if (a === 'undo') return core.undo();
   // table partagée : les gestes du tour ne partent que de l'appareil du joueur qui joue
   if (LOCAL_ONLY.has(a) && !core.isLocalTurn()) return;
@@ -377,7 +440,10 @@ document.addEventListener('keydown', (e) => {
     e.target.blur();
   }
   if (e.key === 'Escape' && revealOpen()) return document.querySelector('.reveal .rv-skip')?.click();
-  if (e.key === 'Escape' && core.windowOpen()) core.closeTop();
+  if (e.key === 'Escape' && core.windowOpen()) {
+    dockClosing();
+    core.closeTop();
+  }
   if ((e.key === 'Enter' || e.key === ' ') && e.target.matches('[role="button"][data-act]:not(button)')) {
     e.preventDefault();
     e.target.click();
@@ -508,6 +574,8 @@ async function boot() {
   fitViewport();
   initShell();
   mergeActions();
+  keys.initKeys(core, { onTab });
+  onTier(onTierChange);
   document.body.dataset.tab = 'jouer';
   render();
   onLive();

@@ -1,0 +1,124 @@
+/* Grand écran (tablette et ordinateur), L3 : Profil en page à deux colonnes, vignettes, marges des effets.
+   Liée dans index.html avec media="(min-width: 700px) and (min-height: 600px)" : rien sous ce seuil.
+   Place reçue : @container app (…) ou @container pane (…), pas @media (min-width) ; ordinateur seul :
+   @media (min-width: 1100px). Jetons et coquille : css/app.css, css/wide-shell.css.
+
+   Tablette (règles hors bloc @media) : une colonne de 680 px (wide-shell.css), cibles et textes à la mesure de la
+   souris et du doigt, cadres et décors par 3, tuiles du haut par 4.
+   Ordinateur (bloc @media) : le Profil et Moi sont toujours en page (#pane sur les colonnes 2 et 3). Deux colonnes :
+     à gauche (460 px), la vitrine : bannière de 380 px avec 40 px de part et d'autre pour l'effet, avancée des
+       paliers ; collée sous l'en-tête, elle ne défile pas ;
+     à droite (680 px au plus), les onglets puis leur contenu, seul à défiler.
+   En-tête (Retour, C'est moi, Tout essayer | onglets) collé en haut du panneau, bouton fermer collé au coin. */
+
+/* ============================================================================= */
+/* Tablette et ordinateur                                                         */
+/* ============================================================================= */
+
+/* cibles de 44 px (36 et 38 au téléphone) */
+.pro .pf-back,
+.pro .pro-try,
+.pro .pro-kind { min-height: 44px; }
+
+/* textes de 13 px au moins */
+.pro-got small,
+.pro-me-tag,
+.pro-me b,
+.pro .sw,
+.pro .pf-curve figcaption,
+.pro .pf-rivals .row-main small,
+.pro-camp-note { font-size: var(--fs-13); }
+
+/* armoiries : cadres et décors par 3 (par 2 au téléphone) ; les autres vignettes suivent leur grille auto-fill
+   de 78 px (7 par rangée à 680 px, 8 dans la colonne de l'ordinateur) */
+.pro-grid-frame,
+.pro-grid-decor { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+
+/* statistiques : les quatre tuiles du haut sur une rangée, les six de la manière de jouer par 3 */
+.pro-body > .pf-tiles { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.pro .pf-style .pf-tiles { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+
+/* ============================================================================= */
+/* Ordinateur : page à deux colonnes                                               */
+/* ============================================================================= */
+@media (min-width: 1100px) {
+  /* le panneau en page prend toute la largeur reçue ; la grille du profil se centre dedans */
+  body[data-pane="page"] #pane .pane:is(.pane-profil, .pane-moi) { max-width: none; padding: 0 16px 40px; }
+
+  /* fermer : collé au coin du panneau pendant le défilement, sans prendre de place dans la page */
+  body[data-pane="page"] #pane .pane:is(.pane-profil, .pane-moi) > .pane-x {
+    position: sticky;
+    top: 19px;
+    z-index: 4;
+    display: grid;
+    margin: 0 -8px -44px auto;
+  }
+
+  /*   [ en-tête       ] [ onglets          ]
+       [ vitrine, fixe ] [ contenu, défile  ]          */
+  #pane .pro:not(.moi-none) {
+    grid-template-columns: 460px minmax(0, 680px);
+    grid-template-areas:
+      "top  tabs"
+      "show body";
+    grid-template-rows: auto auto;
+    justify-content: center;
+    align-items: start;
+    column-gap: 32px;
+    row-gap: 14px;
+  }
+  #pane .pro:not(.moi-none) > .empty { grid-column: 1 / -1; }
+
+  /* en-tête : 16 px de marge haute dans sa propre boîte, pour couvrir le contenu qui passe dessous */
+  #pane .pro:not(.moi-none) > .pro-top {
+    grid-area: top;
+    position: sticky;
+    top: 0;
+    z-index: 3;
+    align-self: stretch;
+    padding-top: 16px;
+    background: var(--bg);
+  }
+  #pane .pro:not(.moi-none) > .pro-tabs {
+    grid-area: tabs;
+    justify-self: start;
+    /* place du bouton fermer, collé au coin du panneau à droite */
+    width: min(100% - 48px, 560px);
+    padding-top: 19px; /* 16 px + le 3 px du .seg */
+    /* le fond couvre aussi l'interligne de la grille : rien ne transparaît entre les onglets et le contenu */
+    padding-bottom: 17px;
+    margin-bottom: -14px;
+  }
+
+  /* vitrine : collée à sa place d'origine (en-tête de 66 px + interligne de 14 px), elle ne bouge plus */
+  #pane .pro:not(.moi-none) > .pro-show {
+    grid-area: show;
+    position: sticky;
+    top: 80px;
+    z-index: 1;
+    padding: 22px 40px 0;
+  }
+  #pane .pro:not(.moi-none) > .pro-body { grid-area: body; }
+
+  /* barre Enregistrer : dans la colonne de droite */
+  #pane .pro:not(.moi-none) .pro-save { margin-inline: 0; padding-inline: 0; }
+
+  /* Exploits et Statistiques sur deux colonnes, quand la colonne de droite fait 600 px ou plus
+     (fenêtre de 1 208 px et plus : #pane ≥ 1 124 = 2 × 16 + 460 + 32 + 600) */
+  @container pane (min-width: 1124px) {
+    .pro:is([data-tab="exploits"], [data-tab="stats"]) > .pro-body {
+      display: block;
+      columns: 2;
+      column-gap: 28px;
+    }
+    .pro:is([data-tab="exploits"], [data-tab="stats"]) > .pro-body > * {
+      break-inside: avoid;
+      margin: 0 0 16px;
+    }
+    /* route des trophées, courbe, tuiles du haut, notes : sur toute la largeur */
+    .pro:is([data-tab="exploits"], [data-tab="stats"]) > .pro-body > :not(.pf-sec) { column-span: all; }
+    .pro[data-tab="exploits"] > .pro-body > .pro-road { margin-inline: 0; }
+    /* dans une demi-colonne, les tuiles de la manière de jouer reviennent par 2 */
+    .pro .pf-style .pf-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  }
+}

@@ -1,0 +1,114 @@
+/* =============================================================================
+   Coquille grand écran (PLAN section 2). Liée dans index.html avec
+   media="(min-width: 700px) and (min-height: 600px)" : sous ce seuil (téléphone, téléphone couché), le
+   navigateur la charge sans l'appliquer. Aucune feuille existante n'est modifiée : tout se surcharge ici.
+
+   Paliers (mêmes nombres que js/ui/wide.js)
+     tablette    700 px et plus : barre d'onglets en bas, colonne de 680 px, feuilles à leur taille
+     ordinateur  1 100 px et plus (bloc @media plus bas) : rail d'onglets à gauche, panneau à droite
+
+   Conteneurs de requêtes : #app (container: app) et #pane (container: pane). Les écrans s'adaptent à la place
+   reçue avec @container app (…) / @container pane (…), jamais à la fenêtre : le panneau peut être ouvert.
+   Un conteneur devient le bloc de référence de ses descendants en position: fixed : toute couche fixe se pose
+   sur <body> (c'est déjà le cas de #sheet, #toast, #dice-layer, #die-ghosts, .bank-fx, .intro, .reveal…).
+
+   Grille de l'ordinateur
+     #shell   [ rail --rail ] [ principal minmax(0, 1fr) ] [ panneau --dock ]
+     #tabs    colonne 1, onglets empilés ; reste visible en partie et en campagne (D4)
+     #app     colonnes 2 et 3 ; colonne 2 seulement quand un panneau est ouvert en colonne (hors partie)
+     #pane    colonne 3 (<body data-pane="col">) ; colonnes 2 et 3 (<body data-pane="page">, Profil, Moi)
+     partie   #app garde les colonnes 2 et 3 : un panneau se pose par-dessus la colonne de droite, le tapis
+              ne change pas de boîte (les dés 3D n'ont pas à être recadrés)
+   ============================================================================= */
+
+#app { container: app / inline-size; }
+#pane { container: pane / inline-size; }
+
+/* ---------- Colonne : 560 -> 680 px (l'écran de jeu et la campagne ont leurs propres largeurs) ---------- */
+.screen:not(.game):not(.camp) { max-width: 680px; }
+.pane { max-width: 680px; }
+
+/* ---------- Feuilles : déjà centrées à partir de 700 × 520 (css/app.css) ; largeur selon leur classe ---------- */
+.sheet.rename,
+.sheet.confirm:not(.power, .seat, .tdb, .oral, .rescue) { width: min(420px, calc(100vw - 48px)); }
+.sheet:is(.bareme-sheet, .all-powers, .rule, .power, .keys-sheet) { width: min(560px, calc(100vw - 48px)); }
+/* choix de la tête : 7 têtes par rangée (grille auto-fill de css/setup.css) */
+.sheet.heads { width: min(720px, calc(100vw - 48px)); }
+
+/* ---------- Annonce de début de partie, révélation de palier ---------- */
+.in-col { width: min(560px, 100%, 70vh); }
+.in-head { width: clamp(84px, 33vw, 200px); }
+/* quatre têtes de front tiennent dans la colonne (min(…, 70vh)) : à 1 100 × 600, 120 px les faisaient déborder */
+.intro.n3 .in-head, .intro.n4 .in-head { width: clamp(56px, min(19vw, 15vh), 120px); }
+.intro.n5 .in-head, .intro.n6 .in-head { width: clamp(44px, 14vw, 92px); }
+/* le cadre se resserre autour de la colonne (760 px au plus, centré) au lieu de longer les bords */
+.in-frame { left: max(12px, calc(50% - 380px)); right: max(12px, calc(50% - 380px)); }
+.rv-stage { width: min(420px, 88vw, 52vh); }
+
+/* ============================================================================= */
+/* Ordinateur : rail à gauche, panneau en colonne à droite                         */
+/* ============================================================================= */
+@media (min-width: 1100px) {
+  :root {
+    --rail: 84px;
+    --dock: clamp(400px, 33vw, 480px); /* 422 px à 1 280, 475 px à 1 440 */
+    --dock-fill: rgba(116, 81, 63, 0.07); /* voile du rail et du panneau (celui de la barre d'onglets) */
+  }
+
+  /* la zone sûre du bas va sur #shell, une seule fois (la barre n'est plus en bas) */
+  #shell {
+    grid-template-columns: var(--rail) minmax(0, 1fr) var(--dock);
+    grid-template-rows: minmax(0, 1fr);
+    padding-bottom: var(--safe-b);
+  }
+
+  /* ---------- Rail ---------- */
+  /* visible partout, partie et campagne comprises (D4 ; css/app.css et css/camp-kit.css la masquent ailleurs) */
+  body[data-screen] #tabs { display: flex; }
+  #tabs {
+    grid-column: 1;
+    grid-row: 1;
+    position: relative;
+    z-index: 3; /* au-dessus du calque des dés 3D (#dice-layer, fixe, z-index 1) */
+    flex-direction: column;
+    justify-content: flex-start;
+    align-items: stretch;
+    gap: 2px;
+    min-height: 0;
+    padding: 12px 0;
+    overflow-y: auto;
+    scrollbar-width: none;
+    background: var(--dock-fill);
+  }
+  #tabs::-webkit-scrollbar { display: none; }
+  #tabs .tab {
+    flex: none;
+    width: 100%;
+    max-width: none;
+    min-height: 64px;
+    padding: 8px 2px;
+    gap: 4px;
+  }
+  /* Moi : en pied de rail, à part des quatre onglets de la taverne */
+  #tabs .tab[data-tab="moi"] { margin-top: auto; }
+
+  /* ---------- Principal et panneau ---------- */
+  #app { grid-column: 2 / 4; grid-row: 1; }
+  #pane { grid-column: 3; grid-row: 1; background: linear-gradient(var(--dock-fill), var(--dock-fill)) var(--bg); }
+  /* jamais de défilement de côté : l'effet d'une bannière (.plate-fx) qui dépasserait de la colonne est rogné au
+     bord. Les marges qui le laissent entier (PLAN 4.3 : 34 px en colonne, 40 px dans le Profil) sont aux feuilles
+     des écrans (wide-panes.css, wide-profile.css). */
+  #pane { overflow-x: hidden; }
+  /* panneau en colonne : l'écran reste visible à côté (hors partie, il cède la colonne 3) */
+  body:not([data-tab="jouer"]) #app { visibility: visible; }
+  body[data-pane="col"]:not([data-screen="game"]) #app { grid-column: 2; }
+  /* panneau en page : par-dessus l'écran, sur les colonnes 2 et 3 */
+  body:is([data-pane="page"], [data-tab="profil"], [data-tab="moi"]) #pane { grid-column: 2 / 4; background: var(--bg); }
+  body:is([data-pane="page"], [data-tab="profil"], [data-tab="moi"]) #app { visibility: hidden; }
+
+  /* en-tête du panneau : le bouton fermer revient (le rail ne ferme pas), Agrandir à côté */
+  #pane .pane-x { display: inline-grid; z-index: 3; }
+  #pane .pane-title { margin-right: 48px; }
+  #pane .pane-wide { position: absolute; top: 8px; right: 56px; z-index: 3; }
+  #pane .pane:has(> .pane-wide) .pane-title { margin-right: 100px; }
+}

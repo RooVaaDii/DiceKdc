@@ -280,6 +280,8 @@ img.class-art.capy { filter: none; }
 .card.row.ck-choice:active:not(:disabled) { transform: scale(0.98); }
 .card.row.ck-choice:disabled { opacity: 0.5; }
 .ck-choice-lead { flex: none; display: grid; place-items: center; min-width: 44px; }
+/* icônes de classe et de relique dans une liste de choix : 24 px (à 1 em, 15 px, la silhouette ne se lit pas) */
+.ck-choice-lead > .camp-ico, .ck-choice-lead > .relic-ico .ico { width: 24px; height: 24px; }
 .ck-choice-title { display: block; font-size: var(--fs-17); font-weight: 600; }
 .ck-confirm { flex: 1 1 auto; }
 
@@ -319,8 +321,9 @@ button.row.ck-hero:active { background: var(--surface-2); }
 .ck-purse > span { display: inline-flex; align-items: center; gap: 6px; }
 .ck-purse .icon { width: 18px; height: 18px; }
 .ck-purse b { color: var(--ink); }
-.ck-relic { align-items: flex-start; padding-top: 10px; padding-bottom: 10px; }
-.ck-relic .relic-ico { flex: none; display: grid; place-items: center; width: 32px; height: 32px; color: var(--accent); }
+/* .row.ck-relic : rangée de relique (le main de l'écran relique porte aussi .ck-relic, il garde ses marges) */
+.row.ck-relic { align-items: flex-start; padding-top: 10px; padding-bottom: 10px; }
+.row.ck-relic .relic-ico { flex: none; display: grid; place-items: center; width: 32px; height: 32px; color: var(--accent); }
 .ck-more { margin-top: 12px; }
 .row.ck-link { width: 100%; border: 0; background: none; text-align: left; color: var(--ink); font-size: var(--fs-17); font-weight: 600; }
 .row.ck-link:active { background: var(--surface-2); }
