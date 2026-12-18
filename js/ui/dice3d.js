@@ -20,7 +20,10 @@
 //       clear()                     vide le tapis 3D ; timeLeft() : ms restantes du lancer en cours
 
 const LIB = new URL('../vendor/dice3d-lib.js', import.meta.url).href;
-const SAFETY_MS = 6500;
+const SAFETY_MS = 9000;
+/** Pas d'horloge du lancer, au plus, entre deux images : un écran qui se fige un instant (textures des dés, rendu
+ *  de l'écran) met le vol en pause au lieu de le sauter. Sans cette borne, le téléphone montrait les dés déjà posés. */
+const MAX_DT = 50;
 
 let phase = 'idle'; // idle | loading | ready | off
 let loading = null;
@@ -65,12 +68,14 @@ export const flying = (key) => inFlight !== null && inFlight === key;
 /** Heure (Date.now) où le lancer en cours aura fini de rouler ; 0 sans lancer. Le vol est calculé d'avance. */
 export function landsAt() {
   if (!play) return 0;
-  const left = (play.frames.length - 1) * STEP * REC * 1000 - (performance.now() - play.t0);
+  const left = (play.frames.length - 1) * STEP * REC * 1000 - play.clock;
   return Date.now() + Math.max(0, left);
 }
 export const placed = (key) => (landed && landed.key === key ? landed.at : null);
 export const shows = (key, c, v) => shownKey === key && cubes.get(c)?.v === v;
-export const timeLeft = () => (play ? Math.max(0, play.dur - (performance.now() - play.t0)) : 0);
+export const timeLeft = () => (play ? Math.max(0, play.dur - play.clock) : 0);
+/** Un lancer est en vol (il peut durer plus que prévu si l'écran se fige : voir MAX_DT). */
+export const rolling = () => !!play;
 
 /** Appelé quand la 3D est vidée d'elle-même (taille de l'écran changée) : l'app redessine ses dés. */
 export function onCleared(fn) {
@@ -604,7 +609,10 @@ function tick(now) {
   raf = 0;
   let more = false;
   if (play) {
-    const t = Math.max(0, (now - play.t0) / (STEP * REC * 1000));
+    // horloge propre au vol : elle avance du temps écoulé, MAX_DT au plus par image (pause plutôt que saut)
+    play.clock += Math.min(MAX_DT, Math.max(0, now - play.last));
+    play.last = now;
+    const t = play.clock / (STEP * REC * 1000);
     const last = play.frames.length - 1;
     const i = Math.min(last, Math.floor(t));
     const j = Math.min(last, i + 1);
@@ -704,7 +712,7 @@ export async function throwDice(key, zoneEl, dice, size) {
   });
   applyFrame(sim.frames[0], order);
   const ok = await new Promise((resolve) => {
-    play = { frames: sim.frames, order, t0: performance.now(), dur: sim.dur, resolve };
+    play = { frames: sim.frames, order, t0: performance.now(), last: performance.now(), clock: 0, dur: sim.dur, resolve };
     kick();
     setTimeout(() => {
       if (play?.resolve !== resolve) return;

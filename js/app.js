@@ -525,6 +525,8 @@ async function boot() {
   }
 }
 boot();
+// dés 3D chargés dès l'ouverture (au repos), pas au premier lancer : le premier lancer roule comme les autres
+setTimeout(() => (window.requestIdleCallback ?? ((f) => setTimeout(f, 0)))(() => gameView.preload3d?.()), 1500);
 
 if ('serviceWorker' in navigator && location.protocol !== 'file:') {
   // Nouvelle version installée : on recharge aussitôt (la partie est sauvegardée), plus de version périmée.

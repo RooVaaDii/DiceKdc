@@ -426,6 +426,11 @@ function throw3d(zone) {
     const now = coreRef?.getGame();
     if (!now?.turn?.roll || rollKey(now) !== key) return; // un autre lancer a pris la place
     rollEnd = Date.now();
+    // lancer manqué (tapis pas encore mesurable, vol refusé) : on relance à l'image suivante, pas de dés posés d'office
+    if (!ok && !V3.flying(key) && !V3.placed(key)) {
+      requestAnimationFrame(() => rescue3d());
+      return;
+    }
     coreRef?.render();
   });
   return true;
@@ -470,7 +475,8 @@ function rescue3d(placeOnly = false) {
   const n = rethrows.get(key) ?? 0;
   if (rethrows.size > 50) rethrows.clear();
   rethrows.set(key, n + 1);
-  if (placeOnly || reduced() || n >= 2 || !throw3d(zone)) place3d(zone);
+  // les dés de l'app roulent toujours : posés d'office seulement en mouvement réduit, ou après 6 lancers manqués
+  if (placeOnly || reduced() || n >= 6 || !throw3d(zone)) place3d(zone);
 }
 
 /* ---------- Avant / après le rendu : dés gardés qui glissent (FLIP), scores qui comptent ---------- */
@@ -744,7 +750,8 @@ export function leave() {
   V3.clear();
 }
 
-export const busyUntil = () => rollEnd;
+// dés encore en vol (un lancer peut durer plus que prévu si l'écran se fige) : on attend qu'ils soient posés
+export const busyUntil = () => (V3.rolling() ? Math.max(rollEnd, Date.now() + 120) : rollEnd);
 /** Dés de l'app prêts à être lancés en 3D (ou 3D indisponible) : un bot ne lance pas avant. */
 export const diceReady = () => !V3.usable() || V3.ready();
 export const preload3d = () => V3.preload();

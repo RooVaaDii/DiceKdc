@@ -177,7 +177,7 @@ function incoming(g, j) {
   return aimed ? it.n + (f.enrage ?? 0) + (C.actOf(g.campaign)?.dmg ?? 0) : 0;
 }
 
-function drawBank(core) {
+function drawBank(core, again = false) {
   const g = core.getGame();
   if (!g || !C.inFight(g)) return core.closeModal();
   const c = g.campaign;
@@ -217,8 +217,7 @@ function drawBank(core) {
     .join('');
   const verbs = [allocOf().shields.length ? 'Parer' : '', alloc.revive != null ? 'Relever' : ''].filter(Boolean);
   const go = pv.dmg ? `Frapper : ${core.fmt(pv.dmg)} dégâts` : verbs.length ? `${verbs.join(' et ')} sans frapper` : 'Frapper : aucun dégât';
-  core.openModal(
-    `<h2 class="sheet-title">${core.fmt(pts)} points</h2>
+  const html = `<h2 class="sheet-title">${core.fmt(pts)} points</h2>
     <p class="sheet-text">Tout ce que vous ne dépensez pas frappe l’ennemi.</p>
     ${sectionH(`Parer · ${core.fmt(cost)} le bouclier`, core)}
     <p class="hint cf-note">Un bouclier arrête un cœur au prochain coup.</p>
@@ -228,9 +227,22 @@ function drawBank(core) {
     <div class="sheet-actions">
       <button class="btn btn-primary btn-lg btn-block" type="button" data-act="camp-bank-go">${go}</button>
       <button class="btn btn-ghost btn-block" type="button" data-act="close">Annuler</button>
-    </div>`,
-    'cf-bank ck-sheet'
-  );
+    </div>`;
+  // + / − / Relever : la feuille ouverte est mise à jour sur place (sans la rouvrir : pas d'entrée rejouée,
+  // même défilement, le focus reste sur le bouton touché)
+  const box = again && document.querySelector('#sheet:not([hidden]) > .sheet.cf-bank');
+  if (box) {
+    const top = box.scrollTop;
+    const a = document.activeElement;
+    const was = a && box.contains(a) && a.dataset.act ? `[data-act="${a.dataset.act}"][data-i="${a.dataset.i ?? ''}"]${a.dataset.d ? `[data-d="${a.dataset.d}"]` : ''}` : null;
+    for (const el of [...box.children]) if (!el.matches('.sheet-grab, .sheet-x')) el.remove();
+    box.insertAdjacentHTML('beforeend', html);
+    box.scrollTop = top;
+    const back = was && box.querySelector(was);
+    (back && !back.disabled ? back : box.querySelector('.sheet-x'))?.focus({ preventScroll: true });
+    return;
+  }
+  core.openModal(html, 'cf-bank ck-sheet');
 }
 
 /* ------------------------------------------------------------------ */
@@ -404,12 +416,12 @@ export const actions = {
   'camp-al': (el, core) => {
     const i = Number(el.dataset.i);
     alloc.shields[i] = Math.max(0, (alloc.shields[i] ?? 0) + Number(el.dataset.d));
-    drawBank(core);
+    drawBank(core, true);
   },
   'camp-al-revive': (el, core) => {
     const i = Number(el.dataset.i);
     alloc.revive = alloc.revive === i ? null : i;
-    drawBank(core);
+    drawBank(core, true);
   },
   'camp-bank-go': (_el, core) => {
     core.closeModal();
