@@ -535,6 +535,48 @@ if ('serviceWorker' in navigator && location.protocol !== 'file:') {
   if (document.readyState === 'complete') registerSW();
   else window.addEventListener('load', registerSW);
   document.addEventListener('visibilitychange', () => {
-    if (document.visibilityState === 'visible') navigator.serviceWorker.getRegistration().then((r) => r?.update()).catch(() => {});
+    if (document.visibilityState === 'visible') {
+      navigator.serviceWorker.getRegistration().then((r) => r?.update()).catch(() => {});
+      checkStale();
+    }
   });
+  if (!testMode) setTimeout(checkStale, 4000);
+}
+
+/**
+ * Garde-fou : si l'app tourne sur une version dont le serveur n'est plus (le cache de la version en ligne n'apparaît
+ * pas dans les 25 s qui suivent, malgré la demande de mise à jour), on vide les fichiers de l'app et on recharge
+ * depuis le réseau. Les données (localStorage : profil, campagnes, réglages) ne sont pas touchées. Une fois par
+ * 10 minutes au plus, pour ne jamais boucler.
+ */
+let staleCheck = null;
+function checkStale() {
+  if (staleCheck || !navigator.serviceWorker?.controller || !navigator.onLine || !('caches' in window)) return;
+  staleCheck = fetch('sw.js', { cache: 'no-store' })
+    .then((r) => (r.ok ? r.text() : ''))
+    .then((txt) => {
+      const live = /const CACHE = '([^']+)'/.exec(txt)?.[1];
+      if (!live) return;
+      const has = () => caches.keys().then((k) => k.includes(live));
+      return has().then((ok) => {
+        if (ok) return;
+        navigator.serviceWorker.getRegistration().then((r) => r?.update()).catch(() => {});
+        return new Promise((res) => setTimeout(res, 25000)).then(has).then((ok2) => {
+          if (ok2) return;
+          const KEY = 'des-de-taverne.reset-cache';
+          if (Date.now() - Number(sessionStorage.getItem(KEY) || 0) < 600000) return;
+          sessionStorage.setItem(KEY, String(Date.now()));
+          return navigator.serviceWorker
+            .getRegistrations()
+            .then((rs) => Promise.all(rs.map((r) => r.unregister())))
+            .then(() => caches.keys())
+            .then((ks) => Promise.all(ks.filter((k) => k.startsWith('des-de-taverne')).map((k) => caches.delete(k))))
+            .then(() => location.reload());
+        });
+      });
+    })
+    .catch(() => {})
+    .finally(() => {
+      staleCheck = null;
+    });
 }

@@ -1,5 +1,5 @@
 // Service worker : tout est mis en cache pour jouer hors ligne.
-const CACHE = 'des-de-taverne-v87-min';
+const CACHE = 'des-de-taverne-v88-min';
 // Liste générée depuis le disque par tools/assets/gen-precache.cjs : ne pas éditer à la main.
 // precache:start
 const ASSETS = [
@@ -129,8 +129,22 @@ const ASSETS = [
 ];
 // precache:end
 
+// Installation qui ne peut pas échouer : chaque fichier est demandé au serveur (jamais au cache HTTP du navigateur),
+// un par un ; un fichier qui ne vient pas (réseau mobile capricieux) n'empêche pas la nouvelle version de s'installer,
+// il sera pris sur le réseau à sa première demande. Avant, un seul échec (addAll) gardait l'ancienne version en place.
 self.addEventListener('install', (e) => {
-  e.waitUntil(caches.open(CACHE).then((c) => c.addAll(ASSETS)).then(() => self.skipWaiting()));
+  self.skipWaiting();
+  e.waitUntil(
+    caches.open(CACHE).then((c) =>
+      Promise.allSettled(
+        ASSETS.map((a) =>
+          fetch(new Request(a, { cache: 'reload' })).then((res) => {
+            if (res.ok) return c.put(a, res);
+          })
+        )
+      )
+    )
+  );
 });
 
 self.addEventListener('activate', (e) => {
@@ -165,6 +179,8 @@ self.addEventListener('fetch', (e) => {
   const req = e.request;
   const url = new URL(req.url);
   if (req.method !== 'GET' || url.origin !== location.origin || url.pathname.startsWith('/api/')) return;
+  // sw.js toujours au réseau : c'est par lui que l'app sait quelle version est en ligne (js/app.js, checkStale)
+  if (url.pathname.endsWith('/sw.js')) return;
   if (STATIC.test(url.pathname)) e.respondWith(cacheFirst(req, e));
   else e.respondWith(DEV ? networkFirst(req) : cachedApp(req));
 });
