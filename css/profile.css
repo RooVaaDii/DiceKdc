@@ -476,10 +476,14 @@
 .plate-slim .plate-light { top: -14cqw; height: 46cqw; }
 
 /* classement : rang, bannière entière (bouton vers la fiche), suppression */
-.troph-row.is-plate { gap: 6px; min-height: 0; padding: 18px 4px 6px 4px; background: none; box-shadow: none; clip-path: none; }
-.troph-row.is-plate + .troph-row.is-plate { margin-top: 2px; }
+.troph-row.is-plate { position: relative; display: block; min-height: 0; padding: 9px 4px 0; background: none; box-shadow: none; clip-path: none; touch-action: pan-y; }
+.troph-row.is-plate + .troph-row.is-plate { margin-top: 0; }
+.troph-row.is-plate .tr-slide { display: flex; align-items: center; gap: 6px; transform: translateX(var(--sx, 0px)); transition: transform 0.28s cubic-bezier(0.16, 1, 0.3, 1); }
+.troph-row.is-plate.is-open .tr-slide { transform: translateX(var(--sx, -64px)); }
+.troph-row.is-plate.is-drag .tr-slide, .troph-row.is-plate.is-drag .tr-del { transition: none; }
 .troph-row.is-plate .tr-pos { flex: none; width: 22px; }
 .tr-plate { all: unset; flex: 1 1 auto; min-width: 0; display: block; cursor: pointer; border-radius: 6px; }
 .tr-plate:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
 .tr-plate .plate { pointer-events: none; }
-.troph-row.is-plate .tr-del { flex: none; }
+.troph-row.is-plate .tr-del { position: absolute; right: 6px; top: calc(50% + 4px); translate: 0 -50%; opacity: var(--so, 0); scale: calc(0.6 + 0.4 * var(--so, 0)); pointer-events: none; transition: opacity 0.2s, scale 0.28s cubic-bezier(0.16, 1, 0.3, 1); }
+.troph-row.is-plate.is-open .tr-del { --so: 1; pointer-events: auto; }

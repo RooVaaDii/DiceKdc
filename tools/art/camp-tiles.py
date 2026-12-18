@@ -5,7 +5,6 @@
 
 Chaque planche est une rangée de tuiles encadrées (bord d'encre, bande bleue, quadrilobes rouges).
 Sortie dans img/camp/ :
-  cls-<classe>.webp       portrait de classe, 256 px
   <ennemi>.webp           vignette carrée encadrée, 288 px (le bas du cadre est refait avec le haut retourné,
                           sous la banderole du nom)
   <ennemi>-card.webp      la carte entière avec son nom, 360 px de large
@@ -21,7 +20,6 @@ OUT = os.path.join(ROOT, 'img', 'camp')
 
 # planche -> noms des tuiles, de gauche à droite
 SHEETS = {
-    'classes.webp': ['cls-pretre', 'cls-mage', 'cls-chevalier', 'cls-voleur'],
     'acte1.webp': ['loups', 'brigands', 'sanglier', 'chevalier_noir', 'seigneur_brigand'],
 }
 
@@ -80,11 +78,8 @@ def main():
         found = tiles(sheet)
         assert len(found) == len(names), f'{file} : {len(found)} tuiles pour {len(names)} noms'
         for t, name in zip(found, names):
-            if name.startswith('cls-'):
-                save(t, name, (256, 256))
-            else:
-                save(square(t), name, (288, 288))
-                save(t, name + '-card', (360, round(t.size[1] * 360 / t.size[0])))
+            save(square(t), name, (288, 288))
+            save(t, name + '-card', (360, round(t.size[1] * 360 / t.size[0])))
             print('img/camp/' + name)
 
 

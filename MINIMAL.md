@@ -97,7 +97,7 @@ Repo `/Users/vadillo_r/Documents/Perso/Dev/DiceKdc`, branch **`minimal`** (cut f
 - **No full re-render flash**: `setApp` morphs the DOM (move `panel.morph`/`morphHtml` from G's work into `js/ui/morph.js` and use it for every screen).
 - **Keep contracts**: keep the `data-act` names and `window.__dk` (`?test=1`), so that `tools/check/flows.cjs` keeps working. Adapt flows.cjs selectors where the DOM changed; never weaken what a scenario asserts. S10 becomes "hold to roll: hold → dice in hand shake → release → roll = state; Escape cancels".
 - **The iOS PWA bottom-gap fix in `css/base.css` and `js/app.js` must survive into the new CSS**: `html, body { height: 100%; height: 100dvh }`, and `@media (display-mode: standalone), (display-mode: fullscreen) { html, body { height: 100vh; height: 100lvh } }`, plus the same for the full-height variable. Never pin a height from innerHeight in installed mode. Apply each safe-area inset exactly once.
-- **Service worker**: CACHE is `des-de-taverne-v79-min` (bump on every release), regenerate the precache (`tools/assets/gen-precache.cjs` may need its sprite checks loosened since sprites are gone), `--check` green. HTML is never cached under asset names.
+- **Service worker**: CACHE is `des-de-taverne-v80-min` (bump on every release), regenerate the precache (`tools/assets/gen-precache.cjs` may need its sprite checks loosened since sprites are gone), `--check` green. HTML is never cached under asset names.
 - `localStorage` keys are unchanged.
 - **Romain's global rules for sub-agents**: headless only, never `open`, never a visible window. Serve with `python3 -m http.server <port> --bind 127.0.0.1` (record the PID, kill it, confirm the port is free). No `npm run build`, no wrangler, no git commit: the coordinator builds, deploys and commits. playwright-core via `NODE_PATH=<dossier node_modules contenant playwright-core>`, Chromium `<chrome-headless-shell>`.
 - **Checks**:
@@ -144,7 +144,7 @@ Done in the third session (2026-12-16):
 - Ranking: the in-game tab is "En cours" (the four tabs fit on a 375 px phone); averages are a styled list. `ui.cjs` now checks the in-game ranking.
 - End screen: the trophy change is its own "Trophées" block (before › after, ±delta), no longer next to the score.
 - A worn look (wood background, grain, torn/worn SVG masks on buttons and cards) and filled gothic icons were tried (56319b3), then removed at Romain's request: back to the plain minimal look of 6129775. The power emblems were kept (js/ui/power-icons.js: `powerIcon(id)`, `powerBadge(id, c, size)`; draft cards, power sheet, table powers, game chips, rules). Romain saw no card reveal in the draft on iPhone with that look; Chromium played it normally, so the likely cause is the masks (`-webkit-mask-box-image` / `mask-border`) on the animated 3D cards in Safari (not verifiable here, no WebKit); do not put masks on animated elements, and check animations on a real iPhone.
-- CACHE `des-de-taverne-v79-min`.
+- CACHE `des-de-taverne-v80-min`.
 
 Done in the fourth session (2026-12-16):
 - Power dice of the app (Powers mode): the three loaded dice of the player show their material instead of a flat tint: obsidian (black, gold pips), marble (veined grey), amber (yellow, black pips), from `dice-styles.js` (`stylesFor`, new `dieLook` / `dieWord`). `dieHtml` and `powerBadge` take a material name in `color` (classes `.m-obsidian`, `.m-marble`, `.m-amber`). Real dice keep the colour tints.
@@ -154,7 +154,7 @@ Done in the fifth session (2026-12-16):
 - Power dice: always a face (dice not yet rolled show 1–6, never a blank square); the power emblem is inlaid over the whole face at low opacity, pips on top (`dieHtml(v, { mark: id })`, `.die-logo`). In Powers mode, real dice too: only the 3 loaded dice differ (obsidian, marble, amber), the 3 others are plain ivory; labels say « dé d’obsidienne », « dé ordinaire » (`dieWord`).
 - Set-aside: kept dice fly in an arc from the throw to the kept row (a fixed copy, the row clips), the remaining dice slide to their new place keeping their old face, then only they roll (`SET_MS` 460 ms, then `ROLL_MS`). While holding to roll, the selection already sits in the kept row.
 - Tray: Romain's leather tray illustration (img/tray-top|mid|bot-v1.webp, cut from his image with the outside made transparent): top (crest) and bottom (fleur-de-lis) keep their proportions, the middle stretches; content sits on the leather (`.tray-in`, margins in cqw, the tray is an inline-size container); in landscape the tray keeps the picture's proportions. Toasts and the bank card anchor on the leather. No CSS mask.
-- `img/` is built, long-cached (versioned names) and precached again. CACHE `des-de-taverne-v79-min`.
+- `img/` is built, long-cached (versioned names) and precached again. CACHE `des-de-taverne-v80-min`.
 
 ### Sixième passe (cache v48)
 - Tapis : l'image entière (bougie, chope, plateau, bourse, dés) sert de fond ; les dés se posent dans le cuir (`.tray-skin`, `img/table-v1.webp`).
@@ -285,13 +285,13 @@ Done in the fifth session (2026-12-16):
   balance sur l'onglet, page de grimoire pour les panneaux, bannières qui se déploient. Coins des choix retenus
   et tige du fanion VS alignés au pixel. Statistiques : règles orales (Trou de bite, Fion : dit, subi, à tort).
 
-## v74 (cache `v79-min`)
+## v74 (cache `v80-min`)
 
 - Dés 3D lancés depuis le coin bas de l'écran, hors du tapis : les deux bords de ce coin se ferment une fois tous les dés entrés.
 - Plus de lancer « appui tenu » : un clic sur Lancer / Relancer lance.
 - Animations sobres : feuilles qui montent du bas et y redescendent (sans rebond), boîte en fondu sur grand écran, panneaux et écrans en fondu court ; sceau sur les choix, enseigne des onglets et bannières déroulées retirés.
 
-## v75 (cache `v79-min`)
+## v75 (cache `v80-min`)
 
 Mouvement revu selon les règles des skills taste-skill (Leonxlnx) et impeccable (pbakaus), pour une app « produit » :
 - une seule courbe d'arrivée `--ease` = `cubic-bezier(0.16, 1, 0.3, 1)` (décélération franche) et une de sortie `--ease-exit` ; aucun rebond ni dépassement nulle part (CSS et WAAPI) ;
@@ -314,3 +314,4 @@ Mouvement revu selon les règles des skills taste-skill (Leonxlnx) et impeccable
 - v77 : bannières refaites d'après la référence (buste sans médaillon, fanion d'armoiries, séparateurs, 3 emplacements de médailles, ruban de niveau), 10 cadres (parchemin, chêne, cuir clouté, fer forgé, bronze, givre, or, fer de braise, runique, royal), médailles distinctes par groupe et par métal, meubles redessinés, effets discrets qui tournent autour du cadre ; profil d'essai (tout débloqué, enregistré sur l'appareil) depuis le classement ou la page profil.
 - v78 : bannière moins haute (15 : 4), écu des armoiries à gauche, buste qui dépasse en haut, barre d'XP discrète ; fonds riches (damassé, ciel étoilé, marbre veiné d'or, vitrail, feuille d'or, gemmes serties) sur l'écu et la bannière ; cadres rares plus ornés (rinceaux gravés, perles, volutes d'angle, cimier couronné) ; effets refaits en SVG (traînées vectorielles, sans WebGL) ; onglet Armoiries en dernier ; « Qui es-tu ? » à l'ouverture, le joueur de l'appareil est toujours premier ; bot plus rapide à choisir ses dés ; dés 3D recadrés (et non effacés) quand la fenêtre change de taille.
 - v79 : décors replacés à droite, en trois plans estompés et animés (château, moulin, lune, dragon, forêt aux lucioles, tournoi, port et phare, cathédrale, cimes et aurore, cité d'or) ; effets nettement plus marqués, qui débordent du cadre ; classement en bannières fines, sans XP ; « Rien ne marque » joué tout seul après l'arrêt des dés (fenêtre de sauvetage si un pouvoir peut sauver), avec l'illustration du capybara en larmes ; encaissement : titre propre à chaque palier écrit le long du ruban (texte d'origine effacé, tools/art/bank.py), pièces, étincelles, tremblement, soleil de rayons qui tourne au palier légendaire.
+- v80 : aventure refaite dans la langue de l'app (js/ui/camp-orn.js, css/adventure.css) : aplats sans dégradé, zones à coins creusés, titres en fraktur entre deux filets, choix en cartouche rouille ; carte de la route (sentiers en pointillés, chemin parcouru, fanion de la compagnie, pastilles des lieux, décor de l'acte en filigrane) ; rencontres à lettrine rouge ; ennemis des actes II à IV illustrés (planche fournie, tools/art/camp-flat.py) ; classes en têtes de capybara ; classement : bannières resserrées, poubelle découverte en glissant vers la gauche.

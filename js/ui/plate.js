@@ -300,7 +300,7 @@ const cloud = (x, y, s = 1) => `<path d="M${x} ${y}a${8 * s} ${5 * s} 0 0 1 ${16
 const pine = (x, b, h) => `M${x} ${f1(b - h)}L${f1(x + h * 0.22)} ${f1(b - h * 0.62)}H${f1(x + h * 0.12)}L${f1(x + h * 0.32)} ${f1(b - h * 0.28)}H${f1(x + h * 0.2)}L${f1(x + h * 0.4)} ${b}H${f1(x - h * 0.4)}L${f1(x - h * 0.2)} ${f1(b - h * 0.28)}H${f1(x - h * 0.32)}L${f1(x - h * 0.12)} ${f1(b - h * 0.62)}H${f1(x - h * 0.22)}Z`;
 const stars = (pts) => pts.map(([x, y, r], k) => `<circle class="dc-star" style="--d:${f1(k * 0.37)}s" cx="${x}" cy="${y}" r="${r}"/>`).join('');
 
-const DECORS = {
+export const DECORS = {
   chateau: `<g class="s1"><path d="${FAR}"/><g class="dc-cloud">${cloud(14, 24)}${cloud(126, 14, 0.8)}</g></g>
     <g class="s2"><path d="${CASTLE}"/>${CASTLE_FLAGS}</g>${CASTLE_WIN}<path class="s3" d="${HILLS}"/>`,
   moulin: `<path class="s1" d="${FAR}"/>

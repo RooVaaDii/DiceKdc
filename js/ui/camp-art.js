@@ -131,9 +131,12 @@ const BEASTS = {
     <path d="M94 30l4 62h-4l-4-62z" fill="${STEEL}"/><path d="M86 92h16v4H86z" fill="${GOLD}"/>`,
 };
 
-/** Illustrations peintes (img/camp/, tools/art/camp-tiles.py) : vignette carrée et carte avec le nom. */
-const PAINTED = new Set(['loups', 'brigands', 'sanglier', 'chevalier_noir', 'seigneur_brigand']);
-const PAINTED_CLASS = new Set(['chevalier', 'pretre', 'mage', 'voleur']);
+/** Illustrations (img/camp/ ; acte I : tools/art/camp-tiles.py, actes II à IV : tools/art/camp-flat.py) :
+ *  vignette carrée et carte avec le nom. */
+const PAINTED = new Set(['loups', 'brigands', 'sanglier', 'chevalier_noir', 'seigneur_brigand',
+  'goules', 'feux_follets', 'troll', 'sorciere', 'gargouilles', 'cultistes', 'liche', 'dragon', 'spectres', 'roi_mort']);
+/** Classes : les têtes de capybara des joueurs (img/heads/). */
+const CLASS_HEAD = { chevalier: 'chevalier', pretre: 'eveque', mage: 'mage', voleur: 'ombre' };
 const img = (src, cls) => `<img class="${cls}" src="${src}" alt="" decoding="async" draggable="false">`;
 
 /** Quadrilobe rouge des coins (cx, cy : centre). */
@@ -174,7 +177,7 @@ export function enemyCard(id, cls = '') {
 /** Portrait d'une classe (cartes de choix, compagnie). */
 export function classArt(id, cls = '') {
   const c = `class-art${cls ? ` ${cls}` : ''}`;
-  if (PAINTED_CLASS.has(id)) return img(`img/camp/cls-${id}.webp`, `${c} painted`);
+  if (CLASS_HEAD[id]) return img(`img/heads/${CLASS_HEAD[id]}.webp`, `${c} capy`);
   return framed(`<g transform="translate(20 18) scale(3.4)" fill="#1a120b">${(CLASS_ICONS[id] ?? '').replaceAll('fill="currentColor"', '')}</g>`, c);
 }
 

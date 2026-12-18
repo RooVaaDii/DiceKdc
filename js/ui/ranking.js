@@ -8,6 +8,65 @@ import { plateHtml } from './plate.js';
 
 export const title = 'Classement';
 
+/* Glisser une bannière vers la gauche découvre la poubelle ; un appui ailleurs la referme. */
+const OPEN = 64;
+let drag = null;
+const closeAll = (except) => document.querySelectorAll('.troph-row.is-open').forEach((r) => r !== except && r.classList.remove('is-open'));
+const setX = (row, x) => {
+  row.style.setProperty('--sx', `${x}px`);
+  row.style.setProperty('--so', `${Math.min(1, -x / OPEN)}`);
+};
+document.addEventListener('pointerdown', (e) => {
+  const row = e.target.closest?.('.troph-row.is-plate');
+  if (!row || e.target.closest('.tr-del')) {
+    if (!e.target.closest?.('.tr-del')) closeAll();
+    return;
+  }
+  closeAll(row);
+  drag = { row, id: e.pointerId, x0: e.clientX, y0: e.clientY, base: row.classList.contains('is-open') ? -OPEN : 0, moved: false, lock: null };
+});
+document.addEventListener('pointermove', (e) => {
+  if (!drag || e.pointerId !== drag.id) return;
+  const dx = e.clientX - drag.x0;
+  const dy = e.clientY - drag.y0;
+  if (!drag.lock && Math.hypot(dx, dy) > 8) drag.lock = Math.abs(dx) > Math.abs(dy) ? 'x' : 'y';
+  if (drag.lock !== 'x') return;
+  drag.moved = true;
+  drag.row.classList.add('is-drag');
+  setX(drag.row, Math.max(-OPEN - 24, Math.min(0, drag.base + dx)));
+});
+const endDrag = (e) => {
+  if (!drag || e.pointerId !== drag.id) return;
+  const { row, moved, base } = drag;
+  if (moved) {
+    const x = parseFloat(row.style.getPropertyValue('--sx')) || 0;
+    row.classList.toggle('is-open', x < -OPEN / 2);
+    row.dataset.swiped = '1';
+  } else if (base) {
+    row.classList.remove('is-open');
+    row.dataset.swiped = '1';
+  }
+  row.classList.remove('is-drag');
+  row.style.removeProperty('--sx');
+  row.style.removeProperty('--so');
+  drag = null;
+};
+document.addEventListener('pointerup', endDrag);
+document.addEventListener('pointercancel', endDrag);
+// un glissé (ou la fermeture d'une rangée ouverte) n'ouvre pas la fiche
+document.addEventListener(
+  'click',
+  (e) => {
+    const row = e.target.closest?.('.troph-row.is-plate');
+    if (row?.dataset.swiped && !e.target.closest('.tr-del')) {
+      e.preventDefault();
+      e.stopImmediatePropagation();
+    }
+    if (row) delete row.dataset.swiped;
+  },
+  true,
+);
+
 let tab = null; // onglet choisi (null : selon le contexte)
 
 const TABS = [
@@ -54,11 +113,11 @@ function trophies(core) {
     .map((p, k) => {
       if (p.trophies !== prev) rank = k + 1;
       prev = p.trophies;
-      return `<li class="troph-row is-plate">
-        <span class="tr-pos">${rank}</span>
-        <button class="tr-plate" type="button" data-act="rank-profile" data-id="${esc(p.id)}" aria-label="Fiche de ${esc(p.name)} : ${fmt(p.trophies ?? 0)} trophées, ${plural(p.wins ?? 0, 'victoire')}">${plateHtml({ ...p, head: core.headOf(p.name) }, lookOf(p.name, p), { slim: true, cls: 'rank-plate' })}</button>
-        <button class="icon-btn tr-del" type="button" data-act="rank-del" data-id="${esc(p.id)}" aria-label="Supprimer ${esc(p.name)}">${core.ico('trash')}</button>
-      </li>`;;
+      return `<li class="troph-row is-plate" data-key="rk-${esc(p.id)}">
+        <div class="tr-slide"><span class="tr-pos">${rank}</span>
+        <button class="tr-plate" type="button" data-act="rank-profile" data-id="${esc(p.id)}" aria-label="Fiche de ${esc(p.name)} : ${fmt(p.trophies ?? 0)} trophées, ${plural(p.wins ?? 0, 'victoire')}">${plateHtml({ ...p, head: core.headOf(p.name) }, lookOf(p.name, p), { slim: true, cls: 'rank-plate' })}</button></div>
+        <button class="icon-btn tr-del" tabindex="-1" type="button" data-act="rank-del" data-id="${esc(p.id)}" aria-label="Supprimer ${esc(p.name)}">${core.ico('trash')}</button>
+      </li>`;
     })
     .join('')}</ol>${foot}`;
 }
