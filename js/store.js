@@ -64,6 +64,7 @@ export function upsertPast(game) {
     diceCount: game.diceCount,
     rounds: game.round,
     mode: game.mode ?? 'classic',
+    ...(game.online ? { online: game.online } : {}), // duel en ligne : { match, reason }
     winners: game.winners,
     players: game.players.map((p) => ({
       name: p.name,
@@ -128,4 +129,18 @@ export function loadLive() {
 
 export function saveLive(live) {
   write(LIVE_KEY, live);
+}
+
+/* ---------- Duel en ligne (js/online.js) ---------- */
+
+// Jeton du duel en cours, pour le reprendre après une coupure ou à la réouverture de l'app :
+// { v: 1, match, ticket, seat, target, foe, at }. Effacé quand on quitte le duel.
+const ONLINE_KEY = 'des-de-taverne.online.v1';
+
+export function loadOnline() {
+  return read(ONLINE_KEY);
+}
+
+export function saveOnline(value) {
+  write(ONLINE_KEY, value);
 }

@@ -1,5 +1,6 @@
-// Écran Jouer (pas de partie) : d'abord les trois bannières des modes (Classique, Pouvoirs, Campagne) ;
+// Écran Jouer (pas de partie) : d'abord les quatre bannières (Classique, Pouvoirs, Campagne, En ligne) ;
 // une bannière touchée ouvre la page du mode : ce qu'il faut savoir, les joueurs (ajout par nom, habitués, bot), les réglages.
+// En ligne (duel classé contre un inconnu) : sa page, la recherche et la fin sont dans ./online.js.
 // Rendu simple sur les composants de css/app.css ; la mise en page propre à l'écran va dans css/setup.css.
 import * as CUI from './campaign.js';
 import * as START from './camp/start.js';
@@ -10,6 +11,7 @@ import { headHtml, headGridHtml, canPickHead } from '../heads.js';
 import { headNeed, RULE } from '../unlocks.js';
 import * as S from '../store.js';
 import * as BOT from '../bot.js';
+import * as ONLINE from './online.js';
 
 /** Trophées d'un nom saisi (profil partagé du même nom), ou null. */
 function trophiesOf(core, name) {
@@ -130,6 +132,8 @@ const ART = {
   classic: new URL('../../img/modes/classic.webp', import.meta.url).href,
   powers: new URL('../../img/modes/powers.webp', import.meta.url).href,
   adventure: new URL('../../img/modes/adventure.webp', import.meta.url).href,
+  // PROVISOIRE (décision D15 du plan matchmaking) : l'art de Classique, en attendant une illustration propre à En ligne
+  online: ONLINE.ART,
 };
 const MODES = {
   classic: {
@@ -155,6 +159,8 @@ const MODES = {
   },
 };
 const MODE_IDS = ['classic', 'powers', 'adventure'];
+/** Bannière En ligne : pas un mode de la mise en route (pas de joueurs ni de réglages), elle ouvre sa page. */
+const ONLINE_BANNER = { title: 'En ligne', short: 'Un duel contre un joueur de ton niveau.' };
 
 /** Page du mode ouverte (sinon : les bannières). Une table ouverte mène droit à la page. */
 let picked = false;
@@ -168,6 +174,7 @@ function home(core) {
   <main class="screen setup setup-home">
     <header class="app-head"><span class="ah-rule" aria-hidden="true"></span>${lys('ah-lys')}<h1 class="ah-title">Farkle</h1>${lys('ah-lys')}<span class="ah-rule" aria-hidden="true"></span></header>
     <p class="home-lead">Quelle partie ce soir ?</p>
+    ${ONLINE.homeBand(core)}
     <nav class="mode-list" aria-label="Modes de jeu">
       ${MODE_IDS.map((m, k) => {
         const M = MODES[m];
@@ -179,6 +186,12 @@ function home(core) {
           ${core.ico('chevron', 'mb-go')}
         </button>`;
       }).join('')}
+      <button class="mode-banner mb-online" type="button" style="--k:${MODE_IDS.length}" data-act="online-open" aria-label="${ONLINE_BANNER.title} : ${ONLINE_BANNER.short}">
+          ${frameHtml('banner', 'mb-frame')}
+          <img class="mb-art" src="${ART.online}" alt="" width="96" height="96" decoding="async">
+          <span class="mb-txt"><b class="mb-title">${ONLINE_BANNER.title}</b><span class="mb-tag">${ONLINE_BANNER.short}</span><span class="mb-meta">${ONLINE.bannerMeta(core)}</span></span>
+          ${core.ico('chevron', 'mb-go')}
+        </button>
     </nav>
     ${bannerHtml(core)}
     ${core.live.active ? '' : `<button class="btn btn-ghost setup-join" type="button" data-act="setup-join">${core.ico('table')}Rejoindre une table</button>`}
@@ -186,6 +199,7 @@ function home(core) {
 }
 
 export function render(_game, core) {
+  if (ONLINE.showing()) return ONLINE.render(core);
   if (!onModePage(core)) return home(core);
   const setup = core.getSetup();
   const m = setup.mode;
@@ -343,6 +357,7 @@ export const actions = {
   'setup-opt': (el, core) => {
     const key = el.dataset.key;
     if (key === 'mode') {
+      ONLINE.close();
       // bannière d'un mode : sa page ; la campagne se joue sans bot. Campagne : onglet par défaut (Reprendre s'il y a
       // une campagne en cours), ou celui demandé (dataset.tab : 'resume' | 'new')
       picked = true;
@@ -361,6 +376,7 @@ export const actions = {
     save(core, (s) => (s[key] = key === 'roll' ? el.dataset.v : Number(el.dataset.v)));
   },
   'setup-back': (_el, core) => {
+    ONLINE.close();
     picked = false;
     backedAt = core.live.code ?? null;
     draft = '';
@@ -368,11 +384,25 @@ export const actions = {
   },
   'setup-roster': (el, core) => addFromRoster(core, el.dataset.name),
   'setup-start': (_el, core) => {
+    // une partie sur cet appareil et une recherche en ligne ne vont pas ensemble
+    ONLINE.stopSearch(core, 'Une partie commence sur cet appareil.');
     if (core.getSetup().mode === 'adventure') START.openPage(); // au retour (pause), la page rouvre sur « Reprendre »
     core.startGame();
   },
   'camp-heroic': (el, core) => save(core, (s) => (s.heroic = el.dataset.v === '1')),
   'setup-join': (_el, core) => core.openPane('table'),
+  // En ligne, personne en vue : la page Classique avec un bot face au joueur de l'appareil (rien n'est lancé)
+  'online-bot': (_el, core) => {
+    const s = core.getSetup();
+    const me = s.names.find((n, i) => n.trim() && !s.bots[i]) ?? '';
+    core.setSetup({ ...s, mode: 'classic', names: [me, ''], bots: [null, 'ruse'], starter: 0, roll: 'app' });
+    ONLINE.close();
+    picked = true;
+    draft = '';
+    core.closePane();
+    core.render();
+    core.toast('Une partie contre un bot', { sub: 'Touche Jouer pour la lancer : la recherche s’arrêtera.', ms: 2600, now: true });
+  },
   'setup-known-more': (_el, core) => {
     showAllKnown = !showAllKnown;
     core.render();

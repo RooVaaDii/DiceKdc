@@ -5,6 +5,7 @@
 //    arrière-plan), pour qu'annuler le dernier coup juste après la fin ne compte pas de trophées ; cancelResult
 //    le retire tant qu'il n'est pas parti ;
 //  - échec réseau : l'envoi est gardé et retenté (délai croissant) ; réponse 4xx : l'envoi est abandonné.
+//  - duel en ligne : rien n'est envoyé (le serveur note la partie) ; applyOnline range les écarts reçus dans `over`.
 // Ce module ne dépend pas de app.js : il lit et écrit localStorage lui-même.
 import { nameKey } from './elo.js';
 import { gameStats } from './stats.js';
@@ -335,6 +336,40 @@ export function queueFeat(feat, players, key) {
   saveOutbox();
   changed('outbox');
   flush().catch(() => {});
+  return true;
+}
+
+/**
+ * Duel en ligne terminé (message `over` de js/online.js) : le serveur a déjà noté la partie et donne les écarts de
+ * trophées par place. Ils sont rangés tout de suite dans le cache, sans rien envoyer : trophées, parties et
+ * victoires des deux profils (Classement, Moi), et résultat de la partie sous son id (resultFor, écran de fin).
+ * Une seule fois par partie (un second `over` de la même partie ne recompte rien). La prochaine synchronisation
+ * recharge la liste complète du serveur, qui fait foi.
+ * @param {{id:string, players:{pid?:string, name?:string, trophies?:number}[], deltas:number[], winner?:number|null}} r
+ * @returns {boolean} true si rangé maintenant
+ */
+export function applyOnline({ id, players, deltas, winner = null } = {}) {
+  if (!id || !Array.isArray(players) || !Array.isArray(deltas) || cache.results[id]) return false;
+  const rows = [];
+  players.forEach((pl, i) => {
+    const delta = deltas[i];
+    if (!pl || !Number.isFinite(delta)) return;
+    const p = (pl.pid && get(pl.pid)) || (pl.name ? byName(pl.name) : null);
+    const before = Number.isFinite(p?.trophies) ? p.trophies : Number.isFinite(pl.trophies) ? pl.trophies : null;
+    if (before == null) return;
+    const after = before + delta;
+    if (p) {
+      p.trophies = after;
+      p.games = (p.games ?? 0) + 1;
+      if (winner === i) p.wins = (p.wins ?? 0) + 1;
+    }
+    rows.push({ pid: pl.pid ?? p?.id ?? null, name: pl.name ?? p?.name ?? '', before, after, delta });
+  });
+  if (!rows.length) return false;
+  rememberResult(id, { rated: true, deltas: rows, duplicate: false, online: true });
+  cache.rev = null; // forcer un rechargement complet à la prochaine synchronisation
+  saveCache();
+  changed('result');
   return true;
 }
 

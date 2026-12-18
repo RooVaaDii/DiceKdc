@@ -41,7 +41,7 @@ for (const file of walk('dist')) {
 writeFileSync(
   'worker/embed.js',
   `// Généré par scripts/embed.mjs — ne pas modifier.
-import api, { Table, Profiles } from './index.js';
+import api, { Table, Profiles, Lobby, Match } from './index.js';
 
 const FILES = ${JSON.stringify(files)};
 const bytes = new Map();
@@ -69,7 +69,7 @@ export default {
     return api.fetch(request, { ...env, ASSETS }, ctx);
   },
 };
-export { Table, Profiles };
+export { Table, Profiles, Lobby, Match };
 `
 );
 console.log(`worker/embed.js prêt (${Object.keys(files).length} fichiers embarqués)`);

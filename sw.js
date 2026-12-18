@@ -1,5 +1,5 @@
 // Service worker : tout est mis en cache pour jouer hors ligne.
-const CACHE = 'des-de-taverne-v94-min';
+const CACHE = 'des-de-taverne-v95-min';
 // Liste générée depuis le disque par tools/assets/gen-precache.cjs : ne pas éditer à la main.
 // precache:start
 const ASSETS = [
@@ -14,11 +14,13 @@ const ASSETS = [
   'css/camp-start.css',
   'css/game.css',
   'css/keys.css',
+  'css/online.css',
   'css/panes.css',
   'css/pointer.css',
   'css/profile.css',
   'css/setup.css',
   'css/wide-game.css',
+  'css/wide-online.css',
   'css/wide-panes.css',
   'css/wide-profile.css',
   'css/wide-setup.css',
@@ -35,6 +37,11 @@ const ASSETS = [
   'js/game.js',
   'js/heads.js',
   'js/live.js',
+  'js/online.js',
+  'js/online/names.js',
+  'js/online/pairing.js',
+  'js/online/proto.js',
+  'js/online/referee.js',
   'js/power-events.js',
   'js/powers.js',
   'js/profiles.js',
@@ -68,6 +75,7 @@ const ASSETS = [
   'js/ui/mine.js',
   'js/ui/modals.js',
   'js/ui/morph.js',
+  'js/ui/online.js',
   'js/ui/over.js',
   'js/ui/plate.js',
   'js/ui/power-icons.js',

@@ -6,7 +6,8 @@
 // css/wide-shell.css). Pendant le tirage et sur l'écran de fin, « Jouer » ouvre le
 // menu de la partie (data-act="menu-open", traité par app.js).
 //
-// Contrat : initShell({ onTab }), setTab(name), setLiveBadge({ active, status, peers }).
+// Contrat : initShell({ onTab }), setTab(name), setLiveBadge({ active, status, peers }), setSearchBadge(on)
+// (pastille de l'onglet Jouer pendant une recherche d'adversaire en ligne : js/ui/online.js).
 import { getGame, paneOpen, core } from '../core.js';
 import { sheetCentered } from './wide.js';
 
@@ -97,4 +98,19 @@ export function setLiveBadge({ active, status, peers } = {}) {
   b.className = `tab-badge${active ? ` s-${status}` : ''}`;
   b.textContent = active ? String(status === 'online' ? Math.max(1, peers | 0) : status === 'connecting' ? '…' : '!') : '';
   t.setAttribute('aria-label', active ? `Table : ${core.liveLabel()}` : 'Table');
+}
+
+/** Pastille de l'onglet Jouer : une recherche d'adversaire en ligne tourne (elle continue pendant qu'on navigue). */
+export function setSearchBadge(on) {
+  const t = document.querySelector('#tabs .tab[data-tab="jouer"]');
+  if (!t) return;
+  let b = t.querySelector('.tab-badge');
+  if (!b && !on) return;
+  if (!b) {
+    b = document.createElement('span');
+    b.className = 'tab-badge s-search';
+    b.innerHTML = '<span class="sr-only">recherche d’un adversaire en cours</span>';
+    t.append(b);
+  }
+  b.hidden = !on;
 }

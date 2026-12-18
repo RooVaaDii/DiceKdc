@@ -8,11 +8,14 @@
   "durable_objects": {
     "bindings": [
       { "name": "TABLES", "class_name": "Table" },
-      { "name": "PROFILES", "class_name": "Profiles" }
+      { "name": "PROFILES", "class_name": "Profiles" },
+      { "name": "LOBBY", "class_name": "Lobby" },
+      { "name": "MATCHES", "class_name": "Match" }
     ]
   },
   "migrations": [
     { "tag": "v1", "new_sqlite_classes": ["Table"] },
-    { "tag": "v2", "new_sqlite_classes": ["Profiles"] }
+    { "tag": "v2", "new_sqlite_classes": ["Profiles"] },
+    { "tag": "v3", "new_sqlite_classes": ["Lobby", "Match"] }
   ]
 }

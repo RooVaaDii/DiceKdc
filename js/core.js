@@ -1,4 +1,4 @@
-// Cœur de l'application : état (partie, annulation, réglages), table en direct, profils partagés,
+// Cœur de l'application : état (partie, annulation, réglages), table en direct, duel en ligne, profils partagés,
 // fenêtres (feuille, panneau), notifications. Chaque vue reçoit ce module (objet `core`) et n'agit
 // sur la partie qu'à travers lui. Aucun rendu d'écran ici : app.js branche les vues (configure).
 import * as G from './game.js';
@@ -8,6 +8,7 @@ import * as CAMP from './campaign/engine.js';
 import * as CSTORE from './campaign/store.js';
 import * as CLOUD from './campaign/cloud.js';
 import { Live, newCode, normaliseCode, CODE_RE } from './live.js';
+import { Online } from './online.js';
 import { icon } from './ui/icons.js';
 import * as H from './heads.js';
 import * as U from './unlocks.js';
@@ -112,13 +113,17 @@ const hooks = {
   onLive: () => {}, // la table en direct a changé (statut, appareils)
   onPane: () => {}, // panneau ouvert / fermé (onglet actif)
   onStart: () => {}, // nouvelle partie lancée sur cet appareil (annonce des adversaires)
+  // duel en ligne changé (phase, état reçu, compte, connexion…) : l'app redessine. core ne redessine pas lui-même
+  // pour un duel : ce crochet le fait (par défaut, render). Argument : le genre de changement (js/online.js).
+  onOnline: () => render(),
   panes: {}, // nom -> vue de panneau { render(game, core, arg), after?, sync? }
 };
 export function configure(h) {
   Object.assign(hooks, h);
 }
 
-export const getGame = () => game;
+/** Partie affichée : pendant un duel en ligne, la vue publique du serveur (game.online = { match, seat }). */
+export const getGame = () => duelGame() ?? game;
 export const getHistory = () => history;
 export const getSetup = () => setup;
 export function setSetup(s) {
@@ -129,10 +134,11 @@ export function setSetup(s) {
 export const lastOrigin = () => origin;
 /** Le coup à jouer revient à une personne devant un appareil (pas un bot, partie en cours). */
 /** Joueur dont c'est le tour (le tirage des pouvoirs compris). */
-export const turnSeat = (g = game) => (g?.phase === 'draft' ? g.draft?.player : g?.phase === 'camp' ? g.campaign?.actor ?? null : g?.current);
+export const turnSeat = (g = getGame()) => (g?.phase === 'draft' ? g.draft?.player : g?.phase === 'camp' ? g.campaign?.actor ?? null : g?.current);
 
 /** Table partagée : joueur tenu par cet appareil (index), ou null (pas choisi, ou plusieurs joueurs ici). */
-export function mySeat(g = game) {
+export function mySeat(g = getGame()) {
+  if (g?.online) return g.online.seat; // duel en ligne : la place de cet appareil
   if (!live.active || !g || !live.seat || live.seat === '*') return null;
   const i = g.players.findIndex((p) => !p.bot && p.name === live.seat);
   return i >= 0 ? i : null;
@@ -141,6 +147,7 @@ export function mySeat(g = game) {
 /** Le coup à jouer revient à une personne devant cet appareil (pas un bot, partie en cours ; à une table
  *  partagée, le joueur choisi ici, ou un joueur qu'aucun autre appareil n'a pris). */
 export function isLocalTurn() {
+  if (online.active) return online.isMyTurn(); // duel : seulement quand game.current === seat (et connecté)
   if (!game || game.phase === 'over' || BOT.botToPlay(game)) return false;
   if (!live.active) return true;
   const seat = turnSeat(game);
@@ -152,6 +159,7 @@ export function isLocalTurn() {
 
 /** Table partagée à plusieurs appareils, partie à plusieurs humains : cet appareil doit choisir son joueur. */
 export function needSeat() {
+  if (online.active) return false;
   if (!live.active || live.status !== 'online' || live.peers < 2 || !game || game.phase === 'over') return false;
   if (game.players.filter((p) => !p.bot).length < 2 || live.seat === '*') return false;
   return mySeat() == null;
@@ -206,6 +214,7 @@ export const profiles = {
   syncInfo: sync('syncInfo', null), // { at, rev } : dernière synchronisation réussie
   queueResult: sync('queueResult', undefined),
   cancelResult: sync('cancelResult', undefined),
+  applyOnline: sync('applyOnline', false),
   queueFeat: sync('queueFeat', false),
   refresh: later('refresh'),
   ensure: later('ensure'),
@@ -357,7 +366,8 @@ function commit() {
   if (game?.phase === 'over' && !game.campaign) {
     S.upsertPast(game);
     S.rememberPlayers(game.players.filter((p) => !p.bot).map((p) => p.name));
-    if (queued !== game.id) {
+    // duel en ligne : jamais de résultat envoyé par l'app (le serveur le poste ; `game` n'en est d'ailleurs jamais un)
+    if (queued !== game.id && !game.online && !online.active) {
       queued = game.id;
       profiles.queueResult(game);
     }
@@ -374,6 +384,7 @@ export function render() {
 }
 
 export function act(fn, ...args) {
+  if (online.active) return actOnline(fn, args); // duel : une intention part au serveur, le moteur n'est pas appliqué ici
   let next = fn(game, ...args);
   if (next === game) return false;
   if (next?.campaign) next = CAMP.advance(next, game); // campagne : dégâts, contre-attaques, fin de manche
@@ -388,6 +399,7 @@ export function act(fn, ...args) {
 }
 
 export function canUndo() {
+  if (online.active) return false; // pas d'annulation en duel
   return history.length > 0 || (live.active && live.status === 'online' && live.canUndo);
 }
 
@@ -449,6 +461,13 @@ export function keepSetupFrom(g) {
 }
 
 export function quitToSetup() {
+  if (online.active) {
+    // duel : on ne le quitte qu'une fois fini (pendant la partie, il faut abandonner : online.resign())
+    if (!online.leave()) return;
+    closeModal();
+    closePane();
+    return;
+  }
   if (game) keepSetupFrom(game);
   if (game?.phase === 'over') profiles.flush({ force: true });
   closeModal();
@@ -464,6 +483,7 @@ export function resumeCampaign(id) {
 }
 
 export function rematch() {
+  if (online.active) return online.rematch(); // duel : revanche demandée au serveur
   profiles.flush({ force: true });
   if (game?.campaign) return quitToSetup();
   resetGame(G.rematch(game));
@@ -551,6 +571,75 @@ export function leaveTable() {
   closePane();
   render();
   toast(`Table ${code} quittée`, { sub: 'La partie continue sur cet appareil seulement.', ms: 2400, now: true });
+}
+
+/* ------------------------------------------------------------------ */
+/* Duel en ligne (js/online.js ; contrat : js/online/proto.js)         */
+/* ------------------------------------------------------------------ */
+
+/** Profil de l'appareil (« Qui es-tu ? ») : son id, ou celui du profil qui porte son nom ; null sinon. */
+export function mePid() {
+  const me = S.read('des-de-taverne.moi.v1');
+  if (!me) return null;
+  return me.id || (me.name ? profiles.byName(String(me.name).trim())?.id ?? null : null);
+}
+
+/** Gestes du moteur -> intentions du protocole. Tout autre geste est refusé en duel. */
+const INTENTS = new Map([
+  [G.rollDice, 'roll'],
+  [G.toggleRolled, 'toggle'],
+  [G.keepAndReroll, 'keep'],
+  [G.bank, 'bank'],
+  [G.farkle, 'farkle'],
+]);
+
+/** Duel : envoie l'intention de fn (toggle appliqué tout de suite sur place). Rend false si rien n'est parti. */
+function actOnline(fn, args) {
+  const a = INTENTS.get(fn);
+  const g = online.game;
+  if (!a || !g || !online.isMyTurn()) return false;
+  // coup impossible ici (le moteur rend le même état) : inutile de le proposer au serveur
+  if (a !== 'toggle' && fn(g, ...args) === g) return false;
+  hooks.onAct();
+  return a === 'toggle' ? online.intent('toggle', args[0]) : online.intent(a);
+}
+
+/**
+ * Duel fini : gardé dans l'historique de l'appareil (Classement › Parties, étiquette « En ligne »), sans rien
+ * envoyer (le serveur a noté la manche). Forfait (abandon, délais, absence) : la partie n'est pas finie au moteur,
+ * le gagnant vient de `over`. Les écarts de trophées s'y ajoutent ensuite (app.js, onProfiles, via applyOnline).
+ */
+function rememberDuel() {
+  const g = online.game;
+  const o = online.over;
+  if (online.phase !== 'over' || !g?.id || !o?.reason || o.reason === 'cancel') return;
+  S.upsertPast({ ...g, winners: Number.isInteger(o.winner) ? [o.winner] : g.winners ?? [], online: { match: online.match, reason: o.reason } });
+}
+
+/** Changement venu de js/online.js : animations et annonces comme pour un coup reçu de la table, puis redessin. */
+function onOnline(kind, info) {
+  if (kind === 'over') rememberDuel();
+  const g = info?.next;
+  if (info && g !== info.prev && g) {
+    const p = info.prev;
+    if (kind !== 'toggle' && (!p || g.id !== p.id || g.current !== p.current || g.phase !== p.phase)) hooks.onAct();
+    origin = g.last && g.last.player !== online.seat ? 'remote' : 'local';
+  }
+  hooks.onOnline(kind);
+  if (info?.announce && g?.last && duelGame() === g) hooks.announce(g.last);
+}
+
+/** Écarts de trophées reçus en fin de duel : rangés dans le cache des profils (Classement, Moi, écran de fin). */
+function onOnlineResult(r) {
+  rememberDuel(); // avant les écarts : app.js les range dans cette partie passée
+  profiles.applyOnline({ id: r.id, players: r.players, deltas: r.deltas, winner: r.winner });
+}
+
+export const online = new Online({ onChange: onOnline, getPid: mePid, onResult: onOnlineResult });
+
+/** Vue publique du duel quand elle occupe l'écran de jeu (partie ou fin), sinon null. */
+function duelGame() {
+  return online.phase === 'playing' || online.phase === 'over' ? online.game : null;
 }
 
 /* ------------------------------------------------------------------ */
@@ -767,7 +856,7 @@ function markPlates(root) {
 
 function drawPane(keepScroll = false, full = false) {
   const view = hooks.panes[pane.name];
-  const inner = view.render(game, core, pane.arg);
+  const inner = view.render(getGame(), core, pane.arg);
   const el = $pane();
   const body = el?.querySelector(`:scope > .pane.pane-${pane.name} > .pane-body`);
   markPaneWidth();
@@ -852,6 +941,8 @@ export const core = {
   setSetup,
   getHistory,
   live,
+  online,
+  mePid,
   profiles,
   act,
   undo,

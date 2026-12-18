@@ -1,0 +1,702 @@
+// Client du duel en ligne (js/online.js) contre un faux serveur : faux WebSocket, faux fetch, horloge simulée.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import * as G from '../js/game.js';
+import * as P from '../js/profiles.js';
+import { Online } from '../js/online.js';
+import { PROTO, T, CLIENT, MATCH, END, ERR, CLOSE_REPLACED } from '../js/online/proto.js';
+
+const MATCH_ID = 'a1b2c3d4e5f6a7b8c9d0e1f2';
+const SERVER_AHEAD = 5_000; // l'horloge du serveur avance de 5 s sur celle de l'appareil
+
+/* ---------- Bancs d'essai ---------- */
+
+function fakeClock(start = 1_000_000) {
+  let t = start;
+  let id = 0;
+  const timers = new Map();
+  return {
+    now: () => t,
+    setTimeout: (f, ms) => {
+      const k = ++id;
+      timers.set(k, { at: t + Math.max(0, ms | 0), f });
+      return k;
+    },
+    clearTimeout: (k) => timers.delete(k),
+    setInterval: () => 0,
+    tick(ms) {
+      const end = t + ms;
+      for (;;) {
+        let next = null;
+        for (const [k, v] of timers) if (v.at <= end && (!next || v.at < next[1].at)) next = [k, v];
+        if (!next) break;
+        timers.delete(next[0]);
+        t = next[1].at;
+        next[1].f();
+      }
+      t = end;
+    },
+  };
+}
+
+function fakeSockets() {
+  const all = [];
+  class FakeWS {
+    constructor(url) {
+      this.url = url;
+      this.readyState = 0;
+      this.sent = [];
+      all.push(this);
+    }
+    send(d) {
+      if (this.readyState !== 1) throw new Error('pas ouverte');
+      this.sent.push(JSON.parse(d));
+    }
+    close(code) {
+      this.readyState = 3;
+      this.closedWith = code;
+    }
+    // côté serveur
+    open() {
+      this.readyState = 1;
+      this.onopen?.();
+    }
+    push(msg) {
+      this.onmessage?.({ data: JSON.stringify(msg) });
+    }
+    drop(code = 1006) {
+      this.readyState = 3;
+      this.onclose?.({ code });
+    }
+    get path() {
+      return new URL(this.url).pathname;
+    }
+  }
+  return { FakeWS, all, last: () => all[all.length - 1], on: (path) => all.filter((w) => w.path === path) };
+}
+
+function memStore(seed = null) {
+  const box = { value: seed };
+  return { box, load: () => (box.value == null ? null : JSON.parse(JSON.stringify(box.value))), save: (v) => (box.value = v == null ? null : JSON.parse(JSON.stringify(v))) };
+}
+
+/** Une app : client branché sur les faux. */
+function makeClient({ clock = fakeClock(), sockets = fakeSockets(), store = memStore(), pid = 'p1', fetch, offline = () => false } = {}) {
+  const changes = [];
+  const results = [];
+  let updates = 0;
+  const o = new Online({
+    onChange: (kind) => changes.push(kind),
+    getPid: () => pid,
+    onResult: (r) => results.push(r),
+    WebSocket: sockets.FakeWS,
+    fetch: fetch ?? (async () => ({ ok: false })),
+    now: clock.now,
+    setTimeout: clock.setTimeout,
+    clearTimeout: clock.clearTimeout,
+    setInterval: clock.setInterval,
+    load: store.load,
+    save: store.save,
+    wsBase: () => 'wss://des.example',
+    httpBase: 'https://des.example',
+    offline,
+    requestUpdate: () => updates++,
+    auto: false,
+  });
+  return { o, clock, sockets, store, changes, results, updates: () => updates };
+}
+
+/** Partie publique (sans graine), comme le serveur l'envoie. */
+function publicGame(starter = 0) {
+  const g = G.newGame({ names: ['Romain', 'Mathurin'], pids: ['p1', 'p2'], starter, target: 3000, virtual: true });
+  delete g.seed;
+  return g;
+}
+function rolled(g) {
+  // un lancer fixé (le serveur tire les dés) : 1, 5, 2, 3, 4, 6
+  const s = JSON.parse(JSON.stringify(g));
+  s.turn.roll = [1, 5, 2, 3, 4, 6].map((v, c) => ({ c, v }));
+  s.last = { type: 'roll', player: s.current };
+  return s;
+}
+
+const PLAYERS = [
+  { pid: 'p1', name: 'Romain', head: 'barde', look: null, trophies: 412 },
+  { pid: 'p2', name: 'Mathurin', head: 'moine', look: null, trophies: 455 },
+];
+
+function state(clock, { rev, phase = MATCH.playing, game = null, you = 0, deadline = 30_000, gone = [null, null], strikes = [0, 0] }) {
+  const now = clock.now() + SERVER_AHEAD;
+  return { t: 'state', rev, phase, game, you, players: PLAYERS, deadline: deadline == null ? null : now + deadline, now, gone, strikes };
+}
+
+/** Jusqu'à « adversaire trouvé » : file, puis found, connexion au duel ouverte. */
+function toFound(c) {
+  const { o, sockets } = c;
+  o.search();
+  const lobby = sockets.last();
+  lobby.open();
+  lobby.push({ t: 'queued', since: c.clock.now() + SERVER_AHEAD, online: { queue: 1, playing: 4 } });
+  lobby.push({ t: 'found', match: MATCH_ID, ticket: 'secret-ticket', seat: 0, target: 3000, foe: { name: 'Mathurin', head: 'moine', look: null, trophies: 455 } });
+  const m = sockets.last();
+  m.open();
+  return { lobby, m };
+}
+
+/** Jusqu'à la partie en cours, au tour de cet appareil. */
+function toPlaying(c, game = publicGame(0)) {
+  const { lobby, m } = toFound(c);
+  m.push(state(c.clock, { rev: 1, phase: MATCH.ready, game: null, deadline: null }));
+  c.clock.tick(T.foundScreen);
+  m.push(state(c.clock, { rev: 2, game }));
+  return { lobby, m, game };
+}
+
+/* ---------- Suite d'états du plan 2.4 ---------- */
+
+test('cycle complet : idle → searching → found → playing → over → idle', () => {
+  const c = makeClient();
+  const { o, sockets, clock, store } = c;
+  assert.equal(o.phase, CLIENT.idle);
+  assert.equal(o.active, false);
+
+  assert.equal(o.search(), true);
+  assert.equal(o.phase, CLIENT.searching);
+  const lobby = sockets.last();
+  assert.equal(lobby.path, '/api/lobby');
+  lobby.open();
+  assert.deepEqual(lobby.sent, [{ t: 'hello', proto: PROTO, pid: 'p1' }]);
+
+  lobby.push({ t: 'queued', since: clock.now() + SERVER_AHEAD, online: { queue: 3, playing: 2 } });
+  assert.equal(o.phase, CLIENT.searching);
+  assert.deepEqual(o.count, { queue: 3, playing: 2 });
+  assert.equal(o.since, clock.now(), 'since est une heure locale');
+
+  lobby.push({ t: 'found', match: MATCH_ID, ticket: 'secret-ticket', seat: 1, target: 3000, foe: { name: 'Mathurin', head: 'moine', look: null, trophies: 455 } });
+  assert.equal(o.phase, CLIENT.found);
+  assert.equal(o.active, true);
+  assert.equal(o.seat, 1);
+  assert.equal(o.foe.name, 'Mathurin');
+  assert.equal(lobby.readyState, 3, 'la connexion de file est fermée');
+  assert.equal(store.box.value.match, MATCH_ID);
+  assert.equal(store.box.value.ticket, 'secret-ticket');
+
+  const m = sockets.last();
+  assert.equal(m.path, `/api/match/${MATCH_ID}`);
+  assert.ok(!m.url.includes('secret-ticket'), 'le jeton ne passe jamais dans l’URL');
+  m.open();
+  assert.deepEqual(m.sent, [{ t: 'join', proto: PROTO, ticket: 'secret-ticket' }]);
+
+  m.push(state(clock, { rev: 1, phase: MATCH.ready, you: 1, deadline: null }));
+  assert.equal(o.phase, CLIENT.found);
+  clock.tick(T.foundScreen);
+  assert.deepEqual(m.sent.at(-1), { t: 'ready' });
+
+  const g = publicGame(1);
+  m.push(state(clock, { rev: 2, game: g, you: 1 }));
+  assert.equal(o.phase, CLIENT.playing);
+  assert.deepEqual(o.game.online, { match: MATCH_ID, seat: 1 });
+  assert.equal(o.game.id, g.id);
+  assert.equal(o.isMyTurn(), true);
+  assert.deepEqual(o.players, PLAYERS);
+
+  const end = { ...g, phase: 'over', winners: [1] };
+  m.push({ t: 'over', game: end, reason: END.score, winner: 1, deltas: [16, -16], rematchUntil: clock.now() + SERVER_AHEAD + T.rematch });
+  assert.equal(o.phase, CLIENT.over);
+  assert.equal(o.active, true);
+  assert.deepEqual(o.over, { reason: END.score, winner: 1, deltas: [16, -16], rematchUntil: clock.now() + T.rematch });
+  assert.equal(o.deadline, null);
+  assert.equal(c.results.length, 1);
+  assert.equal(c.results[0].id, g.id);
+  assert.deepEqual(c.results[0].deltas, [16, -16]);
+
+  assert.equal(o.leave(), true);
+  assert.equal(o.phase, CLIENT.idle);
+  assert.equal(o.active, false);
+  assert.equal(o.game, null);
+  assert.equal(store.box.value, null, 'jeton effacé en quittant');
+  assert.equal(m.readyState, 3);
+});
+
+test('annuler la recherche : cancel envoyé, retour à idle', () => {
+  const c = makeClient();
+  c.o.search();
+  const lobby = c.sockets.last();
+  lobby.open();
+  lobby.push({ t: 'queued', since: c.clock.now(), online: { queue: 1, playing: 0 } });
+  assert.equal(c.o.cancel(), true);
+  assert.deepEqual(lobby.sent.at(-1), { t: 'cancel' });
+  assert.equal(c.o.phase, CLIENT.idle);
+  c.clock.tick(60_000);
+  assert.equal(c.sockets.all.length, 1, 'aucune reconnexion après annulation');
+});
+
+test('sans profil : erreur profile, aucune connexion', () => {
+  const c = makeClient({ pid: null });
+  assert.equal(c.o.search(), false);
+  assert.equal(c.o.phase, CLIENT.error);
+  assert.equal(c.o.error, ERR.profile);
+  assert.equal(c.sockets.all.length, 0);
+});
+
+test('pendant la partie, rien n’est envoyé hors de son tour ; leave refusé', () => {
+  const c = makeClient();
+  const { m } = toPlaying(c, publicGame(1)); // l'adversaire commence
+  assert.equal(c.o.isMyTurn(), false);
+  const before = m.sent.length;
+  assert.equal(c.o.intent('roll'), false);
+  assert.equal(m.sent.length, before);
+  assert.equal(c.o.leave(), false, 'on ne quitte pas un duel en cours : il faut abandonner');
+  assert.equal(c.o.resign(), true);
+  assert.deepEqual(m.sent.at(-1), { t: 'resign' });
+});
+
+/* ---------- Intentions ---------- */
+
+test('intentions : roll attend l’état, toggle appliqué sur place et envoyés un par un', () => {
+  const c = makeClient();
+  const { m, game } = toPlaying(c);
+  const sent0 = m.sent.length;
+  assert.equal(c.o.intent('roll'), true);
+  assert.deepEqual(m.sent.at(-1), { t: 'do', rev: 2, a: 'roll' });
+  assert.equal(c.o.game.turn.roll, undefined, 'le lancer attend le serveur');
+  assert.equal(c.o.intent('roll'), false, 'double appui : un seul lancer part');
+  assert.equal(m.sent.length, sent0 + 1);
+
+  const r = rolled(game);
+  m.push(state(c.clock, { rev: 3, game: r }));
+  assert.equal(c.o.busy, false);
+  assert.equal(c.o.game.turn.roll.length, 6);
+
+  // deux dés gardés coup sur coup : affichés tout de suite, envoyés l'un après l'autre
+  assert.equal(c.o.intent('toggle', 0), true);
+  assert.equal(c.o.intent('toggle', 1), true);
+  assert.deepEqual(c.o.game.turn.selection, [{ c: 0, v: 1 }, { c: 1, v: 5 }]);
+  assert.deepEqual(m.sent.at(-1), { t: 'do', rev: 3, a: 'toggle', c: 0 });
+  assert.equal(c.o.busy, true);
+
+  // le serveur confirme le premier : le second part avec le nouveau rev, l'affichage garde les deux
+  m.push(state(c.clock, { rev: 4, game: G.toggleRolled(r, 0) }));
+  assert.deepEqual(m.sent.at(-1), { t: 'do', rev: 4, a: 'toggle', c: 1 });
+  assert.deepEqual(c.o.game.turn.selection, [{ c: 0, v: 1 }, { c: 1, v: 5 }]);
+
+  // refus : l'affichage revient à l'état du serveur
+  m.push({ t: 'no', rev: 4, why: 'test' });
+  assert.deepEqual(c.o.game.turn.selection, [{ c: 0, v: 1 }]);
+  assert.equal(c.o.busy, false);
+
+  assert.equal(c.o.intent('toggle', 9), false, 'dé absent : refusé sur place, rien n’est envoyé');
+  assert.equal(c.o.intent('tdb'), false, 'action hors protocole');
+});
+
+/* ---------- Reconnexion ---------- */
+
+test('reconnexion au duel : même jeton, aucun coup rejoué, commandes inertes pendant la coupure', () => {
+  const c = makeClient();
+  const { m, game } = toPlaying(c);
+  c.o.intent('roll');
+  m.drop();
+  assert.equal(c.o.link, 'offline');
+  assert.equal(c.o.isMyTurn(), false);
+  assert.equal(c.o.busy, false, 'le lancer en vol est oublié');
+  assert.equal(c.o.phase, CLIENT.playing);
+
+  c.clock.tick(999);
+  assert.equal(c.sockets.on(`/api/match/${MATCH_ID}`).length, 1);
+  c.clock.tick(1);
+  const m2 = c.sockets.last();
+  assert.equal(m2.path, `/api/match/${MATCH_ID}`);
+  m2.open();
+  assert.deepEqual(m2.sent, [{ t: 'join', proto: PROTO, ticket: 'secret-ticket' }], 'seulement join, pas de coup rejoué');
+  m2.push(state(c.clock, { rev: 3, game: rolled(game) }));
+  assert.equal(c.o.link, 'online');
+  assert.equal(c.o.isMyTurn(), true);
+
+  // deuxième coupure : délai croissant puis remis à zéro après un état
+  m2.drop();
+  c.clock.tick(1000);
+  const m3 = c.sockets.last();
+  assert.notEqual(m3, m2);
+  m3.drop();
+  c.clock.tick(1999);
+  assert.equal(c.sockets.last(), m3);
+  c.clock.tick(1);
+  assert.notEqual(c.sockets.last(), m3);
+});
+
+test('reconnexion sur l’écran de fin : les trophées du début de manche restent ceux de l’écran (state puis over)', () => {
+  const c = makeClient();
+  const { m, game } = toPlaying(c);
+  const end = { ...game, phase: 'over', winners: [0] };
+  m.push(state(c.clock, { rev: 9, phase: MATCH.over, game: end, deadline: null }));
+  m.push({ t: 'over', game: end, reason: END.score, winner: 0, deltas: [16, -16], rematchUntil: c.clock.now() + SERVER_AHEAD + T.rematch });
+  assert.deepEqual(c.o.players.map((p) => p.trophies), [412, 455]);
+  // coupure, puis reprise : le serveur a déjà noté la manche, ses fiches portent les nouveaux trophées
+  m.drop();
+  c.clock.tick(1000);
+  const m2 = c.sockets.last();
+  m2.open();
+  const noted = PLAYERS.map((p, i) => ({ ...p, trophies: p.trophies + [16, -16][i] }));
+  m2.push({ ...state(c.clock, { rev: 9, phase: MATCH.over, game: end, deadline: null }), players: noted });
+  m2.push({ t: 'over', game: end, reason: END.score, winner: 0, deltas: [16, -16], rematchUntil: c.clock.now() + SERVER_AHEAD + T.rematch });
+  assert.equal(c.o.phase, CLIENT.over);
+  assert.deepEqual(c.o.players.map((p) => p.trophies), [412, 455], 'avant › après : 412 › 428, pas 428 › 444');
+  // revanche : la nouvelle manche part des trophées notés
+  m2.push({ ...state(c.clock, { rev: 10, game: publicGame(1) }), players: noted });
+  assert.equal(c.o.phase, CLIENT.playing);
+  assert.deepEqual(c.o.players.map((p) => p.trophies), [428, 439]);
+});
+
+test('appareil hors ligne : aucune connexion tentée (ni duel ni file) avant le retour du réseau', () => {
+  let off = false;
+  const c = makeClient({ offline: () => off });
+  const { m } = toPlaying(c);
+  off = true;
+  m.drop();
+  const n = c.sockets.all.length;
+  c.clock.tick(20_000);
+  assert.equal(c.sockets.all.length, n, 'pas de WebSocket ouverte hors ligne');
+  assert.equal(c.o.link, 'offline');
+  assert.equal(c.o.phase, CLIENT.playing);
+  off = false;
+  c.o.reconnectNow(); // évènement online
+  const m2 = c.sockets.last();
+  assert.equal(c.sockets.all.length, n + 1);
+  assert.equal(m2.path, `/api/match/${MATCH_ID}`);
+  m2.open();
+  assert.deepEqual(m2.sent, [{ t: 'join', proto: PROTO, ticket: 'secret-ticket' }]);
+
+  // file d'attente hors ligne : « Pas de connexion » tout de suite, aucune connexion avant le retour du réseau
+  const q = makeClient({ offline: () => true });
+  q.o.search();
+  assert.equal(q.sockets.all.length, 0);
+  assert.equal(q.o.phase, CLIENT.error);
+  assert.equal(q.o.error, 'offline');
+  q.clock.tick(60_000);
+  assert.equal(q.sockets.all.length, 0);
+});
+
+test('connexion remplacée (CLOSE_REPLACED) : pas de reconnexion, erreur busy, jeton laissé à l’autre', () => {
+  const c = makeClient();
+  const { m } = toPlaying(c);
+  m.drop(CLOSE_REPLACED);
+  assert.equal(c.o.phase, CLIENT.error);
+  assert.equal(c.o.error, ERR.busy);
+  const n = c.sockets.all.length;
+  c.clock.tick(60_000);
+  assert.equal(c.sockets.all.length, n);
+  c.o.leave();
+  assert.equal(c.store.box.value?.match, MATCH_ID, 'le jeton gardé sert à l’autre onglet');
+});
+
+test('file : coupure isolée rattrapée sans changer d’écran, deux de suite → offline, puis retour en file', () => {
+  const c = makeClient();
+  c.o.search();
+  const l1 = c.sockets.last();
+  l1.open();
+  l1.push({ t: 'queued', since: c.clock.now(), online: { queue: 1, playing: 0 } });
+  l1.drop();
+  assert.equal(c.o.phase, CLIENT.searching);
+  c.clock.tick(1000);
+  const l2 = c.sockets.last();
+  assert.notEqual(l2, l1);
+  l2.drop(); // serveur injoignable
+  assert.equal(c.o.phase, CLIENT.error);
+  assert.equal(c.o.error, 'offline');
+  c.clock.tick(2000);
+  const l3 = c.sockets.last();
+  l3.open();
+  assert.deepEqual(l3.sent, [{ t: 'hello', proto: PROTO, pid: 'p1' }]);
+  l3.push({ t: 'queued', since: c.clock.now(), online: { queue: 1, playing: 0 } });
+  assert.equal(c.o.phase, CLIENT.searching);
+  assert.equal(c.o.error, null);
+});
+
+/* ---------- Jeton relu après un redémarrage ---------- */
+
+test('redémarrage : le jeton gardé ramène dans le duel en cours', () => {
+  const store = memStore();
+  const a = makeClient({ store });
+  const { game } = toPlaying(a);
+  a.o.dispose(); // l'app est fermée
+
+  const b = makeClient({ store }); // l'app est rouverte : nouvelle instance, même stockage
+  const m = b.sockets.last();
+  assert.ok(m, 'connexion au duel ouverte dès le démarrage');
+  assert.equal(m.path, `/api/match/${MATCH_ID}`);
+  m.open();
+  assert.deepEqual(m.sent, [{ t: 'join', proto: PROTO, ticket: 'secret-ticket' }]);
+  assert.equal(b.o.phase, CLIENT.idle, 'rien n’est affiché avant l’état du serveur');
+  m.push(state(b.clock, { rev: 7, game: rolled(game) }));
+  assert.equal(b.o.phase, CLIENT.playing);
+  assert.equal(b.o.seat, 0);
+  assert.equal(b.o.match, MATCH_ID);
+  assert.equal(b.o.isMyTurn(), true);
+});
+
+test('redémarrage : duel déjà fini ou effacé → oublié sans rien afficher', () => {
+  const saved = { v: 1, match: MATCH_ID, ticket: 'secret-ticket', seat: 0, target: 3000, foe: null, at: 1 };
+  const a = makeClient({ store: memStore(saved) });
+  const m = a.sockets.last();
+  m.open();
+  m.push(state(a.clock, { rev: 9, phase: MATCH.over, game: { ...publicGame(), phase: 'over', winners: [0] }, deadline: null }));
+  m.push({ t: 'over', game: null, reason: END.score, winner: 0, deltas: [12, -12], rematchUntil: null });
+  assert.equal(a.o.phase, CLIENT.idle);
+  assert.equal(a.store.box.value, null);
+  assert.equal(a.results.length, 0);
+
+  const b = makeClient({ store: memStore(saved) });
+  b.sockets.last().open();
+  b.sockets.last().push({ t: 'error', code: ERR.gone });
+  assert.equal(b.o.phase, CLIENT.idle);
+  assert.equal(b.o.error, null);
+  assert.equal(b.store.box.value, null);
+});
+
+test('Lobby « resume » : retour au duel gardé ; sans jeton ici, erreur busy', () => {
+  const saved = { v: 1, match: MATCH_ID, ticket: 'secret-ticket', seat: 1, target: 3000, foe: null, at: 1 };
+  const store = memStore(saved);
+  const c = makeClient({ store });
+  c.sockets.last().drop(); // pas de réseau au démarrage
+  c.o.search();
+  const lobby = c.sockets.on('/api/lobby')[0];
+  lobby.open();
+  lobby.push({ t: 'resume', match: MATCH_ID });
+  const m = c.sockets.last();
+  assert.equal(m.path, `/api/match/${MATCH_ID}`);
+  m.open();
+  assert.deepEqual(m.sent[0], { t: 'join', proto: PROTO, ticket: 'secret-ticket' });
+  m.push(state(c.clock, { rev: 4, game: publicGame(1), you: 1 }));
+  assert.equal(c.o.phase, CLIENT.playing);
+
+  const d = makeClient();
+  d.o.search();
+  d.sockets.last().open();
+  d.sockets.last().push({ t: 'resume', match: MATCH_ID });
+  assert.equal(d.o.phase, CLIENT.error);
+  assert.equal(d.o.error, ERR.busy);
+});
+
+/* ---------- Écart d'horloge ---------- */
+
+test('écart d’horloge : échéance, absence et revanche ramenées à l’heure de l’appareil', () => {
+  const c = makeClient();
+  const { m, game } = toPlaying(c);
+  assert.equal(c.o.skew, SERVER_AHEAD);
+  assert.equal(c.o.deadline, c.clock.now() + 30_000, 'deadline serveur − écart = heure locale');
+
+  // un état arrivé en retard (300 ms de latence) n'abîme pas l'estimation : on garde le plus grand échantillon
+  const late = state(c.clock, { rev: 3, game, deadline: 20_000, gone: [null, null] });
+  c.clock.tick(300);
+  const goneAt = late.now - 1_000;
+  late.gone = [null, goneAt];
+  m.push(late);
+  assert.equal(c.o.skew, SERVER_AHEAD);
+  assert.equal(c.o.deadline, late.deadline - SERVER_AHEAD);
+  assert.deepEqual(c.o.gone, [null, goneAt - SERVER_AHEAD]);
+  assert.equal(c.o.serverNow(), c.clock.now() + SERVER_AHEAD);
+});
+
+/* ---------- ready tout seul ---------- */
+
+test('ready part seul T.foundScreen après found, une fois ; renvoyé après une coupure', () => {
+  const c = makeClient();
+  const { m } = toFound(c);
+  m.push(state(c.clock, { rev: 1, phase: MATCH.ready, deadline: null }));
+  c.clock.tick(T.foundScreen - 1);
+  assert.ok(!m.sent.some((x) => x.t === 'ready'), 'pas avant la fin de l’écran « trouvé »');
+  c.clock.tick(1);
+  assert.equal(m.sent.filter((x) => x.t === 'ready').length, 1);
+  m.push(state(c.clock, { rev: 2, phase: MATCH.ready, deadline: null }));
+  assert.equal(m.sent.filter((x) => x.t === 'ready').length, 1, 'une seule fois par connexion');
+
+  m.drop();
+  c.clock.tick(1000);
+  const m2 = c.sockets.last();
+  m2.open();
+  assert.deepEqual(m2.sent, [{ t: 'join', proto: PROTO, ticket: 'secret-ticket' }, { t: 'ready' }]);
+});
+
+test('duel annulé (l’autre pas prêt) : celui qui était prêt retourne en file', () => {
+  const c = makeClient();
+  const { m } = toFound(c);
+  m.push(state(c.clock, { rev: 1, phase: MATCH.ready, deadline: null }));
+  c.clock.tick(T.foundScreen);
+  c.clock.tick(T.ready);
+  m.push(state(c.clock, { rev: 2, phase: MATCH.cancelled, deadline: null }));
+  assert.equal(c.o.phase, CLIENT.searching);
+  assert.equal(c.o.notice, 'cancelled');
+  assert.equal(c.store.box.value, null);
+  assert.equal(c.sockets.last().path, '/api/lobby');
+});
+
+test('abandon pendant « trouvé » : duel annulé, pas de retour en file', () => {
+  const c = makeClient();
+  const { m } = toFound(c);
+  m.push(state(c.clock, { rev: 1, phase: MATCH.ready, deadline: null }));
+  c.clock.tick(T.foundScreen);
+  assert.equal(c.o.resign(), true);
+  assert.deepEqual(m.sent.at(-1), { t: 'resign' });
+  m.push(state(c.clock, { rev: 2, phase: MATCH.cancelled, deadline: null }));
+  assert.equal(c.o.phase, CLIENT.idle);
+  assert.equal(c.sockets.last(), m, 'aucune connexion à la file');
+});
+
+test('redémarrage : leave() à l’écran Jouer ne coupe pas la reprise en cours', () => {
+  const saved = { v: 1, match: MATCH_ID, ticket: 'secret-ticket', seat: 0, target: 3000, foe: null, at: 1 };
+  const c = makeClient({ store: memStore(saved) });
+  c.o.leave();
+  const m = c.sockets.last();
+  assert.equal(m.readyState, 0);
+  assert.equal(c.store.box.value.match, MATCH_ID);
+  m.open();
+  m.push(state(c.clock, { rev: 3, game: publicGame(0) }));
+  assert.equal(c.o.phase, CLIENT.playing);
+});
+
+/* ---------- Revanche ---------- */
+
+test('revanche : demandée par les deux, nouvelle partie dans le même duel', () => {
+  const c = makeClient();
+  const { m, game } = toPlaying(c);
+  m.push({ t: 'over', game: { ...game, phase: 'over', winners: [0] }, reason: END.score, winner: 0, deltas: null, rematchUntil: c.clock.now() + SERVER_AHEAD + T.rematch });
+  assert.equal(c.o.phase, CLIENT.over);
+  assert.equal(c.results.length, 0, 'écarts pas encore connus');
+  // second over avec les écarts : rangés, les demandes de revanche restent
+  m.push({ t: 'rematch', by: 1 });
+  m.push({ t: 'over', game: { ...game, phase: 'over', winners: [0] }, reason: END.score, winner: 0, deltas: [14, -14], rematchUntil: c.clock.now() + SERVER_AHEAD + T.rematch });
+  assert.equal(c.results.length, 1);
+  assert.deepEqual([...c.o.rematchBy], [1]);
+
+  assert.equal(c.o.rematch(), true);
+  assert.deepEqual(m.sent.at(-1), { t: 'rematch' });
+  assert.deepEqual([...c.o.rematchBy].sort(), [0, 1]);
+
+  const next = publicGame(1);
+  m.push(state(c.clock, { rev: 20, game: next }));
+  assert.equal(c.o.phase, CLIENT.playing);
+  assert.equal(c.o.over, null);
+  assert.equal(c.o.rematchBy.size, 0);
+  assert.equal(c.o.game.id, next.id);
+  assert.equal(c.o.isMyTurn(), false, 'l’autre commence la revanche');
+});
+
+test('revanche refusée après le délai ; nouvel adversaire depuis la fin', () => {
+  const c = makeClient();
+  const { m, game } = toPlaying(c);
+  m.push({ t: 'over', game: { ...game, phase: 'over', winners: [1] }, reason: END.resign, winner: 1, deltas: [-20, 20], rematchUntil: c.clock.now() + SERVER_AHEAD + T.rematch });
+  c.clock.tick(T.rematch + 1);
+  assert.equal(c.o.rematch(), false);
+  assert.equal(c.o.search(), true, 'Nouvel adversaire');
+  assert.equal(c.o.phase, CLIENT.searching);
+  assert.equal(m.readyState, 3);
+  assert.equal(c.store.box.value, null);
+});
+
+/* ---------- Erreurs ---------- */
+
+test('erreur update : phase error, mise à jour demandée, pas de reconnexion', () => {
+  const c = makeClient();
+  c.o.search();
+  const lobby = c.sockets.last();
+  lobby.open();
+  lobby.push({ t: 'error', code: ERR.update });
+  lobby.drop(1000);
+  assert.equal(c.o.phase, CLIENT.error);
+  assert.equal(c.o.error, ERR.update);
+  assert.equal(c.updates(), 1);
+  c.clock.tick(60_000);
+  assert.equal(c.sockets.all.length, 1);
+  assert.equal(c.o.leave(), true);
+  assert.equal(c.o.phase, CLIENT.idle);
+});
+
+test('erreur name : phase error, code name ; une nouvelle recherche repart', () => {
+  const c = makeClient();
+  c.o.search();
+  const lobby = c.sockets.last();
+  lobby.open();
+  lobby.push({ t: 'error', code: ERR.name });
+  assert.equal(c.o.phase, CLIENT.error);
+  assert.equal(c.o.error, ERR.name);
+  assert.equal(c.updates(), 0);
+  c.clock.tick(60_000);
+  assert.equal(c.sockets.all.length, 1);
+  assert.equal(c.o.search(), true);
+  assert.equal(c.o.phase, CLIENT.searching);
+  assert.equal(c.o.error, null);
+});
+
+test('erreur ticket au duel : phase error, jeton effacé', () => {
+  const c = makeClient();
+  const { m } = toFound(c);
+  m.push({ t: 'error', code: ERR.ticket });
+  assert.equal(c.o.phase, CLIENT.error);
+  assert.equal(c.o.error, ERR.ticket);
+  assert.equal(c.store.box.value, null);
+});
+
+/* ---------- GET /api/online, ping ---------- */
+
+test('refreshCount : GET /api/online', async () => {
+  const calls = [];
+  const c = makeClient({
+    fetch: async (url) => {
+      calls.push(url);
+      return { ok: true, json: async () => ({ queue: 2, playing: 6 }) };
+    },
+  });
+  assert.deepEqual(await c.o.refreshCount(), { queue: 2, playing: 6 });
+  assert.deepEqual(calls, ['https://des.example/api/online']);
+  assert.ok(c.changes.includes('count'));
+});
+
+test('ping toutes les 15 s, reconnexion après 40 s de silence', () => {
+  const c = makeClient();
+  const { m } = toPlaying(c);
+  c.o.heartbeat();
+  assert.deepEqual(m.sent.at(-1), { type: 'ping' });
+  c.clock.tick(41_000);
+  c.o.heartbeat();
+  assert.notEqual(c.sockets.last(), m);
+  assert.equal(m.readyState, 3);
+});
+
+/* ---------- Trophées reçus dans over -> cache des profils ---------- */
+
+function memStorage(seed = {}) {
+  const map = new Map(Object.entries(seed).map(([k, v]) => [k, JSON.stringify(v)]));
+  return { getItem: (k) => (map.has(k) ? map.get(k) : null), setItem: (k, v) => map.set(k, String(v)), removeItem: (k) => map.delete(k) };
+}
+
+test('profiles.applyOnline : trophées rangés tout de suite, une seule fois par partie', () => {
+  const storage = memStorage({
+    [P.CACHE_KEY]: {
+      rev: 4,
+      at: 1,
+      profiles: [
+        { id: 'p1', name: 'Romain', trophies: 412, games: 10, wins: 6 },
+        { id: 'p2', name: 'Mathurin', trophies: 455, games: 3, wins: 1 },
+      ],
+      results: {},
+    },
+  });
+  const kinds = [];
+  P.init({ storage, auto: false, onChange: (k) => kinds.push(k), fetch: async () => ({ ok: false, status: 0, json: async () => null }) });
+  assert.equal(P.applyOnline({ id: 'g1', players: PLAYERS, deltas: [16, -16], winner: 0 }), true);
+  assert.equal(P.get('p1').trophies, 428);
+  assert.equal(P.get('p1').wins, 7);
+  assert.equal(P.get('p2').trophies, 439);
+  assert.equal(P.get('p2').games, 4);
+  assert.deepEqual(P.resultFor('g1').deltas, [
+    { pid: 'p1', name: 'Romain', before: 412, after: 428, delta: 16 },
+    { pid: 'p2', name: 'Mathurin', before: 455, after: 439, delta: -16 },
+  ]);
+  assert.equal(P.resultFor('g1').rated, true);
+  assert.deepEqual(kinds, ['result']);
+  assert.equal(P.applyOnline({ id: 'g1', players: PLAYERS, deltas: [16, -16], winner: 0 }), false, 'second over : rien de recompté');
+  assert.equal(P.get('p1').trophies, 428);
+  assert.equal(JSON.parse(storage.getItem(P.CACHE_KEY)).rev, null, 'rechargement complet à la prochaine synchronisation');
+  assert.equal(P.pending(), 0, 'rien n’est envoyé');
+  P.stop();
+});

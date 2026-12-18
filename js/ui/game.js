@@ -1,6 +1,9 @@
 // Écran de jeu : rangée des scores, zone des dés (dés de l'app ou pavé des vrais dés), dés gardés,
 // pouvoirs, actions, relance tenue. Rendu simple sur les composants de css/app.css ; la mise en page
 // propre à l'écran va dans css/game.css.
+// Duel en ligne (game.online, js/ui/online.js) : compte à rebours sur la case du joueur qui joue, bandeau sur le
+// tapis (connexion perdue, délais dépassés) ; ni Annuler, ni Trou de bite ni Fion, ni vidage de la sélection
+// (le serveur ne connaît que lancer, garder un dé, relancer, encaisser, rien ne marque).
 //
 // Contrat avec app.js : render(game, core) -> html, after(game, core), actions { 'game-*' },
 // onAct(), settle(), leave(), busyUntil() (fin du lancer affiché, les bots attendent), rollsShown().
@@ -26,6 +29,7 @@ import { strikeLabel } from './camp/fight.js';
 import * as C from '../campaign/engine.js';
 import { isDesk, isWide } from './wide.js';
 import { logHtml } from './ranking.js';
+import { clockHtml, bandHtml, isOnlineGame } from './online.js';
 
 const $app = () => document.getElementById('app');
 const reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -209,7 +213,7 @@ function scoreboard(core, g) {
       const name = `<span class="score-name">${start}${bot}<span class="score-n">${core.esc(p.name)}</span>${mine}</span>`;
       const crest = headHtml(core.headOf(p), `score-crest${on ? ' on' : ''}`).replace(/<\/span>$/, `${start}${bot}${mine}</span>`);
       return `<button class="score ${on ? 'is-current' : ''} ${last ? 'is-last' : ''}${duel ? ` duel-${i ? 'r' : 'l'}` : ''}" type="button" data-key="p${i}" data-act="game-profile" data-i="${i}" ${on ? 'aria-current="true"' : ''} aria-label="${core.esc(p.name)}${i === g.starter ? ' (a commencé)' : ''}, ${core.fmt(p.score)} points${last ? ', dernier tour' : ''}">
-        ${crest}<span class="score-txt">${name}<span class="score-pts" data-pts="${p.score}">${core.fmt(p.score)}</span></span>
+        ${crest}<span class="score-txt">${name}<span class="score-pts" data-pts="${p.score}">${core.fmt(p.score)}</span></span>${clockHtml(core, g, i)}
       </button>`;
     });
   // à deux : face à face, le fanion « VS » suspendu au-dessus du tapis
@@ -218,7 +222,7 @@ function scoreboard(core, g) {
     <button id="game-burger" class="icon-btn" type="button" data-act="menu-open" aria-haspopup="dialog" aria-label="Menu de la partie">${core.ico('menu')}</button>
     ${`<p class="goal" aria-label="${g.finalRound ? 'Dernier tour' : `Objectif ${core.fmt(g.target)} points`}">${lys('goal-lys')}${g.finalRound ? '<span class="goal-last">Dernier tour</span>' : `<span class="goal-k">Objectif</span> <span class="goal-v num">${core.fmt(g.target)}</span>`}${lys('goal-lys')}</p>`}
     <button class="icon-btn sel-open" type="button" data-act="game-bareme" aria-haspopup="dialog" aria-label="Barème des points">${core.ico('book')}</button>
-    <button id="btn-undo" class="icon-btn" type="button" data-act="undo" ${core.canUndo() ? '' : 'disabled'} aria-label="Annuler la dernière action">${core.ico('undo')}</button>
+    ${isOnlineGame(g) ? '<span class="icon-btn ol-no-undo" aria-hidden="true"></span>' : `<button id="btn-undo" class="icon-btn" type="button" data-act="undo" ${core.canUndo() ? '' : 'disabled'} aria-label="Annuler la dernière action">${core.ico('undo')}</button>`}
   </header>
   <div class="scores${duel ? ' is-duel' : ''}" aria-label="Scores">${board}</div>`;
 }
@@ -276,9 +280,11 @@ export function render(g, core) {
   const local = core.isLocalTurn();
   const virtual = !!g.virtual;
   const powered = G.isPowers(g);
-  const tdbOn = G.canTdb(g);
+  const duel = isOnlineGame(g);
+  // en ligne : pas de règles orales (décision D6 du plan matchmaking)
+  const tdbOn = !duel && G.canTdb(g);
   // règles orales : « Trou de bite » ou « Fion », le premier qui le dit
-  const oral = tdbOn ? 'tdb' : G.canFion(g) || G.canCallFion(g) ? 'fion' : null;
+  const oral = duel ? null : tdbOn ? 'tdb' : G.canFion(g) || G.canCallFion(g) ? 'fion' : null;
   const info = G.selectionInfo(g);
   if (picking !== null && (!powered || virtual || !G.colorFree(g, picking))) picking = null;
   const dead = virtual && t.roll && !G.rollScores(g);
@@ -304,7 +310,7 @@ export function render(g, core) {
     selText = g.campaign ? 'Une paire sur 3 dés : le premier qui le dit !' : 'Une paire ? Le premier qui crie « Fion »… à tort, ça coûte';
     selCls = 'tdb';
   } else if (cur.bot) selText = `${core.esc(cur.name)} ${t.roll ? 'réfléchit…' : 'prend les dés…'}`;
-  else if (!local && core.live.active) selText = `${core.esc(cur.name)} joue${virtual ? '…' : ' sur son appareil…'}`;
+  else if (!local && (core.live.active || duel)) selText = `${core.esc(cur.name)} joue${virtual ? '…' : ' sur son appareil…'}`;
   else if (dead) {
     const save = G.rescues(g).some((r) => r.c != null && r.id !== 'mendiant');
     selText = !save && powered && modals.hasPlayablePower(g) ? 'Rien ne marque. Un pouvoir peut vous sauver.' : `Rien ne marque. ${t.points ? `${core.fmt(t.points)} points perdus.` : 'Tour perdu.'}`;
@@ -335,10 +341,11 @@ export function render(g, core) {
   const bankT = g.campaign ? { ico: 'sword', ...strikeLabel(g, core, info.valid) } : { ico: 'purse', label: 'Encaisser', sub: info.valid ? `+${core.fmt(pending)}` : 'rien à encaisser' };
 
   return `
-  <main class="screen game n${g.players.length} ${cur.bot ? 'bot-turn' : ''} ${virtual ? 'mode-virtual' : 'mode-real'} ${powered ? 'mode-powers' : ''} ${picking !== null ? 'is-picking' : ''} ${dead ? 'is-dead' : ''} ${g.campaign ? `is-campaign${virtual ? '' : ' is-adventure-real'}` : ''}" data-dice="${g.diceCount}">
+  <main class="screen game n${g.players.length}${duel ? ' is-online' : ''} ${cur.bot ? 'bot-turn' : ''} ${virtual ? 'mode-virtual' : 'mode-real'} ${powered ? 'mode-powers' : ''} ${picking !== null ? 'is-picking' : ''} ${dead ? 'is-dead' : ''} ${g.campaign ? `is-campaign${virtual ? '' : ' is-adventure-real'}` : ''}" data-dice="${g.diceCount}">
     ${g.campaign ? CUI.fightTop(g, core) : scoreboard(core, g)}
     ${powerChips(core, g)}
     <div class="table-area">
+    ${bandHtml(core, g)}
     <section class="tray" aria-label="Dés" data-key="tray">
       ${frameHtml('cartouche', 'tray-frame')}
       <div class="tray-in" data-toast-anchor>
@@ -353,7 +360,7 @@ export function render(g, core) {
     <div class="sel-line">
       <p class="sel-text ${selCls}" aria-live="polite">${selText}</p>
       ${tdbBtn}
-      <button class="icon-btn sel-clear" type="button" data-act="game-clear" aria-label="Vider la sélection" ${canClear ? '' : 'disabled'}>${core.ico('close')}</button>
+      ${duel ? '<span class="icon-btn sel-clear ol-no-clear" aria-hidden="true"></span>' : `<button class="icon-btn sel-clear" type="button" data-act="game-clear" aria-label="Vider la sélection" ${canClear ? '' : 'disabled'}>${core.ico('close')}</button>`}
     </div>${gameLog(core, g)}
     <div class="actions">
       ${tdbAct}

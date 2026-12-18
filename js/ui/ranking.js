@@ -151,6 +151,14 @@ function trophies(core) {
     .join('')}</ol>${more > 0 ? `<button class="btn btn-ghost rank-more" type="button" data-act="rank-more">Afficher la suite (${more})</button>` : ''}${foot}`;
 }
 
+/** Duel en ligne (partie gardée sur l'appareil) : étiquette « En ligne », et « Abandon » s'il s'est fini ainsi. */
+const isOnlinePast = (g) => !!g.online || g.mode === 'online' || String(g.id ?? '').startsWith('online:');
+function onlineTags(g) {
+  if (!isOnlinePast(g)) return '';
+  const why = g.online?.reason ?? g.reason ?? g.end;
+  return `<span class="pill pg-online">En ligne</span>${['resign', 'timeout', 'gone'].includes(why) ? '<span class="pill pg-online is-end">Abandon</span>' : ''}`;
+}
+
 function deltaFor(g, p) {
   const d = g.deltas?.find((x) => (p.pid && x.pid === p.pid) || String(x.name ?? '').toLowerCase() === p.name.toLowerCase());
   return d && Number.isFinite(d.delta) ? d.delta : null;
@@ -166,7 +174,7 @@ function parties(core) {
       const date = new Date(g.endedAt || g.at).toLocaleDateString('fr-FR', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
       const ranked = g.players.map((p, i) => ({ ...p, win: g.winners?.includes(i) })).sort((a, b) => b.score - a.score);
       return `<li class="past-game">
-        <p class="pg-head"><span>${date}</span><span>${g.mode === 'powers' ? 'pouvoirs · ' : ''}objectif ${fmt(g.target)} · ${g.diceCount} dés</span></p>
+        <p class="pg-head"><span>${date}</span><span>${onlineTags(g)}${g.mode === 'powers' ? 'pouvoirs · ' : ''}objectif ${fmt(g.target)} · ${g.diceCount} dés</span></p>
         <p class="pg-players">${ranked
           .map((p) => {
             const d = deltaFor(g, p);
@@ -312,7 +320,7 @@ function partiesTable(core, past) {
         `<span class="rt-p${p.win ? ' win' : ''}">${headHtml(core.headOf(p.name), 'rt-head-ico')}<span class="rt-name">${esc(p.name)}</span> <b class="num">${fmt(p.score)}</b>${delta(p)}</span>`;
       return `<div class="row rt-row" role="row">
         ${cell('rt-date', `<b>${esc(day)}</b><small>${esc(hour)}</small>`)}
-        ${cell('rt-mode', `<b>${MODE[g.mode] ?? 'Classique'}</b><small>objectif ${fmt(g.target)} · ${g.diceCount} dés</small>`)}
+        ${cell('rt-mode', `<b>${isOnlinePast(g) ? 'En ligne' : MODE[g.mode] ?? 'Classique'}</b>${isOnlinePast(g) ? onlineTags(g).replace(/^<span class="pill pg-online">En ligne<\/span>/, '') : ''}<small>objectif ${fmt(g.target)} · ${g.diceCount} dés</small>`)}
         ${cell('rt-win', wins.length ? wins.map((p) => `<span class="rt-p win">${core.ico('star', 'win-ico')}<span class="rt-name">${esc(p.name)}</span></span>`).join('') : '–')}
         ${cell('rt-who', ranked.map(who).join(''))}
       </div>`;

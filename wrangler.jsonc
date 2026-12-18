@@ -15,15 +15,41 @@
     "not_found_handling": "single-page-application",
     "run_worker_first": ["/api/*"]
   },
-  // Tables partagées pour jouer en direct à plusieurs appareils ; profils partagés et trophées
+  // Tables partagées pour jouer en direct à plusieurs appareils ; profils partagés et trophées ;
+  // duel en ligne : la file d'attente (Lobby, un seul objet) et les duels (Match, un objet chacun).
   "durable_objects": {
     "bindings": [
       { "name": "TABLES", "class_name": "Table" },
-      { "name": "PROFILES", "class_name": "Profiles" }
+      { "name": "PROFILES", "class_name": "Profiles" },
+      { "name": "LOBBY", "class_name": "Lobby" },
+      { "name": "MATCHES", "class_name": "Match" }
     ]
   },
   "migrations": [
     { "tag": "v1", "new_sqlite_classes": ["Table"] },
-    { "tag": "v2", "new_sqlite_classes": ["Profiles"] }
-  ]
+    { "tag": "v2", "new_sqlite_classes": ["Profiles"] },
+    { "tag": "v3", "new_sqlite_classes": ["Lobby", "Match"] }
+  ],
+  // Préprod (D16) : un Worker séparé, dicekdc-preprod (nom « <name>-<env> »), mêmes fichiers ./dist (assets est
+  // hérité). Ses objets et ses données sont à part de la prod. Les liaisons de Durable Objects ne s'héritent pas
+  // d'un environnement à l'autre : elles sont redites ici ; les migrations sont redites aussi, pour que la préprod
+  // ne dépende pas d'un changement de la liste du haut.
+  //   npm run build && npx --yes wrangler@4 deploy --env preprod
+  "env": {
+    "preprod": {
+      "durable_objects": {
+        "bindings": [
+          { "name": "TABLES", "class_name": "Table" },
+          { "name": "PROFILES", "class_name": "Profiles" },
+          { "name": "LOBBY", "class_name": "Lobby" },
+          { "name": "MATCHES", "class_name": "Match" }
+        ]
+      },
+      "migrations": [
+        { "tag": "v1", "new_sqlite_classes": ["Table"] },
+        { "tag": "v2", "new_sqlite_classes": ["Profiles"] },
+        { "tag": "v3", "new_sqlite_classes": ["Lobby", "Match"] }
+      ]
+    }
+  }
 }
