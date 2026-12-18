@@ -1,0 +1,132 @@
+/* Campagne, après le combat (js/ui/camp/rewards.js) : bilan de victoire et de retraite, talent, dé pipé, relique
+   du boss, légende. Lot D de la refonte (plan 5.3 : S5, S6, S7, S8, S8b, S13). Jetons et composants de l'app
+   seulement (css/app.css, css/setup.css, kit css/camp-kit.css) : ni couleur en dur, ni dégradé, ni ombre ; rayons
+   0 (coins creusés) ou 999px ; texte de 13 px au moins ; mouvement en transform et opacity (js/ui/camp/rewards.js). */
+
+/* ---------- Commun ---------- */
+.ck-rw-title { font: 700 var(--fs-32) / 1.1 var(--font-display); color: var(--ink); text-wrap: balance; }
+.ck-rw-sub { color: var(--muted); font-size: var(--fs-15); }
+.ck-rw-ask { font: 700 var(--fs-22) / 1.2 var(--font-display); color: var(--ink); text-wrap: balance; }
+.ck-rw-help { margin-top: -10px; font-size: var(--fs-15); }
+.ck-rw-sec .setup-h.ck-h { margin-top: 0; }
+.over-head.ck-rw-head { display: grid; gap: 4px; padding-top: 0; }
+.ck-rw-next, .ck-rw-note { font-size: var(--fs-15); line-height: 1.4; }
+.ck-rw-next { text-align: center; text-wrap: balance; }
+.ck-rw .row-end .icon { width: 16px; height: 16px; }
+
+/* ---------- S5, S6 : l'illustration, l'entaille, le chiffre du coup ---------- */
+.ck-rw-stage { position: relative; display: grid; align-self: center; width: min(168px, 46%); margin-top: 4px; }
+.ck-rw-stage.is-defeat { width: min(132px, 36%); }
+.ck-rw-art { grid-area: 1 / 1; display: block; }
+.ck-rw-art :is(img, svg) { display: block; width: 100%; height: auto; }
+.ck-rw-grey :is(img, svg) { filter: grayscale(1); }
+.ck-rw-slash {
+  position: absolute; left: 10%; top: 64%;
+  width: 82%; height: 6px;
+  border-radius: 999px; background: var(--accent);
+  transform: rotate(-32deg); transform-origin: 0 50%;
+  pointer-events: none;
+}
+.ck-rw-hit {
+  position: absolute; left: 50%; bottom: -14px; translate: -50% 0;
+  padding: 0 12px; border-radius: 999px; background: var(--bg);
+  font: 700 var(--fs-32) / 1.1 var(--font-display); color: var(--accent); white-space: nowrap;
+}
+.ck-rw-blow { font: 500 var(--fs-15) / 1.3 var(--font-label); letter-spacing: 0.04em; color: var(--accent); }
+
+/* or et XP gagnés */
+.ck-rw-spoils { display: flex; justify-content: center; flex-wrap: wrap; gap: 8px 32px; color: var(--muted); font-size: var(--fs-17); }
+.ck-rw-spoil { display: inline-flex; align-items: center; gap: 6px; }
+.ck-rw-spoil .icon { width: 22px; height: 22px; color: var(--accent); }
+.ck-rw-spoil b { font: 700 var(--fs-32) / 1 var(--font-display); color: var(--ink); }
+
+/* héros au bilan : niveau avant › après, barre d'XP, soin, cicatrice */
+.row.ck-vh { align-items: center; padding-top: 10px; padding-bottom: 10px; }
+.ck-vh-top { display: flex; align-items: baseline; justify-content: space-between; flex-wrap: wrap; gap: 0 8px; }
+.ck-vh-lvl { display: inline-flex; align-items: baseline; gap: 4px; color: var(--muted); font-size: var(--fs-15); }
+.ck-vh-lvl b { color: var(--ink); }
+.ck-vh-lvl .tr-arrow { font-size: var(--fs-17); }
+.ck-vh-lvl .ck-vh-to { font: 700 var(--fs-22) / 1 var(--font-display); color: var(--accent); }
+.ck-xp { position: relative; display: block; height: 6px; margin: 6px 0 2px; border-radius: 999px; background: var(--surface-2); overflow: hidden; }
+.ck-xp-fill { position: absolute; inset: 0; background: var(--accent); transform: scaleX(var(--xp, 0)); transform-origin: 0 50%; }
+.ck-vh-notes { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; margin-top: 4px; }
+.pill.ck-rw-gain { gap: 4px; color: var(--good); }
+.pill.ck-rw-loss { gap: 4px; color: var(--bad); }
+.pill:is(.ck-rw-gain, .ck-rw-loss) .icon { width: 16px; height: 16px; }
+.ck-rw-dealt { color: var(--muted); font-size: var(--fs-13); }
+.ck-vh.is-dead .ck-hero-art { opacity: 0.55; }
+
+/* sceaux : le cachet aux couleurs de l'app */
+.ck-rw-seal .seal-ico { flex: none; width: 32px; height: 32px; }
+.ck-rw .seal-ico > :first-child { fill: var(--accent); }
+.ck-rw .seal-ico > circle { stroke: var(--on-accent); }
+.ck-rw .seal-ico > :last-child { fill: var(--on-accent); }
+
+/* S6 : le coup fatal */
+.card.ck-rw-fatal { --fill: var(--zone-2); display: flex; align-items: center; gap: 12px; padding: 10px 12px; }
+.ck-rw-fatal-art { position: relative; flex: none; width: 56px; height: 56px; }
+.ck-rw-fatal-art :is(.class-art, .head) { width: 56px; height: 56px; }
+.ck-rw-fatal-art img.class-art { object-fit: contain; object-position: 50% 100%; }
+.ck-rw-fatal-art .ck-rw-slash { left: 4%; top: 70%; width: 92%; height: 4px; }
+.ck-rw-fatal-main { display: grid; gap: 2px; min-width: 0; }
+.ck-rw-fatal-line { font-size: var(--fs-17); font-weight: 600; }
+.ck-rw-gold .tr-to { color: var(--bad); }
+.ck-rw-evo-ico { color: var(--accent); }
+
+/* ---------- S8 : dé pipé ---------- */
+.ck-rw-power-main { display: grid; gap: 2px; }
+.ck-rw-power-top { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 8px; }
+.ck-rw-power .pw-name { font-size: var(--fs-22); }
+.ck-rw-power .row-end { align-self: flex-start; }
+
+/* les dés du joueur, trois par rangée : le dé et le nom de son pouvoir */
+.ck-rw-dice { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.ck-rw-die {
+  display: flex; align-items: center; gap: 8px;
+  min-width: 0; min-height: 52px; padding: 6px 8px;
+  border: 0; text-align: left; color: var(--ink); font: inherit;
+  transition: transform var(--fast) var(--ease), opacity var(--fast);
+}
+.ck-rw-die .die { flex: none; }
+.ck-rw-die-name { min-width: 0; font-size: var(--fs-13); line-height: 1.15; overflow-wrap: anywhere; hyphens: auto; }
+button.ck-rw-die { cursor: pointer; }
+button.ck-rw-die:active { transform: scale(0.97); }
+.card.ck-rw-die.on { --fill: var(--ck-tint); }
+.card.ck-rw-die.is-drop { --fill: color-mix(in srgb, var(--bad) 14%, transparent); }
+.ck-rw-die.is-drop .die { opacity: 0.55; }
+.ck-rw-die.is-off { opacity: 0.45; }
+
+/* deux boutons l'un sur l'autre : prendre, ne rien prendre */
+.ck-rw-bar { flex-direction: column; }
+.ck-rw-bar > .btn { flex: none; }
+
+/* ---------- S8b : relique du boss ---------- */
+.ck-rw-chest { display: grid; place-items: center; }
+.ck-rw-chest .adv-chest { width: 104px; height: auto; }
+.ck-rw-relic-head { display: grid; gap: 4px; text-align: center; }
+.ck-rw-relic-head .ck-rw-sub { max-width: 34ch; margin: 0 auto; }
+
+/* ---------- S13 : légende ---------- */
+.ck-rw-crest { display: grid; place-items: center; margin-top: 4px; }
+.ck-rw-crest .seal-ico { width: 72px; height: 72px; }
+.card.ck-rw-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px 8px; margin: 0; padding: 14px 12px; text-align: center; }
+.ck-rw-stats > div { display: flex; flex-direction: column-reverse; gap: 2px; min-width: 0; }
+.ck-rw-stats dt { font: 500 var(--fs-13) / 1.2 var(--font-label); letter-spacing: 0.04em; color: var(--muted); }
+.ck-rw-stats dd { margin: 0; font: 700 var(--fs-22) / 1.1 var(--font-display); color: var(--ink); overflow-wrap: anywhere; }
+
+/* ---------- Grand écran : colonne plus large ---------- */
+@container app (min-width: 640px) {
+  .ck-rw-stage { width: 200px; }
+  .ck-rw-stage.is-defeat { width: 160px; }
+  .ck-rw-dice { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+  .ck-rw-die { flex-direction: column; justify-content: center; text-align: center; }
+  .card.ck-rw-stats { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+}
+
+/* ---------- Mouvement réduit ---------- */
+/* Les règles du rendu hérité (carte, fanion, coffre, rubans : css/camp-kit.css) sont gardées ici, telles
+   quelles ; le mouvement des écrans de ce lot passe par rewards.js, qui ne joue rien en mouvement réduit. */
+@media (prefers-reduced-motion: reduce) {
+  .map-road.is-next, .map-node.is-now .adv-medal, .map-flag, .vic-rb, .adv-chest * { animation: none !important; }
+  .ck-rw-die { transition: none; }
+}

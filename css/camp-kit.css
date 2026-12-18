@@ -1,0 +1,342 @@
+/* Campagne : socle commun, chargé avant les feuilles d'écran (camp-start, camp-route, camp-fight, camp-rewards).
+   1. Héritage commun : règles reprises telles quelles de css/campaign.css et css/adventure.css (v85), partagées par
+      plusieurs écrans (variables, en-têtes, cœurs, XP, lignes de héros, sceaux, chronique, cartes de talent et de
+      relique, vignettes). Elles partiront écran par écran, à mesure que les lots A à D passent au kit.
+   2. Kit de la refonte (js/ui/camp/kit.js) : classes ck-*, rien que les jetons et les composants de l'app.
+   3. Écran de campagne : barre d'onglets masquée. */
+
+/* ================================================================== */
+/* 1. Héritage commun                                                  */
+/* ================================================================== */
+/* Campagne legacy (« La Compagnie des Dés ») : écrans hors combat (héros, acte, carte, récompenses,
+   taverne, rencontres, trésors, fin), haut de l'écran de combat (ennemi, intention, héros), feuilles
+   et nombres flottants. Style : celui de l’app (crème, encre brune, rouille), voir le bloc v65 en fin de fichier.
+   Le rendu vient de js/ui/campaign.js, les illustrations de js/ui/camp-art.js. */
+:root {
+  --parch: #e9dcbc;
+  --parch-2: #d9c79c;
+  --parch-ink: #2a1c10;
+  --parch-muted: #6b5434;
+  --vermilion: #b8392e;
+  --heart: #d9443a;
+  --shield: #8fb3e6;
+}
+/* ---------- Écrans hors combat ---------- */
+.screen.camp {
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  /* l'encoche est déjà réservée par #shell (css/app.css) : ne pas la compter une seconde fois */
+  padding-top: 16px;
+}
+.camp .action-bar { background: linear-gradient(transparent, rgba(18, 9, 4, 0.96) 30%); border-top: 0; margin-top: auto; }
+.camp .action-bar.stack { flex-direction: column; }
+/* boutons de la campagne : laque vermillon cerclée d'or, cuir sombre filé d'or */
+:is(.camp, .camp-bank, .adv-intro, .game.is-campaign) .btn-primary:not(:disabled) {
+  color: #fbecc8;
+  background: linear-gradient(#c4473a, #8c2318 70%, #6e1a11);
+  border-color: transparent;
+  box-shadow: inset 0 0 0 1.5px #e0b04a, inset 0 2px 0 rgba(255, 255, 255, 0.25), 0 4px 12px rgba(0, 0, 0, 0.5);
+  text-shadow: 0 1px 0 rgba(0, 0, 0, 0.45);
+}
+.camp .btn-secondary:not(:disabled) { background: linear-gradient(#3a2414, #24150a); box-shadow: inset 0 0 0 1px var(--gold-line); color: var(--parch); }
+.camp .action-bar .btn small { display: block; font-size: 12px; opacity: 0.75; font-weight: 400; }
+.camp-head { display: grid; gap: 6px; }
+.camp-head.center { text-align: center; justify-items: center; }
+.camp-head.row-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.camp-kicker { font: 500 13px / 1.2 var(--font-label); letter-spacing: 0.14em; text-transform: uppercase; color: var(--gold); }
+.camp-title { font: 600 clamp(30px, 9vw, 40px) / 1.02 var(--font-display); color: var(--ivory); text-shadow: 0 2px 0 rgba(0, 0, 0, 0.5); }
+.camp-title.small { font-size: 28px; }
+.camp-sub { font: 600 22px / 1.1 var(--font-display); color: var(--gold); margin-top: 6px; }
+.camp .muted { color: var(--muted); }
+/* ornement sous les titres centrés */
+.camp-head.center .camp-title::after, .act-name::after {
+  content: "";
+  display: block;
+  width: 120px; height: 10px; margin: 8px auto 0;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 10'%3E%3Cpath d='M0 5h48M72 5h48' stroke='%23c9a45c' stroke-width='1'/%3E%3Cpath d='M60 0l5 5-5 5-5-5z' fill='%23c9a45c'/%3E%3Ccircle cx='50' cy='5' r='1.5' fill='%23c9a45c'/%3E%3Ccircle cx='70' cy='5' r='1.5' fill='%23c9a45c'/%3E%3C/svg%3E") center / contain no-repeat;
+}
+/* ---------- Icônes ---------- */
+.camp-ico { width: 1em; height: 1em; flex: none; }
+.ico.coin, .ico.potion { width: 18px; height: 18px; flex: none; }
+.enemy-art { display: block; width: 100%; height: auto; filter: drop-shadow(0 6px 10px rgba(0, 0, 0, 0.55)); }
+/* ---------- Cœurs, boucliers, XP ---------- */
+.hearts { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 1px; font-size: 16px; line-height: 1; }
+.hearts.small { font-size: 13px; }
+.hearts .ht { display: inline-flex; color: rgba(255, 255, 255, 0.16); }
+.hearts .ht.on { color: var(--heart); filter: drop-shadow(0 0 3px rgba(217, 68, 58, 0.45)); }
+.hearts .shields { display: inline-flex; gap: 1px; margin-left: 4px; }
+.hearts .sh { display: inline-flex; color: var(--shield); filter: drop-shadow(0 0 3px rgba(143, 179, 230, 0.5)); }
+.xp { position: relative; display: block; height: 5px; border-radius: 3px; background: rgba(255, 255, 255, 0.08); overflow: hidden; }
+.xp-fill { position: absolute; inset: 0 auto 0 0; width: var(--xp); background: linear-gradient(90deg, #8a5a16, var(--gold), #fbe7a1); border-radius: inherit; }
+/* ---------- La compagnie (lignes de héros) ---------- */
+.party { display: grid; gap: 10px; padding: 12px; border-radius: var(--radius); background: rgba(0, 0, 0, 0.35); box-shadow: inset 0 0 0 1px var(--gold-line); }
+.hero-lines { display: grid; gap: 8px; }
+.hero-line, .vic-hero { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.hero-line.is-down { opacity: 0.55; filter: grayscale(0.7); }
+.hl-cls { flex: none; display: grid; place-items: center; width: 36px; height: 36px; border-radius: 50%; font-size: 20px; color: var(--gold); background: radial-gradient(circle at 35% 30%, #3a2516, #170c05); box-shadow: inset 0 0 0 1.5px var(--gold-line), 0 2px 4px rgba(0, 0, 0, 0.5); }
+.hl-main { flex: 1 1 auto; min-width: 0; display: grid; gap: 3px; }
+.hl-top { display: flex; align-items: baseline; gap: 8px; min-width: 0; }
+.hl-top b { font: 600 18px / 1.1 var(--font-display); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.hl-lvl { font-size: 12px; color: var(--muted); white-space: nowrap; }
+.hl-scar { font-size: 11px; color: var(--vermilion); letter-spacing: 1px; }
+.relic-ico { display: inline-flex; }
+.seals { display: grid; gap: 8px; }
+.seal, .seal-break { display: flex; align-items: center; gap: 10px; }
+.seal .seal-ico, .seal-break .seal-ico { width: 34px; height: 34px; flex: none; }
+.seal span, .seal-break span { display: grid; }
+.seal small, .seal-break small { color: var(--muted); font-size: 12px; }
+.seal:not(.on) .seal-ico { filter: grayscale(1) brightness(0.5); }
+.seal:not(.on) b { color: var(--muted); }
+.chronicle { display: grid; gap: 6px; padding: 14px 16px; border-radius: 8px; color: var(--parch-ink); background: linear-gradient(var(--parch), var(--parch-2)); box-shadow: inset 0 0 22px rgba(120, 80, 30, 0.4); font-size: 14px; counter-reset: chr; }
+.chronicle li { position: relative; padding-left: 18px; }
+.chronicle li::before { content: "❧"; position: absolute; left: 0; color: var(--vermilion); }
+.chronicle li:first-child::first-letter { font: 600 1.6em / 1 var(--font-display); color: var(--vermilion); }
+.talents, .relics { display: grid; gap: 10px; }
+.talent-card, .relic-card {
+  display: grid; grid-template-columns: auto 1fr; grid-template-rows: auto auto; column-gap: 12px; row-gap: 2px; align-items: center;
+  padding: 14px; border: 0; border-radius: 10px; text-align: left;
+  color: var(--parch-ink);
+  background: radial-gradient(120% 80% at 30% 0%, rgba(255, 255, 255, 0.35), transparent 60%), linear-gradient(var(--parch), var(--parch-2));
+  box-shadow: inset 0 0 0 1px rgba(90, 60, 20, 0.45), inset 0 0 18px rgba(120, 80, 30, 0.35), 0 4px 12px rgba(0, 0, 0, 0.5);
+  transition: transform var(--fast) var(--ease);
+}
+.talent-card:active, .relic-card:active { transform: scale(0.98); }
+.talent-card > .camp-ico, .relic-card > .relic-ico, .relic-card > .coin { grid-row: span 2; font-size: 32px; width: 32px; height: 32px; color: var(--vermilion); }
+.talent-card b, .relic-card b { font: 600 21px / 1.05 var(--font-display); }
+.talent-card span, .relic-card span { font-size: 13.5px; line-height: 1.3; color: var(--parch-muted); }
+.talent-card:disabled { opacity: 0.6; }
+/* ---------- Dés pipés (butin, marchand) ---------- */
+.camp .pw-card { color: var(--ink); }
+.price { display: inline-flex; align-items: center; gap: 3px; color: var(--gold); }
+.price .coin { width: 14px; height: 14px; }
+@media (max-height: 520px) {
+  .screen.camp { gap: 10px; }
+  .camp-title { font-size: 26px; }
+}
+/* ================================================================== */
+/* DA crème et rouille (v65), comme le reste de l'app : fond crème,     */
+/* encre brune, rouille. Les illustrations peintes restent, cernées.    */
+/* ================================================================== */
+:is(.screen.camp, .sheet.camp-sheet) {
+  --parch-ink: var(--ink);
+  --illum-blue: var(--ink);
+  --illum-gold: var(--sel);
+  --illum-red: var(--accent);
+  --gold: var(--accent);
+  --gold-line: var(--line-2);
+  color: var(--ink);
+}
+.sheet.camp-sheet .sheet-grab { background: var(--line-2); }
+/* titres : gothique à l'encre, surtitre rouille, filet à fleur de lys */
+.camp .camp-kicker { color: var(--accent); text-shadow: none; }
+.camp-head.center .camp-title::after, .act-name::after {
+  width: 150px; height: 18px;
+  background: linear-gradient(var(--ink), var(--ink)) left center / 58px 2px no-repeat,
+    linear-gradient(var(--ink), var(--ink)) right center / 58px 2px no-repeat,
+    var(--lys-rust) center / 18px 18px no-repeat;
+}
+/* boutons : ceux de l'app (rouille plein, contour encre) */
+:is(.camp, .camp-sheet, .game.is-campaign) .btn-primary:not(:disabled) {
+  color: var(--on-accent);
+  background: var(--accent);
+  box-shadow: none;
+  text-shadow: none;
+}
+:is(.camp, .camp-sheet) .btn-secondary:not(:disabled), :is(.camp, .camp-sheet) .btn-ghost {
+  color: var(--ink);
+  background: var(--zone);
+  box-shadow: none;
+  text-shadow: none;
+}
+:is(.camp, .camp-sheet) .chip { color: var(--ink); background: var(--surface); border-color: var(--line-2); box-shadow: none; }
+:is(.camp, .camp-sheet) .chip[aria-pressed="true"] { color: var(--on-accent); background: var(--accent); border-color: var(--accent); }
+:is(.camp, .camp-sheet) .btn:disabled { opacity: 0.5; }
+.camp .action-bar {
+  background: none;
+  border-image: linear-gradient(rgba(246, 236, 220, 0), var(--bg) 34%) fill 0 / 0 / 0 100vw;
+}
+/* panneaux et cartes : crème clair, filet d'encre */
+.camp :is(.party, .vic-heroes, .tav-heroes, .card, .list, .seal-break),
+.camp-sheet :is(.card, .list, .al-sum) {
+  background: var(--surface);
+  box-shadow: none; background: var(--zone);
+  border-radius: var(--radius);
+}
+.camp :is(.class-card, .talent-card, .relic-card, .scroll-card, .chronicle) {
+  color: var(--ink);
+  background: var(--surface);
+  box-shadow: none; background: var(--zone);
+  border-radius: var(--radius);
+}
+.camp :is(.cc-hearts, .cc-motto, .talent-card span, .relic-card span) { color: var(--muted); }
+/* cœurs vides, xp, pastilles */
+:is(.camp, .camp-sheet) .hearts .ht { color: rgba(59, 26, 18, 0.2); }
+:is(.camp, .camp-sheet) .hearts .ht.on { color: var(--accent); filter: none; }
+:is(.camp, .camp-sheet) .xp { background: var(--surface-2); box-shadow: inset 0 0 0 1px var(--line); }
+:is(.camp, .camp-sheet) .xp > i, :is(.camp, .camp-sheet) .xp-fill { background: var(--accent); }
+.camp .seal:not(.on) .seal-ico { filter: grayscale(1) opacity(0.45); }
+.camp .price { color: var(--accent); }
+/* ---------- Illustrations peintes : simples, cernées d'encre ---------- */
+.painted { display: block; width: 100%; height: auto; -webkit-user-drag: none; user-select: none; }
+.class-art, .enemy-art { display: block; width: 100%; height: auto; }
+img.enemy-art, img.class-art { filter: none; }
+img.enemy-card { display: block; width: 100%; height: auto; filter: none; }
+.hl-cls { width: 42px; height: 42px; border-radius: 0; background: none; box-shadow: none; font-size: 0; }
+.hl-cls .class-art { width: 42px; }
+.camp-sheet .icon-btn { color: var(--ink); background: var(--zone); }
+.camp-sheet .sheet-x { background: var(--zone); }
+/* Aventure (v80) : les écrans de La Compagnie des Dés dans la langue de l'app — aplats, pas de dégradé ni d'ombre.
+   Zones à fond teinté et coins creusés (comme .notched), titres en fraktur rouille entre deux filets, petites capitales,
+   lys ; le rouge sert à l'illustration et à l'action. .afr : zone ; .afr-gold : zone d'un choix (cartouche rouille
+   une fois choisie) ; .afr-iron : zone appuyée (boss). Chargé après css/campaign.css, qu'il complète. */
+/* ---------- Zones ---------- */
+.afr, .afr-gold, .afr-iron {
+  --fill: var(--zone);
+  position: relative;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  background:
+    radial-gradient(circle at 0 0, #0000 var(--n), var(--fill) calc(var(--n) + 0.5px)) 0 0 / var(--n) var(--n) no-repeat,
+    radial-gradient(circle at 100% 0, #0000 var(--n), var(--fill) calc(var(--n) + 0.5px)) 100% 0 / var(--n) var(--n) no-repeat,
+    radial-gradient(circle at 0 100%, #0000 var(--n), var(--fill) calc(var(--n) + 0.5px)) 0 100% / var(--n) var(--n) no-repeat,
+    radial-gradient(circle at 100% 100%, #0000 var(--n), var(--fill) calc(var(--n) + 0.5px)) 100% 100% / var(--n) var(--n) no-repeat,
+    linear-gradient(var(--fill), var(--fill)) 50% 0 / calc(100% - 2 * var(--n)) 100% no-repeat,
+    linear-gradient(var(--fill), var(--fill)) 0 50% / var(--n) calc(100% - 2 * var(--n)) no-repeat,
+    linear-gradient(var(--fill), var(--fill)) 100% 50% / var(--n) calc(100% - 2 * var(--n)) no-repeat;
+}
+.afr-iron { --fill: var(--zone-2); }
+.camp :is(.party, .vic-heroes, .tav-heroes, .chronicle, .shop-item, .rw-tray).afr { padding: 8px 12px; }
+/* ---------- Titres : fraktur entre deux filets ---------- */
+.adv-rb { display: flex; align-items: center; gap: 12px; width: 100%; margin: 0; font: 700 calc(24px * var(--s, 1)) / 1.1 var(--font-display); color: var(--accent); text-align: center; }
+.adv-rb::before, .adv-rb::after { content: ""; flex: 1 1 0; min-width: 16px; border-top: 1px solid var(--line-2); }
+.adv-rb.t-ink, .adv-rb.t-cream { color: var(--ink); }
+.adv-rb > span { flex: 0 1 auto; }
+.vic-rb { animation: adv-in 420ms cubic-bezier(0.16, 1, 0.3, 1) 120ms both; }
+@keyframes adv-in { from { opacity: 0; transform: translateY(6px); } }
+.adv-head { gap: 6px; }
+/* ---------- Portraits (têtes de capybara) ---------- */
+.camp .hl-cls.adv-port, .camp-sheet .hl-cls.adv-port { width: 44px; height: 44px; border-radius: 50%; overflow: hidden; background: var(--zone-2); box-shadow: none; }
+.camp .hl-cls.adv-port .class-art { width: 100%; height: 100%; object-fit: cover; }
+img.class-art.capy { filter: none; }
+/* ---------- La compagnie ---------- */
+.camp .party.afr { gap: 6px; }
+.camp .party .hero-line + .hero-line { border-top: 1px solid var(--line); padding-top: 6px; }
+.camp :is(.talent-card, .relic-card).afr-gold { padding: 12px 12px 14px; }
+.tc-medal, .rc-medal { display: grid; place-items: center; width: 40px; height: 40px; margin: 0 auto 6px; border-radius: 50%; font-style: normal; font-size: 20px; color: var(--on-accent); background: var(--accent); box-shadow: none; }
+.rc-medal .coin { width: 24px; height: 24px; }
+.rc-medal .relic-ico .ico { width: 22px; height: 22px; }
+.tr-stage { display: grid; place-items: center; width: 120px; margin: 4px auto 0; }
+.adv-chest { width: 100%; height: auto; }
+.adv-chest .ch-lid { transform-box: fill-box; transform-origin: 50% 100%; animation: adv-lid 420ms cubic-bezier(.16, 1, .3, 1) 200ms both; }
+@keyframes adv-lid { from { transform: translateY(10px) scaleY(0.5); } }
+
+/* ================================================================== */
+/* 2. Kit de la refonte (js/ui/camp/kit.js) : classes ck-*             */
+/*    Jetons et composants de l'app seulement : ni couleur en dur, ni   */
+/*    dégradé, ni ombre ; texte de 13 px au moins.                      */
+/* ================================================================== */
+/* teinte rouille d'une plaque choisie (comme .pw-card.on, .score.is-current), tirée de --accent */
+:root { --ck-tint: color-mix(in srgb, var(--accent) 14%, transparent); }
+
+/* écran du kit (ckScreen) : colonne, bouton principal en bas ; pas de .camp, donc aucune surcharge héritée */
+.screen.ck-screen { display: flex; flex-direction: column; gap: 16px; }
+.ck-screen > .action-bar { margin-top: auto; }
+
+/* barre commune : la grille de .game-top (menu · case · titre · compagnie sur deux cases) */
+.ck-top { margin-bottom: 8px; }
+.ck-top-lead { grid-column: 2; display: grid; place-items: center; }
+.ck-top .ck-goal { grid-column: 3; }
+.ck-company {
+  grid-column: 4 / 6; justify-self: end;
+  display: inline-flex; align-items: center; gap: 6px;
+  min-width: 44px; min-height: 44px; padding: 0 8px;
+  border: 0; border-radius: 999px; background: none; color: var(--ink);
+  font: 700 var(--fs-17) / 1 var(--font);
+  transition: transform var(--fast) var(--ease), background-color var(--fast);
+}
+.ck-company > .icon { width: 22px; height: 22px; }
+.ck-company:active { transform: scale(0.97); background: var(--surface-2); }
+
+/* bandeau du joueur concerné : plaque teintée, tête de 48 px, nom en fraktur */
+.card.ck-band { --fill: var(--ck-tint); display: flex; align-items: center; gap: 12px; padding: 8px 12px 8px 8px; }
+.ck-band-head { width: 48px; }
+.ck-band-main { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1 1 auto; }
+.ck-band-name { font: 700 var(--fs-22) / 1.1 var(--font-display); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ck-band-sub { color: var(--muted); font-size: var(--fs-15); }
+.ck-band-end { flex: none; color: var(--muted); font-size: var(--fs-15); font-weight: 600; }
+
+/* liste de choix : une plaque par ligne ; la ligne touchée se teinte */
+.ck-choices { display: grid; gap: 8px; }
+.card.row.ck-choice {
+  width: 100%; min-height: 56px; padding: 10px 12px; gap: 12px;
+  text-align: left; color: var(--ink);
+  transition: transform var(--fast) var(--ease);
+}
+.card.row.ck-choice.on { --fill: var(--ck-tint); }
+.card.row.ck-choice:active:not(:disabled) { transform: scale(0.98); }
+.card.row.ck-choice:disabled { opacity: 0.5; }
+.ck-choice-lead { flex: none; display: grid; place-items: center; min-width: 44px; }
+.ck-choice-title { display: block; font-size: var(--fs-17); font-weight: 600; }
+.ck-confirm { flex: 1 1 auto; }
+
+/* cœurs et boucliers en tracés : plein = rouille, vide = trait seul */
+.hearts.ck-hearts { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 2px; font-size: var(--fs-15); }
+.hearts.ck-hearts .ht, .hearts.ck-hearts .sh { display: inline-grid; color: var(--line-2); filter: none; }
+.hearts.ck-hearts .ht.on { color: var(--accent); filter: none; }
+.hearts.ck-hearts .ht.on .icon { fill: currentColor; }
+.hearts.ck-hearts .sh { color: var(--ink); }
+.hearts.ck-hearts .icon { width: 16px; height: 16px; stroke-width: 2.4; }
+.hearts.ck-hearts .shields { display: inline-flex; gap: 2px; margin-left: 6px; }
+
+/* ligne de héros : capybara de la classe, nom, classe et niveau, cœurs, cicatrices */
+.row.ck-hero { width: 100%; border: 0; background: none; text-align: left; color: var(--ink); padding: 8px 8px 8px 8px; }
+button.row.ck-hero:active { background: var(--surface-2); }
+.row.ck-hero.is-down { opacity: 0.6; }
+.ck-hero-art { flex: none; display: grid; place-items: end center; width: 48px; height: 48px; }
+.ck-hero-art .class-art, .ck-hero-art .head { width: 48px; height: 48px; }
+.ck-hero-art img.class-art { object-fit: contain; object-position: 50% 100%; }
+.ck-hero-top { display: flex; align-items: baseline; flex-wrap: wrap; gap: 0 8px; }
+.ck-hero-name { font: 700 var(--fs-17) / 1.2 var(--font); }
+.ck-hero-state { display: flex; align-items: center; flex-wrap: wrap; gap: 2px 12px; margin-top: 2px; }
+.ck-scars { display: inline-flex; align-items: center; gap: 4px; color: var(--muted); font-size: var(--fs-13); }
+.ck-scars .icon { width: 16px; height: 16px; }
+
+/* prix : pilule, pièce en tracé ; pâlit quand l'or manque */
+.pill.ck-price { gap: 4px; }
+.pill.ck-price .icon { width: 16px; height: 16px; color: var(--gold); }
+.pill.ck-price.is-short { color: var(--muted); opacity: 0.7; }
+
+/* intertitre de section (setup-h plus petit) */
+.setup-h.ck-h { font-size: var(--fs-22); margin: 16px 0 8px; }
+.setup-h.ck-h::before { width: 16px; height: 16px; }
+
+/* feuille Compagnie */
+.ck-purse { display: flex; flex-wrap: wrap; gap: 4px 16px; }
+.ck-purse > span { display: inline-flex; align-items: center; gap: 6px; }
+.ck-purse .icon { width: 18px; height: 18px; }
+.ck-purse b { color: var(--ink); }
+.ck-relic { align-items: flex-start; padding-top: 10px; padding-bottom: 10px; }
+.ck-relic .relic-ico { flex: none; display: grid; place-items: center; width: 32px; height: 32px; color: var(--accent); }
+.ck-more { margin-top: 12px; }
+.row.ck-link { width: 100%; border: 0; background: none; text-align: left; color: var(--ink); font-size: var(--fs-17); font-weight: 600; }
+.row.ck-link:active { background: var(--surface-2); }
+.row.ck-link .icon { width: 20px; height: 20px; color: var(--muted); }
+
+/* chronique : un fait par ligne, fleur de lys en puce */
+.ck-chron-list { list-style: none; padding: 0; display: grid; gap: 8px; }
+.ck-chron-list li { position: relative; padding-left: 22px; font-size: var(--fs-15); line-height: 1.4; }
+.ck-chron-list li::before { content: ""; position: absolute; left: 0; top: 4px; width: 14px; height: 14px; background: var(--lys-rust) center / contain no-repeat; }
+
+/* icône d'intention (bloc de l'intention : lot C) */
+.ck-int-ico { width: 24px; height: 24px; flex: none; }
+
+/* ================================================================== */
+/* 3. Écrans de campagne : barre d'onglets masquée, comme en partie     */
+/*    (le combat a data-screen="game", déjà traité par css/app.css)    */
+/* ================================================================== */
+body[data-screen="camp"] #tabs { display: none; }
+body[data-screen="camp"] #shell { padding-bottom: var(--safe-b); }

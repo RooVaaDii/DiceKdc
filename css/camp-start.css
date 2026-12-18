@@ -1,0 +1,82 @@
+/* Campagne, lancement (js/ui/camp/start.js, lot A de la refonte) : page Campagne de l'écran Jouer (onglets
+   Reprendre / Nouvelle, campagnes gardées, sceaux), choix des héros, héritier, règles. Classes cs-*.
+   Mise en page seulement : les plaques, boutons, puces, contrôles segmentés et feuilles sont ceux de l'app
+   (css/app.css) et du kit (css/camp-kit.css). Ni couleur en dur, ni dégradé, ni ombre ; texte de 13 px au moins. */
+
+/* ---------- Titres et notes communs ---------- */
+.cs-title { font: 700 var(--fs-32) / 1.1 var(--font-display); color: var(--ink); text-wrap: balance; }
+.cs-title .pill { vertical-align: middle; font-family: var(--font); }
+.cs-lead { margin-top: 6px; color: var(--muted); font-size: var(--fs-15); line-height: 1.4; }
+.cs-note { line-height: 1.4; }
+
+/* ---------- Héros (S1) et héritier (S12) ---------- */
+.cs-seats { gap: 8px; }
+.chip.cs-seat { gap: 6px; padding: 0 14px 0 6px; }
+.cs-seat-head { width: 32px; }
+.chip.cs-seat > .cs-seat-ok { width: 16px; height: 16px; }
+
+.ck-heroes .ck-choice-lead, .ck-heir .ck-choice-lead { width: 56px; min-width: 56px; }
+.ck-heroes .ck-choice-lead .class-art, .ck-heir .ck-choice-lead .class-art { width: 56px; height: 56px; }
+.ck-heroes .ck-choice-lead img.class-art, .ck-heir .ck-choice-lead img.class-art { object-fit: contain; object-position: 50% 100%; }
+.ck-heroes .ck-choice .row-sub, .ck-heir .ck-choice .row-sub { font-size: var(--fs-15); line-height: 1.35; margin-top: 2px; }
+.ck-heroes .ck-choice .row-end, .ck-heir .ck-choice .row-end { align-self: flex-start; padding-top: 2px; }
+.cs-stat { display: inline-flex; align-items: center; gap: 4px; font-size: var(--fs-17); font-weight: 700; }
+.cs-stat .icon { width: 18px; height: 18px; color: var(--accent); fill: currentColor; }
+
+.cs-party .ck-hero .cs-go { width: 20px; height: 20px; color: var(--muted); }
+.cs-party .row.ck-hero { padding-left: 12px; }
+
+.cs-wait { display: grid; justify-items: center; gap: 8px; padding: 16px 0 8px; text-align: center; }
+.cs-wait .cs-wait-art { width: 112px; height: 112px; }
+.cs-wait img.cs-wait-art { object-fit: contain; object-position: 50% 100%; }
+.cs-wait-text { font-size: var(--fs-17); font-weight: 600; }
+.btn.cs-change { align-self: center; }
+
+.cs-heir-head { display: grid; gap: 0; }
+
+/* ---------- Règles (feuilles) ---------- */
+.cs-rules-lead { font-size: var(--fs-15); line-height: 1.4; }
+.setup-h.cs-rules-h { font-size: var(--fs-22); margin: 20px 0 8px; }
+.setup-h.cs-rules-h::before { width: 16px; height: 16px; }
+.cs-rules-list { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.cs-rules-list li { position: relative; padding-left: 22px; font-size: var(--fs-15); line-height: 1.4; }
+.cs-rules-list li::before { content: ""; position: absolute; left: 2px; top: 0.3em; width: 12px; height: 12px; background: var(--lys-rust) center / contain no-repeat; }
+.cs-rules-list b { font-weight: 700; }
+.cs-short { margin-top: 4px; }
+.cs-short-more { margin-top: 12px; }
+
+/* ---------- Page Campagne de l'écran Jouer (S0) ---------- */
+.seg.cs-tabs { margin: 0 0 20px; }
+.cs-page .sm-camp { margin-bottom: 8px; }
+.cs-page-new .sm-camp { margin-top: 24px; }
+
+/* campagne en cours : la ligne se choisit (plaque teintée), la corbeille ouvre une confirmation */
+.cs-saves { display: grid; gap: 8px; }
+.card.row.cs-save { gap: 0; padding: 0 4px 0 0; align-items: stretch; transition: transform var(--fast) var(--ease); }
+.card.row.cs-save.on { --fill: var(--ck-tint); }
+.cs-save-pick {
+  flex: 1 1 auto; min-width: 0; min-height: 64px;
+  display: flex; flex-direction: column; justify-content: center; gap: 2px;
+  padding: 10px 8px 10px 16px;
+  border: 0; border-radius: 0; background: none; color: var(--ink); text-align: left;
+}
+.card.row.cs-save:has(.cs-save-pick:active) { transform: scale(0.98); }
+.cs-save-pick:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.cs-forget { flex: none; align-self: center; color: var(--muted); }
+
+.row.cs-done { gap: 8px; padding-right: 4px; }
+.btn.cs-revoir { flex: none; min-height: 44px; padding: 4px 14px; font-size: var(--fs-15); }
+
+.btn.cs-resume { text-wrap: balance; }
+
+/* sceaux : brisés en couleur, les autres en gris */
+.cs-seals .row.cs-seal { align-items: center; }
+.cs-seal .seal-ico { width: 32px; height: 32px; flex: none; }
+.cs-seal:not(.on) .seal-ico { filter: grayscale(1); opacity: 0.4; }
+.cs-seal:not(.on) .ck-choice-title { color: var(--muted); }
+
+/* ---------- Grand écran : colonne de lecture, bouton principal borné ---------- */
+@container app (min-width: 700px) {
+  :is(.ck-heroes, .ck-heir) > :not(.action-bar, .game-top) { width: 100%; max-width: 640px; margin-inline: auto; }
+  :is(.ck-heroes, .ck-heir) > .action-bar > .btn { max-width: 528px; margin-inline: auto; }
+}

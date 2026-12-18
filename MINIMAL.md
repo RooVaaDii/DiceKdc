@@ -204,7 +204,7 @@ Done in the fifth session (2026-12-16):
 - Encaisser ouvre la répartition (frapper / boucliers / relever) si elle sert, sinon frappe tout de suite.
   Trou de bite et Fion deviennent des cris de guerre (bonus, jamais de malus entre joueurs) ; dés de l'app :
   un cri oublié, l'ennemi frappe le lanceur.
-- Illustrations : `js/ui/camp-art.js` (médaillons d'enluminure en SVG, icônes). Styles : css/campaign.css.
+- Illustrations : `js/ui/camp-art.js` (médaillons d'enluminure en SVG, icônes). Styles : css/camp-kit.css (socle commun, kit), camp-start, camp-route, camp-fight, camp-rewards.css ; interface : js/ui/campaign.js (façade) et js/ui/camp/.
 - Animations : nombres flottants, secousse et éclair sur l'ennemi et les héros, traînée de la barre de vie,
   entrée de l'ennemi, cascades d'écran, barres d'XP qui se remplissent (passage de niveau), sceaux brisés.
 - v60 : équilibrage par simulation (`node scripts/simulate-campaign.mjs [campagnes] [joueurs]`, bots « rusé »).

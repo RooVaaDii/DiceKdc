@@ -431,7 +431,7 @@ export const actions = {
   'moi-camp-new': (_el, core) => {
     core.closePane();
     // comme la bannière « Campagne » de l'écran Jouer : la page du mode, prête à partir
-    setupActions['setup-opt']({ dataset: { key: 'mode', v: 'adventure' } }, core);
+    setupActions['setup-opt']({ dataset: { key: 'mode', v: 'adventure', tab: 'new' } }, core);
   },
   'pro-kind': (el, core) => {
     st.kind = el.dataset.kind;

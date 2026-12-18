@@ -1,0 +1,166 @@
+/* Campagne, la route (js/ui/camp/route.js, js/ui/camp-orn.js) : ouverture d'acte, carte, taverne, rencontre,
+   trésor, chronique. Lot B de la refonte (plan 5.3 : S2, S3, S9, S10, S11). Jetons et composants de l'app
+   seulement (css/app.css, css/setup.css, kit css/camp-kit.css) : ni couleur en dur, ni dégradé, ni ombre,
+   rayons 0 (coins creusés) ; texte de 13 px au moins ; une seule boucle (les lieux à choisir battent). */
+
+/* règle partagée par plusieurs écrans (c218 de l'ancien campaign.css) : gardée telle quelle */
+.camp .camp-sub, .act-boss-name, .ph-chosen { color: var(--accent); }
+
+/* ---------- Commun ---------- */
+.ck-title { font: 700 var(--fs-32) / 1.1 var(--font-display); color: var(--ink); text-wrap: balance; }
+.ck-center { text-align: center; }
+.ck-sec .setup-h.ck-h { margin-top: 0; }
+.ck-sec-hint { margin: -2px 0 8px; }
+
+/* ---------- S2 : ouverture d'un acte ---------- */
+.ck-act-land { margin: -8px -16px 0; }
+.act-land { display: block; width: 100%; height: 172px; color: var(--ink); }
+.act-land .al-sun { fill: var(--accent); opacity: 0.3; }
+.act-land .al-moon { fill: var(--accent); opacity: 0.18; }
+.act-land .al-cloud { fill: var(--line-2); opacity: 0.5; }
+.act-land .al-far { fill: currentColor; opacity: 0.12; }
+.act-land .al-focal { color: var(--ink); fill: currentColor; }
+.act-land .al-focal .s1 { opacity: 0.16; }
+.act-land .al-focal .s2 { opacity: 0.62; }
+.act-land .al-focal .s3 { opacity: 0.28; }
+.act-land .al-focal :is(.dc-win, .dc-fly, .dc-star) { fill: var(--bg); opacity: 0.9; }
+.act-land .al-focal :is(.dc-flag, .flag) { fill: var(--accent); opacity: 1; }
+.act-land .al-mid { fill: currentColor; opacity: 0.18; }
+.act-land .al-firs { fill: currentColor; opacity: 0.58; }
+.act-land .al-near { fill: currentColor; opacity: 0.1; }
+.over-head.ck-act-head { padding-top: 0; margin-top: -12px; }
+.ck-act-name { font: 700 var(--fs-32) / 1.1 var(--font-display); color: var(--ink); text-wrap: balance; }
+.ck-act-intro { max-width: 34ch; margin: 0 auto; text-align: center; font-size: var(--fs-17); line-height: 1.45; }
+.ck-act-boss { display: grid; justify-items: center; gap: 8px; margin: 4px 0 0; text-align: center; }
+.ck-act-boss-art { display: block; width: 168px; }
+.ck-act-boss-art :is(img, svg) { display: block; width: 100%; height: auto; }
+.ck-act-boss figcaption { display: grid; gap: 2px; }
+.ck-act-boss-name { font: 700 var(--fs-22) / 1.15 var(--font-display); }
+.ck-act-boss-title { color: var(--muted); font-size: var(--fs-15); }
+.ck-act-prize { max-width: 34ch; margin: 0 auto; text-align: center; color: var(--muted); }
+
+/* ---------- S3 : la carte ---------- */
+/* la compagnie en une ligne : tête de la classe et cœurs de chacun, potions ; ouvre la feuille Compagnie */
+.card.row.ck-party { width: 100%; min-height: 56px; gap: 10px; padding: 6px 8px 6px 10px; color: var(--ink); text-align: left; }
+.ck-pl-heroes { display: flex; flex: 1 1 auto; gap: 4px 12px; flex-wrap: wrap; min-width: 0; }
+.ck-pl-hero { display: inline-flex; align-items: center; gap: 4px; }
+.ck-pl-hero.is-down { opacity: 0.55; }
+.ck-pl-art { display: grid; place-items: end center; width: 36px; height: 36px; }
+.ck-pl-art .class-art { width: 36px; height: 36px; object-fit: contain; object-position: 50% 100%; }
+.ck-pl-ht, .ck-pl-pot { display: inline-flex; align-items: center; gap: 3px; font: 700 var(--fs-15) / 1 var(--font); }
+.ck-pl-ht .icon { width: 16px; height: 16px; color: var(--accent); fill: currentColor; }
+.ck-pl-pot { flex: none; color: var(--muted); }
+.ck-pl-pot .icon { width: 18px; height: 18px; }
+.ck-party .icon.ck-pl-go { width: 20px; height: 20px; color: var(--muted); }
+
+.card.ck-mapcard { padding: 8px; }
+.adv-map { position: relative; width: 100%; }
+.map-svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.map-decor { color: var(--ink); fill: currentColor; opacity: 0.07; }
+.map-decor .dc-win, .map-decor .dc-fly, .map-decor .dc-star { opacity: 0.6; }
+.map-road { fill: none; stroke: var(--ink); stroke-opacity: 0.3; stroke-width: 1.6; stroke-dasharray: 1 5; stroke-linecap: round; transition: stroke-opacity var(--ui); }
+.map-road.is-next { stroke: var(--accent); stroke-opacity: 0.85; stroke-width: 2; stroke-dasharray: 4 5; }
+.map-taken { fill: none; stroke: var(--accent); stroke-width: 2.4; stroke-linecap: round; }
+
+/* lieux : cartouches carrés à coins creusés (plaque .card), pictogramme couleur du texte */
+.card.ck-place { display: grid; place-items: center; width: 40px; height: 40px; padding: 0; --n: 6px; --fill: var(--accent); color: var(--on-accent); }
+.ck-place .camp-ico { width: 22px; height: 22px; }
+.ck-place.p-elite { --fill: var(--accent-deep); }
+.ck-place.p-boss { --fill: var(--ink); }
+.ck-place:is(.p-tavern, .p-event, .p-treasure) { --fill: var(--surface-2); color: var(--ink); }
+.card.ck-place.is-small { width: 36px; height: 36px; }
+.ck-place.is-small .camp-ico { width: 20px; height: 20px; }
+
+.map-node { position: absolute; z-index: 1; display: grid; justify-items: center; gap: 4px; padding: 0; border: 0; background: none; color: inherit; font: inherit; translate: -50% -50%; }
+button.map-node { cursor: pointer; }
+.map-node.is-now { translate: -50% -24px; transition: opacity var(--ui), transform var(--fast) var(--ease); }
+.map-node.is-now .card.ck-place { width: 48px; height: 48px; }
+.map-node.is-now .ck-place .camp-ico { width: 26px; height: 26px; }
+button.map-node.is-now:active { transform: scale(0.97); }
+button.map-node.is-later { width: 44px; height: 44px; place-items: center; }
+.map-node.is-later .card.ck-place { width: 30px; height: 30px; --fill: var(--zone-2); color: var(--ink); }
+.map-node.is-later .ck-place .camp-ico { width: 18px; height: 18px; }
+.map-node.is-later.p-boss .card.ck-place { width: 40px; height: 40px; --fill: var(--ink); color: var(--on-accent); }
+.map-node.is-later.p-boss .ck-place .camp-ico { width: 22px; height: 22px; }
+.map-node.is-done .card.ck-place { width: 28px; height: 28px; --fill: var(--ink); color: var(--on-accent); }
+.map-node.is-skipped .card.ck-place { width: 24px; height: 24px; --fill: var(--zone); color: var(--muted); opacity: 0.6; }
+.map-node:is(.is-done, .is-skipped) .ck-place .camp-ico { width: 15px; height: 15px; }
+.mn-tag { display: grid; justify-items: center; max-width: 132px; padding: 2px 8px 3px; text-align: center; line-height: 1.15; background: var(--bg); }
+.mn-tag b { font: 700 var(--fs-15) / 1.1 var(--font-display); color: var(--ink); }
+.mn-tag span { font-size: var(--fs-13); color: var(--muted); }
+.mn-tag.mn-boss { position: absolute; top: calc(100% - 2px); left: 50%; translate: -50% 0; max-width: none; white-space: nowrap; }
+.mn-tag.mn-boss b { color: var(--accent); }
+
+/* la seule boucle : les lieux à choisir battent doucement, tant que rien n'est choisi */
+.map-node.is-now .ck-place { animation: ck-beat 1.4s var(--ease) infinite alternate; }
+@keyframes ck-beat { to { opacity: 0.72; } }
+.ck-map:has(.ck-choice.on) .map-node.is-now .ck-place { animation: none; }
+
+/* lieu choisi (sa ligne teintée dans la barre) : les autres pâlissent, son sentier passe en rouille plein */
+.ck-map:has(.ck-choice.on[data-id="0"]) .map-node.is-now:not([data-k="0"]),
+.ck-map:has(.ck-choice.on[data-id="1"]) .map-node.is-now:not([data-k="1"]),
+.ck-map:has(.ck-choice.on[data-id="2"]) .map-node.is-now:not([data-k="2"]) { opacity: 0.45; }
+.ck-map:has(.ck-choice.on[data-id="0"]) .map-road.is-next:not(.to-0),
+.ck-map:has(.ck-choice.on[data-id="1"]) .map-road.is-next:not(.to-1),
+.ck-map:has(.ck-choice.on[data-id="2"]) .map-road.is-next:not(.to-2) { stroke-opacity: 0.2; }
+.ck-map:has(.ck-choice.on[data-id="0"]) .map-road.to-0,
+.ck-map:has(.ck-choice.on[data-id="1"]) .map-road.to-1,
+.ck-map:has(.ck-choice.on[data-id="2"]) .map-road.to-2 { stroke-opacity: 1; stroke-width: 2.4; stroke-dasharray: none; }
+
+/* fanion de la compagnie, planté sur le dernier lieu atteint */
+.map-flag { position: absolute; z-index: 2; width: 22px; translate: 2px -100%; pointer-events: none; }
+.map-flag svg { display: block; width: 100%; height: auto; }
+.map-flag .mf-pole { fill: none; stroke: var(--ink); stroke-width: 2.2; }
+.map-flag .mf-cloth { fill: var(--accent); stroke: var(--ink); stroke-width: 1.4; stroke-linejoin: round; }
+.map-flag .mf-knob { fill: var(--gold); stroke: var(--ink); stroke-width: 1; }
+
+/* barre du bas : la question, les lieux, le bouton */
+.ck-map-bar { flex-direction: column; }
+.ck-map-bar > .btn { flex: none; }
+.ck-ask { font: 700 var(--fs-15) / 1.2 var(--font-label); letter-spacing: 0.04em; color: var(--muted); }
+
+/* ---------- S9 : la taverne ---------- */
+.row.ck-tav-row { min-height: 64px; padding: 8px 8px 8px 12px; }
+.ck-tav-ico { flex: none; display: grid; place-items: center; width: 32px; color: var(--accent); }
+.ck-tav-ico .icon { width: 24px; height: 24px; }
+.ck-tav-row.is-off .ck-tav-ico, .ck-tav-row.is-off .ck-choice-title { opacity: 0.6; }
+.btn.ck-buy { flex-direction: row; gap: 6px; min-width: 92px; min-height: 44px; padding: 6px 12px; font: 700 var(--fs-17) / 1 var(--font); }
+.btn.ck-buy > .icon { width: 18px; height: 18px; color: var(--gold); }
+.ck-wares { display: grid; gap: 8px; }
+.card.row.pw-card.ck-ware { width: 100%; align-items: flex-start; gap: 12px; padding: 12px; color: var(--ink); text-align: left; }
+.ck-ware .row-end { align-self: flex-start; }
+.ck-ware-main { display: grid; gap: 2px; }
+.ck-ware-top { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
+.ck-ware .pill.pw-rarity { font-size: var(--fs-13); }
+.ck-forwho { display: grid; gap: 8px; padding: 10px 4px 4px; }
+.ck-forwho-q { font: 700 var(--fs-15) / 1.2 var(--font-label); letter-spacing: 0.04em; color: var(--muted); }
+.ck-tav-note { text-align: center; }
+
+/* ---------- S10 : la rencontre ---------- */
+.card.ck-ev-text { font-size: var(--fs-17); line-height: 1.5; }
+.ck-ev-chose { margin-top: 10px; font: 700 var(--fs-15) / 1.3 var(--font-label); letter-spacing: 0.02em; color: var(--accent); }
+.ck-ev-result { display: grid; justify-items: center; gap: 10px; text-align: center; }
+.ck-ev-die { display: grid; justify-items: center; gap: 6px; }
+.ck-ev-roll { color: var(--muted); font-size: var(--fs-15); }
+.ck-ev-after { max-width: 34ch; font-size: var(--fs-17); line-height: 1.45; }
+.ck-ev-out { justify-content: center; }
+.pill.ck-out.is-gain { color: var(--good); }
+.pill.ck-out.is-loss { color: var(--bad); }
+.ck-ev-bar.is-choices { flex-direction: column; }
+.ck-ev-bar.is-choices > .btn { flex: none; }
+
+/* ---------- S11 : le trésor ---------- */
+.ck-chest { display: grid; place-items: center; }
+.ck-chest .adv-chest { width: 112px; height: auto; }
+.adv-chest .ch-lid-p { fill: var(--accent-deep); }
+.adv-chest .ch-body { fill: var(--accent); }
+.adv-chest .ch-band { fill: none; stroke: var(--ink); stroke-width: 4; }
+.adv-chest .ch-lock { fill: var(--ink); }
+.adv-chest .ch-hole { fill: var(--on-accent); }
+.ck-treasure .ck-choice-lead .relic-ico .ico { width: 28px; height: 28px; color: var(--accent); }
+.ck-treasure .icon.ck-gold-ico { width: 28px; height: 28px; color: var(--gold); }
+
+/* ---------- Mouvement réduit : rien ne bat ---------- */
+@media (prefers-reduced-motion: reduce) {
+  .map-node.is-now .ck-place { animation: none; }
+}

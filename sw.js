@@ -1,14 +1,17 @@
 // Service worker : tout est mis en cache pour jouer hors ligne.
-const CACHE = 'des-de-taverne-v90-min';
+const CACHE = 'des-de-taverne-v91-min';
 // Liste générée depuis le disque par tools/assets/gen-precache.cjs : ne pas éditer à la main.
 // precache:start
 const ASSETS = [
   './',
   'index.html',
   'manifest.webmanifest',
-  'css/adventure.css',
   'css/app.css',
-  'css/campaign.css',
+  'css/camp-fight.css',
+  'css/camp-kit.css',
+  'css/camp-rewards.css',
+  'css/camp-route.css',
+  'css/camp-start.css',
   'css/game.css',
   'css/panes.css',
   'css/profile.css',
@@ -36,6 +39,13 @@ const ASSETS = [
   'js/ui/bank-fx.js',
   'js/ui/camp-art.js',
   'js/ui/camp-orn.js',
+  'js/ui/camp/fight-fx.js',
+  'js/ui/camp/fight.js',
+  'js/ui/camp/kit.js',
+  'js/ui/camp/motion.js',
+  'js/ui/camp/rewards.js',
+  'js/ui/camp/route.js',
+  'js/ui/camp/start.js',
   'js/ui/campaign.js',
   'js/ui/dice3d.js',
   'js/ui/die.js',

@@ -136,7 +136,7 @@ const BEASTS = {
 const PAINTED = new Set(['loups', 'brigands', 'sanglier', 'chevalier_noir', 'seigneur_brigand',
   'goules', 'feux_follets', 'troll', 'sorciere', 'gargouilles', 'cultistes', 'liche', 'dragon', 'spectres', 'roi_mort']);
 /** Classes : les têtes de capybara des joueurs (img/heads/). */
-const CLASS_HEAD = { chevalier: 'chevalier', pretre: 'eveque', mage: 'mage', voleur: 'ombre' };
+const CLASS_HEAD = { chevalier: 'chevalier', pretre: 'eveque', mage: 'mage', voleur: 'ombre', barde: 'troubadour' };
 const img = (src, cls) => `<img class="${cls}" src="${src}" alt="" decoding="async" draggable="false">`;
 
 /** Quadrilobe rouge des coins (cx, cy : centre). */

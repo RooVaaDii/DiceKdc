@@ -6,6 +6,7 @@ import { POWERS, COLOR_NAMES, RARITIES, STEAL } from '../powers.js';
 import { dieHtml } from './die.js';
 import { powerBadge } from './power-icons.js';
 import { dieLook, dieWord } from '../dice-styles.js';
+import { rulesHtml as campRulesHtml } from './camp/start.js';
 
 const rarityOf = (id) => POWERS[id].rarity;
 const rarityTag = (id) => `<span class="pill pw-rarity r-${rarityOf(id)}">${RARITIES[rarityOf(id)].label}</span>`;
@@ -30,7 +31,8 @@ export function openMenu(core) {
       ${live.active && game && game.players.filter((p) => !p.bot).length > 1 ? item('menu-seat', 'user', `Mon joueur : ${core.esc(core.mySeat() != null ? game.players[core.mySeat()].name : live.seat === '*' ? 'plusieurs ici' : 'à choisir')}`) : ''}
       ${item('menu-history', 'crown', 'Classement et historique')}
       ${game && G.isPowers(game) && game.phase === 'playing' ? item('menu-powers', 'dice', 'Pouvoirs de la table') : ''}
-      ${item('menu-rules', 'book', 'Règles et barème')}
+      ${camp ? item('menu-camp-rules', 'book', 'Règles de la campagne') : ''}
+      ${item('menu-rules', camp ? 'dice' : 'book', 'Règles et barème')}
       ${canFull ? item('menu-fullscreen', 'full', 'Plein écran') : ''}
       ${
         camp
@@ -361,6 +363,8 @@ export const actions = {
     core.closeModal();
     core.openPane('classement');
   },
+  // campagne : les règles complètes en feuille (la version courte s'ouvre au premier combat)
+  'menu-camp-rules': (_el, core) => core.openModal(campRulesHtml(), 'ck-sheet cs-rules-sheet'),
   'menu-rules': (_el, core) => {
     core.closeModal();
     core.openPane('regles');

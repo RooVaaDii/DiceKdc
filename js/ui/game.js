@@ -22,6 +22,7 @@ import { powerBadge } from './power-icons.js';
 import { lys, pennant, frameHtml, drawFrames } from './art.js';
 import { headHtml } from '../heads.js';
 import * as CUI from './campaign.js';
+import { strikeLabel } from './camp/fight.js';
 import * as C from '../campaign/engine.js';
 
 const $app = () => document.getElementById('app');
@@ -306,7 +307,9 @@ export function render(g, core) {
   const canClear = t.selection.length > 0 && local && !(virtual && dead);
   // « Trou de bite » : bouton en vue quand les dés de l'app font 2-2, 4-4, 6-6 ; discret avec les vrais dés
   const tdbBtn = oral && virtual ? `<button class="chip tdb-btn is-on" type="button" data-act="game-oral">${oral === 'tdb' ? 'Trou de bite !' : 'Fion !'}</button>` : '';
-  const tdbAct = oral && !virtual ? `<button id="btn-tdb" class="btn btn-secondary" type="button" data-act="game-oral">Règles orales</button>` : '';
+  const tdbAct = oral && !virtual ? `<button id="btn-tdb" class="btn btn-secondary" type="button" data-act="game-oral">${g.campaign ? 'Cri de guerre' : 'Règles orales'}</button>` : '';
+  // campagne : les points frappent l'ennemi (« Frapper », dégâts ou « frapper ou protéger » : js/ui/camp/fight.js)
+  const bankT = g.campaign ? { ico: 'sword', ...strikeLabel(g, core, info.valid) } : { ico: 'purse', label: 'Encaisser', sub: info.valid ? `+${core.fmt(pending)}` : 'rien à encaisser' };
 
   return `
   <main class="screen game n${g.players.length} ${cur.bot ? 'bot-turn' : ''} ${virtual ? 'mode-virtual' : 'mode-real'} ${powered ? 'mode-powers' : ''} ${picking !== null ? 'is-picking' : ''} ${dead ? 'is-dead' : ''} ${g.campaign ? `is-campaign${virtual ? '' : ' is-adventure-real'}` : ''}" data-dice="${g.diceCount}">
@@ -332,7 +335,7 @@ export function render(g, core) {
     <div class="actions">
       ${tdbAct}
       ${virtual ? '' : `<button id="btn-farkle" class="btn btn-danger" type="button" data-act="game-farkle" ${local ? '' : 'disabled'}>Rien ne marque<small>${t.points ? `perd ${core.fmt(t.points)}` : 'tour perdu'}</small></button>`}
-      <button id="btn-bank" class="btn btn-secondary btn-lg btn-ico" type="button" data-act="game-bank" ${local && info.valid ? '' : 'disabled'}>${core.ico('purse')}<span class="btn-t">Encaisser<small>${info.valid ? `+${core.fmt(pending)}` : 'rien à encaisser'}</small></span></button>
+      <button id="btn-bank" class="btn btn-secondary btn-lg btn-ico" type="button" data-act="game-bank" ${local && info.valid ? '' : 'disabled'}>${core.ico(bankT.ico)}<span class="btn-t">${bankT.label}<small>${bankT.sub}</small></span></button>
       <button id="btn-roll" class="btn ${c.danger ? 'btn-danger' : 'btn-primary'} btn-lg btn-ico" type="button" data-act="${c.act}" ${c.on ? '' : 'disabled'}>${core.ico(c.danger ? 'close' : c.act === 'game-roll' ? 'dice' : 'reroll')}<span class="btn-t">${c.label}${c.sub ? `<small>${c.sub.replace(/(\d+)/, (m) => core.fmt(+m))}</small>` : '<small>choisir des dés</small>'}</span></button>
     </div>
   </main>`;
@@ -652,7 +655,10 @@ function revealCurrent() {
 
 export function after(g, core) {
   coreRef = core;
-  if (g.campaign) CUI.afterFight(g, core);
+  if (g.campaign) {
+    CUI.afterFight(g, core);
+    CUI.maybeIntro(g, core); // règles courtes au premier combat (js/ui/camp/start.js), une fois par campagne
+  }
   drawFrames($app() ?? document);
   countUp(core);
   revealCurrent();

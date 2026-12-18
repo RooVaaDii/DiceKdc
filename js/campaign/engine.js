@@ -357,6 +357,11 @@ function hurt(s, i, n, from) {
     h.fell = true;
     h.shields = 0;
     c.stats.falls++;
+    // dernier coup reçu par ce héros (un seul par héros, le plus récent à la fin) : pour le récit de fin de combat
+    if (f) {
+      f.falls = (f.falls ?? []).filter((x) => x.to !== i);
+      f.falls.push({ to: i, n: lost, blocked, from, intent: from === 'intent' ? (f.intent?.name ?? null) : null, round: f.round });
+    }
     fx(c, { k: 'down', to: i });
     chron(c, `${s.players[i].name} tombe sous les coups de ${f ? D.ENEMIES[f.enemy].name : 'l’ennemi'}.`);
   }
@@ -379,6 +384,8 @@ function damage(s, n, { flat = false, why = 'bank', by = null } = {}) {
   f.hp -= d;
   c.stats.dealt += d;
   if (by != null) f.dealtBy[by] = (f.dealtBy[by] ?? 0) + d;
+  // le coup qui abat l'ennemi : pour le récit de la victoire
+  if (f.hp <= 0) f.blow = { by, n: d, absorbed, why, flat, round: f.round };
   fx(c, { k: 'dmg', n: d, absorbed, why, by, flat });
   const e = enemyOf(f);
   if (f.phase === 1 && e.phase2 && f.hp > 0 && f.hp <= f.maxHp / 2) {
@@ -733,7 +740,9 @@ function winFight(s, rng) {
   const e = D.ENEMIES[f.enemy];
   const broken = tier === 'boss' ? (D.SEAL_OF_BOSS[f.enemy] ?? []).filter((x) => !c.broken.includes(x)) : [];
   c.broken.push(...broken);
-  c.spoils = { enemy: f.enemy, tier, xp, gold, before, seals: broken, rounds: s.round, dealtBy: f.dealtBy, deaths };
+  // blow : le coup qui l'a abattu ({ by, n, absorbed, why, flat, round }) ; fall : le dernier coup reçu par chaque
+  // héros tombé pendant le combat ({ to, n, blocked, from, intent, round }), dans l'ordre où ils sont tombés
+  c.spoils = { enemy: f.enemy, tier, xp, gold, before, seals: broken, rounds: s.round, dealtBy: f.dealtBy, deaths, blow: f.blow ?? null, fall: f.falls ?? [] };
   chron(c, `${e.name} est vaincu${e.name.startsWith('La ') || e.name.startsWith('Morgane') ? 'e' : ''} en ${s.round} manche${s.round > 1 ? 's' : ''}. +${xp} XP, +${gold} or.`);
   broken.forEach((id) => chron(c, `Un sceau se brise : ${D.SEALS[id].name}.`));
   c.fight = null;
@@ -776,7 +785,8 @@ function loseFight(s) {
   c.heroes.forEach((h) => h.cls && (h.hearts = maxHearts(c, h)));
   // retour sur la carte : le même lieu est à refaire
   c.path.pop();
-  c.spoils = { enemy: f.enemy, tier: f.tier, lost, deaths, rounds: s.round };
+  // fall : le dernier coup reçu par chaque héros, dans l'ordre où ils sont tombés (le dernier a fini le combat)
+  c.spoils = { enemy: f.enemy, tier: f.tier, lost, deaths, rounds: s.round, fall: f.falls ?? [] };
   c.fight = null;
   c.queue = deaths.map((i) => ({ k: 'heir', hero: i }));
   c.after = 'map';

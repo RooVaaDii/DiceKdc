@@ -107,6 +107,30 @@ test('victoire : XP, or, étape suivante ; défaite : retraite et cicatrices', (
   assert.equal(g.campaign.step, 1, 'même étape à refaire');
 });
 
+test('butin : le coup qui abat l’ennemi (blow), le dernier coup reçu par chaque héros tombé (fall)', () => {
+  // victoire : Ana encaisse 1,1,1 = 1000 sur un ennemi à 200 PV
+  let g = party();
+  g = C.choosePlace(g, 0, rng);
+  g.campaign.fight.hp = 200;
+  g = bankTurn(g, [1, 1, 1, 2, 3, 4]);
+  assert.equal(g.campaign.screen, 'victory');
+  assert.deepEqual(g.campaign.spoils.blow, { by: 0, n: 200, absorbed: 0, why: 'bank', flat: false, round: 1 });
+  assert.deepEqual(g.campaign.spoils.fall, [], 'personne n’est tombé');
+  g = C.proceed(g, rng);
+
+  // défaite : l'intention « Tout » abat Ana puis Bert à la fin de la manche ; le dernier est le coup fatal
+  g = C.choosePlace(g, 0, rng);
+  g.campaign.heroes.forEach((h) => (h.hearts = 1));
+  g.campaign.fight.intent = { k: 'hit', n: 1, to: 'all', name: 'Tout', targets: [0, 1] };
+  g = bankTurn(g, [5, 2, 3, 4, 6, 6]);
+  g = bankTurn(g, [5, 2, 3, 4, 6, 6]);
+  assert.equal(g.campaign.screen, 'defeat');
+  const fall = g.campaign.spoils.fall;
+  assert.deepEqual(fall.map((x) => x.to), [0, 1]);
+  assert.deepEqual(fall[1], { to: 1, n: 1, blocked: 0, from: 'intent', intent: 'Tout', round: 1 });
+  assert.equal(g.campaign.spoils.blow, undefined, 'pas de coup fatal porté en cas de défaite');
+});
+
 test('à terre : le tour passe ; relever un allié', () => {
   let g = party();
   g = C.choosePlace(g, 0, rng);

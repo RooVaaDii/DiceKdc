@@ -2,6 +2,7 @@
 // une bannière touchée ouvre la page du mode : ce qu'il faut savoir, les joueurs (ajout par nom, habitués, bot), les réglages.
 // Rendu simple sur les composants de css/app.css ; la mise en page propre à l'écran va dans css/setup.css.
 import * as CUI from './campaign.js';
+import * as START from './camp/start.js';
 import { minPlayers } from '../core.js';
 import * as G from '../game.js';
 import { lys, frameHtml, drawFrames } from './art.js';
@@ -193,8 +194,11 @@ export function render(_game, core) {
   const hasBots = setup.bots.some(Boolean);
   const rows = setup.names.map((value, i) => row(core, setup, i, value, ph[i])).join('');
   const roll = `<div class="stack opt" style="--gap:6px"><h3 class="hint">Dés</h3>${seg(core, setup, 'roll', ['real', 'app'], 'Qui lance les dés', ['Mes vrais dés', "Dans l'app"])}</div>`;
-  return `
-  <main class="screen setup setup-mode mode-${m}">
+  // campagne : « Reprendre » (campagnes gardées) ou « Nouvelle » (joueurs, réglages) ; sans campagne en cours, Nouvelle
+  const campTab = m === 'adventure' ? START.pageTab() : null;
+  if (campTab === 'resume') {
+    return `
+  <main class="screen setup setup-mode mode-${m} cs-page cs-page-resume">
     <div class="sm-top">
       <button class="btn btn-ghost sm-back" type="button" data-act="setup-back">${core.ico('back')}Les modes</button>
     </div>
@@ -202,9 +206,24 @@ export function render(_game, core) {
       <img class="sm-art" src="${ART[m]}" alt="" width="84" height="84">
       <div class="sm-id"><h1 class="sm-title">${M.title}</h1><p class="sm-tag">${M.tag}</p></div>
     </header>
+    ${START.tabsHtml()}
+    <div class="stack sm-camp" style="--gap:24px">${START.setupHtml(core, setup)}</div>
+    ${bannerHtml(core)}
+    <div class="action-bar setup-foot">${START.resumeButton(core)}</div>
+  </main>`;
+  }
+  return `
+  <main class="screen setup setup-mode mode-${m}${campTab ? ' cs-page cs-page-new' : ''}">
+    <div class="sm-top">
+      <button class="btn btn-ghost sm-back" type="button" data-act="setup-back">${core.ico('back')}Les modes</button>
+    </div>
+    <header class="sm-head">
+      <img class="sm-art" src="${ART[m]}" alt="" width="84" height="84">
+      <div class="sm-id"><h1 class="sm-title">${M.title}</h1><p class="sm-tag">${M.tag}</p></div>
+    </header>
+    ${campTab ? START.tabsHtml() : ''}
     <ul class="sm-details">${M.details.map((d, i) => `<li style="--i:${i}">${d}</li>`).join('')}</ul>
     ${m === 'powers' ? `<button class="btn btn-ghost sm-more" type="button" data-act="setup-powers-rules">${core.ico('book')}Les 21 pouvoirs</button>` : ''}
-    ${m === 'adventure' ? `<div class="stack sm-camp" style="--gap:10px">${CUI.setupHtml(core, setup)}</div>` : ''}
     <div class="stack" style="--gap:24px">
       <section class="stack sec-players" aria-labelledby="h-players">
         ${head('h-players', 'Joueurs', `<small class="setup-count num">${n} / ${maxPlayers(m)}</small>`)}
@@ -218,15 +237,16 @@ export function render(_game, core) {
         ${roll}
         ${
           m === 'adventure'
-            ? ''
+            ? START.difficultyHtml(core, setup)
             : `${hasBots ? `<p class="hint setup-note">Les bots jouent avec les dés de l'app : toute la table aussi.</p>` : ''}
         <div class="stack opt" style="--gap:6px"><h3 class="hint">Objectif</h3>${seg(core, setup, 'target', G.TARGETS, 'Objectif de points')}</div>
         <div class="stack opt" style="--gap:6px"><h3 class="hint">Nombre de dés</h3>${seg(core, setup, 'diceCount', G.DICE_COUNTS, 'Nombre de dés')}</div>`
         }
       </section>
+      ${campTab ? `<div class="stack sm-camp" style="--gap:24px">${START.newExtrasHtml(core)}</div>` : ''}
     </div>
     <div class="action-bar setup-foot">
-      <button class="btn btn-primary btn-lg setup-start" type="button" data-act="setup-start">${core.ico('dice')}${m === 'adventure' ? 'En route' : 'Jouer'}</button>
+      <button class="btn btn-primary btn-lg setup-start" type="button" data-act="setup-start">${core.ico('dice')}${m === 'adventure' ? 'Nouvelle campagne' : 'Jouer'}</button>
     </div>
   </main>`;
 }
@@ -313,9 +333,11 @@ export const actions = {
   'setup-opt': (el, core) => {
     const key = el.dataset.key;
     if (key === 'mode') {
-      // bannière d'un mode : sa page ; la campagne se joue sans bot
+      // bannière d'un mode : sa page ; la campagne se joue sans bot. Campagne : onglet par défaut (Reprendre s'il y a
+      // une campagne en cours), ou celui demandé (dataset.tab : 'resume' | 'new')
       picked = true;
       draft = '';
+      if (el.dataset.v === 'adventure') START.openPage(el.dataset.tab);
       return save(core, (s) => {
         s.mode = el.dataset.v;
         if (s.mode !== 'adventure') return;
@@ -335,8 +357,11 @@ export const actions = {
     core.render();
   },
   'setup-roster': (el, core) => addFromRoster(core, el.dataset.name),
-  'setup-start': (_el, core) => core.startGame(),
-  'camp-heroic': (el, core) => save(core, (s) => (s.heroic = !s.heroic)),
+  'setup-start': (_el, core) => {
+    if (core.getSetup().mode === 'adventure') START.openPage(); // au retour (pause), la page rouvre sur « Reprendre »
+    core.startGame();
+  },
+  'camp-heroic': (el, core) => save(core, (s) => (s.heroic = el.dataset.v === '1')),
   'setup-join': (_el, core) => core.openPane('table'),
   'setup-known-more': (_el, core) => {
     showAllKnown = !showAllKnown;
