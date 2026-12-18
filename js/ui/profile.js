@@ -40,7 +40,31 @@ function fresh(id) {
   return { id, from: null, load: 'idle', data: null, tab: 'armes', kind: 'field', target: 't1', draft: null, saving: false, entered: false };
 }
 
-const profileOf = (core) => core.profiles.get(st.id) ?? st.data?.profile ?? null;
+// Profil d'essai : tout est débloqué, rien ne part au serveur (armoiries, nom et tête gardés sur l'appareil).
+export const ESSAI = 'essai';
+const ESSAI_KEY = 'des-de-taverne.essai.v1';
+const essaiStore = {
+  get() {
+    try {
+      return JSON.parse(localStorage.getItem(ESSAI_KEY) ?? '{}') ?? {};
+    } catch {
+      return {};
+    }
+  },
+  set(patch) {
+    try {
+      localStorage.setItem(ESSAI_KEY, JSON.stringify({ ...this.get(), ...patch }));
+    } catch {}
+  },
+};
+function essai() {
+  const s = essaiStore.get();
+  const name = s.name || 'Essai';
+  return { id: ESSAI, name, head: s.head ?? 'chevalier', look: s.look ?? null, unlocks: U.RULES.map((r) => r.id), trophies: 2400, games: 143, wins: 71, essai: true };
+}
+const isEssai = () => st.id === ESSAI;
+const profileOf = (core) => (isEssai() ? essai() : core.profiles.get(st.id) ?? st.data?.profile ?? null);
+const headOfP = (core, p) => (p.essai ? p.head : core.headOf(p.name));
 const unlockedOf = (p) => new Set(p?.unlocks ?? []);
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 
@@ -55,7 +79,8 @@ function showcase(core, p, look) {
   const unlocked = unlockedOf(p);
   const peak = st.data?.peak ?? p.trophies ?? 0;
   return `<header class="pro-show">
-    ${plateHtml({ ...p, head: core.headOf(p.name) }, look, { edit: true, cls: 'pro-plate' })}
+    ${plateHtml({ ...p, head: headOfP(core, p) }, look, { edit: true, cls: 'pro-plate' })}
+    ${p.essai ? '<p class="pro-essai">Profil d’essai : tout est débloqué, rien n’est enregistré en ligne.</p>' : ''}
     <p class="pro-got"><span class="pro-got-bar" style="--at:${unlocked.size / U.RULES.length}"></span><small>${unlocked.size} / ${U.RULES.length} paliers${peak > (p.trophies ?? 0) ? ` · record ${core.fmt(peak)} trophées` : ''}</small></p>
   </header>`;
 }
@@ -179,7 +204,9 @@ export function render(_game, core, arg) {
     arg.tab = null;
   }
   const p = profileOf(core);
-  const back = st.from ? `<button class="btn btn-ghost pf-back" type="button" data-act="pro-back">${core.ico('back')}Retour</button>` : '';
+  const back = `<div class="pro-top">${st.from ? `<button class="btn btn-ghost pf-back" type="button" data-act="pro-back">${core.ico('back')}Retour</button>` : '<i></i>'}${
+    isEssai() ? '' : `<button class="btn btn-ghost pro-try" type="button" data-act="pro-essai">Tout essayer</button>`
+  }</div>`;
   if (!p) {
     return `<div class="pro">${back}<p class="empty">${st.load === 'err' ? 'Profil introuvable (hors ligne ?).' : 'Chargement du profil…'}</p></div>`;
   }
@@ -187,6 +214,7 @@ export function render(_game, core, arg) {
   let body;
   if (st.tab === 'armes') body = editor(core, p, look);
   else if (st.tab === 'exploits') body = exploits(core, p, look);
+  else if (isEssai()) body = '<p class="hint">Le profil d’essai n’a pas de statistiques.</p>';
   else
     body =
       st.load === 'ok'
@@ -227,13 +255,13 @@ function countUp(el) {
 export function after(el, core) {
   if (!st.id) return;
   mountFx(el);
-  if (st.load === 'idle') load(core);
+  if (st.load === 'idle' && !isEssai()) load(core);
   const p = profileOf(core);
   if (!st.entered && p) {
     st.entered = true;
     countUp(el);
     // nouveautés de ce profil, une fois la bannière arrivée
-    setTimeout(() => revealFor(core, p), 650);
+    if (!p.essai) setTimeout(() => revealFor(core, p), 650);
   }
   // le nœud courant de la route des trophées est amené au centre
   const road = el.querySelector('.pro-road');
@@ -249,7 +277,7 @@ export function after(el, core) {
 /* ------------------------------------------------------------------ */
 
 function openHeads(core, p) {
-  const cur = core.headOf(p.name);
+  const cur = headOfP(core, p);
   core.openModal(
     `<h2 class="sheet-title">La tête de ${core.esc(p.name)}</h2>
     <p class="sheet-text">Elle suit ce profil à chaque partie, sur tous les appareils.</p>
@@ -283,6 +311,12 @@ export async function submit(form, core) {
   const err = form.querySelector('.join-err');
   if (!name) return void (err.textContent = 'Un nom, s’il vous plaît.');
   if (name === p.name) return core.closeModal();
+  if (p.essai) {
+    essaiStore.set({ name });
+    core.closeModal();
+    core.refreshPane('profil');
+    return;
+  }
   const btn = form.querySelector('[type=submit]');
   btn.disabled = true;
   const r = await core.profiles.patch(p.id, { name });
@@ -333,7 +367,12 @@ function edit(core, fn) {
 }
 
 export const actions = {
-  'pro-back': (_el, core) => (st.from ? core.openPane(st.from) : core.closePane()),
+  'pro-back': (_el, core) => (st.from ? core.openPane(st.from, st.from === 'profil' ? { id: st.back } : undefined) : core.closePane()),
+  'pro-essai': (_el, core) => {
+    const back = st.id;
+    core.openPane('profil', { id: ESSAI, from: 'profil' });
+    st.back = back;
+  },
   'pro-tab': (el, core) => {
     st.tab = el.dataset.tab;
     core.refreshPane('profil');
@@ -368,7 +407,7 @@ export const actions = {
     if (!p || !st.draft || st.saving) return;
     st.saving = true;
     core.refreshPane('profil');
-    const r = await core.profiles.patch(p.id, { look: st.draft });
+    const r = p.essai ? (essaiStore.set({ look: st.draft }), { ok: true }) : await core.profiles.patch(p.id, { look: st.draft });
     st.saving = false;
     if (r?.ok) {
       st.draft = null;
@@ -388,7 +427,8 @@ export const actions = {
   'pro-head-pick': (el, core) => {
     const p = profileOf(core);
     core.closeModal();
-    if (p) core.pickHead(p.name, el.dataset.h).then(() => core.refreshPane('profil'));
+    if (p?.essai) essaiStore.set({ head: el.dataset.h });
+    else if (p) core.pickHead(p.name, el.dataset.h).then(() => core.refreshPane('profil'));
     core.refreshPane('profil');
   },
   'pro-rename': (_el, core) => {

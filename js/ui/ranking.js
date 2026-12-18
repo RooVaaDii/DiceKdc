@@ -272,7 +272,8 @@ export function render(_game, core, arg) {
     <div class="seg rank-tabs" role="tablist">${tabs
       .map(([k, label]) => `<button type="button" role="tab" data-act="rank-tab" data-tab="${k}" aria-selected="${k === on}">${label}</button>`)
       .join('')}</div>
-    <div class="rank-body hist-body" data-tab="${on}">${body}</div>`;
+    <div class="rank-body hist-body" data-tab="${on}">${body}</div>
+    <button class="btn btn-ghost rank-essai" type="button" data-act="rank-essai">Profil d’essai : tout essayer</button>`;
 }
 
 /** Données changées (partie, profils) : on redessine l'onglet s'il en dépend. */
@@ -284,6 +285,7 @@ export function sync(core, what = 'game') {
 
 export const actions = {
   'rank-profile': (el, core) => core.openPane('profil', { id: el.dataset.id, from: 'classement' }),
+  'rank-essai': (_el, core) => core.openPane('profil', { id: 'essai', from: 'classement' }),
   'rank-tab': (el, core) => {
     tab = el.dataset.tab;
     core.refreshPane('classement');

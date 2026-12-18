@@ -129,9 +129,13 @@ export const PARTS = {
   ],
   frame: [
     { id: 'parchemin', label: 'Parchemin' },
-    { id: 'bois', label: 'Chêne' },
+    { id: 'chene', label: 'Chêne' },
+    { id: 'cuir', label: 'Cuir clouté', need: 'w1' },
     { id: 'fer', label: 'Fer forgé', need: 'x-streak3' },
+    { id: 'bronze', label: 'Bronze', need: 'g25' },
+    { id: 'givre', label: 'Givre', need: 'b10' },
     { id: 'or', label: 'Or', need: 'g50' },
+    { id: 'braise', label: 'Fer de braise', need: 'x-hot' },
     { id: 'runique', label: 'Runique', need: 'c-won' },
     { id: 'royal', label: 'Royal', need: 'tr1000' },
   ],
@@ -139,7 +143,7 @@ export const PARTS = {
     { id: 'aucun', label: 'Aucun' },
     { id: 'chateau', label: 'Château' },
     { id: 'moulin', label: 'Moulin' },
-    { id: 'lune', label: 'Clair de lune', need: 'x-hot' },
+    { id: 'lune', label: 'Clair de lune', need: 'tr600' },
     { id: 'dragon', label: 'Dragon', need: 'c-boss' },
   ],
   crown: [
