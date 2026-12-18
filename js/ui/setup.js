@@ -5,7 +5,7 @@ import * as CUI from './campaign.js';
 import { minPlayers } from '../core.js';
 import * as G from '../game.js';
 import { lys, frameHtml, drawFrames } from './art.js';
-import { headGridHtml, canPickHead } from '../heads.js';
+import { headHtml, headGridHtml, canPickHead } from '../heads.js';
 import * as S from '../store.js';
 import * as BOT from '../bot.js';
 
