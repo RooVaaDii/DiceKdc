@@ -9,6 +9,7 @@ import * as CSTORE from './campaign/store.js';
 import { Live, newCode, normaliseCode, CODE_RE } from './live.js';
 import { icon } from './ui/icons.js';
 import * as H from './heads.js';
+import * as U from './unlocks.js';
 import { toast as showToast, clearToasts } from './ui/feedback.js';
 
 const params = new URLSearchParams(location.search);
@@ -202,6 +203,7 @@ export const profiles = {
   syncInfo: sync('syncInfo', null), // { at, rev } : dernière synchronisation réussie
   queueResult: sync('queueResult', undefined),
   cancelResult: sync('cancelResult', undefined),
+  queueFeat: sync('queueFeat', false),
   refresh: later('refresh'),
   ensure: later('ensure'),
   patch: later('patch'),
@@ -241,6 +243,27 @@ export function headOf(nameOrPlayer) {
   return H.headOf(nameOrPlayer, profiles.byName(String(nameOrPlayer ?? '').trim()));
 }
 
+/** Armoiries d'un joueur (ou d'un nom) : celles de son profil partagé, sinon celles de son nom. */
+export function lookOf(nameOrPlayer) {
+  const name = typeof nameOrPlayer === 'object' ? nameOrPlayer?.name : nameOrPlayer;
+  const pid = typeof nameOrPlayer === 'object' ? nameOrPlayer?.pid : null;
+  const p = (pid && profiles.get(pid)) || profiles.byName(String(name ?? '').trim());
+  return U.lookOf(name, p);
+}
+
+/** Exploits de campagne atteints (envoyés une fois par campagne et par exploit). */
+function campaignFeats(g) {
+  const c = g?.campaign;
+  if (!c?.id) return;
+  const feats = [];
+  if (c.stats?.fights > 0) feats.push('c-fight');
+  if (c.stats?.bosses > 0) feats.push('c-boss');
+  if (c.act > 0 || c.result === 'won') feats.push('c-act');
+  if (c.result === 'won') feats.push('c-won');
+  if (c.result === 'won' && c.heroic) feats.push('c-heroic');
+  for (const f of feats) profiles.queueFeat(f, g.players, `${c.id}:${f}`);
+}
+
 /** Choix d'une tête pour un nom : gardé sur l'appareil, envoyé au profil partagé s'il existe. */
 export async function pickHead(name, id) {
   if (!H.isHead(id)) return;
@@ -259,7 +282,10 @@ export async function pickHead(name, id) {
 /** Enregistre l'état (appareil, parties passées, résultat à envoyer) puis redessine. */
 function commit() {
   S.saveGame(game, history);
-  if (game?.campaign) CSTORE.save(game);
+  if (game?.campaign) {
+    CSTORE.save(game);
+    campaignFeats(game);
+  }
   if (game?.phase === 'over' && !game.campaign) {
     S.upsertPast(game);
     S.rememberPlayers(game.players.filter((p) => !p.bot).map((p) => p.name));
@@ -622,6 +648,7 @@ export const core = {
   ico,
   crest,
   headOf,
+  lookOf,
   pickHead,
   vibrate,
   placeholders,

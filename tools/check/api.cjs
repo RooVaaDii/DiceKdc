@@ -178,6 +178,22 @@ async function main() {
   r = await req('GET', '/api/results?limit=2');
   ok(r.status === 200 && r.data.results.length === 2 && r.data.results[0].players && r.data.results[0].deltas, 'GET /api/results?limit=2', r.text);
 
+  // --- armoiries et paliers
+  const prof = (await req('GET', '/api/profiles')).data.profiles.find((p) => p.id === pC.id);
+  ok(Array.isArray(prof.unlocks) && prof.unlocks.includes('w1'), 'profil : paliers calculés (w1)', prof.unlocks);
+  const look = { v: 1, shape: 'classique', field: 'cercle', t1: 'azur', t2: 'or', charge: 'lys', ct: 'or', frame: 'parchemin', decor: 'chateau', crown: 'aucun', fx: 'aucun', medals: ['w1'] };
+  r = await req('PATCH', `/api/profiles/${pC.id}`, { look });
+  ok(r.status === 200 && r.data.profile.look?.field === 'cercle', 'PATCH look débloqué → 200', r.text);
+  r = await req('PATCH', `/api/profiles/${pC.id}`, { look: { ...look, frame: 'royal' } });
+  ok(r.status === 403 && r.data.error === 'locked', 'PATCH look verrouillé → 403 locked', r.text);
+  r = await req('PATCH', `/api/profiles/${pC.id}`, { look: { ...look, frame: 'diamant' } });
+  ok(r.status === 400, 'PATCH look invalide → 400', r.status);
+  r = await req('POST', '/api/feats', { v: 1, feat: 'c-fight', players: [{ pid: pC.id, name: C }] });
+  const fp = r.data?.profiles?.find((p) => p.id === pC.id);
+  ok(r.status === 200 && fp?.unlocks?.includes('c-fight'), 'POST /api/feats c-fight → palier atteint', r.text);
+  r = await req('POST', '/api/feats', { v: 1, feat: 'triche', players: [{ pid: pC.id, name: C }] });
+  ok(r.status === 400, 'POST /api/feats inconnu → 400', r.status);
+
   // --- table en direct (inchangée)
   r = await req('GET', '/api/table/ABCDE');
   ok(r.status === 426, '/api/table/ABCDE sans upgrade → 426', r.status);

@@ -97,7 +97,7 @@ Repo `/Users/vadillo_r/Documents/Perso/Dev/DiceKdc`, branch **`minimal`** (cut f
 - **No full re-render flash**: `setApp` morphs the DOM (move `panel.morph`/`morphHtml` from G's work into `js/ui/morph.js` and use it for every screen).
 - **Keep contracts**: keep the `data-act` names and `window.__dk` (`?test=1`), so that `tools/check/flows.cjs` keeps working. Adapt flows.cjs selectors where the DOM changed; never weaken what a scenario asserts. S10 becomes "hold to roll: hold → dice in hand shake → release → roll = state; Escape cancels".
 - **The iOS PWA bottom-gap fix in `css/base.css` and `js/app.js` must survive into the new CSS**: `html, body { height: 100%; height: 100dvh }`, and `@media (display-mode: standalone), (display-mode: fullscreen) { html, body { height: 100vh; height: 100lvh } }`, plus the same for the full-height variable. Never pin a height from innerHeight in installed mode. Apply each safe-area inset exactly once.
-- **Service worker**: CACHE is `des-de-taverne-v75-min` (bump on every release), regenerate the precache (`tools/assets/gen-precache.cjs` may need its sprite checks loosened since sprites are gone), `--check` green. HTML is never cached under asset names.
+- **Service worker**: CACHE is `des-de-taverne-v76-min` (bump on every release), regenerate the precache (`tools/assets/gen-precache.cjs` may need its sprite checks loosened since sprites are gone), `--check` green. HTML is never cached under asset names.
 - `localStorage` keys are unchanged.
 - **Romain's global rules for sub-agents**: headless only, never `open`, never a visible window. Serve with `python3 -m http.server <port> --bind 127.0.0.1` (record the PID, kill it, confirm the port is free). No `npm run build`, no wrangler, no git commit: the coordinator builds, deploys and commits. playwright-core via `NODE_PATH=<dossier node_modules contenant playwright-core>`, Chromium `<chrome-headless-shell>`.
 - **Checks**:
@@ -144,7 +144,7 @@ Done in the third session (2026-12-16):
 - Ranking: the in-game tab is "En cours" (the four tabs fit on a 375 px phone); averages are a styled list. `ui.cjs` now checks the in-game ranking.
 - End screen: the trophy change is its own "Trophées" block (before › after, ±delta), no longer next to the score.
 - A worn look (wood background, grain, torn/worn SVG masks on buttons and cards) and filled gothic icons were tried (56319b3), then removed at Romain's request: back to the plain minimal look of 6129775. The power emblems were kept (js/ui/power-icons.js: `powerIcon(id)`, `powerBadge(id, c, size)`; draft cards, power sheet, table powers, game chips, rules). Romain saw no card reveal in the draft on iPhone with that look; Chromium played it normally, so the likely cause is the masks (`-webkit-mask-box-image` / `mask-border`) on the animated 3D cards in Safari (not verifiable here, no WebKit); do not put masks on animated elements, and check animations on a real iPhone.
-- CACHE `des-de-taverne-v75-min`.
+- CACHE `des-de-taverne-v76-min`.
 
 Done in the fourth session (2026-12-16):
 - Power dice of the app (Powers mode): the three loaded dice of the player show their material instead of a flat tint: obsidian (black, gold pips), marble (veined grey), amber (yellow, black pips), from `dice-styles.js` (`stylesFor`, new `dieLook` / `dieWord`). `dieHtml` and `powerBadge` take a material name in `color` (classes `.m-obsidian`, `.m-marble`, `.m-amber`). Real dice keep the colour tints.
@@ -154,7 +154,7 @@ Done in the fifth session (2026-12-16):
 - Power dice: always a face (dice not yet rolled show 1–6, never a blank square); the power emblem is inlaid over the whole face at low opacity, pips on top (`dieHtml(v, { mark: id })`, `.die-logo`). In Powers mode, real dice too: only the 3 loaded dice differ (obsidian, marble, amber), the 3 others are plain ivory; labels say « dé d’obsidienne », « dé ordinaire » (`dieWord`).
 - Set-aside: kept dice fly in an arc from the throw to the kept row (a fixed copy, the row clips), the remaining dice slide to their new place keeping their old face, then only they roll (`SET_MS` 460 ms, then `ROLL_MS`). While holding to roll, the selection already sits in the kept row.
 - Tray: Romain's leather tray illustration (img/tray-top|mid|bot-v1.webp, cut from his image with the outside made transparent): top (crest) and bottom (fleur-de-lis) keep their proportions, the middle stretches; content sits on the leather (`.tray-in`, margins in cqw, the tray is an inline-size container); in landscape the tray keeps the picture's proportions. Toasts and the bank card anchor on the leather. No CSS mask.
-- `img/` is built, long-cached (versioned names) and precached again. CACHE `des-de-taverne-v75-min`.
+- `img/` is built, long-cached (versioned names) and precached again. CACHE `des-de-taverne-v76-min`.
 
 ### Sixième passe (cache v48)
 - Tapis : l'image entière (bougie, chope, plateau, bourse, dés) sert de fond ; les dés se posent dans le cuir (`.tray-skin`, `img/table-v1.webp`).
@@ -285,13 +285,13 @@ Done in the fifth session (2026-12-16):
   balance sur l'onglet, page de grimoire pour les panneaux, bannières qui se déploient. Coins des choix retenus
   et tige du fanion VS alignés au pixel. Statistiques : règles orales (Trou de bite, Fion : dit, subi, à tort).
 
-## v74 (cache `v75-min`)
+## v74 (cache `v76-min`)
 
 - Dés 3D lancés depuis le coin bas de l'écran, hors du tapis : les deux bords de ce coin se ferment une fois tous les dés entrés.
 - Plus de lancer « appui tenu » : un clic sur Lancer / Relancer lance.
 - Animations sobres : feuilles qui montent du bas et y redescendent (sans rebond), boîte en fondu sur grand écran, panneaux et écrans en fondu court ; sceau sur les choix, enseigne des onglets et bannières déroulées retirés.
 
-## v75 (cache `v75-min`)
+## v75 (cache `v76-min`)
 
 Mouvement revu selon les règles des skills taste-skill (Leonxlnx) et impeccable (pbakaus), pour une app « produit » :
 - une seule courbe d'arrivée `--ease` = `cubic-bezier(0.16, 1, 0.3, 1)` (décélération franche) et une de sortie `--ease-exit` ; aucun rebond ni dépassement nulle part (CSS et WAAPI) ;
@@ -299,3 +299,14 @@ Mouvement revu selon les règles des skills taste-skill (Leonxlnx) et impeccable
 - boucles décoratives retirées (lueur de l'étape en cours, nœuds qui flottent, furie du boss, intention chargée, emplacements de butin) : l'état se lit en fixe ; seul le bouton « Trou de bite » garde un halo, parce qu'il faut le dire vite ;
 - annonce de début de partie : même ordre, 2,4 s au lieu de 3,1 s, sans balancier ni clignotement ;
 - entrées d'écran de la campagne : 260 ms, 8 px, cascade plafonnée.
+
+## v76 — Profil, bannière de joueur, paliers
+
+- Page profil (panneau `profil`, js/ui/profile.js) : bannière en tête (nom et tête modifiables), onglets Armoiries,
+  Exploits (route des trophées, paliers par rubrique) et Statistiques (ex-fiche du classement).
+- Bannière de joueur (js/ui/plate.js) : plaque à cadre (parchemin, chêne, fer, or, runique, royal ; reflets, runes,
+  étincelles), fond aux couleurs et partitions des armoiries, écu, ornement de tête, niveau et XP, 3 médailles,
+  décor (château, moulin, lune, dragon) et effet WebGL (js/ui/fx.js : halo, braises, flammes, arcanes, éclairs).
+- Paliers (js/unlocks.js, partagé avec le Worker) : trophées, parties, victoires, bots, campagne (POST /api/feats),
+  exploits de jeu ; ils débloquent pièces, cadres, décors, effets et médailles. Le Worker valide les armoiries (PATCH look).
+- Révélation des nouveautés (js/ui/reveal.js) : rayons, médaille qui surgit, étincelles ; vu gardé par appareil.

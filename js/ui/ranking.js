@@ -3,11 +3,12 @@ import * as G from '../game.js';
 import { headHtml } from '../heads.js';
 import * as S from '../store.js';
 import { POWERS } from '../powers.js';
+import { lookOf } from '../unlocks.js';
+import { armsSvg } from './arms.js';
 
 export const title = 'Classement';
 
 let tab = null; // onglet choisi (null : selon le contexte)
-let fiche = null; // fiche ouverte : { id, state: 'loading' | 'ok' | 'err', data }
 
 const TABS = [
   ['trophees', 'Trophées'],
@@ -55,7 +56,7 @@ function trophies(core) {
       prev = p.trophies;
       return `<li class="troph-row">
         <span class="tr-pos">${rank}</span>
-        ${headHtml(core.headOf(p.name), 'tr-crest')}
+        <span class="tr-arms">${armsSvg(lookOf(p.name, p), { cls: 'tr-shield' })}${headHtml(core.headOf(p.name), 'tr-crest')}</span>
         <button class="tr-open" type="button" data-act="rank-profile" data-id="${esc(p.id)}" aria-label="Fiche de ${esc(p.name)}"><span class="tr-name">${esc(p.name)}</span><span class="tr-stats">${plural(p.wins ?? 0, 'victoire')} · ${plural(p.games ?? 0, 'partie')}</span></button>
         <span class="tr-troph">${core.ico('trophy', 'troph-ico')}<b>${fmt(p.trophies ?? 0)}</b></span>
         <button class="icon-btn tr-del" type="button" data-act="rank-del" data-id="${esc(p.id)}" aria-label="Supprimer ${esc(p.name)}">${core.ico('trash')}</button>
@@ -199,16 +200,9 @@ function curve(history, core) {
     <figcaption><span>${core.fmt(lo)}</span><span>${history.length} parties notées</span><span>${core.fmt(hi)}</span></figcaption></figure>`;
 }
 
-function ficheHtml(core) {
+/** Sections de statistiques d'une fiche (GET /api/profiles/:id/stats), pour la page profil. */
+export function statsHtml(core, d) {
   const { esc, fmt, plural } = core;
-  const back = `<button class="btn btn-ghost pf-back" type="button" data-act="rank-fiche-back">${core.ico('back')}Classement</button>`;
-  const known = core.profiles.get(fiche.id);
-  if (fiche.state !== 'ok') {
-    const msg = fiche.state === 'loading' ? 'Chargement de la fiche…' : 'Fiche indisponible hors ligne. Réessayez une fois connecté.';
-    return `${back}<h2 class="pane-title">${esc(known?.name ?? 'Profil')}</h2><p class="empty">${msg}</p>`;
-  }
-  const d = fiche.data;
-  const p = d.profile;
   const st = d.style;
   const tile = (v, label) => `<li class="pf-tile"><b class="num">${v}</b><span>${label}</span></li>`;
   const streak = d.streak && d.streak.n >= 2 ? `${d.streak.n} ${d.streak.win ? 'victoires' : 'défaites'} d’affilée` : '';
@@ -254,10 +248,7 @@ function ficheHtml(core) {
         )
         .join('')}</ul><p class="hint">Devant / derrière l’adversaire, partie par partie.</p></section>`
     : '';
-  return `${back}
-    <header class="pf-head">${headHtml(core.headOf(p.name), 'pf-face')}<div><h2 class="pane-title">${esc(p.name)}</h2>
-      <p class="pf-troph">${core.ico('trophy', 'troph-ico')}<b class="num">${fmt(p.trophies)}</b>${d.peak > p.trophies ? `<small>record ${fmt(d.peak)}</small>` : ''}</p></div></header>
-    ${curve(d.history, core)}
+  return `${curve(d.history, core)}
     <ul class="pf-tiles">
       ${tile(d.games ? pct(d.wins / d.games) : '–', `${plural(d.wins, 'victoire')} sur ${plural(d.games, 'partie')}`)}
       ${tile(d.games ? one(d.avgRank) : '–', 'place moyenne')}
@@ -269,8 +260,6 @@ function ficheHtml(core) {
 }
 
 export function render(_game, core, arg) {
-  if (arg?.tab) fiche = null;
-  if (fiche) return `<div class="pf">${ficheHtml(core)}</div>`;
   if (arg?.tab) {
     tab = arg.tab;
     arg.tab = null;
@@ -294,19 +283,7 @@ export function sync(core, what = 'game') {
 }
 
 export const actions = {
-  'rank-profile': async (el, core) => {
-    const id = el.dataset.id;
-    fiche = { id, state: 'loading', data: null };
-    core.refreshPane('classement');
-    const r = await core.profiles.stats(id);
-    if (fiche?.id !== id) return;
-    fiche = r?.ok ? { id, state: 'ok', data: r.data } : { id, state: 'err', data: null };
-    core.refreshPane('classement');
-  },
-  'rank-fiche-back': (_el, core) => {
-    fiche = null;
-    core.refreshPane('classement');
-  },
+  'rank-profile': (el, core) => core.openPane('profil', { id: el.dataset.id, from: 'classement' }),
   'rank-tab': (el, core) => {
     tab = el.dataset.tab;
     core.refreshPane('classement');

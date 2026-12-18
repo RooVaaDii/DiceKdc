@@ -18,6 +18,8 @@ import * as overView from './ui/over.js';
 import * as tableView from './ui/table.js';
 import * as rankingView from './ui/ranking.js';
 import * as rulesView from './ui/rules.js';
+import * as profileView from './ui/profile.js';
+import { revealPlayers, revealOpen } from './ui/reveal.js';
 import * as modals from './ui/modals.js';
 import * as gameScreen from './ui/game.js';
 import * as shell from './ui/shell.js';
@@ -34,11 +36,11 @@ const $app = document.getElementById('app');
 
 const gameView = gameScreen;
 
-const PANES = { table: tableView, classement: rankingView, regles: rulesView };
+const PANES = { table: tableView, classement: rankingView, regles: rulesView, profil: profileView };
 const ACTIONS = {};
 function mergeActions() {
   for (const k of Object.keys(ACTIONS)) delete ACTIONS[k];
-  for (const v of [gameView, setupView, draftView, campView, overView, tableView, rankingView, rulesView, modals]) Object.assign(ACTIONS, v.actions ?? {});
+  for (const v of [gameView, setupView, draftView, campView, overView, tableView, rankingView, rulesView, profileView, modals]) Object.assign(ACTIONS, v.actions ?? {});
 }
 
 /* ------------------------------------------------------------------ */
@@ -277,6 +279,9 @@ function onProfiles() {
     render();
   }
   rankingView.sync(core, 'profiles');
+  profileView.sync(core);
+  // paliers atteints pendant la partie (ou la campagne) : révélés une fois le résultat compté
+  if (g && (g.phase === 'over' || (g.campaign && g.phase !== 'playing' && g.phase !== 'draft'))) revealPlayers(core, g.players);
 }
 
 function onPane(name) {
@@ -330,6 +335,10 @@ document.addEventListener('submit', (e) => {
     e.preventDefault();
     return setupView.submit(e.target, core);
   }
+  if (form === 'pro-rename') {
+    e.preventDefault();
+    return profileView.submit(e.target, core);
+  }
   if (form !== 'table-join') return;
   e.preventDefault();
   tableView.submit(e.target, core);
@@ -344,6 +353,7 @@ document.addEventListener('keydown', (e) => {
     e.preventDefault();
     e.target.blur();
   }
+  if (e.key === 'Escape' && revealOpen()) return document.querySelector('.reveal .rv-skip')?.click();
   if (e.key === 'Escape' && core.windowOpen()) core.closeTop();
   if ((e.key === 'Enter' || e.key === ' ') && e.target.matches('[role="button"][data-act]:not(button)')) {
     e.preventDefault();
@@ -448,6 +458,7 @@ if (testMode) {
       return core.getSetup();
     },
     act: (fn, ...args) => core.act(fn, ...args),
+    core,
     /** Lancers animés par l'écran de jeu (nombre) : un nouveau lancer à l'écran l'augmente de 1. */
     get rollsShown() {
       return gameView.rollsShown?.() ?? 0;

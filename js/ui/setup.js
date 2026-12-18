@@ -267,13 +267,18 @@ function openHeads(core, i) {
     <p class="sheet-text">Elle suit ce nom à chaque partie, sur tous les appareils.</p>
     <div class="head-grid">${HEADS.map(
       (h) => `<button class="head-pick" type="button" data-act="setup-head-pick" data-i="${i}" data-h="${h.id}" aria-pressed="${h.id === cur}" aria-label="${h.label}">${headHtml(h.id)}<span>${h.label}</span></button>`
-    ).join('')}</div>`,
+    ).join('')}</div>
+    ${core.profiles.byName(name) ? `<button class="btn btn-secondary btn-block" type="button" data-act="setup-profile" data-id="${core.profiles.byName(name).id}">${core.ico('edit')}Profil et armoiries</button>` : ''}`,
     'heads'
   );
 }
 
 export const actions = {
   'setup-head': (el, core) => openHeads(core, Number(el.dataset.i)),
+  'setup-profile': (el, core) => {
+    core.closeModal();
+    core.openPane('profil', { id: el.dataset.id });
+  },
   'setup-head-pick': (el, core) => {
     core.closeModal();
     core.pickHead(rowName(core, Number(el.dataset.i)), el.dataset.h);

@@ -1,5 +1,5 @@
 // Service worker : tout est mis en cache pour jouer hors ligne.
-const CACHE = 'des-de-taverne-v75-min';
+const CACHE = 'des-de-taverne-v76-min';
 // Liste générée depuis le disque par tools/assets/gen-precache.cjs : ne pas éditer à la main.
 // precache:start
 const ASSETS = [
@@ -10,6 +10,7 @@ const ASSETS = [
   'css/campaign.css',
   'css/game.css',
   'css/panes.css',
+  'css/profile.css',
   'css/setup.css',
   'js/app.js',
   'js/bot.js',
@@ -28,6 +29,7 @@ const ASSETS = [
   'js/rules.js',
   'js/stats.js',
   'js/store.js',
+  'js/ui/arms.js',
   'js/ui/art.js',
   'js/ui/bank-fx.js',
   'js/ui/camp-art.js',
@@ -36,18 +38,23 @@ const ASSETS = [
   'js/ui/die.js',
   'js/ui/draft.js',
   'js/ui/feedback.js',
+  'js/ui/fx.js',
   'js/ui/game.js',
   'js/ui/icons.js',
   'js/ui/intro.js',
   'js/ui/modals.js',
   'js/ui/morph.js',
   'js/ui/over.js',
+  'js/ui/plate.js',
   'js/ui/power-icons.js',
+  'js/ui/profile.js',
   'js/ui/ranking.js',
+  'js/ui/reveal.js',
   'js/ui/rules.js',
   'js/ui/setup.js',
   'js/ui/shell.js',
   'js/ui/table.js',
+  'js/unlocks.js',
   'js/vendor/dice3d-lib.js',
   'js/vendor/qrcode.mjs',
   'icons/apple-touch-icon-v6.png',

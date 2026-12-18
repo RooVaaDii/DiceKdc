@@ -3,10 +3,11 @@
 //    le Worker ne s'exécute d'abord que pour /api/* ;
 //  - /api/table/CODE : une « table » partagée (Durable Object + WebSocket) pour jouer en direct
 //    à plusieurs appareils sur la même partie ;
-//  - /api/profiles, /api/results : profils partagés et trophées (Durable Object SQLite « Profiles »).
+//  - /api/profiles, /api/results, /api/feats : profils partagés et trophées (Durable Object SQLite « Profiles »).
 import { DurableObject } from 'cloudflare:workers';
 import { rate, ranks, nameKey, cleanProfileName, START } from './elo.js';
 import { cleanStats, summarize } from './stats.js';
+import { UNLOCK_RULES, CAMP_FEATS, factsOf, unlockedOf, cleanLook } from './unlocks.js';
 
 const ELO_RULES = 2; // version des règles de trophées : un changement rejoue l'historique (Profiles.replayRatings)
 
@@ -36,7 +37,7 @@ export default {
       if (request.method !== 'GET' && request.method !== 'HEAD') return json({ error: 'method' }, 405);
       return json({ ok: true, v: 2 });
     }
-    if (/^\/api\/(profiles|results|tables)(\/|$)/.test(url.pathname)) {
+    if (/^\/api\/(profiles|results|tables|feats)(\/|$)/.test(url.pathname)) {
       return env.PROFILES.get(env.PROFILES.idFromName('global')).fetch(request);
     }
     if (url.pathname.startsWith('/api/')) return json({ error: 'not_found' }, 404);
@@ -285,9 +286,19 @@ function checkResult(b) {
   };
 }
 
+const parse = (t, fallback) => {
+  try {
+    return t ? JSON.parse(t) : fallback;
+  } catch {
+    return fallback;
+  }
+};
+
 const publicProfile = (r) => ({
   id: r.id,
   name: r.name,
+  look: parse(r.look, null),
+  unlocks: parse(r.unlocks, []),
   crest: r.crest,
   head: r.head ?? null,
   trophies: r.trophies,
@@ -322,6 +333,55 @@ export class Profiles extends DurableObject {
     if (!this.rows(`PRAGMA table_info(profiles)`).some((c) => c.name === 'head')) this.sql.exec(`ALTER TABLE profiles ADD COLUMN head TEXT`);
     // v72 : trophées avec expérience et placement (js/elo.js) : tout l'historique est rejoué une fois
     if (this.row(`SELECT v FROM meta WHERE k = 'elo'`)?.v !== String(ELO_RULES)) this.ctx.storage.transactionSync(() => this.replayRatings());
+    // v76 : armoiries (look), paliers atteints (unlocks), exploits de campagne (feats)
+    const cols = this.rows(`PRAGMA table_info(profiles)`).map((c) => c.name);
+    if (!cols.includes('look')) this.sql.exec(`ALTER TABLE profiles ADD COLUMN look TEXT`);
+    if (!cols.includes('unlocks')) this.sql.exec(`ALTER TABLE profiles ADD COLUMN unlocks TEXT`);
+    this.sql.exec(`CREATE TABLE IF NOT EXISTS feats(pid TEXT NOT NULL, feat TEXT NOT NULL, at INTEGER, PRIMARY KEY(pid, feat))`);
+    if (this.row(`SELECT v FROM meta WHERE k = 'unlocks'`)?.v !== String(UNLOCK_RULES))
+      this.ctx.storage.transactionSync(() => {
+        for (const p of this.rows(`SELECT * FROM profiles`)) this.refreshUnlocks(p);
+        this.sql.exec(`INSERT OR REPLACE INTO meta(k, v) VALUES('unlocks', ?)`, String(UNLOCK_RULES));
+        this.bump();
+      });
+  }
+
+  /** Parties d'un profil, de la plus ancienne à la plus récente (fiche, paliers). */
+  gamesOf(prof) {
+    const id = prof.id;
+    const key = prof.name_key;
+    const games = [];
+    for (const r of this.rows(`SELECT body, deltas, rated FROM results ORDER BY ended_at ASC, created_at ASC`)) {
+      const body = JSON.parse(r.body);
+      const ps = body.players ?? [];
+      const i = ps.findIndex((p) => !p.bot && !p.guest && (p.pid === id || nameKey(p.name) === key));
+      if (i < 0) continue;
+      const me = ps[i];
+      const best = Math.max(...ps.map((p) => p.score));
+      const rank = 1 + ps.filter((p) => p.score > me.score).length;
+      const d = JSON.parse(r.deltas ?? '[]').find((x) => x.pid === id || nameKey(x.name) === key) ?? null;
+      games.push({ at: body.endedAt, mode: body.mode, target: body.target, n: ps.length, score: me.score, win: me.score === best, rank, st: me.st ?? null, d, ps, i });
+    }
+    return games;
+  }
+
+  /** Chiffres d'un profil pour les paliers (record de trophées, exploits de campagne compris). */
+  factsFor(prof, games = this.gamesOf(prof)) {
+    const rated = games.filter((g) => g.d && Number.isFinite(g.d.after));
+    const peak = Math.max(prof.trophies ?? START, ...rated.map((g) => g.d.after));
+    const feats = this.rows(`SELECT feat FROM feats WHERE pid = ?`, prof.id).map((x) => x.feat);
+    return factsOf(games, { peak, feats });
+  }
+
+  /** Recalcule les paliers atteints d'un profil ; true s'ils ont changé. */
+  refreshUnlocks(prof) {
+    const next = unlockedOf(this.factsFor(prof));
+    const before = parse(prof.unlocks, []);
+    // un palier atteint le reste (règles ou historique qui changent)
+    const all = [...new Set([...before, ...next])];
+    if (all.length === before.length) return false;
+    this.sql.exec(`UPDATE profiles SET unlocks = ?, updated_at = ? WHERE id = ?`, JSON.stringify(all), Date.now(), prof.id);
+    return true;
   }
 
   /** Rejoue toutes les parties notées dans l'ordre, avec les règles actuelles de js/elo.js : trophées, parties,
@@ -438,6 +498,10 @@ export class Profiles extends DurableObject {
       if (method !== 'PATCH') throw new HttpError(405, 'method');
       return this.patchProfile(decodeURIComponent(pm[1]), await this.readBody(request));
     }
+    if (path === '/api/feats') {
+      if (method !== 'POST') throw new HttpError(405, 'method');
+      return this.postFeat(await this.readBody(request));
+    }
     if (path === '/api/results') {
       if (method === 'GET') return this.listResults(url);
       if (method === 'POST') return this.postResult(await this.readBody(request), url.searchParams.get('dry') === '1');
@@ -450,19 +514,7 @@ export class Profiles extends DurableObject {
   profileStats(id) {
     const prof = this.byId(id);
     if (!prof) throw new HttpError(404, 'not_found');
-    const key = prof.name_key;
-    const games = [];
-    for (const r of this.rows(`SELECT body, deltas, rated FROM results ORDER BY ended_at ASC, created_at ASC`)) {
-      const body = JSON.parse(r.body);
-      const ps = body.players ?? [];
-      const i = ps.findIndex((p) => !p.bot && !p.guest && (p.pid === id || nameKey(p.name) === key));
-      if (i < 0) continue;
-      const me = ps[i];
-      const best = Math.max(...ps.map((p) => p.score));
-      const rank = 1 + ps.filter((p) => p.score > me.score).length;
-      const d = JSON.parse(r.deltas ?? '[]').find((x) => x.pid === id || nameKey(x.name) === key) ?? null;
-      games.push({ at: body.endedAt, mode: body.mode, target: body.target, n: ps.length, score: me.score, win: me.score === best, rank, st: me.st ?? null, d, ps, i });
-    }
+    const games = this.gamesOf(prof);
     const n = games.length;
     const wins = games.filter((g) => g.win).length;
     // adversaires : face-à-face (meilleur score que l'autre dans la même partie)
@@ -499,6 +551,7 @@ export class Profiles extends DurableObject {
       rivals,
       style: summarize(games.map((g) => g.st)),
       first: n ? games[0].at : null,
+      facts: this.factsFor(prof, games),
     });
   }
 
@@ -576,14 +629,21 @@ export class Profiles extends DurableObject {
     return this.ctx.storage.transactionSync(() => {
       const p = this.byId(id);
       if (!p) throw new HttpError(404, 'not_found');
+      let look;
+      if (b.look !== undefined) {
+        look = b.look === null ? null : cleanLook(b.look, new Set(parse(p.unlocks, [])));
+        if (b.look !== null && !look) throw bad('look');
+        if (look?.locked) throw new HttpError(403, 'locked', { locked: look.locked });
+        look = look ? JSON.stringify(look) : null;
+      }
       if (name !== undefined) {
         const other = this.byKey(nameKey(name));
         if (other && other.id !== id) throw new HttpError(409, 'name_taken', { profile: publicProfile(other) });
       }
-      const next = { ...p, ...(name !== undefined ? { name, name_key: nameKey(name) } : {}), ...(crest !== undefined ? { crest } : {}), ...(head !== undefined ? { head } : {}) };
-      if (next.name !== p.name || next.crest !== p.crest || (next.head ?? null) !== (p.head ?? null)) {
+      const next = { ...p, ...(name !== undefined ? { name, name_key: nameKey(name) } : {}), ...(crest !== undefined ? { crest } : {}), ...(head !== undefined ? { head } : {}), ...(look !== undefined ? { look } : {}) };
+      if (next.name !== p.name || next.crest !== p.crest || (next.head ?? null) !== (p.head ?? null) || (next.look ?? null) !== (p.look ?? null)) {
         next.updated_at = Date.now();
-        this.sql.exec(`UPDATE profiles SET name = ?, name_key = ?, crest = ?, head = ?, updated_at = ? WHERE id = ?`, next.name, next.name_key, next.crest, next.head ?? null, next.updated_at, id);
+        this.sql.exec(`UPDATE profiles SET name = ?, name_key = ?, crest = ?, head = ?, look = ?, updated_at = ? WHERE id = ?`, next.name, next.name_key, next.crest, next.head ?? null, next.look ?? null, next.updated_at, id);
         this.bump();
       }
       return json({ profile: publicProfile(next), rev: this.rev() });
@@ -660,12 +720,47 @@ export class Profiles extends DurableObject {
           `INSERT INTO results(game_id, ended_at, rated, body, deltas, created_at) VALUES(?, ?, ?, ?, ?, ?)`,
           body.gameId, body.endedAt, isRated ? 1 : 0, JSON.stringify(body), JSON.stringify(deltas), Date.now(),
         );
-        if (created || isRated) this.bump();
+        let moved = false;
+        for (const { prof } of rated) {
+          const fresh = prof.id && this.byId(prof.id);
+          if (fresh && this.refreshUnlocks(fresh)) moved = true;
+        }
+        if (created || isRated || moved) this.bump();
       }
       return { gameId: body.gameId, rated: isRated, duplicate: false, deltas, rev: this.rev() };
     };
     // dry=1 : aucune écriture n'est faite (et aucune transaction n'est ouverte).
     return json(dry ? run() : this.ctx.storage.transactionSync(run));
+  }
+
+  /** Exploit de campagne pour les joueurs nommés d'une campagne : { v: 1, feat, players: [{ pid?, name }] }. */
+  postFeat(b) {
+    if (!b || typeof b !== 'object' || b.v !== 1 || !CAMP_FEATS.includes(b.feat)) throw bad('feat');
+    if (!Array.isArray(b.players) || !b.players.length || b.players.length > 4) throw bad('players');
+    const players = b.players.map((p) => {
+      if (!p || typeof p !== 'object') throw bad('players');
+      if (p.pid !== undefined && p.pid !== null && (typeof p.pid !== 'string' || p.pid.length > 64)) throw bad('pid');
+      return { pid: p.pid ?? null, name: cleanProfileName(typeof p.name === 'string' ? p.name : '') };
+    });
+    return this.ctx.storage.transactionSync(() => {
+      let moved = false;
+      const out = [];
+      for (const p of players) {
+        const key = nameKey(p.name);
+        if (!key) continue;
+        let prof = (p.pid && this.byId(p.pid)) || this.byKey(key);
+        if (!prof) {
+          if (this.count() >= MAX_PROFILES) continue;
+          prof = this.insertProfile(p.name);
+          moved = true;
+        }
+        this.sql.exec(`INSERT OR IGNORE INTO feats(pid, feat, at) VALUES(?, ?, ?)`, prof.id, b.feat, Date.now());
+        if (this.refreshUnlocks(this.byId(prof.id))) moved = true;
+        out.push(publicProfile(this.byId(prof.id)));
+      }
+      if (moved) this.bump();
+      return json({ rev: this.rev(), profiles: out });
+    });
   }
 
   listResults(url) {

@@ -12,8 +12,8 @@ body[data-screen="game"] #pane .pane-title { margin-right: 48px; }
 .pane h3 { font: 700 24px / 1.2 var(--font-display); margin: 22px 0 8px; display: flex; align-items: center; gap: 8px; }
 .pane h3::before { content: ""; width: 18px; height: 18px; flex: none; background: var(--lys-rust) center / contain no-repeat; }
 .pane h4 { font: 500 var(--fs-17) / 1.2 var(--font-label); margin: 16px 0 6px; }
-.pane ul:not(.list):not(.pw-rules):not(.pf-tiles) li { position: relative; padding-left: 16px; margin: 4px 0; color: var(--ink); }
-.pane ul:not(.list):not(.pw-rules):not(.pf-tiles) li::before { content: ""; position: absolute; left: 2px; top: 0.6em; width: 5px; height: 5px; background: var(--accent); transform: rotate(45deg); }
+.pane ul:not(.list):not(.pw-rules):not(.pf-tiles):not(.plate-medals):not(.pro-rewards) li { position: relative; padding-left: 16px; margin: 4px 0; color: var(--ink); }
+.pane ul:not(.list):not(.pw-rules):not(.pf-tiles):not(.plate-medals):not(.pro-rewards) li::before { content: ""; position: absolute; left: 2px; top: 0.6em; width: 5px; height: 5px; background: var(--accent); transform: rotate(45deg); }
 
 /* ---------- Table ---------- */
 

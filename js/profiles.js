@@ -20,7 +20,7 @@ const RETRY_MAX = 5 * 60_000;
 const MAX_RESULTS = 100;
 
 let opts = {};
-let cache = { rev: null, at: 0, profiles: [], results: {} };
+let cache = { rev: null, at: 0, profiles: [], results: {}, feats: [] };
 let outbox = [];
 let flushing = null;
 let retryDelay = 0;
@@ -111,9 +111,10 @@ export function init(o = {}) {
     at: c?.at ?? 0,
     profiles: Array.isArray(c?.profiles) ? c.profiles : [],
     results: c && c.results && typeof c.results === 'object' ? c.results : {},
+    feats: Array.isArray(c?.feats) ? c.feats : [],
   };
   const ob = read(OUTBOX_KEY);
-  outbox = Array.isArray(ob) ? ob.filter((it) => it && (it.op === 'ensure' || it.op === 'result')) : [];
+  outbox = Array.isArray(ob) ? ob.filter((it) => it && (it.op === 'ensure' || it.op === 'result' || it.op === 'feat')) : [];
   flushing = null;
   retryDelay = 0;
   if (opts.auto && typeof window !== 'undefined') {
@@ -318,6 +319,25 @@ export function queueResult(game) {
   return true;
 }
 
+/**
+ * Exploit de campagne (js/unlocks.js : CAMP_FEATS) pour les joueurs nommés : envoyé dès que possible,
+ * une fois par campagne et par exploit (key).
+ */
+export function queueFeat(feat, players, key) {
+  const sent = cache.feats ?? (cache.feats = []);
+  if (sent.includes(key)) return false;
+  const list = (players ?? []).filter((p) => p && !p.bot && !p.guest && String(p.name ?? '').trim()).map((p) => ({ ...(p.pid ? { pid: p.pid } : {}), name: p.name }));
+  if (!list.length) return false;
+  sent.push(key);
+  if (sent.length > 200) sent.splice(0, sent.length - 200);
+  saveCache();
+  outbox.push({ op: 'feat', feat, players: list.slice(0, 4) });
+  saveOutbox();
+  changed('outbox');
+  flush().catch(() => {});
+  return true;
+}
+
 /** La fin de partie a été annulée avant l'envoi : retire le résultat. @returns {boolean} retiré */
 export function cancelResult(gameId) {
   const before = outbox.length;
@@ -358,7 +378,9 @@ async function run(force) {
       r =
         it.op === 'ensure'
           ? await api('POST', '/api/profiles', { names: it.names })
-          : await api('POST', '/api/results', it.body);
+          : it.op === 'feat'
+            ? await api('POST', '/api/feats', { v: 1, feat: it.feat, players: it.players })
+            : await api('POST', '/api/results', it.body);
     } catch {
       scheduleRetry();
       return false;
@@ -372,7 +394,7 @@ async function run(force) {
     if (at >= 0) outbox.splice(at, 1);
     if (!r.ok) {
       console.warn(`Envoi abandonné (${r.status})`, it, r.data);
-    } else if (it.op === 'ensure') {
+    } else if (it.op === 'ensure' || it.op === 'feat') {
       mergeProfiles(r.data?.profiles);
       if (Number.isFinite(r.data?.rev) && r.data.rev !== cache.rev) cache.rev = null; // forcer un rechargement complet
       saveCache();
