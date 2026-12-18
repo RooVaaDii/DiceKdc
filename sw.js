@@ -1,5 +1,5 @@
 // Service worker : tout est mis en cache pour jouer hors ligne.
-const CACHE = 'des-de-taverne-v81-min';
+const CACHE = 'des-de-taverne-v82-min';
 // Liste générée depuis le disque par tools/assets/gen-precache.cjs : ne pas éditer à la main.
 // precache:start
 const ASSETS = [
@@ -125,7 +125,6 @@ const ASSETS = [
   'img/modes/adventure.webp',
   'img/modes/classic.webp',
   'img/modes/powers.webp',
-  'img/table-v2.webp',
 ];
 // precache:end
 

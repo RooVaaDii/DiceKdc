@@ -629,7 +629,10 @@ export function advance(state, prev = null, rng = Math.random) {
   if (prev && prev.phase === 'playing' && prev.virtual && prev.campaign?.fight && (G.canTdb(prev) || G.canFion(prev))) {
     const t = s.last?.type;
     const touched = (g) => JSON.stringify([g.current, g.turn.rolls, g.turn.selection, g.turn.roll, g.turn.points]);
-    if (t !== 'tdb' && t !== 'fion' && !s.last?.cry && touched(prev) !== touched(state)) {
+    // une seule fois par lancer : prendre puis reposer un dé ne coûte pas un cœur de plus
+    const once = `${prev.round}:${prev.current}:${prev.turn.rolls}:${prev.turn.hotDice ?? 0}`;
+    if (t !== 'tdb' && t !== 'fion' && !s.last?.cry && touched(prev) !== touched(state) && c.fight.missed !== once) {
+      c.fight.missed = once;
       fx(c, { k: 'missed', to: prev.current, rule: G.canTdb(prev) ? 'tdb' : 'fion' });
       hurt(s, prev.current, 1, 'missed');
       if (checkEnd(s, rng)) return s;
@@ -960,7 +963,7 @@ export function chooseRelic(state, id, rng = Math.random) {
   const s = clone(state);
   const kc = s.campaign;
   kc.relics.push(id);
-  if (id === 'calice') kc.heroes.forEach((h) => (h.hearts += 1));
+  if (id === 'calice') kc.heroes.forEach((h) => !h.down && (h.hearts += 1));
   chron(kc, `La compagnie trouve une relique : ${D.RELICS[id].name}.`);
   s.last = { type: 'relic', id };
   if (kc.screen === 'treasure') {
@@ -1093,7 +1096,7 @@ function applyFx(s, f, rng) {
     if (pool.length) {
       const id = pick(pool, rng);
       c.relics.push(id);
-      if (id === 'calice') c.heroes.forEach((h) => (h.hearts += 1));
+      if (id === 'calice') c.heroes.forEach((h) => !h.down && (h.hearts += 1));
       out.push(`relique : ${D.RELICS[id].name}`);
     } else {
       c.gold += 25;

@@ -259,3 +259,18 @@ test('seul : un héros, +cœurs, chaque tour est une manche, dernier souffle une
   g = act(g, G.farkle);
   assert.equal(g.campaign.screen, 'defeat', 'la seconde fois, retraite');
 });
+
+test('cri oublié : un seul cœur par lancer, même en prenant et reposant un dé', () => {
+  let g = party();
+  g = C.choosePlace(g, 0, rng);
+  g = act(g, G.rollDice);
+  g.turn.roll = [1, 1, 1, 2, 3, 4].map((v, c) => ({ c, v }));
+  for (const c of [0, 1, 2]) g = act(g, G.toggleRolled, c);
+  g = act(g, G.keepAndReroll);
+  g.turn.roll = g.turn.roll.map((d, k) => ({ ...d, v: [2, 2, 4][k] }));
+  assert.ok(G.canFion(g));
+  const hearts = g.campaign.heroes[0].hearts;
+  const c0 = g.turn.roll[0].c;
+  for (let k = 0; k < 3; k++) g = act(act(g, G.toggleRolled, c0), G.toggleRolled, c0);
+  assert.equal(g.campaign.heroes[0].hearts, hearts - 1);
+});

@@ -12,5 +12,8 @@
     "deploy": "npm run build && npx --yes wrangler@4 deploy",
     "deploy:embed": "npm run build && node scripts/embed.mjs && npx --yes wrangler@4 deploy -c wrangler.embed.jsonc"
   },
-  "license": "MIT"
+  "license": "MIT",
+  "devDependencies": {
+    "esbuild": "^0.25.12"
+  }
 }

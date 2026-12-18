@@ -307,7 +307,9 @@ export function openSeat(core) {
 export function farkleOrRescue(core) {
   const g = core.getGame();
   if (!g) return;
-  if (G.rescues(g).length) openRescue(core);
+  // dés de l'app : « Rien ne marque » touché alors qu'un dé pouvait sauver, le joueur a choisi ; seul le Mendiant
+  // (sans dé) est encore proposé. Vrais dés : la fenêtre des sauvetages.
+  if (G.rescues(g).some((r) => !g.virtual || r.c == null || r.id === 'mendiant')) openRescue(core);
   else core.act(G.farkle);
 }
 

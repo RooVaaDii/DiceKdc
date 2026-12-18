@@ -21,10 +21,10 @@ const rarityTag = (id) => `<span class="pill pw-rarity r-${POWERS[id].rarity}">$
 /* ------------------------------------------------------------------ */
 
 /** Cœurs d'un héros (pleins, vides) et ses boucliers. */
-export function heartsHtml(c, h, { small = false } = {}) {
+export function heartsHtml(c, h, { small = false, plusHt = 0, plusSh = 0 } = {}) {
   const max = C.maxHearts(c, h);
-  const hearts = Array.from({ length: max }, (_, k) => `<span class="ht${k < h.hearts ? ' on' : ''}" data-k="${k}">${heartIcon()}</span>`).join('');
-  const shields = Array.from({ length: h.shields }, (_, k) => `<span class="sh" data-k="${k}">${shieldIcon()}</span>`).join('');
+  const hearts = Array.from({ length: max }, (_, k) => `<span class="ht${k < h.hearts ? ' on' : ''}${k >= h.hearts - plusHt && k < h.hearts ? ' is-new' : ''}" data-k="${k}">${heartIcon()}</span>`).join('');
+  const shields = Array.from({ length: h.shields }, (_, k) => `<span class="sh${k >= h.shields - plusSh ? ' is-new' : ''}" data-k="${k}">${shieldIcon()}</span>`).join('');
   return `<span class="hearts${small ? ' small' : ''}" aria-label="${h.hearts} cœurs sur ${max}${h.shields ? `, ${h.shields} bouclier${h.shields > 1 ? 's' : ''}` : ''}">${hearts}${shields ? `<span class="shields">${shields}</span>` : ''}</span>`;
 }
 
@@ -424,14 +424,16 @@ export function intentText(g, it) {
   if (!it) return '';
   const names = (it.targets ?? []).map((t) => g.players[t]?.name).filter(Boolean);
   const to = it.to === 'all' ? 'à toute la compagnie' : names.length ? `à ${names.join(', ')}` : '';
-  const enr = g.campaign.fight?.enrage ? ` (+${g.campaign.fight.enrage})` : '';
+  // dégâts réels : coup de base, rage et bonus de l'acte (le moteur frappe it.n + extra, voir endRound)
+  const extra = (g.campaign.fight?.enrage ?? 0) + (C.actOf(g.campaign)?.dmg ?? 0);
+  const n = (x) => `${x + extra} ♥`;
   switch (it.k) {
     case 'hit':
-      return `${it.n}${enr} ♥ ${to}`;
+      return `${n(it.n)} ${to}`;
     case 'drain':
-      return `${it.n}${enr} ♥ ${to}, se soigne de ${it.heal}`;
+      return `${n(it.n)} ${to}, se soigne de ${it.heal}`;
     case 'charge':
-      return `La manche prochaine : ${it.then.name}`;
+      return `La manche prochaine : ${it.then.name}${it.then.n ? ` (${n(it.then.n)}${it.then.to === 'all' ? ' à tous' : ''})` : ''}`;
     case 'armor':
       return `Armure +${it.n} cette manche`;
     case 'min':
@@ -502,6 +504,15 @@ export function fightTop(g, core) {
 
 let alloc = { shields: {}, revive: null };
 
+/** Cœurs que l'intention ôtera au héros j en fin de manche (avant boucliers) ; 0 s'il n'est pas visé. */
+function incoming(g, j) {
+  const f = g.campaign.fight;
+  const it = f?.intent;
+  if (!it || !['hit', 'drain'].includes(it.k)) return 0;
+  const aimed = it.to === 'all' || (it.targets ?? []).includes(j);
+  return aimed ? it.n + (f.enrage ?? 0) + (C.actOf(g.campaign)?.dmg ?? 0) : 0;
+}
+
 /** Encaisser en campagne : répartir entre Frapper, Parer (boucliers) et Relever. */
 export function openBank(core) {
   const g = core.getGame();
@@ -536,11 +547,18 @@ function drawBank(core) {
       if (t.down) {
         const rc = C.reviveCost(c, h);
         const on = alloc.revive === j;
-        return `<li class="al-row"><span class="al-name">${core.esc(p.name)} <small>à terre</small></span><button class="chip${on ? ' on' : ''}" type="button" data-act="camp-al-revive" data-i="${j}" aria-pressed="${on}" ${on || left >= rc ? '' : 'disabled'}>Relever · ${rc}</button></li>`;
+        const back = on ? heartsHtml(c, { ...t, down: false, hearts: Math.min(C.maxHearts(c, t), h.talents.includes('miracle') ? 3 : D.REVIVE_HEARTS) }, { small: true, plusHt: 9 }) : '';
+        return `<li class="al-row"><span class="al-name">${core.esc(p.name)} ${back || '<small>à terre</small>'}</span><button class="chip${on ? ' on' : ''}" type="button" data-act="camp-al-revive" data-i="${j}" aria-pressed="${on}" ${on || left >= rc ? '' : 'disabled'}>Relever · ${rc}</button></li>`;
       }
       const n = alloc.shields[j] ?? 0;
       const room = C.maxShield(t) - t.shields;
-      return `<li class="al-row"><span class="al-name">${core.esc(p.name)}${j === i ? ' <small>(vous)</small>' : ''} ${heartsHtml(c, t, { small: true })}</span>
+      // aperçu : boucliers ajoutés (et cœurs rendus si la classe soigne en parant), en surbrillance
+      const heal = D.CLASSES[h.cls].fx.shieldHeals ? Math.min(n, C.maxHearts(c, t) - t.hearts) : 0;
+      const after = { ...t, shields: t.shields + n, hearts: t.hearts + heal };
+      const hit = incoming(g, j);
+      const pass = Math.max(0, hit - after.shields);
+      const warn = hit ? `<small class="al-hit${pass ? ' is-bad' : ''}">Coup de fin de manche : ${hit} ♥${pass ? ` · ${pass} ♥ passe${pass > 1 ? 'nt' : ''}` : ' · tout est paré'}</small>` : '';
+      return `<li class="al-row"><span class="al-name">${core.esc(p.name)}${j === i ? ' <small>(vous)</small>' : ''} ${heartsHtml(c, after, { small: true, plusSh: n, plusHt: heal })}${warn}</span>
         <span class="stepper"><button class="icon-btn" type="button" data-act="camp-al" data-i="${j}" data-d="-1" ${n > 0 ? '' : 'disabled'} aria-label="Un bouclier de moins">−</button><b class="num">${n}</b><button class="icon-btn" type="button" data-act="camp-al" data-i="${j}" data-d="1" ${n < room && left >= cost ? '' : 'disabled'} aria-label="Un bouclier de plus">+</button></span></li>`;
     })
     .join('');
@@ -791,7 +809,27 @@ function drainBar(foe, fromPct) {
 
 let prevHp = null;
 /** Après chaque rendu de l'écran de combat : rejoue les nouveaux évènements (dégâts, coups, boucliers…). */
+/** Cœurs et boucliers gagnés depuis le dernier rendu (talent, relique, soin, parade) : ils apparaissent un à un. */
+const vit = new Map();
+function pulseGains(g) {
+  const c = g?.campaign;
+  if (!c) return;
+  c.heroes.forEach((h, i) => {
+    const k = `${c.id}|${i}`;
+    const was = vit.get(k);
+    vit.set(k, { hearts: h.down ? 0 : h.hearts, shields: h.shields, cls: h.cls });
+    if (!was || was.cls !== h.cls || reduced()) return;
+    const box = document.querySelector(`#app .fh[data-hero="${i}"], #app .hero-line[data-key="hl${i}"]`)?.querySelector('.hearts');
+    if (!box) return;
+    const grow = (els, from) => els.slice(from).forEach((el, n) =>
+      el.animate([{ scale: 0.2, opacity: 0, color: 'var(--accent)' }, { scale: 1.35, opacity: 1, offset: 0.6 }, { scale: 1 }], { duration: 420, delay: 120 + n * 90, easing: 'cubic-bezier(.3,1.5,.5,1)', fill: 'backwards' }));
+    if (h.hearts > was.hearts && !h.down) grow([...box.querySelectorAll('.ht.on')], was.hearts);
+    if (h.shields > was.shields) grow([...box.querySelectorAll('.sh')], was.shields);
+  });
+}
+
 export function afterFight(g, core) {
+  pulseGains(g);
   const f = g?.campaign?.fight;
   if (!f) {
     prevHp = null;
@@ -944,6 +982,7 @@ let campShown = '';
 export function after(g, core) {
   const c = g?.campaign;
   if (!c) return;
+  pulseGains(g);
   const key = `${c.id}|${c.screen}|${c.act}|${c.step}|${c.actor}|${c.queue.length}`;
   if (key === campShown) return;
   campShown = key;

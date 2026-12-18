@@ -125,7 +125,6 @@
 .game .real-tray .tray-prompt { text-align: center; max-width: 30ch; }
 .game .pad { --die: clamp(44px, min(16vw, 8vh), 72px); max-width: calc(3 * var(--die) + 2 * 10px + 8px); align-self: center; }
 .game .pad .die.spent { opacity: 0.45; }
-.game .die.is-selected { transform: translateY(-6%); }
 
 .tray-foot { display: flex; flex-direction: column; align-items: stretch; gap: 2px; padding: 0 4px; }
 /* mis de côté : les dés des lancers précédents, puis la sélection en cours (retoucher = reprendre) */
@@ -230,24 +229,20 @@
 
 /* ---------- Campagne : dés pipés (butin), règles orales ---------- */
 .rw-dice { display: grid; grid-template-columns: repeat(6, 1fr); gap: 6px; margin-top: 14px; }
-.rw-dice.is-small { --die: 30px; margin-top: 6px; gap: 4px; }
+
 .rw-die { display: grid; justify-items: center; gap: 4px; padding: 6px 0; border-radius: var(--radius); background: none; border: 0; color: var(--muted); font: inherit; }
 .rw-die small { font-size: 11px; line-height: 1.1; text-align: center; }
-.rw-dice.is-small .rw-die .die { --die: 30px !important; }
-.rw-dice.is-small small { display: none; }
+
 .rw-die.is-slot { cursor: pointer; box-shadow: inset 0 0 0 1.5px var(--gold); }
 .rw-die.is-slot:active { transform: scale(0.97); }
-.rw-next { margin-top: 10px; text-align: center; }
+
 .fion-faces { display: grid; grid-template-columns: repeat(6, 1fr); gap: 6px; margin: 8px 0 12px; }
 .fion-face { display: grid; place-items: center; padding: 6px 0; background: none; border: 0; border-radius: var(--radius); cursor: pointer; }
 .fion-face:active { transform: scale(0.94); }
 .adv-intro .advi h3 { font-family: var(--font-display); font-size: var(--fs-17); color: var(--accent); margin: 14px 0 4px; }
 .adv-intro .advi ul { margin: 0; padding-left: 18px; display: grid; gap: 4px; }
 .adv-intro .advi-lead { margin: 0 0 4px; }
-.adv-intro .advi-boss { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
-.adv-intro .advi-boss li { display: flex; gap: 8px; align-items: baseline; }
-.adv-intro .advi-boss small { color: var(--muted); }
-.adv-intro .advi-k { flex: none; width: 20px; color: var(--accent); text-align: right; }
+
 .adv-intro .sheet-actions { margin-top: 16px; }
 .rw-die.is-off { opacity: .45; }
 .game .pad .pad-sep { flex-basis: 100%; height: 0; }
@@ -262,3 +257,9 @@
 .game .dice-zone .mat-motto .mm-rule { height: 2px; background: currentColor; border-radius: 2px; box-shadow: 0 1.5px 0 rgba(255, 196, 170, 0.2); }
 .game .dice-zone .mat-motto .mm-lys { width: 22px; height: 22px; filter: drop-shadow(0 1.5px 0 rgba(255, 196, 170, 0.22)); }
 @keyframes motto-in { from { opacity: 0; transform: scale(0.96); } }
+
+/* Rien ne marque : le dé qui peut sauver le tour (Sorcière, Ange gardien), cerclé et nommé ; on le touche pour agir */
+.dice-zone > .save-ring { position: absolute; left: calc(var(--x, 0.5) * 100%); top: calc(var(--y, 0.5) * 100%); width: calc(var(--die, 56px) * 1.5); aspect-ratio: 1; translate: -50% -50%; border-radius: 50%; box-shadow: 0 0 0 3px var(--bg, #f6ecdc), 0 0 0 8px color-mix(in srgb, var(--bg, #f6ecdc) 30%, transparent); pointer-events: none; z-index: 2; animation: save-ring 1.1s ease-in-out infinite; }
+.dice-zone > .save-ring b { position: absolute; left: 50%; top: 100%; translate: -50% 6px; padding: 2px 8px; font: 600 11px / 1.3 var(--font-label); letter-spacing: 0.06em; text-transform: uppercase; white-space: nowrap; color: var(--bg, #f6ecdc); background: var(--ink, #3b1a12); }
+@keyframes save-ring { 50% { scale: 1.08; opacity: 0.75; } }
+@media (prefers-reduced-motion: reduce) { .dice-zone > .save-ring { animation: none; } }

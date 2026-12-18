@@ -45,11 +45,10 @@ let view = null; // { W, H, Z, bounds, px, hit }
 let raf = 0;
 let play = null; // { frames, order, t0, dur, resolve }
 
-const reduced = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 
 export const ready = () => phase === 'ready';
 /** La 3D est (ou sera) disponible : les dés de l'app ne s'affichent alors jamais en 2D. */
-export const usable = () => phase === 'ready' || phase === 'loading' || (phase !== 'off' && !reduced());
+export const usable = () => phase !== 'off';
 export const flying = (key) => inFlight !== null && inFlight === key;
 export const placed = (key) => (landed && landed.key === key ? landed.at : null);
 export const shows = (key, c, v) => shownKey === key && cubes.get(c)?.v === v;
@@ -235,10 +234,6 @@ export function preload() {
   if (phase === 'ready') return Promise.resolve(true);
   if (phase === 'off') return Promise.resolve(false);
   if (loading) return loading;
-  if (reduced()) {
-    phase = 'off';
-    return Promise.resolve(false);
-  }
   phase = 'loading';
   loading = Promise.all([import(LIB), loadIcons()])
     .then(([lib]) => {
@@ -278,7 +273,7 @@ export function preload() {
         last = now;
         if (!cubes.size && !inFlight) return;
         // la vue change de taille (barre d'adresse, retour dans l'app, rotation) : on recadre la caméra sur la zone
-        // sans toucher aux dés ; s'ils ne tiennent plus, on efface (la 2D prend le relais jusqu'au lancer suivant)
+        // sans toucher aux dés ; s'ils ne tiennent plus, on efface et l'app les repose (placeDice)
         if (!refit()) clear();
         onReset?.();
       });
@@ -307,7 +302,7 @@ function refit() {
 }
 
 /** Caméra au-dessus du tapis, un peu inclinée ; un dé posé au centre de la zone mesure `px` pixels. */
-function frame(zoneEl, px) {
+function frame(zoneEl, px, loose = false) {
   const W = innerWidth;
   const H = innerHeight;
   const Z = zoneEl.getBoundingClientRect();
@@ -338,7 +333,7 @@ function frame(zoneEl, px) {
   if (!tl || !tr || !bl || !br) return null;
   // rectangle contenu dans le trapèze vu en perspective, moins un demi-dé : les centres possibles
   const bounds = { x0: Math.max(tl.x, bl.x) + 0.55, x1: Math.min(tr.x, br.x) - 0.55, z0: Math.max(tl.z, tr.z) + 0.55, z1: Math.min(bl.z, br.z) - 0.55 };
-  if (bounds.x1 - bounds.x0 < 1.5 || bounds.z1 - bounds.z0 < 1.5) return null;
+  if (!loose && (bounds.x1 - bounds.x0 < 1.5 || bounds.z1 - bounds.z0 < 1.5)) return null;
   view = { W, H, Z, bounds, px, hit };
   return view;
 }
@@ -647,6 +642,50 @@ export async function throwDice(key, zoneEl, dice, size) {
   for (const cube of order) at.set(cube.c, spotOf(cube));
   shownKey = key;
   landed = { key, at };
+  return true;
+}
+
+/**
+ * Dés posés d'un coup, sans lancer : rangés au centre du tapis, un peu de travers, la face v en haut.
+ * Sert quand le lancer animé est impossible (mouvements réduits, simulation refusée, lancer manqué) :
+ * les dés de l'app restent toujours en 3D. false seulement si la zone n'a pas encore de taille.
+ */
+export function placeDice(key, zoneEl, dice, size) {
+  if (phase !== 'ready' || !zoneEl || !dice.length) return false;
+  const px = Math.max(28, Math.min(110, size || 60));
+  if (!frame(zoneEl, px, true)) return false;
+  token++;
+  play?.resolve?.(false);
+  play = null;
+  inFlight = null;
+  clearCubes();
+  const b = view.bounds;
+  const n = dice.length;
+  const cols = n <= 3 ? n : Math.ceil(n / 2);
+  const rows = Math.ceil(n / cols);
+  const gap = (span, k) => (k > 1 ? Math.max(1.15, Math.min(1.7, span / (k - 1))) : 0);
+  const gx = gap(b.x1 - b.x0, cols);
+  const gz = gap(b.z1 - b.z0, rows);
+  const cx = (b.x0 + b.x1) / 2;
+  const cz = (b.z0 + b.z1) / 2;
+  const at = new Map();
+  const up = new T.Vector3(0, 1, 0);
+  dice.forEach((d, i) => {
+    const row = Math.floor(i / cols);
+    const inRow = row === rows - 1 ? n - row * cols : cols;
+    const col = i % cols;
+    const cube = makeCube(d.c, d.v, d.style || 'bone', d.mark || null);
+    cube.mesh.quaternion.copy(skinFor(d.v, 2));
+    const j = (k) => (Math.sin((d.c + 1) * 12.9898 + k * 78.233) * 43758.5453) % 1; // léger désordre, stable
+    cube.root.position.set(cx + (col - (inRow - 1) / 2) * gx + j(1) * 0.12, 0.5, cz + (row - (rows - 1) / 2) * gz + j(2) * 0.12);
+    cube.root.quaternion.setFromAxisAngle(up, j(3) * 0.5);
+    placeShadow(cube);
+    cubes.set(d.c, cube);
+  });
+  for (const cube of cubes.values()) at.set(cube.c, spotOf(cube));
+  shownKey = key;
+  landed = { key, at };
+  draw();
   return true;
 }
 

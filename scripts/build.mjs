@@ -2,8 +2,8 @@
 //  - dist/   : les fichiers servis par Workers Static Assets (sans tests, docs ni outils),
 //              plus dist/_headers (règles de cache) ;
 //  - worker/ : le Worker Cloudflare (API : tables en direct, profils, trophées).
-import { cpSync, rmSync, mkdirSync, readdirSync, statSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { cpSync, rmSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { join, extname } from 'node:path';
 
 const FILES = ['index.html', 'manifest.webmanifest', 'sw.js', 'css', 'js', 'icons', 'fonts', 'img'];
 rmSync('dist', { recursive: true, force: true });
@@ -27,6 +27,29 @@ writeFileSync(
 const walk = (dir) =>
   readdirSync(dir).flatMap((n) => (statSync(join(dir, n)).isDirectory() ? walk(join(dir, n)) : [join(dir, n)]));
 const count = walk('dist').length - 1; // sans _headers
+
+// Code et styles minifiés fichier par fichier (sans regroupement : les modules restent ceux du dépôt).
+// Sans esbuild (npm install non fait), les fichiers partent tels quels.
+let esbuild = null;
+try {
+  esbuild = await import('esbuild');
+} catch {
+  console.warn('esbuild absent : dist/ non minifié');
+}
+if (esbuild) {
+  let before = 0;
+  let after = 0;
+  for (const file of walk('dist')) {
+    const ext = extname(file);
+    if (!['.js', '.mjs', '.css'].includes(ext) || file.includes('dice3d-lib')) continue;
+    const src = readFileSync(file, 'utf8');
+    const { code } = esbuild.transformSync(src, { loader: ext === '.css' ? 'css' : 'js', minify: true, legalComments: 'none', charset: 'utf8' });
+    writeFileSync(file, code);
+    before += Buffer.byteLength(src);
+    after += Buffer.byteLength(code);
+  }
+  console.log(`minifié : ${Math.round(before / 1024)} Ko -> ${Math.round(after / 1024)} Ko`);
+}
 
 rmSync('worker', { recursive: true, force: true });
 mkdirSync('worker');

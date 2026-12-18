@@ -23,15 +23,6 @@
   gap: 16px;
   padding-top: calc(16px + var(--safe-t));
 }
-.screen.camp::before {
-  content: "";
-  position: fixed; inset: 0; z-index: -1; pointer-events: none;
-  background:
-    radial-gradient(120% 70% at 50% 0%, rgba(201, 164, 92, 0.14), transparent 60%),
-    radial-gradient(100% 60% at 50% 110%, rgba(184, 57, 46, 0.12), transparent 60%),
-    linear-gradient(rgba(18, 9, 4, 0.82), rgba(18, 9, 4, 0.92)),
-    #1a0d06 url("../img/table-v2.webp") center / cover no-repeat;
-}
 .camp .action-bar { background: linear-gradient(transparent, rgba(18, 9, 4, 0.96) 30%); border-top: 0; margin-top: auto; }
 .camp .action-bar.stack { flex-direction: column; }
 /* boutons de la campagne : laque vermillon cerclée d'or, cuir sombre filé d'or */
@@ -134,7 +125,7 @@
 /* ---------- Acte ---------- */
 
 .act-card { display: grid; justify-items: center; gap: 10px; text-align: center; margin: auto 0; padding: 12px 0; }
-.act-roman { font: 500 15px / 1 var(--font-label); letter-spacing: 0.3em; text-transform: uppercase; color: var(--gold); }
+
 .act-name { font: 600 clamp(38px, 12vw, 54px) / 1 var(--font-display); color: var(--ivory); text-shadow: 0 3px 0 rgba(0, 0, 0, 0.5); }
 .act-intro { max-width: 34ch; color: var(--muted); font-style: italic; }
 .act-boss { display: grid; justify-items: center; gap: 8px; margin-top: 8px; }
@@ -148,35 +139,6 @@
 
 /* ---------- Carte (route) ---------- */
 
-.route { position: relative; display: grid; gap: 10px; padding-left: 4px; }
-.route::before { content: ""; position: absolute; left: 19px; top: 18px; bottom: 18px; border-left: 2px dashed rgba(201, 164, 92, 0.35); }
-.step { position: relative; display: flex; align-items: center; gap: 12px; }
-.step-n { flex: none; z-index: 1; display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; font: 600 13px / 1 var(--font-label); color: var(--muted); background: #1d1006; box-shadow: inset 0 0 0 1px var(--gold-line); }
-.step.done .step-n { color: var(--parch-ink); background: var(--gold); }
-.step.now .step-n { color: var(--gold); box-shadow: inset 0 0 0 2px var(--gold); }
-.step-nodes { flex: 1 1 auto; display: flex; gap: 8px; min-width: 0; }
-.step.later { opacity: 0.6; }
-.node { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 10px; font-size: 22px; color: var(--muted); background: rgba(0, 0, 0, 0.35); box-shadow: inset 0 0 0 1px var(--line); }
-.node.chosen { color: var(--parch-ink); background: var(--gold); box-shadow: 0 0 0 2px rgba(0, 0, 0, 0.4); }
-.node.skipped { opacity: 0.3; }
-.node-boss { color: var(--vermilion); }
-.node-elite { color: #c46a3c; }
-button.node {
-  flex: 1 1 0; width: auto; height: auto; min-height: 76px;
-  grid-template-columns: auto 1fr; grid-template-rows: auto auto; justify-items: start; align-items: center; column-gap: 10px; row-gap: 2px;
-  padding: 10px 12px;
-  border: 0; text-align: left;
-  color: var(--parch-ink);
-  background: radial-gradient(120% 80% at 30% 0%, rgba(255, 255, 255, 0.35), transparent 60%), linear-gradient(var(--parch), var(--parch-2));
-  box-shadow: inset 0 0 0 1px rgba(90, 60, 20, 0.45), inset 0 0 18px rgba(120, 80, 30, 0.35), 0 4px 12px rgba(0, 0, 0, 0.5);
-}
-button.node:active { transform: scale(0.97); }
-button.node .node-ico { grid-row: span 2; font-size: 28px; color: var(--vermilion); }
-button.node .node-name { font: 600 20px / 1 var(--font-display); }
-button.node small { font-size: 12px; line-height: 1.2; color: var(--parch-muted); }
-button.node-boss { background: radial-gradient(120% 80% at 30% 0%, rgba(255, 200, 160, 0.35), transparent 60%), linear-gradient(#e6c6a6, #c99a74); box-shadow: inset 0 0 0 2px var(--vermilion), inset 0 0 18px rgba(120, 30, 20, 0.35), 0 4px 16px rgba(184, 57, 46, 0.45); }
-.node-ico { display: inline-flex; }
-.node-ico.big { font-size: 46px; color: var(--gold); justify-self: center; }
 .map-hint { text-align: center; }
 
 /* ---------- Victoire, défaite, fin ---------- */
@@ -264,7 +226,7 @@ button.node-boss { background: radial-gradient(120% 80% at 30% 0%, rgba(255, 200
 .scroll-card::before { top: -6px; }
 .scroll-card::after { bottom: -6px; }
 .scroll-card .camp-title { color: var(--parch-ink); text-shadow: none; }
-.scroll-card .node-ico.big { color: var(--vermilion); }
+
 .ev-text { max-width: 36ch; font-size: 15.5px; line-height: 1.45; text-align: left; }
 .ev-text::first-letter { float: left; font: 600 3.1em / 0.85 var(--font-display); color: var(--vermilion); margin: 4px 6px 0 0; }
 .ev-result { display: grid; justify-items: center; gap: 8px; padding-top: 10px; border-top: 1px solid rgba(90, 60, 20, 0.35); width: 100%; }
@@ -408,11 +370,10 @@ button.node-boss { background: radial-gradient(120% 80% at 30% 0%, rgba(255, 200
   --gold-line: var(--line-2);
   color: var(--ink);
 }
-.screen.camp::before { display: none; }
 .sheet.camp-sheet .sheet-grab { background: var(--line-2); }
 
 /* titres : gothique à l'encre, surtitre rouille, filet à fleur de lys */
-.camp .camp-kicker, .act-roman { color: var(--accent); text-shadow: none; }
+.camp .camp-kicker { color: var(--accent); text-shadow: none; }
 .camp .camp-title, .act-name { color: var(--ink); text-shadow: none; }
 .camp .camp-sub, .act-boss-name, .ph-chosen { color: var(--accent); }
 .camp-head.center .camp-title::after, .act-name::after {
@@ -450,7 +411,7 @@ button.node-boss { background: radial-gradient(120% 80% at 30% 0%, rgba(255, 200
   box-shadow: none; background: var(--zone);
   border-radius: var(--radius);
 }
-.camp :is(.class-card, .talent-card, .relic-card, button.node, .scroll-card, .chronicle) {
+.camp :is(.class-card, .talent-card, .relic-card, .scroll-card, .chronicle) {
   color: var(--ink);
   background: var(--surface);
   box-shadow: none; background: var(--zone);
@@ -458,10 +419,9 @@ button.node-boss { background: radial-gradient(120% 80% at 30% 0%, rgba(255, 200
 }
 .camp .class-card.on { box-shadow: inset 0 0 0 2.5px var(--accent), 0 0 0 2px var(--accent); }
 .camp .class-card.on::after { color: var(--accent); }
-.camp button.node-boss { background: var(--surface); box-shadow: inset 0 0 0 2.5px var(--accent); }
-.camp :is(.cc-hearts, .cc-motto, .talent-card span, .relic-card span), .camp button.node small { color: var(--muted); }
+
+.camp :is(.cc-hearts, .cc-motto, .talent-card span, .relic-card span) { color: var(--muted); }
 .scroll-card::before, .scroll-card::after { background: var(--accent); box-shadow: inset 0 0 0 1.5px var(--accent-deep); }
-.scroll-card .node-ico.big, .camp .node-ico.big { color: var(--accent); }
 
 /* cœurs vides, xp, pastilles */
 :is(.camp, .camp-sheet) .hearts .ht { color: rgba(59, 26, 18, 0.2); }
@@ -475,12 +435,11 @@ button.node-boss { background: radial-gradient(120% 80% at 30% 0%, rgba(255, 200
 .camp .price { color: var(--accent); }
 
 /* route, actes */
-.route::before { border-left-color: var(--line-2); }
-.step-n, .acts-track li { color: var(--ink); background: var(--surface); box-shadow: none; background: var(--zone); text-shadow: none; }
-.step.done .step-n, .acts-track li.done { color: var(--on-accent); background: var(--ink); box-shadow: none; }
-.step.now .step-n, .acts-track li.now { color: var(--accent); box-shadow: inset 0 0 0 2.5px var(--accent); }
-.camp .node:not(button) { color: var(--muted); background: var(--surface-2); box-shadow: none; }
-.camp .node.chosen:not(button) { color: var(--on-accent); background: var(--ink); box-shadow: none; }
+
+.acts-track li { color: var(--ink); background: var(--surface); box-shadow: none; background: var(--zone); text-shadow: none; }
+.acts-track li.done { color: var(--on-accent); background: var(--ink); box-shadow: none; }
+.acts-track li.now { color: var(--accent); box-shadow: inset 0 0 0 2.5px var(--accent); }
+
 .camp .act-intro { color: var(--muted); }
 
 /* ---------- Illustrations peintes : simples, cernées d'encre ---------- */

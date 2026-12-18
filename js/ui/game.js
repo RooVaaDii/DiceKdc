@@ -37,7 +37,6 @@ let settling = false; // prochain rendu après une annulation : dés reposés sa
 let lastKey = null; // clé du dernier lancer affiché
 let rollEnd = 0; // fin du lancer affiché (ms)
 let wait3d = null; // clé du lancer 3D qui attend la fin de la mise de côté : ses dés HTML restent cachés
-let failed3d = null; // clé d'un lancer que la 3D n'a pas pu montrer (deux essais) : ses dés restent en 2D
 const rethrows = new Map(); // clé -> lancers 3D refaits faute de cubes (lancer remplacé, écran redimensionné)
 let rollTimer = 0;
 let rolls = 0; // lancers affichés (window.__dk.rollsShown)
@@ -90,20 +89,29 @@ function appDice(core, g, interactive) {
   const chosen = new Set(G.selectionColors(g));
   const seed = rollKey(g);
   const at = V3.placed(seed); // lancer 3D posé : chaque dé sur son cube
-  return g.turn.roll
+  // rien ne marque : un dé qui peut sauver le tour (Sorcière, Ange gardien) se touche pour agir, cerclé sur le tapis
+  const saves = interactive && !G.rollScores(g) ? new Map(G.rescues(g).filter((r) => r.c != null && r.id !== 'mendiant').map((r) => [r.c, r])) : new Map();
+  let rings = '';
+  const dice = g.turn.roll
     .filter((d) => !chosen.has(d.c))
     .sort(poweredFirst(marks, (d) => d.c))
-    .map((d) =>
-      dieHtml(d.v, {
+    .map((d) => {
+      const save = saves.get(d.c);
+      const pos = at?.has(d.c) ? placedStyle(at.get(d.c)) : scatter(seed, d.c);
+      if (save) rings += `<span class="save-ring" ${pos} aria-hidden="true"><b>${core.esc(POWERS[save.id].short)}</b></span>`;
+      return dieHtml(d.v, {
         color: tintOf(g, d.c),
         mark: marks[d.c],
         tag: 'button',
         key: `d${d.c}`,
-        cls: V3.shows(seed, d.c, d.v) ? 'in3d' : '',
-        attrs: `${at?.has(d.c) ? placedStyle(at.get(d.c)) : scatter(seed, d.c)} data-act="game-toggle" data-c="${d.c}" aria-pressed="false" aria-label="Garder ${d.v}${marks[d.c] ? ` (dé ${dieWord(g, d.c)})` : ''}"${interactive ? '' : ' disabled'}`,
-      })
-    )
+        cls: `${V3.shows(seed, d.c, d.v) ? 'in3d' : ''}${save ? ' is-save' : ''}`,
+        attrs: save
+          ? `${pos} data-act="game-rescue" data-id="${save.id}" data-c="${d.c}" aria-label="${core.esc(POWERS[save.id].name)} : ${save.save ? `encaisser ${save.save}` : 'relancer tous les dés'}"`
+          : `${pos} data-act="game-toggle" data-c="${d.c}" aria-pressed="false" aria-label="Garder ${d.v}${marks[d.c] ? ` (dé ${dieWord(g, d.c)})` : ''}"${interactive ? '' : ' disabled'}`,
+      });
+    })
     .join('');
+  return dice + rings;
 }
 
 /** Vrais dés : sélection posée, puis le pavé des faces (ou des couleurs en mode pouvoirs). */
@@ -275,7 +283,8 @@ export function render(g, core) {
   } else if (cur.bot) selText = `${core.esc(cur.name)} ${t.roll ? 'réfléchit…' : 'prend les dés…'}`;
   else if (!local && core.live.active) selText = `${core.esc(cur.name)} joue${virtual ? '…' : ' sur son appareil…'}`;
   else if (dead) {
-    selText = powered && modals.hasPlayablePower(g) ? 'Rien ne marque. Un pouvoir peut vous sauver.' : `Rien ne marque. ${t.points ? `${core.fmt(t.points)} points perdus.` : 'Tour perdu.'}`;
+    const save = G.rescues(g).find((r) => r.c != null && r.id !== 'mendiant');
+    selText = save && local ? `Rien ne marque. Touchez le dé ${core.esc(POWERS[save.id].short)} pour vous sauver.` : powered && modals.hasPlayablePower(g) ? 'Rien ne marque. Un pouvoir peut vous sauver.' : `Rien ne marque. ${t.points ? `${core.fmt(t.points)} points perdus.` : 'Tour perdu.'}`;
     selCls = 'invalid';
   } else if (virtual) selText = !t.roll ? 'Lancez les dés' : t.rolls === 0 ? 'Gardez un 1, un 5 ou une combinaison' : '';
   else selText = ''; // vrais dés : la consigne est déjà sur le plateau
@@ -308,7 +317,7 @@ export function render(g, core) {
     <section class="tray" aria-label="Dés" data-key="tray">
       ${frameHtml('cartouche', 'tray-frame')}
       <div class="tray-in" data-toast-anchor>
-      <div class="cluster dice-zone ${virtual ? 'virtual' : 'real'}${rolling && !on3d ? ' is-rolling' : ''}${on3d ? ' is-placed' : ''}${V3.flying(rk) || (wait3d === rk && !!t.roll) ? ' is-3d' : ''}${virtual && V3.usable() && failed3d !== rk ? ' gl' : ''}" data-dice-zone data-throw="${rolls % 2 ? 'r' : 'l'}" style="--cols:${cols}">${zone}</div>
+      <div class="cluster dice-zone ${virtual ? 'virtual' : 'real'}${rolling && !on3d ? ' is-rolling' : ''}${on3d ? ' is-placed' : ''}${V3.flying(rk) || (wait3d === rk && !!t.roll) ? ' is-3d' : ''}${virtual && V3.usable() ? ' gl' : ''}" data-dice-zone data-throw="${rolls % 2 ? 'r' : 'l'}" style="--cols:${cols}">${zone}</div>
       <div class="tray-foot">
         <div class="kept-row" aria-label="${core.plural(kept.length, 'dé')} mis de côté">${keptRow}</div>
         <p class="turn-pts"><span class="turn-k">Ce tour</span> <span class="turn-v num" data-pts="${t.points}">${core.fmt(t.points)}</span></p>
@@ -356,13 +365,17 @@ function showRoll(count = true) {
   if (count) rolls++;
   wait3d = null;
   const zone = $app()?.querySelector('[data-dice-zone]');
-  if (!zone || reduced()) return;
-  if (V3.usable() && failed3d !== rollKey(coreRef?.getGame())) {
-    // dés de l'app : toujours en 3D ; la bibliothèque encore en chargement lance dès qu'elle est prête
-    if (V3.ready()) throw3d(zone);
+  if (!zone) return;
+  if (V3.usable()) {
+    // dés de l'app : toujours en 3D ; la bibliothèque encore en chargement lance dès qu'elle est prête.
+    // Mouvements réduits : les cubes sont posés sans lancer.
+    if (V3.ready()) {
+      if (reduced() || !throw3d(zone)) place3d(zone);
+    }
     else V3.preload().then((ok) => (ok ? rescue3d() : coreRef?.render()));
     return;
   }
+  if (reduced()) return;
   rollEnd = Date.now() + ROLL_MS;
   zone.dataset.throw = rolls % 2 ? 'r' : 'l';
   zone.classList.remove('is-rolling');
@@ -410,21 +423,46 @@ function throw3d(zone) {
   return true;
 }
 
+/** Dés posés en 3D d'un coup (sans lancer) : chaque dé HTML, invisible, se place sur son cube au rendu suivant.
+ *  Zone pas encore mesurable (écran en train d'apparaître) : on réessaie à l'image suivante. */
+let placeTry = 0;
+function place3d(zone) {
+  const g = coreRef?.getGame();
+  if (!g?.virtual || !g.turn.roll || !V3.ready()) return false;
+  const key = rollKey(g);
+  const els = [...(zone?.querySelectorAll('.die[data-c]') ?? [])];
+  const marks = marksOf(g);
+  const dice = els.map((el) => {
+    const c = Number(el.dataset.c);
+    return { c, v: Number(el.dataset.v), style: marks[c] ? styleOf(g, c, g.current) : 'bone', mark: typeof marks[c] === 'string' ? marks[c] : null };
+  });
+  clearTimeout(rollTimer);
+  clearInterval(faceTimer);
+  zone?.classList.remove('is-rolling');
+  zone?.classList.add('is-placed');
+  if (dice.length && V3.placeDice(key, zone, dice, els[0].offsetWidth || 60)) {
+    placeTry = 0;
+    rollEnd = Date.now();
+    queueMicrotask(() => coreRef?.render()); // pas de rendu dans le rendu (place3d peut venir de after)
+    return true;
+  }
+  if (placeTry++ < 120) requestAnimationFrame(() => rescue3d(true));
+  return false;
+}
+
 /** Un lancer sans cubes (lancer remplacé trop vite, 3D vidée par un changement de taille, bibliothèque arrivée
- *  après coup) : on le relance en 3D, deux fois au plus ; ensuite seulement ses dés s'affichent en 2D. */
-function rescue3d() {
+ *  après coup) : relancé en 3D une fois ou deux, sinon posé en 3D. Jamais de dés 2D tant que WebGL marche. */
+function rescue3d(placeOnly = false) {
   const g = coreRef?.getGame();
   if (!g?.virtual || !g.turn.roll || !V3.ready()) return;
   const key = rollKey(g);
-  if (V3.flying(key) || V3.placed(key) || wait3d === key || failed3d === key) return;
+  if (V3.flying(key) || V3.placed(key) || wait3d === key) return;
   const zone = $app()?.querySelector('[data-dice-zone]');
+  if (!zone) return;
   const n = rethrows.get(key) ?? 0;
   if (rethrows.size > 50) rethrows.clear();
   rethrows.set(key, n + 1);
-  if (n >= 2 || !zone || !throw3d(zone)) {
-    failed3d = key;
-    coreRef?.render();
-  }
+  if (placeOnly || reduced() || n >= 2 || !throw3d(zone)) place3d(zone);
 }
 
 /* ---------- Avant / après le rendu : dés gardés qui glissent (FLIP), scores qui comptent ---------- */
@@ -555,7 +593,7 @@ export function after(g, core) {
     V3.clear();
     return;
   }
-  // sans WebGL, la 3D s'éteint : les dés cachés en attendant (.gl) reviennent en 2D
+  // sans WebGL du tout, la 3D s'éteint : les dés cachés en attendant (.gl) s'affichent
   V3.preload().then((ok) => !ok && $app()?.querySelector('[data-dice-zone].gl') && coreRef?.render());
   const key = rollKey(g);
   const sameGame = lastKey !== null && lastKey.split(':')[0] === g.id;
@@ -582,7 +620,7 @@ export function after(g, core) {
   lastKey = key;
   // cubes 3D : un dé revenu sur le tapis y retombe, une face changée se retourne ; les autres dés quittent la 3D
   const zoneEl = $app()?.querySelector('[data-dice-zone]');
-  const els = [...(zoneEl?.querySelectorAll('.die[data-c][data-act="game-toggle"]') ?? [])];
+  const els = [...(zoneEl?.querySelectorAll('.die[data-c]:is([data-act="game-toggle"], [data-act="game-rescue"])') ?? [])];
   const marks = marksOf(g);
   const shown = V3.sync(
     key,
@@ -599,7 +637,7 @@ export function after(g, core) {
   const keep = new Set([...(zoneEl?.querySelectorAll('.die.in3d[data-c]') ?? [])].map((el) => Number(el.dataset.c)));
   V3.prune(key, keep);
   // lancer à l'écran sans cubes ni lancer prévu : il part en 3D (jamais de dés 2D tant que la 3D marche)
-  if (g.turn.roll && !reduced() && wait3d !== key && !(fresh && sameGame && !settling) && !V3.flying(key) && !V3.placed(key)) queueMicrotask(rescue3d);
+  if (g.turn.roll && wait3d !== key && !(fresh && sameGame && !settling) && !V3.flying(key) && !V3.placed(key)) queueMicrotask(rescue3d);
 }
 
 /* ------------------------------------------------------------------ */
@@ -674,6 +712,7 @@ export const actions = {
   'game-farkle': (_el, core) => modals.farkleOrRescue(core),
   'game-clear': (_el, core) => core.act(G.clearSelection),
   'game-toggle': (el, core) => core.act(G.toggleRolled, Number(el.dataset.c)),
+  'game-rescue': (el, core) => core.act(G.rescue, el.dataset.id),
   'game-keep': (el, core) => core.act(G.addDie, Number(el.dataset.v), el.dataset.c === undefined ? undefined : Number(el.dataset.c)),
   'game-unkeep': (el, core) => {
     const i = Number(el.dataset.i);

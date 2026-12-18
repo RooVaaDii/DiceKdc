@@ -46,9 +46,9 @@ body[data-screen="game"] #pane .pane-title { margin-right: 48px; }
 .troph-row + .troph-row, .rs-row + .rs-row { margin-top: 4px; }
 .tr-pos { width: 24px; text-align: center; font: 600 20px / 1 var(--font-display); color: var(--muted); }
 .troph-row:first-child .tr-pos { color: var(--accent); }
-.tr-name, .rs-name { flex: 1 1 auto; min-width: 0; }
-.tr-stats, .rs-stats { display: block; color: var(--muted); font-size: var(--fs-13); }
-.tr-troph { display: inline-flex; align-items: center; gap: 4px; font: 600 20px / 1 var(--font-display); }
+.rs-name { flex: 1 1 auto; min-width: 0; }
+.rs-stats { display: block; color: var(--muted); font-size: var(--fs-13); }
+
 .rs-troph { display: inline-flex; align-items: center; gap: 2px; color: var(--muted); }
 .log { display: flex; flex-direction: column; gap: 2px; }
 .log-round { margin: 12px 0 4px; font: 500 var(--fs-15) / 1.2 var(--font-label); color: var(--muted); }
@@ -92,7 +92,6 @@ body[data-screen="game"] #pane .pane-title { margin-right: 48px; }
 .pw-rarity-t.r-rare { color: #86b3e8; }
 .pw-rarity-t.r-legend { color: var(--accent); }
 .pw-odds { font-size: var(--fs-13); margin: 8px 0 4px; }
-.tr-crest { width: 40px; }
 
 /* Tables en cours (onglet Table) : têtes des joueurs, noms, état, Rejoindre */
 .open-tables { margin: 4px 0 20px; }
@@ -109,18 +108,7 @@ body[data-screen="game"] #pane .pane-title { margin-right: 48px; }
 .ot-join { flex: none; min-height: 44px; padding: 0 14px; }
 
 /* ---------- Fiche d'un profil (js/ui/ranking.js : ficheHtml) ---------- */
-.troph-row .tr-open { all: unset; flex: 1 1 auto; min-width: 0; display: grid; gap: 1px; cursor: pointer; }
-.troph-row .tr-open .tr-name { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-decoration: underline; text-decoration-color: rgba(116, 81, 63, 0.35); text-underline-offset: 3px; }
-.troph-row .tr-open:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-.pf { display: grid; gap: 14px; }
-.pf .pf-back { justify-self: start; gap: 6px; min-height: 36px; padding: 4px 10px 4px 6px; font-size: 15px; }
-.pf .pf-back .ico { width: 18px; height: 18px; }
-.pf-head { display: flex; align-items: center; gap: 12px; }
-.pf-head .pane-title { margin: 0; }
-.pf-face { width: 72px; flex: none; }
-.pf-troph { display: flex; align-items: baseline; gap: 6px; margin: 2px 0 0; font-size: 22px; }
-.pf-troph .troph-ico { width: 20px; height: 20px; align-self: center; color: var(--accent); }
-.pf-troph small { font-size: 13px; color: var(--muted); }
+
 .pf-curve { position: relative; margin: 0; padding: 10px 10px 6px; background: var(--zone); }
 .pf-curve svg { display: block; width: 100%; height: 90px; overflow: visible; }
 .pf-area { fill: rgba(168, 52, 31, 0.12); }

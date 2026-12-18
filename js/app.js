@@ -179,6 +179,8 @@ function farkleKeyOf(g) {
   const t = g?.turn;
   if (!g || g.phase !== 'playing' || !g.virtual || !t?.roll || G.rollScores(g) || !core.isLocalTurn()) return '';
   if (!G.rescues(g).length && modals.hasPlayablePower(g)) return '';
+  // un dé qui sauve (Sorcière, Ange gardien) : rien d'automatique, le joueur touche le dé (cerclé) ou « Rien ne marque »
+  if (G.rescues(g).some((r) => r.c != null && r.id !== 'mendiant')) return '';
   return `${g.id}:${g.current}:${t.rolls}:${t.roll.map((d) => d.v).join('')}`;
 }
 
@@ -357,7 +359,7 @@ function onTab(name) {
 /* Évènements                                                          */
 /* ------------------------------------------------------------------ */
 
-const LOCAL_ONLY = new Set(['game-roll', 'game-reroll', 'game-bank', 'game-farkle', 'game-clear', 'game-toggle', 'game-keep', 'game-unkeep', 'game-pick', 'draft-mark', 'draft-color', 'draft-reroll', 'draft-ok', 'menu-power-use', 'menu-power-play', 'menu-rescue', 'menu-farkle', ...campView.SEATED]);
+const LOCAL_ONLY = new Set(['game-roll', 'game-reroll', 'game-bank', 'game-farkle', 'game-clear', 'game-toggle', 'game-rescue', 'game-keep', 'game-unkeep', 'game-pick', 'draft-mark', 'draft-color', 'draft-reroll', 'draft-ok', 'menu-power-use', 'menu-power-play', 'menu-rescue', 'menu-farkle', ...campView.SEATED]);
 
 document.addEventListener('click', (e) => {
   // Tirage en cours d'apparition : un toucher n'importe où affiche tout d'un coup.
