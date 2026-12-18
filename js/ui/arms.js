@@ -378,7 +378,7 @@ export function armsSvg(look, o = {}) {
   const a = paint(look.t1, `${id}a`, defs);
   const b = paint(look.t2, `${id}b`, defs);
   const ct = TINCTURES[look.ct] ?? TINCTURES.or;
-  let field = RICH.has(look.field) ? richField(look.field, TINCTURES[look.t1] ?? TINCTURES.gueules, TINCTURES[look.t2] ?? TINCTURES.or, 100, H, o.still ? 'still' : 'live') : fieldSvg(look.field, a, b, H);
+  let field = RICH.has(look.field) ? richField(look.field, TINCTURES[look.t1] ?? TINCTURES.gueules, TINCTURES[look.t2] ?? TINCTURES.or, 100, H, o.mini ? 'mini' : o.still ? 'still' : 'live') : fieldSvg(look.field, a, b, H);
   if (look.field === 'bordure') field += `<path d="${outline}" fill="${a}" stroke="${INK}" stroke-width="1.6" transform="translate(50 ${H / 2}) scale(.78) translate(-50 ${-H / 2})"/>`;
   const cy = look.field === 'cercle' ? H * 0.46 + 4 : look.shape === 'rond' ? 60 : 54;
   const size = look.field === 'cercle' ? H * 0.52 : look.field === 'bordure' ? 50 : look.shape === 'losange' ? 46 : 60;
@@ -417,12 +417,13 @@ function shieldBox(crown) {
 
 /** Vignette d'une pièce, dessinée avec le reste du look (l'effet animé a sa propre vignette en CSS). */
 export function partSwatch(kind, id, look) {
-  if (kind === 'tincture') return `<span class="sw-tinct" style="--c:${TINCTURES[id]}">${id === 'hermine' || id === 'vair' ? armsSvg({ ...look, field: 'plein', t1: id, charge: 'aucun' }, { cls: 'sw-arms' }) : ''}</span>`;
+  // vignettes : souvent des dizaines par page, dessinées fixes et allégées (fond riche en mode mini)
+  if (kind === 'tincture') return `<span class="sw-tinct" style="--c:${TINCTURES[id]}">${id === 'hermine' || id === 'vair' ? armsSvg({ ...look, field: 'plein', t1: id, charge: 'aucun' }, { cls: 'sw-arms', still: true, mini: true }) : ''}</span>`;
   if (kind === 'fx') return `<span class="sw-fx fx-${id}"></span>`;
   const next = { ...look, [kind]: id };
-  if (kind === 'crown') return armsSvg({ ...next, charge: 'aucun' }, { crown: true, cls: 'sw-arms' });
-  if (kind === 'field') return armsSvg({ ...next, charge: 'aucun', shape: 'classique' }, { cls: 'sw-arms' });
-  return armsSvg(next, { cls: 'sw-arms' });
+  if (kind === 'crown') return armsSvg({ ...next, charge: 'aucun' }, { crown: true, cls: 'sw-arms', still: true, mini: true });
+  if (kind === 'field') return armsSvg({ ...next, charge: 'aucun', shape: 'classique' }, { cls: 'sw-arms', still: true, mini: true });
+  return armsSvg(next, { cls: 'sw-arms', still: true, mini: true });
 }
 
 /* ------------------------------------------------------------------ */

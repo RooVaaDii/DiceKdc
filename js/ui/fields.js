@@ -154,7 +154,9 @@ function skyField(sky, a, b, W, H, id, mode) {
   const top = mix(a, '#0b0d22', 0.62 - sky.tier * 0.04);
   const bot = mix(a, '#020208', 0.82 - sky.tier * 0.04);
   let stars = '';
-  const n = Math.round((W * H) / sky.dust);
+  // vignette (mode mini : aperçus des récompenses, plusieurs dizaines par page) : un ciel trois fois plus léger
+  const mini = mode === 'mini';
+  const n = Math.round(((W * H) / sky.dust) * (mini ? 0.15 : 1));
   for (let i = 0; i < n; i++) {
     const k = r();
     stars += `<circle cx="${r1(r() * W)}" cy="${r1(r() * H)}" r="${r1(0.22 + k * k * k * (1.05 + sky.tier * 0.25))}" fill="${starTint(r)}" fill-opacity="${r1(0.3 + sky.tier * 0.1 + r() * (0.65 - sky.tier * 0.05))}"/>`;
@@ -178,7 +180,7 @@ function skyField(sky, a, b, W, H, id, mode) {
       <radialGradient id="${id}m" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="${mix(b, '#ffffff', 0.5)}" stop-opacity="${sky.milky}"/><stop offset="1" stop-color="${b}" stop-opacity="0"/></radialGradient>${neb}</defs>
       <rect x="-2" y="-2" width="${W + 4}" height="${H + 4}" fill="url(#${id}n)"/>${clouds}
       <ellipse cx="${r1(W * 0.5)}" cy="${r1(H * 0.5)}" rx="${r1(W * 0.7)}" ry="${r1(H * (0.18 + sky.tier * 0.04))}" transform="rotate(-18 ${r1(W / 2)} ${r1(H / 2)})" fill="url(#${id}m)"/>
-      ${stars}${lines}${still ? `<g opacity="${0.6 + sky.tier * 0.15}">${tw.join('')}</g>` : ''}`;
+      ${stars}${lines}${still ? `<g opacity="${0.6 + sky.tier * 0.15}">${(mini ? tw.slice(0, Math.ceil(tw.length / 4)) : tw).join('')}</g>` : ''}`;
 }
 
 const DRAW = {

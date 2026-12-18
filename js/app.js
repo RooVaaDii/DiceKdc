@@ -320,7 +320,8 @@ function onTab(name) {
     else if (getGame() && getGame().phase !== 'over') modals.openMenu(core);
     return;
   }
-  if (core.paneName() === name) core.closePane();
+  // onglet déjà ouvert : on remonte en haut du panneau, sans le refermer
+  if (core.paneName() === name) document.getElementById('pane')?.scrollTo({ top: 0, behavior: 'smooth' });
   else core.openPane(name);
 }
 

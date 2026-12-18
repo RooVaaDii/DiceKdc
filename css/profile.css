@@ -28,7 +28,7 @@
 .pro .pf-back .icon { width: 18px; height: 18px; }
 
 /* vitrine : la bannière, puis l'avancée des paliers */
-.pro-show { display: grid; gap: 12px; padding: 22px 10px 0; }
+.pro-show { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; padding: 22px 10px 0; }
 /* place de l'effet le plus large (FX_MARGIN_MAX de js/ui/fx.js : 27 unités = 9 % de la bannière) de chaque côté de la
    bannière, dans la marge du panneau (16px) : sur téléphone, la bannière se resserre d'autant ; au-delà de 620px,
    le panneau (560px au plus) laisse assez de place autour. */
