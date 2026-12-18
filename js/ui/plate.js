@@ -443,13 +443,28 @@ function headOrn(crown, behind) {
  * @param look armoiries (js/unlocks.js : lookOf)
  * @param o   { cls, edit (tête et nom cliquables), fx (false : sans effet animé), mini (vignette), slim (bannière fine, sans XP) }
  */
+/**
+ * Place à réserver autour d'une bannière (unités de la boîte, 300 de large), mesurée dans Chromium sur chaque cadre,
+ * couronne et effet (scratchpad perf/ovf2.cjs) : la tête, son ornement et le cimier dépassent en haut, les pointes,
+ * braises et l'effet animé en bas. Posée en marges (css/profile.css : .plate), elle empêche la bannière suivante de
+ * recouvrir celle-ci (runes, ornements), au Classement comme ailleurs.
+ */
+const ROOM_TOP = { parchemin: 13, chene: 16, cuir: 16, fer: 16, bronze: 16, givre: 15.5, or: 16.5, braise: 16, runique: 17.5, royal: 23 };
+const ROOM_BOT = { parchemin: 7.5, chene: 5, cuir: 5, fer: 5, bronze: 5, givre: 9.5, or: 7, braise: 10.5, runique: 3, royal: 8 };
+const FX_BOT = { halo: 10, braises: 10, eclairs: 10, arcane: 15, flammes: 16 };
+function room(frame, look) {
+  const top = Math.max(ROOM_TOP[frame] ?? 16, look.crown && look.crown !== 'aucun' ? Math.min(23, (ROOM_TOP[frame] ?? 16) + 2.5) : 0);
+  const bot = Math.max(ROOM_BOT[frame] ?? 5, FX_BOT[look.fx] ?? 0);
+  return `--ot:${top};--ob:${bot}`;
+}
+
 export function plateHtml(p, look, o = {}) {
   H = o.slim ? 52 : 80;
   const frame = FRAMES[look.frame] ? look.frame : FRAME_ALIAS[look.frame] ?? 'parchemin';
   const F = FRAMES[frame];
   const base = TINCTURES[look.t1] ?? TINCTURES.gueules;
   const alt = TINCTURES[look.t2] ?? TINCTURES.or;
-  const light = look.field === 'dore' || (LIGHT.has(look.t1) && !['etoiles', 'gemmes', 'vitrail'].includes(look.field));
+  const light = look.field === 'dore' || (LIGHT.has(look.t1) && !['etoiles', 'constellations', 'firmament', 'gemmes', 'vitrail'].includes(look.field));
   const { level, xp, need } = levelOf(p);
   const medals = (look.medals ?? []).slice(0, MEDALS_MAX);
   const slots = Array.from({ length: MEDALS_MAX }, (_, i) => `<li style="--i:${i}">${medals[i] ? medalSvg(medals[i], 'plate-medal') : medalSlotSvg('plate-medal')}</li>`).join('');
@@ -457,7 +472,7 @@ export function plateHtml(p, look, o = {}) {
   const head = `${headOrn(look.crown, true)}${headHtml(p.head, 'plate-face')}${headOrn(look.crown, false)}`;
   const decor = DECORS[look.decor] ? `<svg class="plate-decor dc-${look.decor}" viewBox="0 0 160 80" aria-hidden="true">${DECORS[look.decor]}</svg>` : '';
   const sparks = F.fx === 'sparks' && !o.mini ? `<span class="plate-sparks" aria-hidden="true">${Array.from({ length: 7 }, (_, i) => `<i style="--i:${i}"></i>`).join('')}</span>` : '';
-  return `<div class="plate fr-${frame} lvl-${F.lvl}${light ? ' is-light' : ''}${look.crown === 'rayons' ? ' has-rays' : ''}${o.slim ? ' plate-slim' : ''}${o.cls ? ` ${o.cls}` : ''}" style="--a:${base};--b:${alt};--bw:${f1(F.w / 3)}cqw" role="img" aria-label="Bannière de ${esc(p.name)}, niveau ${level}">
+  return `<div class="plate fr-${frame} lvl-${F.lvl}${light ? ' is-light' : ''}${look.crown === 'rayons' ? ' has-rays' : ''}${o.slim ? ' plate-slim' : ''}${o.cls ? ` ${o.cls}` : ''}" style="--a:${base};--b:${alt};--bw:${f1(F.w / 3)}cqw;${room(frame, look)}" role="img" aria-label="Bannière de ${esc(p.name)}, niveau ${level}">
     <span class="plate-in f-${look.field}${BUSY.has(look.field) ? ' is-busy' : ''}" aria-hidden="true">${RICH.has(look.field) ? `<svg class="plate-rich" viewBox="0 0 300 ${H}" preserveAspectRatio="xMidYMid slice">${richField(look.field, base, alt, 300, H, true)}</svg>` : ''}${richLayers(look.field, 300, H)
       .map((l) => (l.html ? l.html : `<svg class="plate-rich rf-layer ${l.cls}" viewBox="${l.box ?? `0 0 300 ${H}`}" preserveAspectRatio="xMidYMid ${l.box ? 'meet' : 'slice'}"${l.style ? ` style="${l.style}"` : ''}>${l.svg}</svg>`))
       .join('')}<i class="plate-light"></i>${decor}</span>

@@ -57,6 +57,9 @@
   position: relative; container-type: inline-size; display: block; width: 100%; aspect-ratio: 15 / 4;
   color: var(--txt); isolation: isolate; text-align: left; line-height: 1;
 }
+/* place réservée à ce qui dépasse (tête, cimier, pointes, effet : js/ui/plate.js, room) ; en % de la largeur,
+   donc proportionnelle à la bannière. Les vignettes (.plate-mini) gardent leur case. */
+.plate:not(.plate-mini) { margin-block: calc(var(--ot, 0) * 100% / 300) calc(var(--ob, 0) * 100% / 300); }
 .plate.is-light { --txt: #3b1a12; --mix: color-mix(in srgb, var(--b) 30%, var(--a)); }
 .plate > * { position: absolute; }
 
@@ -241,7 +244,9 @@
 /* ---------- Onglets, éditeur ---------- */
 
 .pro-tabs { position: sticky; top: 0; z-index: 3; background: var(--bg); }
-.pro-body { display: grid; gap: 12px; animation: fade-in 160ms var(--ease); }
+/* changement d'onglet : le contenu glisse à peine, sans repartir du transparent (sinon l'écran clignote) */
+.pro-body { display: grid; gap: 12px; animation: pro-swap 180ms var(--ease); }
+@keyframes pro-swap { from { opacity: 0.6; transform: translateY(4px); } }
 .pro-kinds { display: flex; flex-wrap: wrap; gap: 4px; }
 .pro-kind { min-height: 38px; padding: 0 12px; font-size: 14px; }
 .pro-kind[aria-selected="true"] { --fill: var(--accent); color: var(--on-accent); }
@@ -485,7 +490,7 @@
 .plate-slim .plate-light { top: -14cqw; height: 46cqw; }
 
 /* classement : rang, bannière entière (bouton vers la fiche), suppression */
-.troph-row.is-plate { position: relative; display: block; min-height: 0; padding: 9px 4px 0; background: none; box-shadow: none; clip-path: none; touch-action: pan-y; }
+.troph-row.is-plate { position: relative; display: block; min-height: 0; padding: 3px 4px 0; background: none; box-shadow: none; clip-path: none; touch-action: pan-y; }
 /* à droite, la place de l'effet le plus large (voir .pro-show) : sans quoi il est rogné par le bord du panneau */
 @media (max-width: 619px) { .troph-row.is-plate { padding-right: max(4px, calc(8.3% - 17px)); } }
 .troph-row.is-plate + .troph-row.is-plate { margin-top: 0; }
@@ -552,5 +557,12 @@
 .rf-tw-2 { animation-duration: 4.3s; animation-delay: -2.2s; }
 .rf-shoot { inset: auto; opacity: 0; will-change: transform, opacity; animation: rf-shoot 9s linear infinite; }
 @keyframes rf-tw { 0%, 100% { opacity: 0.08; } 50% { opacity: 1; } }
+/* ciels plus rares (js/ui/fields.js, SKIES) : les étoiles ne s'éteignent jamais tout à fait et battent plus vite */
+.rf-tw-hi1 { animation-name: rf-tw-hi1; animation-duration: 2.7s; }
+.rf-tw-hi1.rf-tw-2 { animation-duration: 3.6s; }
+.rf-tw-hi2 { animation-name: rf-tw-hi2; animation-duration: 2.3s; }
+.rf-tw-hi2.rf-tw-2 { animation-duration: 3.1s; }
+@keyframes rf-tw-hi1 { 0%, 100% { opacity: 0.25; } 50% { opacity: 1; } }
+@keyframes rf-tw-hi2 { 0%, 100% { opacity: 0.42; } 50% { opacity: 1; } }
 @keyframes rf-shoot { 0%, 86% { opacity: 0; transform: translate(0, 0); } 89% { opacity: 1; } 96%, 100% { opacity: 0; transform: translate(var(--sx), var(--sy)); } }
 @media (prefers-reduced-motion: reduce) { .rf-tw { animation: none !important; opacity: 0.6; } .rf-shoot { animation: none !important; } }

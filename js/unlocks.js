@@ -109,6 +109,8 @@ export const PARTS = {
     { id: 'rayons', label: 'Rayonnant', need: 'tr1000' },
     { id: 'damas', label: 'Damassé', need: 'tr450' },
     { id: 'etoiles', label: 'Ciel étoilé', need: 'c-act' },
+    { id: 'constellations', label: 'Constellations', need: 'c-won' },
+    { id: 'firmament', label: 'Firmament', need: 'c-heroic' },
     { id: 'marbre', label: 'Marbre veiné d’or', need: 'x-clean' },
     { id: 'vitrail', label: 'Vitrail', need: 'x-powers5' },
     { id: 'dore', label: 'Feuille d’or', need: 'tr700' },

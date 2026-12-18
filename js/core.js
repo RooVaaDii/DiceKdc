@@ -599,10 +599,48 @@ export function openPane(name, arg) {
   hooks.onPane(name);
 }
 
+/** Source HTML de chaque bannière posée dans un panneau : une bannière inchangée est gardée telle quelle. */
+const plateSrc = new WeakMap();
+/** Clé d'une bannière : son HTML, sans les numéros d'identifiants (ar23c, ar24c…) tirés à chaque dessin. */
+const plateKey = (el) => el.outerHTML.replace(/(id="|#)([A-Za-z_-]+)\d+([A-Za-z_-]*)(?=["),\s])/g, '$1$2~$3');
+
+/**
+ * Remplace le contenu d'un panneau déjà ouvert sans le recréer : pas de fondu d'entrée (#pane > .pane, css/app.css)
+ * à chaque onglet, et les bannières identiques gardent leur nœud (calques composés, masques déjà décodés).
+ */
+function patchPaneBody(body, html) {
+  const old = new Map();
+  for (const el of body.querySelectorAll('.plate')) {
+    const k = plateSrc.get(el);
+    if (k) (old.get(k) ?? old.set(k, []).get(k)).push(el);
+  }
+  const t = document.createElement('template');
+  t.innerHTML = html;
+  for (const el of t.content.querySelectorAll('.plate')) {
+    const k = plateKey(el);
+    const same = old.get(k)?.shift();
+    if (same) el.replaceWith(same);
+    else plateSrc.set(el, k);
+  }
+  body.replaceChildren(t.content);
+}
+
+function markPlates(root) {
+  for (const el of root.querySelectorAll('.plate')) if (!plateSrc.has(el)) plateSrc.set(el, plateKey(el));
+}
+
 function drawPane(keepScroll = false) {
   const view = hooks.panes[pane.name];
   const inner = view.render(game, core, pane.arg);
   const el = $pane();
+  const body = el?.querySelector(`:scope > .pane.pane-${pane.name} > .pane-body`);
+  if (el && keepScroll && body && !el.hidden) {
+    const top = el.scrollTop;
+    patchPaneBody(body, inner);
+    el.scrollTop = top;
+    view.after?.(el, core, pane.arg);
+    return;
+  }
   if (el) {
     const top = keepScroll ? el.scrollTop : 0;
     el.innerHTML = `<section class="pane pane-${pane.name}" role="dialog" aria-modal="false" aria-label="${esc(view.title ?? pane.name)}">
@@ -610,6 +648,7 @@ function drawPane(keepScroll = false) {
         <div class="pane-body">${inner}</div>
       </section>`;
     el.hidden = false;
+    markPlates(el);
     el.scrollTop = top;
     view.after?.(el, core, pane.arg);
   } else {

@@ -2,7 +2,19 @@
 // Un même dessin sert à l'écu (boîte 100 × 120) et à la bannière (boîte 300 × 80) : richField(id, a, b, W, H)
 // rend le contenu SVG (motifs, reflets animés en SMIL, discrets) pour une boîte W × H aux couleurs a et b (hex).
 
-export const RICH = new Set(['damas', 'dore', 'gemmes', 'vitrail', 'etoiles', 'marbre']);
+export const RICH = new Set(['damas', 'dore', 'gemmes', 'vitrail', 'etoiles', 'constellations', 'firmament', 'marbre']);
+
+/**
+ * Ciels étoilés, du plus courant au plus rare, de plus en plus brillants : densité de la poussière d'étoiles (une
+ * pour dust unités²), petites étoiles qui scintillent (une pour tw), grandes étoiles à branches (une pour big, taille
+ * z0 + aléa z1), éclat de la voie lactée, lignes de constellation, nuées colorées, étoiles filantes.
+ */
+const SKIES = {
+  etoiles: { tier: 0, dust: 110, tw: 1000, big: 4000, z0: 2.6, z1: 2.4, milky: 0.22, lines: false, neb: false, shoots: 1 },
+  constellations: { tier: 1, dust: 80, tw: 650, big: 2400, z0: 3.1, z1: 2.8, milky: 0.34, lines: true, neb: false, shoots: 2 },
+  firmament: { tier: 2, dust: 55, tw: 420, big: 1600, z0: 3.6, z1: 3.4, milky: 0.48, lines: true, neb: true, shoots: 3 },
+};
+export const SKY_FIELDS = Object.keys(SKIES);
 
 let uid = 0;
 const r1 = (n) => Math.round(n * 10) / 10;
@@ -56,18 +68,20 @@ const ray = (s, w) => `M0 ${r1(-s)}Q${r1(s * w)} ${r1(-s * w)} ${r1(s)} 0Q${r1(s
  * Étoiles qui scintillent, réparties en deux groupes (un par calque) : petites étoiles nettes et quelques grandes
  * étoiles à quatre branches avec leur halo. Même tirage à chaque rendu.
  */
-function twinkleStars(W, H) {
+function twinkleStars(W, H, sky = SKIES.etoiles) {
   const r = rng(29);
   const out = ['', ''];
-  const nt = Math.round((W * H) / 1000);
+  out.pts = [];
+  const nt = Math.round((W * H) / sky.tw);
   for (let i = 0; i < nt; i++)
     out[i % 2] += `<circle cx="${r1(r() * W)}" cy="${r1(r() * H)}" r="${r1(0.6 + r() * 0.75)}" fill="${starTint(r)}"/>`;
-  const ns = Math.max(2, Math.round((W * H) / 4000));
+  const ns = Math.max(2, Math.round((W * H) / sky.big));
   for (let i = 0; i < ns; i++) {
     const x = r1(((i + 0.2 + r() * 0.6) / ns) * W);
     const y = r1((0.12 + r() * 0.76) * H);
-    const z = 2.6 + r() * 2.4;
+    const z = sky.z0 + r() * sky.z1;
     const col = i % 3 === 1 ? '#ffe7a3' : '#ffffff';
+    out.pts.push([x, y]);
     out[i % 2] += `<g transform="translate(${x} ${y}) rotate(${r1(r() * 30)})"><circle r="${r1(z * 0.6)}" fill="${col}" fill-opacity=".28"/><path d="${ray(z, 0.12)}" fill="${col}"/><path d="${ray(z * 0.5, 0.18)}" transform="rotate(45)" fill="${col}" fill-opacity=".8"/><circle r="${r1(z * 0.16)}" fill="#fff"/></g>`;
   }
   return out;
@@ -127,6 +141,44 @@ function marbleVeins(W, H) {
     gold.push({ d, sw: r1(1 + r() * 0.8) });
   }
   return { grey, gold };
+}
+
+/**
+ * Ciel étoilé (fond fixe) : nuit à la teinte des armoiries, voie lactée, poussière d'étoiles de tailles variées ;
+ * selon le palier, lignes de constellation et nuées colorées. Sur la bannière, les étoiles qui scintillent et les
+ * étoiles filantes sont des calques à part (richLayers) ; sur l'écu, elles sont posées à mi-éclat, sans animation.
+ */
+function skyField(sky, a, b, W, H, id, mode) {
+  const still = mode !== 'layered';
+  const r = rng(5);
+  const top = mix(a, '#0b0d22', 0.62 - sky.tier * 0.04);
+  const bot = mix(a, '#020208', 0.82 - sky.tier * 0.04);
+  let stars = '';
+  const n = Math.round((W * H) / sky.dust);
+  for (let i = 0; i < n; i++) {
+    const k = r();
+    stars += `<circle cx="${r1(r() * W)}" cy="${r1(r() * H)}" r="${r1(0.22 + k * k * k * (1.05 + sky.tier * 0.25))}" fill="${starTint(r)}" fill-opacity="${r1(0.3 + sky.tier * 0.1 + r() * (0.65 - sky.tier * 0.05))}"/>`;
+  }
+  const tw = twinkleStars(W, H, sky);
+  let lines = '';
+  if (sky.lines) {
+    // relie les grandes étoiles voisines, de gauche à droite : un tracé de constellation, fin et discret
+    const pts = [...tw.pts].sort((p, q) => p[0] - q[0]);
+    lines = `<path d="M${pts.map(([x, y]) => `${x} ${y}`).join('L')}" fill="none" stroke="#dfe8ff" stroke-opacity="${0.28 + sky.tier * 0.08}" stroke-width=".45" stroke-dasharray="${sky.tier > 1 ? 'none' : '2 1.4'}"/>`;
+  }
+  const neb = sky.neb
+    ? `<radialGradient id="${id}a" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="${mix(b, '#ff9ad6', 0.55)}" stop-opacity=".42"/><stop offset="1" stop-color="${b}" stop-opacity="0"/></radialGradient>
+       <radialGradient id="${id}b" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="${mix(a, '#6fe0ff', 0.6)}" stop-opacity=".36"/><stop offset="1" stop-color="${a}" stop-opacity="0"/></radialGradient>`
+    : '';
+  const clouds = sky.neb
+    ? `<ellipse cx="${r1(W * 0.26)}" cy="${r1(H * 0.38)}" rx="${r1(W * 0.3)}" ry="${r1(H * 0.42)}" fill="url(#${id}a)"/>
+       <ellipse cx="${r1(W * 0.74)}" cy="${r1(H * 0.64)}" rx="${r1(W * 0.32)}" ry="${r1(H * 0.4)}" fill="url(#${id}b)"/>`
+    : '';
+  return `<defs>${linear(`${id}n`, [top, bot], 0, 1)}
+      <radialGradient id="${id}m" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="${mix(b, '#ffffff', 0.5)}" stop-opacity="${sky.milky}"/><stop offset="1" stop-color="${b}" stop-opacity="0"/></radialGradient>${neb}</defs>
+      <rect x="-2" y="-2" width="${W + 4}" height="${H + 4}" fill="url(#${id}n)"/>${clouds}
+      <ellipse cx="${r1(W * 0.5)}" cy="${r1(H * 0.5)}" rx="${r1(W * 0.7)}" ry="${r1(H * (0.18 + sky.tier * 0.04))}" transform="rotate(-18 ${r1(W / 2)} ${r1(H / 2)})" fill="url(#${id}m)"/>
+      ${stars}${lines}${still ? `<g opacity="${0.6 + sky.tier * 0.15}">${tw.join('')}</g>` : ''}`;
 }
 
 const DRAW = {
@@ -235,21 +287,15 @@ const DRAW = {
    * sur l'écu, elles sont posées à mi-éclat, sans animation.
    */
   etoiles(a, b, W, H, id, mode) {
-    const still = mode !== 'layered';
-    const r = rng(5);
-    const top = mix(a, '#0b0d22', 0.62);
-    const bot = mix(a, '#020208', 0.82);
-    let stars = '';
-    const n = Math.round((W * H) / 110);
-    for (let i = 0; i < n; i++) {
-      const k = r();
-      stars += `<circle cx="${r1(r() * W)}" cy="${r1(r() * H)}" r="${r1(0.22 + k * k * k * 1.05)}" fill="${starTint(r)}" fill-opacity="${r1(0.3 + r() * 0.65)}"/>`;
-    }
-    return `<defs>${linear(`${id}n`, [top, bot], 0, 1)}
-      <radialGradient id="${id}m" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="${mix(b, '#ffffff', 0.5)}" stop-opacity=".22"/><stop offset="1" stop-color="${b}" stop-opacity="0"/></radialGradient></defs>
-      <rect x="-2" y="-2" width="${W + 4}" height="${H + 4}" fill="url(#${id}n)"/>
-      <ellipse cx="${r1(W * 0.5)}" cy="${r1(H * 0.5)}" rx="${r1(W * 0.7)}" ry="${r1(H * 0.18)}" transform="rotate(-18 ${r1(W / 2)} ${r1(H / 2)})" fill="url(#${id}m)"/>
-      ${stars}${still ? `<g opacity=".6">${twinkleStars(W, H).join('')}</g>` : ''}`;
+    return skyField(SKIES.etoiles, a, b, W, H, id, mode);
+  },
+  /** Constellations : ciel plus dense et plus vif, grandes étoiles reliées par des traits fins. */
+  constellations(a, b, W, H, id, mode) {
+    return skyField(SKIES.constellations, a, b, W, H, id, mode);
+  },
+  /** Firmament : le plus rare ; nuées colorées, voie lactée éclatante, étoiles d'or, constellations. */
+  firmament(a, b, W, H, id, mode) {
+    return skyField(SKIES.firmament, a, b, W, H, id, mode);
   },
 
   /** Marbre veiné d'or : veines grises et filons d'or où court un reflet. */
@@ -329,25 +375,32 @@ export function richLayers(field, W, H) {
       .join('');
     return [{ html: box(W, H, veins) }];
   }
-  if (field !== 'etoiles') return [];
-  const [g1, g2] = twinkleStars(W, H);
-  // étoile filante : un petit calque (la traînée, tête en 0 0, queue vers le haut à droite) posé au départ, qui
-  // glisse vers le bas à gauche ; positions en % du fond, déplacement en cqw (300 unités = 100cqw)
-  const L = 20;
+  const sky = SKIES[field];
+  if (!sky) return [];
+  const tw = twinkleStars(W, H, sky);
+  // étoiles filantes : un petit calque (la traînée, tête en 0 0, queue vers le haut à droite) posé au départ, qui
+  // glisse vers le bas à gauche ; positions en % du fond, déplacement en cqw (300 unités = 100cqw). Plus le ciel est
+  // rare, plus elles sont nombreuses (décalées dans le temps) et longues.
+  const L = 20 + sky.tier * 6;
   const ex = r1(L * 0.94 + 2);
   const ey = r1(L * 0.34 + 2);
-  const hx = W * 0.75;
-  const hy = H * 0.15;
   const pc = (n, of) => `${r1((n / of) * 1000) / 10}%`;
-  return [
-    { cls: 'rf-tw rf-tw-1', svg: g1 },
-    { cls: 'rf-tw rf-tw-2', svg: g2 },
-    {
+  const START = [[0.75, 0.15], [0.42, 0.1], [0.95, 0.35]];
+  const shoots = START.slice(0, sky.shoots).map(([fx, fy], i) => {
+    const hx = W * fx;
+    const hy = H * fy;
+    return {
       cls: 'rf-shoot',
       box: `-1 ${-r1(L * 0.34 + 1)} ${ex} ${ey}`,
-      style: `left:${pc(hx - 1, W)};top:${pc(hy - L * 0.34 - 1, H)};width:${pc(ex, W)};height:${pc(ey, H)};--sx:${r1((-0.94 * W * 0.42) / 3)}cqw;--sy:${r1((0.34 * W * 0.42) / 3)}cqw`,
+      style: `left:${pc(hx - 1, W)};top:${pc(hy - L * 0.34 - 1, H)};width:${pc(ex, W)};height:${pc(ey, H)};--sx:${r1((-0.94 * W * 0.42) / 3)}cqw;--sy:${r1((0.34 * W * 0.42) / 3)}cqw;animation-delay:${-r1(i * 3.1)}s`,
       svg: `<defs><linearGradient id="rfs${++uid}" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#fff"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient></defs>
-        <rect x="0" y="-.4" width="${L}" height=".8" rx=".4" fill="url(#rfs${uid})" transform="rotate(-20)"/>`,
-    },
+        <rect x="0" y="-.4" width="${L}" height="${r1(0.8 + sky.tier * 0.2)}" rx=".4" fill="url(#rfs${uid})" transform="rotate(-20)"/>`,
+    };
+  });
+  return [
+    { cls: `rf-tw rf-tw-1${sky.tier ? ` rf-tw-hi${sky.tier}` : ''}`, svg: tw[0] },
+    { cls: `rf-tw rf-tw-2${sky.tier ? ` rf-tw-hi${sky.tier}` : ''}`, svg: tw[1] },
+    ...shoots,
   ];
 }
+
