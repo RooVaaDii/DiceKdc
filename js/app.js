@@ -18,6 +18,7 @@ import * as tableView from './ui/table.js';
 import * as rankingView from './ui/ranking.js';
 import * as rulesView from './ui/rules.js';
 import * as profileView from './ui/profile.js';
+import * as mineView from './ui/mine.js';
 import * as meView from './ui/me.js';
 import { revealPlayers, revealOpen } from './ui/reveal.js';
 import * as modals from './ui/modals.js';
@@ -36,7 +37,7 @@ const $app = document.getElementById('app');
 
 const gameView = gameScreen;
 
-const PANES = { table: tableView, classement: rankingView, regles: rulesView, profil: profileView };
+const PANES = { table: tableView, classement: rankingView, regles: rulesView, profil: profileView, moi: mineView };
 const ACTIONS = {};
 function mergeActions() {
   for (const k of Object.keys(ACTIONS)) delete ACTIONS[k];
@@ -292,9 +293,11 @@ function onProfiles() {
     render();
   }
   rankingView.sync(core, 'profiles');
+  // profils arrivés ou changés : les campagnes de leurs joueurs aussi (premier lancement sur un appareil)
+  core.syncCampaigns?.();
   profileView.sync(core);
   // « Qui es-tu ? » ouvert avant l'arrivée des profils : on les propose
-  if (document.querySelector('.sheet.me-ask') && !document.activeElement?.matches?.('.me-new input')) meView.openAsk(core);
+  if (document.querySelector('#sheet:not([hidden]) > .sheet.me-ask') && !document.activeElement?.matches?.('.me-new input')) meView.openAsk(core);
   // paliers atteints pendant la partie (ou la campagne) : révélés une fois le résultat compté
   if (g && (g.phase === 'over' || (g.campaign && g.phase !== 'playing' && g.phase !== 'draft'))) revealPlayers(core, g.players);
 }

@@ -14,12 +14,40 @@ export function meName(core) {
   return (me.id && core.profiles.get(me.id)?.name) || me.name;
 }
 
+/** Profil partagé du joueur de cet appareil (par son id, sinon par son nom), ou null. */
+export function meProfile(core) {
+  const me = S.read(KEY);
+  if (!me?.name) return null;
+  return (me.id && core.profiles.get(me.id)) || core.profiles.byName(me.name) || null;
+}
+
+/** Joueur changé : l'onglet Moi suit, ses campagnes sont récupérées. */
+function changed(core) {
+  if (core.paneName?.() === 'moi') core.refreshPane('moi');
+  core.syncCampaigns?.();
+}
+
 export function setMe(core, name) {
   const n = String(name ?? '').trim().replace(/\s+/g, ' ').slice(0, 18);
   if (!n) return;
+  const prev = meName(core);
   const p = core.profiles.byName(n);
   S.write(KEY, { id: p?.id ?? null, name: p?.name ?? n });
+  // changement de joueur : l'ancien quitte la première place de l'écran Jouer, le nouveau la prend
+  const s = core.getGame() ? null : core.getSetup();
+  if (s && prev && prev.toLowerCase() !== n.toLowerCase() && !s.bots[0] && s.names[0]?.trim().toLowerCase() === prev.toLowerCase()) {
+    core.setSetup({ ...s, names: ['', ...s.names.slice(1)] });
+  }
   ensureMe(core);
+  // profil partagé créé tout de suite (onglet Moi, campagnes sur les autres appareils) ; hors ligne, il attend le réseau
+  if (!p) {
+    core.profiles.ensure([n]).then(() => {
+      const q = core.profiles.byName(n);
+      const me = S.read(KEY);
+      if (q?.id && me?.name?.toLowerCase() === n.toLowerCase()) S.write(KEY, { id: q.id, name: q.name });
+      changed(core);
+    });
+  }
 }
 
 /** Écran Jouer (sans partie) : le joueur de l'appareil est en tête des joueurs. */
@@ -99,6 +127,7 @@ export function submit(form, core) {
   core.closeModal();
   core.toast(`Bienvenue, ${name}`, { now: true });
   core.render?.();
+  changed(core);
 }
 
 export const actions = {
@@ -107,7 +136,9 @@ export const actions = {
     core.closeModal();
     core.toast(`Bienvenue, ${el.dataset.name}`, { now: true });
     core.render?.();
+    changed(core);
   },
+  'me-switch': (_el, core) => openAsk(core),
   'me-later': (_el, core) => {
     try {
       sessionStorage.setItem(LATER, '1');

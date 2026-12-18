@@ -566,3 +566,16 @@
 @keyframes rf-tw-hi2 { 0%, 100% { opacity: 0.42; } 50% { opacity: 1; } }
 @keyframes rf-shoot { 0%, 86% { opacity: 0; transform: translate(0, 0); } 89% { opacity: 1; } 96%, 100% { opacity: 0; transform: translate(var(--sx), var(--sy)); } }
 @media (prefers-reduced-motion: reduce) { .rf-tw { animation: none !important; opacity: 0.6; } .rf-shoot { animation: none !important; } }
+
+/* Onglet Moi (js/ui/mine.js) : bouton « Changer de joueur », campagnes du joueur, choix du joueur */
+.pro-top-ico { width: 18px; height: 18px; margin-right: 6px; }
+.pro-camps { display: grid; gap: 10px; padding-top: 6px; }
+.pro-camps > .hint { margin: 6px 4px 0; }
+.pro-camp .row-main b { display: block; }
+.pro-camp .row-main small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pro-camp .btn-sm { flex: none; }
+.pro-camp.is-won .row-main b { color: var(--muted); }
+.pro-camp-none { display: grid; justify-items: center; gap: 10px; padding: 18px 12px; text-align: center; }
+.pro-camp-note { text-align: center; font-size: 12.5px; }
+.moi-none { display: grid; gap: 12px; padding: 24px 4px; text-align: center; max-width: 420px; margin: 0 auto; }
+.moi-none .pane-title { margin: 0; }

@@ -9,6 +9,8 @@ import { mountFx } from './fx.js';
 import { statsHtml } from './ranking.js';
 import { revealFor } from './reveal.js';
 import { meName } from './me.js';
+import * as CSTORE from '../campaign/store.js';
+import { actions as setupActions } from './setup.js';
 
 export const title = 'Profil';
 
@@ -17,6 +19,12 @@ const TABS = [
   ['stats', 'Statistiques'],
   ['armes', 'Armoiries'],
 ];
+// Onglet « Moi » (panneau moi, js/ui/mine.js) : la même page pour le joueur de l'appareil, avec ses campagnes
+const MINE_TABS = [TABS[0], ['camps', 'Campagnes'], ...TABS.slice(1)];
+const SHOWN = new Set(['profil', 'moi']);
+const here = (core) => (core.paneName() === 'moi' ? 'moi' : 'profil');
+const ROMAN = ['I', 'II', 'III', 'IV', 'V', 'VI'];
+
 const KINDS = [
   ['frame', 'Cadre'],
   ['field', 'Fond'],
@@ -207,10 +215,14 @@ export function render(_game, core, arg) {
     st.tab = arg.tab;
     arg.tab = null;
   }
+  const mine = core.paneName() === 'moi';
+  if (!mine && st.tab === 'camps') st.tab = 'exploits';
   const p = profileOf(core);
   const back = `<div class="pro-top">${st.from ? `<button class="btn btn-ghost pf-back" type="button" data-act="pro-back">${core.ico('back')}Retour</button>` : '<i></i>'}${
     isEssai()
       ? ''
+      : mine
+      ? `<span class="pro-top-r"><button class="btn btn-ghost pro-try" type="button" data-act="me-switch">${core.ico('people', 'pro-top-ico')}Changer de joueur</button></span>`
       : `<span class="pro-top-r">${
           p && meName(core).toLowerCase() !== p.name.toLowerCase()
             ? `<button class="btn btn-ghost pro-try" type="button" data-act="me-set" data-name="${core.esc(p.name)}">C’est moi</button>`
@@ -226,6 +238,7 @@ export function render(_game, core, arg) {
   let body;
   if (st.tab === 'armes') body = editor(core, p, look);
   else if (st.tab === 'exploits') body = exploits(core, p, look);
+  else if (st.tab === 'camps') body = campaigns(core, p);
   else if (isEssai()) body = '<p class="hint">Le profil d’essai n’a pas de statistiques.</p>';
   else
     body =
@@ -234,8 +247,30 @@ export function render(_game, core, arg) {
         : `<p class="hint">${st.load === 'err' ? 'Statistiques indisponibles hors ligne.' : 'Chargement des statistiques…'}</p>`;
   return `<div class="pro${st.entered ? '' : ' pro-enter'}" data-tab="${st.tab}">${back}
     ${showcase(core, p, look)}
-    <div class="seg pro-tabs" role="tablist">${TABS.map(([k, label]) => `<button type="button" role="tab" data-act="pro-tab" data-tab="${k}" aria-selected="${k === st.tab}">${label}</button>`).join('')}</div>
+    <div class="seg pro-tabs" role="tablist">${(mine ? MINE_TABS : TABS).map(([k, label]) => `<button type="button" role="tab" data-act="pro-tab" data-tab="${k}" aria-selected="${k === st.tab}">${label}</button>`).join('')}</div>
     <div class="pro-body">${body}</div></div>`;
+}
+
+/** Campagnes du joueur gardées sur l'appareil (les siennes arrivent des autres appareils : js/campaign/cloud.js). */
+function campaigns(core, p) {
+  const key = (n) => String(n ?? '').trim().toLowerCase();
+  const his = CSTORE.list().filter((x) => (x.game?.players ?? []).some((q) => q && !q.bot && !q.guest && ((q.pid && q.pid === p.id) || key(q.name) === key(p.name))));
+  const row = (x) => {
+    const s = x.sum ?? {};
+    const won = s.result === 'won';
+    const others = (s.names ?? []).filter((n) => key(n) !== key(p.name));
+    return `<li class="row pro-camp${won ? ' is-won' : ''}" data-key="pc${x.id}">
+      <span class="row-main"><b>${core.esc(s.name ?? 'Campagne')}</b><small class="muted">${won ? `Terminée en ${s.acts} actes` : `Acte ${ROMAN[(s.act ?? 1) - 1] ?? s.act} · ${core.esc(s.actName ?? '')}`}${others.length ? ` · avec ${others.map(core.esc).join(', ')}` : ''} · niv. ${(s.levels ?? []).join('/')}</small></span>
+      <button class="btn ${won ? 'btn-secondary' : 'btn-primary'} btn-sm" type="button" data-act="moi-resume" data-id="${core.esc(x.id)}">${won ? 'Revoir' : 'Reprendre'}</button>
+    </li>`;
+  };
+  const going = his.filter((x) => x.sum?.result !== 'won');
+  const done = his.filter((x) => x.sum?.result === 'won');
+  return `<div class="pro-camps">
+    ${going.length ? `<h3 class="hint">En cours</h3><ul class="list pro-camp-list">${going.map(row).join('')}</ul>` : `<div class="pro-camp-none"><p class="hint">Aucune campagne en cours.</p><button class="btn btn-primary" type="button" data-act="moi-camp-new">Lancer une campagne</button></div>`}
+    ${done.length ? `<h3 class="hint">Terminées</h3><ul class="list pro-camp-list">${done.map(row).join('')}</ul>` : ''}
+    <p class="hint pro-camp-note">Tes campagnes te suivent sur tous tes appareils.</p>
+  </div>`;
 }
 
 async function load(core) {
@@ -245,7 +280,7 @@ async function load(core) {
   if (st.id !== id) return;
   st.load = r?.ok ? 'ok' : 'err';
   st.data = r?.ok ? r.data : null;
-  if (core.paneName() === 'profil') core.refreshPane('profil');
+  if (SHOWN.has(core.paneName())) core.refreshPane(here(core));
 }
 
 /** Compteur de trophées qui défile jusqu'à sa valeur. */
@@ -325,7 +360,7 @@ export async function submit(form, core) {
   if (p.essai) {
     essaiStore.set({ name });
     core.closeModal();
-    core.refreshPane('profil');
+    core.refreshPane(here(core));
     return;
   }
   const btn = form.querySelector('[type=submit]');
@@ -335,7 +370,7 @@ export async function submit(form, core) {
   if (r?.ok) {
     core.closeModal();
     core.toast(`Désormais ${name}`, { now: true });
-    core.refreshPane('profil');
+    core.refreshPane(here(core));
     return;
   }
   err.textContent =
@@ -374,27 +409,37 @@ function edit(core, fn) {
   next.medals = [...(next.medals ?? [])];
   fn(next);
   st.draft = same(next, U.lookOf(p.name, p)) ? null : next;
-  core.refreshPane('profil');
+  core.refreshPane(here(core));
 }
 
 export const actions = {
   'pro-back': (_el, core) => (st.from ? core.openPane(st.from, st.from === 'profil' ? { id: st.back } : undefined) : core.closePane()),
   'pro-essai': (_el, core) => {
     const back = st.id;
-    core.openPane('profil', { id: ESSAI, from: 'profil' });
+    core.openPane('profil', { id: ESSAI, from: here(core) });
     st.back = back;
   },
   'pro-tab': (el, core) => {
     st.tab = el.dataset.tab;
-    core.refreshPane('profil');
+    core.refreshPane(here(core));
+    if (st.tab === 'camps') core.syncCampaigns?.();
+  },
+  'moi-resume': (el, core) => {
+    core.closePane();
+    core.resumeCampaign(el.dataset.id);
+  },
+  'moi-camp-new': (_el, core) => {
+    core.closePane();
+    // comme la bannière « Campagne » de l'écran Jouer : la page du mode, prête à partir
+    setupActions['setup-opt']({ dataset: { key: 'mode', v: 'adventure' } }, core);
   },
   'pro-kind': (el, core) => {
     st.kind = el.dataset.kind;
-    core.refreshPane('profil');
+    core.refreshPane(here(core));
   },
   'pro-target': (el, core) => {
     st.target = el.dataset.t;
-    core.refreshPane('profil');
+    core.refreshPane(here(core));
   },
   'pro-part': (el, core) => edit(core, (l) => (l[fieldKey(el.dataset.kind)] = el.dataset.id)),
   'pro-medal': (el, core) =>
@@ -411,13 +456,13 @@ export const actions = {
   'pro-rule': (el, core) => openRule(core, el.dataset.rule),
   'pro-cancel': (_el, core) => {
     st.draft = null;
-    core.refreshPane('profil');
+    core.refreshPane(here(core));
   },
   'pro-save': async (_el, core) => {
     const p = profileOf(core);
     if (!p || !st.draft || st.saving) return;
     st.saving = true;
-    core.refreshPane('profil');
+    core.refreshPane(here(core));
     const r = p.essai ? (essaiStore.set({ look: st.draft }), { ok: true }) : await core.profiles.patch(p.id, { look: st.draft });
     st.saving = false;
     if (r?.ok) {
@@ -429,7 +474,7 @@ export const actions = {
         now: true,
       });
     }
-    core.refreshPane('profil');
+    core.refreshPane(here(core));
   },
   'pro-head': (_el, core) => {
     const p = profileOf(core);
@@ -440,8 +485,8 @@ export const actions = {
     if (!p || !canPickHead(el.dataset.h, unlockedOf(p), headOfP(core, p))) return;
     core.closeModal();
     if (p?.essai) essaiStore.set({ head: el.dataset.h });
-    else if (p) core.pickHead(p.name, el.dataset.h).then(() => core.refreshPane('profil'));
-    core.refreshPane('profil');
+    else if (p) core.pickHead(p.name, el.dataset.h).then(() => core.refreshPane(here(core)));
+    core.refreshPane(here(core));
   },
   'pro-rename': (_el, core) => {
     const p = profileOf(core);
@@ -451,5 +496,5 @@ export const actions = {
 
 /** Profils changés : la vitrine suit (sans rejouer l'entrée). */
 export function sync(core) {
-  if (core.paneName() === 'profil') core.refreshPane('profil');
+  if (SHOWN.has(core.paneName())) core.refreshPane(here(core));
 }

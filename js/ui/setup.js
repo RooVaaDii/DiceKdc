@@ -156,7 +156,9 @@ const MODE_IDS = ['classic', 'powers', 'adventure'];
 
 /** Page du mode ouverte (sinon : les bannières). Une table ouverte mène droit à la page. */
 let picked = false;
-const onModePage = (core) => picked || core.live.active;
+// « Les modes » touché à une table : on reste sur les bannières de cette table (une autre table mène à sa page)
+let backedAt = null;
+const onModePage = (core) => picked || (core.live.active && backedAt !== core.live.code);
 
 function home(core) {
   const camps = CUI.savedCount();
@@ -194,7 +196,7 @@ export function render(_game, core) {
   return `
   <main class="screen setup setup-mode mode-${m}">
     <div class="sm-top">
-      ${core.live.active ? '' : `<button class="btn btn-ghost sm-back" type="button" data-act="setup-back">${core.ico('back')}Les modes</button>`}
+      <button class="btn btn-ghost sm-back" type="button" data-act="setup-back">${core.ico('back')}Les modes</button>
     </div>
     <header class="sm-head">
       <img class="sm-art" src="${ART[m]}" alt="" width="84" height="84">
@@ -328,6 +330,7 @@ export const actions = {
   },
   'setup-back': (_el, core) => {
     picked = false;
+    backedAt = core.live.code ?? null;
     draft = '';
     core.render();
   },

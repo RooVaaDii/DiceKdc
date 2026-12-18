@@ -86,7 +86,9 @@ export async function push() {
       if (!done) {
         const r = await api('PUT', `/api/campaigns/${encodeURIComponent(id)}`, { v: 1, savedAt: x.savedAt, players, sum: x.sum, game: x.game }).catch(() => null);
         if (!r) break; // hors ligne : on réessaiera
-        done = r.ok || (r.status >= 400 && r.status < 500); // refusé : inutile d'insister
+        // refusé : inutile d'insister, sauf « aucun profil connu » (le profil du joueur est en cours de création) :
+        // gardée en attente, elle repart au prochain envoi
+        done = r.ok || (r.status >= 400 && r.status < 500 && r.data?.error !== 'players');
       }
       if (done) write(DIRTY_KEY, read(DIRTY_KEY).filter((c) => c !== id));
     }

@@ -291,20 +291,41 @@ export function shareDeviceSeals(players = null) {
  * Campagnes gardées avec les profils : envoi après chaque coup, et récupération de celles du joueur de
  * l'appareil, des joueurs choisis et des joueurs des campagnes déjà là.
  */
+// Récupération des campagnes : lancée à l'ouverture, au retour sur l'app, à l'arrivée des profils (app.js) et
+// sur l'onglet Moi ; une même liste de profils n'est redemandée qu'après PULL_GAP.
+const PULL_GAP = 15_000;
+let campSync = null; // { key, at } une fois initCampaignSync appelé
 export function syncCampaigns() {
+  if (!campSync) return Promise.resolve(0);
   const me = S.read('des-de-taverne.moi.v1');
-  const pids = [me?.id, ...setupNamed().map((n) => profiles.byName(n)?.id)];
-  for (const x of CSTORE.list()) for (const p of x.game?.players ?? []) pids.push(p.pid);
-  return CLOUD.pull(pids.filter(Boolean));
+  // le joueur de l'appareil par son id, et par son nom (id inconnu quand il a été choisi avant l'arrivée des profils)
+  const pids = [me?.id, me?.name && profiles.byName(me.name)?.id, ...setupNamed().map((n) => profiles.byName(n)?.id)];
+  for (const x of CSTORE.list()) for (const p of x.game?.players ?? []) pids.push(p.pid ?? (p.name && !p.bot && !p.guest ? profiles.byName(p.name)?.id : null));
+  const ids = [...new Set(pids.filter(Boolean))];
+  const key = ids.join(',');
+  if (key === campSync.key && Date.now() - campSync.at < PULL_GAP) return Promise.resolve(0);
+  campSync = { key, at: Date.now() };
+  return CLOUD.pull(ids);
 }
 export const forgetCampaign = (id) => CLOUD.forget(id);
 export function initCampaignSync() {
   // une fois par appareil : les campagnes déjà gardées ici partent avec les profils de leurs joueurs
-  if (!S.read('des-de-taverne.camp-migre.v1')) {
+  // (v2 : encore une fois, pour celles refusées faute de profil connu au moment de l'envoi)
+  if (!S.read('des-de-taverne.camp-migre.v2')) {
     for (const x of CSTORE.list()) CLOUD.queue(x.game);
-    S.write('des-de-taverne.camp-migre.v1', 1);
+    S.write('des-de-taverne.camp-migre.v2', 1);
   }
-  CLOUD.init({ onChange: () => render(), wake: () => syncCampaigns() });
+  campSync = { key: '', at: 0 };
+  CLOUD.init({
+    onChange: () => {
+      render();
+      if (pane?.name === 'moi') refreshPane('moi');
+    },
+    wake: () => {
+      campSync.at = 0;
+      syncCampaigns();
+    },
+  });
   return syncCampaigns();
 }
 
@@ -407,6 +428,8 @@ export function startGame() {
       return;
     }
     const named = keep.filter((i) => !guests[i]);
+    // profils des joueurs nommés créés s'il le faut : la campagne part avec eux (js/campaign/cloud.js)
+    if (named.some((i) => !pids[i])) profiles.ensure(named.map((i) => names[i]));
     shareDeviceSeals(named.map((i) => ({ name: names[i], pid: pids[i] })));
     resetGame(CAMP.newCampaign({ names: keep.map((i) => names[i]), pids: keep.map((i) => pids[i]), guests: keep.map((i) => guests[i]), virtual: setup.roll === 'app', seals: campSeals(named.map((i) => names[i])), heroic: !!setup.heroic }));
     return;

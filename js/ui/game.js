@@ -491,6 +491,65 @@ export function before(g) {
 /** Durée de la mise de côté : les dés gardés quittent le tapis avant que les autres soient relancés. */
 const SET_MS = 460;
 
+/** Calque des doubles en vol, au-dessus de tout. Tant que la 3D est utilisable (ou en chargement), il est percé
+ *  à l'endroit du tapis : un dé 2D ne s'y dessine jamais, quel que soit le moment du vol (sélection, relance
+ *  rapide, dés chauds qui retournent au tapis). Le double n'apparaît qu'une fois sorti du tapis, et disparaît
+ *  en y entrant. Repli 2D (3D abandonnée) : pas de trou, les doubles volent partout. */
+let holeRaf = 0;
+let holeRO = null;
+function ghostLayer() {
+  let layer = document.getElementById('die-ghosts');
+  if (!layer) {
+    layer = document.createElement('div');
+    layer.id = 'die-ghosts';
+    layer.setAttribute('aria-hidden', 'true');
+    document.body.append(layer);
+  }
+  cutHole(layer);
+  // l'écran change de taille pendant un vol (barre d'adresse, rotation ; app.js recale la hauteur à l'image
+  // suivante) : le tapis change de taille, le trou est recoupé après la mise en page, avant que l'image parte
+  if (!holeRO && 'ResizeObserver' in window) holeRO = new ResizeObserver(() => layer.childElementCount && cutHole(layer));
+  if (holeRO) {
+    holeRO.disconnect();
+    const zone = $app()?.querySelector('[data-dice-zone].virtual');
+    for (const el of [document.documentElement, zone, zone?.closest('.tray-in')]) if (el) holeRO.observe(el);
+  }
+  // le trou suit le tapis à chaque image tant qu'un double vole
+  if (!holeRaf) {
+    const follow = () => {
+      holeRaf = 0;
+      if (!layer.childElementCount) return;
+      cutHole(layer);
+      holeRaf = requestAnimationFrame(follow);
+    };
+    holeRaf = requestAnimationFrame(follow);
+  }
+  return layer;
+}
+
+function cutHole(layer) {
+  const zone = $app()?.querySelector('[data-dice-zone].virtual');
+  const mat = zone?.closest('.tray-in') ?? zone;
+  const Z = zone?.getBoundingClientRect();
+  const M = mat?.getBoundingClientRect();
+  if (!V3.usable() || !Z?.width || !M?.width) {
+    delete layer.dataset.hole;
+    layer.style.clipPath = '';
+    return;
+  }
+  // tout l'écran, moins le tapis (de son cadre jusqu'au bas de la zone des dés : la rangée des dés gardés reste
+  // visible). Contour extérieur dans un sens, trou dans l'autre (règle nonzero) : pas besoin d'evenodd.
+  const l = Math.floor(Math.min(M.left, Z.left));
+  const r = Math.ceil(Math.max(M.right, Z.right));
+  const t = Math.floor(Math.min(M.top, Z.top));
+  const b = Math.ceil(Z.bottom);
+  const cp = `polygon(0 0, 100% 0, 100% 100%, 0 100%, 0 ${t}px, ${l}px ${t}px, ${l}px ${b}px, ${r}px ${b}px, ${r}px ${t}px, 0 ${t}px)`;
+  if (layer.dataset.hole !== cp) {
+    layer.dataset.hole = cp;
+    layer.style.clipPath = cp;
+  }
+}
+
 /** Les dés qui changent de place (lancer -> côté, ou retour) y volent en arc. Un double du dé vole au-dessus
  *  de tout (la rangée des dés gardés coupe ce qui déborde) ; le vrai dé apparaît à l'arrivée. */
 function playFlip(f) {
@@ -498,6 +557,7 @@ function playFlip(f) {
   let n = 0;
   const g = coreRef?.getGame();
   const back3d = !!g?.turn?.roll && V3.ready() && !!V3.placed(rollKey(g));
+  let layer = null;
   for (const el of $app()?.querySelectorAll(DICE_SEL) ?? []) {
     const was = f.at.get(el.dataset.c);
     if (!was || was.where === whereOf(el)) continue;
@@ -510,9 +570,10 @@ function playFlip(f) {
     ghost.removeAttribute('data-key');
     ghost.classList.remove('is-picked', 'in3d');
     ghost.classList.add('die-ghost');
-    Object.assign(ghost.style, { position: 'fixed', left: `${a.left}px`, top: `${a.top}px`, margin: '0', zIndex: '40', pointerEvents: 'none' });
+    Object.assign(ghost.style, { position: 'absolute', left: `${a.left}px`, top: `${a.top}px`, margin: '0', pointerEvents: 'none' });
     ghost.style.setProperty('--die', `${a.width}px`);
-    document.body.append(ghost);
+    layer ??= ghostLayer();
+    layer.append(ghost);
     const dx = b.left - a.left;
     const dy = b.top - a.top;
     const s = b.width / a.width;
@@ -600,11 +661,13 @@ export function after(g, core) {
     V3.clear();
     return;
   }
-  // sans WebGL du tout, la 3D s'éteint : les dés cachés en attendant (.gl) s'affichent
+  // sans WebGL du tout, la 3D est abandonnée : les dés cachés en attendant (.gl) s'affichent en 2D. Si un nouvel
+  // essai réussit plus tard, la zone repasse en 3D (une seule fois : jamais d'aller-retour 2D / caché).
   V3.preload().then((ok) => {
-    if (ok || !$app()?.querySelector('[data-dice-zone].gl')) return;
-    if (!warned3d) coreRef?.toast?.('Dés 3D indisponibles', { sub: V3.lastError || 'WebGL refusé par l’appareil', tone: 'bad', ms: 4000 });
-    warned3d = true;
+    const zone = $app()?.querySelector('[data-dice-zone].virtual');
+    if (!zone || ok === zone.classList.contains('gl')) return;
+    if (!ok && !warned3d) coreRef?.toast?.('Dés 3D indisponibles', { sub: V3.lastError || 'WebGL refusé par l’appareil', tone: 'bad', ms: 4000 });
+    if (!ok) warned3d = true;
     coreRef?.render();
   });
   const key = rollKey(g);

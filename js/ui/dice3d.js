@@ -46,9 +46,21 @@ let raf = 0;
 let play = null; // { frames, order, t0, dur, resolve }
 
 
+// 3D abandonnée (6 essais ratés) : les dés de l'app passent en 2D, et y restent pendant les nouveaux essais
+// (toutes les 20 s) ; seul un essai réussi les remet en 3D. Jamais d'aller-retour 2D / caché.
+let gaveUp = false;
+
 export const ready = () => phase === 'ready';
 /** La 3D est (ou sera) disponible : les dés de l'app ne s'affichent alors jamais en 2D. */
-export const usable = () => phase !== 'off';
+export const usable = () => !gaveUp;
+
+/** État affiché sur <html data-dice3d="loading|on|off"> : css/app.css cache tout dé 2D du tapis tant que ce
+ *  n'est pas « off », quel que soit le rendu en cours (garde-fou indépendant des classes de la zone). */
+function mark() {
+  const v = gaveUp ? 'off' : phase === 'ready' ? 'on' : 'loading';
+  if (document.documentElement.dataset.dice3d !== v) document.documentElement.dataset.dice3d = v;
+}
+mark();
 export const flying = (key) => inFlight !== null && inFlight === key;
 /** Heure (Date.now) où le lancer en cours aura fini de rouler ; 0 sans lancer. Le vol est calculé d'avance. */
 export function landsAt() {
@@ -239,7 +251,8 @@ function placeShadow(cube) {
 /**
  * Charge la 3D. Un échec (réseau, contexte WebGL refusé un instant, appli qui revient de l'arrière-plan) ne
  * l'éteint pas : on réessaie, 6 fois en ~5 s ; seulement ensuite les dés de l'app s'affichent sans 3D.
- * Pendant ce temps, usable() reste vrai : jamais de dés 2D sur le tapis.
+ * Pendant ce temps, usable() reste vrai : jamais de dés 2D sur le tapis. Après l'abandon, un nouvel essai a
+ * lieu toutes les 20 s, sans cacher les dés 2D ; s'il réussit, usable() redevient vrai.
  */
 let offAt = 0;
 export let lastError = '';
@@ -251,12 +264,15 @@ export function preload() {
   phase = 'loading';
   const attempt = (k) =>
     tryLoad().then((ok) => (ok || k >= 5 ? ok : new Promise((r) => setTimeout(r, 400 + k * 250)).then(() => attempt(k + 1))));
+  mark();
   loading = attempt(0).then((ok) => {
     phase = ok ? 'ready' : 'off';
+    gaveUp = !ok;
     if (!ok) {
       loading = null;
       offAt = Date.now();
     } else setTimeout(warmUp, 0);
+    mark();
     return ok;
   });
   return loading;
@@ -288,8 +304,12 @@ function warmUp() {
   }
 }
 
+let tries = 0;
 function tryLoad() {
-  return Promise.all([import(LIB), loadIcons()])
+  // un import raté reste en échec pour toute la vie de la page (cache des modules) : chaque nouvel essai demande
+  // une autre adresse (le service worker l'ignore : ignoreSearch) ; une fois chargée, la bibliothèque est gardée
+  const lib = T ? Promise.resolve(T) : import(tries++ ? `${LIB}?essai=${tries}` : LIB);
+  return Promise.all([lib, loadIcons()])
     .then(([lib]) => {
       T = lib;
       const probe = document.createElement('canvas');
