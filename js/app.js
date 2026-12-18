@@ -13,6 +13,7 @@ import core, { configure, restore, joinInvite, loadProfiles, getGame, testMode, 
 import * as setupView from './ui/setup.js';
 import * as draftView from './ui/draft.js';
 import * as campView from './ui/campaign.js';
+import * as ossView from './ui/ossuaire.js';
 import * as overView from './ui/over.js';
 import * as tableView from './ui/table.js';
 import * as rankingView from './ui/ranking.js';
@@ -43,7 +44,7 @@ const PANES = { table: tableView, classement: rankingView, regles: rulesView, pr
 const ACTIONS = {};
 function mergeActions() {
   for (const k of Object.keys(ACTIONS)) delete ACTIONS[k];
-  for (const v of [gameView, setupView, draftView, campView, overView, tableView, rankingView, rulesView, profileView, meView, modals]) Object.assign(ACTIONS, v.actions ?? {});
+  for (const v of [gameView, setupView, draftView, campView, overView, tableView, rankingView, rulesView, profileView, meView, modals, ossView]) Object.assign(ACTIONS, v.actions ?? {});
 }
 
 /* ------------------------------------------------------------------ */
@@ -75,8 +76,9 @@ function setApp(html, screen) {
 
 function render() {
   const g = getGame();
-  const screen = screenOf(g);
-  const view = viewOf(screen);
+  const oss = ossView.active();
+  const screen = oss ? 'ossuaire' : screenOf(g);
+  const view = oss ? ossView : viewOf(screen);
   if (shownScreen === 'game' && screen !== 'game') gameView.leave?.();
   document.body.dataset.screen = screen;
   // retour à l'écran Jouer : le joueur de l'appareil reprend la première place

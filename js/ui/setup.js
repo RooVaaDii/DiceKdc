@@ -10,6 +10,8 @@ import { headHtml, headGridHtml, canPickHead } from '../heads.js';
 import { headNeed, RULE } from '../unlocks.js';
 import * as S from '../store.js';
 import * as BOT from '../bot.js';
+import * as OSS from './ossuaire.js';
+import { BANNER_URL } from './ossuaire/art.js';
 
 /** Trophées d'un nom saisi (profil partagé du même nom), ou null. */
 function trophiesOf(core, name) {
@@ -130,6 +132,7 @@ const ART = {
   classic: new URL('../../img/modes/classic.webp', import.meta.url).href,
   powers: new URL('../../img/modes/powers.webp', import.meta.url).href,
   adventure: new URL('../../img/modes/adventure.webp', import.meta.url).href,
+  ossuaire: BANNER_URL,
 };
 const MODES = {
   classic: {
@@ -153,8 +156,15 @@ const MODES = {
     meta: 'Seul ou de 2 à 4',
     details: ['Seul ou à 4 au plus, ensemble contre les ennemis de la carte.', 'Héros, niveaux, dés pipés, cicatrices et sceaux sont gardés d’une soirée à l’autre.', 'Sans bot.'],
   },
+  ossuaire: {
+    title: 'L’Ossuaire',
+    short: 'Descendre seul, de combat en combat.',
+    tag: 'Descendre seul, de combat en combat.',
+    meta: 'Seul',
+    details: [],
+  },
 };
-const MODE_IDS = ['classic', 'powers', 'adventure'];
+const MODE_IDS = ['classic', 'powers', 'adventure', 'ossuaire'];
 
 /** Page du mode ouverte (sinon : les bannières). Une table ouverte mène droit à la page. */
 let picked = false;
@@ -171,7 +181,7 @@ function home(core) {
     <nav class="mode-list" aria-label="Modes de jeu">
       ${MODE_IDS.map((m, k) => {
         const M = MODES[m];
-        const meta = m === 'adventure' && camps ? `${camps} campagne${camps > 1 ? 's' : ''} en cours` : M.meta;
+        const meta = m === 'adventure' && camps ? `${camps} campagne${camps > 1 ? 's' : ''} en cours` : m === 'ossuaire' ? OSS.bannerMeta() : M.meta;
         return `<button class="mode-banner mb-${m}" type="button" style="--k:${k}" data-act="setup-opt" data-key="mode" data-v="${m}" aria-label="${M.title} : ${M.short}">
           ${frameHtml('banner', 'mb-frame')}
           <img class="mb-art" src="${ART[m]}" alt="" width="96" height="96" decoding="async">
@@ -341,6 +351,7 @@ export const actions = {
     save(core, (s) => (s.bots[i] = ids[(ids.indexOf(s.bots[i]) + 1) % ids.length]));
   },
   'setup-opt': (el, core) => {
+    if (el.dataset.key === 'mode' && el.dataset.v === 'ossuaire') return OSS.open(core);
     const key = el.dataset.key;
     if (key === 'mode') {
       // bannière d'un mode : sa page ; la campagne se joue sans bot. Campagne : onglet par défaut (Reprendre s'il y a

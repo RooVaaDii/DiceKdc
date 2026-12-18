@@ -164,6 +164,22 @@ function faceTexture(style, mark, v) {
     for (const d of ip) g.fill(new Path2D(d), 'evenodd');
     g.restore();
   }
+  // face Joker (valeur 0, mode L'Ossuaire) : une étoile à cinq branches à la place des points
+  if (v === 0) {
+    const cx = S / 2;
+    const cy = S / 2;
+    const ro = F * 0.36;
+    const ri = ro * 0.42;
+    g.beginPath();
+    for (let k = 0; k < 10; k++) {
+      const a = -Math.PI / 2 + (k * Math.PI) / 5;
+      const rr = k % 2 ? ri : ro;
+      g[k ? 'lineTo' : 'moveTo'](cx + Math.cos(a) * rr, cy + Math.sin(a) * rr);
+    }
+    g.closePath();
+    g.fillStyle = Array.isArray(L.pip) ? L.pip[1] : L.pip;
+    g.fill();
+  }
   // points : même grille que le dé HTML (3 × 3), bord franc, un creux en haut
   const pad = F * 0.1;
   const cell = (F - 2 * pad) / 3;
@@ -218,7 +234,8 @@ function makeCube(c, v, style, mark) {
   const root = new T.Group();
   const mesh = new T.Mesh(
     geo,
-    FACE_VALUE.map((fv) => new T.MeshToonMaterial({ map: faceTexture(style, mark, fv), gradientMap: toon }))
+    // Joker (v 0) : la face qui porterait le 1 porte l'étoile (skinFor la met en haut)
+    FACE_VALUE.map((fv) => new T.MeshToonMaterial({ map: faceTexture(style, mark, v === 0 && fv === 1 ? 0 : fv), gradientMap: toon }))
   );
   // contour encre (coque retournée), comme le filet des dés HTML
   const hull = new T.Mesh(hullGeo, new T.MeshBasicMaterial({ color: (LOOK[style] ?? LOOK.bone).rim, side: T.BackSide }));
@@ -566,7 +583,8 @@ function simulate(n, corner, seed) {
 
 /** Habillage qui met la face portant v sur la face physique i (celle du dessus). */
 function skinFor(v, i) {
-  const from = new T.Vector3(...NORMALS[FACE_VALUE.indexOf(v)]);
+  // Joker (v 0) : porté par la face du 1 (makeCube y dessine l'étoile)
+  const from = new T.Vector3(...NORMALS[FACE_VALUE.indexOf(v === 0 ? 1 : v)]);
   const to = new T.Vector3(...NORMALS[i]);
   return new T.Quaternion().setFromUnitVectors(from, to);
 }

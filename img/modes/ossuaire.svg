@@ -1,0 +1,40 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 96" width="96" height="96">
+  <!-- L'Ossuaire : bannière du mode (écran Jouer, 96 px, à côté de classic/powers/adventure.webp).
+       Losange rouille, deux os croisés, un crâne d'os cerné d'encre, un dé d'os. Fond transparent. -->
+  <path d="M48 8L88 48 48 88 8 48z" fill="#a8341f" stroke="#a8341f" stroke-width="7" stroke-linejoin="round"/>
+  <path d="M48 15.5L80.5 48 48 80.5 15.5 48z" fill="none" stroke="#7e2313" stroke-width="1.6" stroke-linejoin="round" opacity=".55"/>
+
+  <!-- os croisés : un seul tracé par os (fût + deux nœuds à chaque bout), pour un cerne continu -->
+  <g transform="translate(48 64) rotate(-30)">
+    <path d="M-25 -3.6H25A5 5 0 1 1 29.5 0A5 5 0 1 1 25 3.6H-25A5 5 0 1 1 -29.5 0A5 5 0 1 1 -25 -3.6Z" fill="#eadfc6"/>
+    <path d="M-24 1.6H24" stroke="#d2c19c" stroke-width="2.2" stroke-linecap="round"/>
+    <path d="M-25 -3.6H25A5 5 0 1 1 29.5 0A5 5 0 1 1 25 3.6H-25A5 5 0 1 1 -29.5 0A5 5 0 1 1 -25 -3.6Z" fill="none" stroke="#3b1a12" stroke-width="3.2" stroke-linejoin="round"/>
+  </g>
+  <g transform="translate(48 64) rotate(30)">
+    <path d="M-25 -3.6H25A5 5 0 1 1 29.5 0A5 5 0 1 1 25 3.6H-25A5 5 0 1 1 -29.5 0A5 5 0 1 1 -25 -3.6Z" fill="#eadfc6"/>
+    <path d="M-24 1.6H24" stroke="#d2c19c" stroke-width="2.2" stroke-linecap="round"/>
+    <path d="M-25 -3.6H25A5 5 0 1 1 29.5 0A5 5 0 1 1 25 3.6H-25A5 5 0 1 1 -29.5 0A5 5 0 1 1 -25 -3.6Z" fill="none" stroke="#3b1a12" stroke-width="3.2" stroke-linejoin="round"/>
+  </g>
+
+  <!-- crâne (grille 24 du sceau, agrandie) -->
+  <g transform="translate(21.6 9.5) scale(2.2)">
+    <path d="M12 2.8C7.2 2.8 4 6.3 4 10.6c0 2.6 1.1 4.5 3 5.6v2.6h10v-2.6c1.9-1.1 3-3 3-5.6 0-4.3-3.2-7.8-8-7.8z" fill="#eadfc6"/>
+    <path d="M17.6 6.4c1 1.2 1.6 2.6 1.6 4.2 0 2.3-1 4-2.8 5v2.4h-1.3v-3c1.6-.9 2.6-2.5 2.6-4.4 0-1.6-.1-2.9-.1-4.2z" fill="#d2c19c"/>
+    <path d="M12 2.8C7.2 2.8 4 6.3 4 10.6c0 2.6 1.1 4.5 3 5.6v2.6h10v-2.6c1.9-1.1 3-3 3-5.6 0-4.3-3.2-7.8-8-7.8z" fill="none" stroke="#3b1a12" stroke-width="1.45" stroke-linejoin="round"/>
+    <ellipse cx="8.9" cy="11" rx="2.2" ry="2.4" fill="#3b1a12"/>
+    <ellipse cx="15.1" cy="11" rx="2.2" ry="2.4" fill="#3b1a12"/>
+    <path d="M12 13.4l-1.2 2.3h2.4z" fill="#3b1a12"/>
+    <path d="M8 18.8h8v2.4a1 1 0 0 1-1 1H9a1 1 0 0 1-1-1z" fill="#eadfc6" stroke="#3b1a12" stroke-width="1.45" stroke-linejoin="round"/>
+    <path d="M10.6 18.8v3.4M13.4 18.8v3.4" stroke="#3b1a12" stroke-width="1"/>
+  </g>
+
+  <!-- dé d'os, face trois -->
+  <g transform="translate(72 72) rotate(12)">
+    <rect x="-10.5" y="-10.5" width="21" height="21" rx="5" fill="#eadfc6"/>
+    <path d="M-8 6.5H8" stroke="#d2c19c" stroke-width="3" stroke-linecap="round"/>
+    <rect x="-10.5" y="-10.5" width="21" height="21" rx="5" fill="none" stroke="#3b1a12" stroke-width="3.2"/>
+    <circle cx="-5" cy="-5" r="2.3" fill="#3b1a12"/>
+    <circle cx="0" cy="0" r="2.3" fill="#3b1a12"/>
+    <circle cx="5" cy="5" r="2.3" fill="#3b1a12"/>
+  </g>
+</svg>

@@ -1,0 +1,114 @@
+// L'Ossuaire, façade du mode pour js/app.js : un seul écran « ossuaire » côté hôte, qui choisit son module d'écran.
+//
+//   active()               vrai quand le mode est ouvert (app.js prend alors cette vue, data-screen="ossuaire")
+//   open(core)             entre dans le mode (bannière de l'écran Jouer, js/ui/setup.js)
+//   render(_g, core)       HTML de l'écran courant ; before / after : relais vers le module d'écran
+//   actions                toutes les actions du mode (kit + écrans), fusionnées par app.js
+//   bannerMeta()           ligne de la bannière : « Seul », ou la descente en cours
+//
+// Routage (contrat §3) : state().view ∈ home | prerun | chapel | end → ce module ; sinon selon run.phase
+// (map, combat, reward, shop, forge, event, treasure, cursed, sanctuary, gamble, passeur ; victory/defeat → end).
+// Chaque module d'écran exporte render(ctx), after?(ctx), before?(ctx), actions ; ctx = { core, s }.
+//
+// after() pose sur <body> : data-oss = nom de l'écran (le CSS rouvre #dice-layer en combat), data-oss-tier
+// (1 à 4, biome de la run ; 0 hors run) et --oss-depth (0 → 1), qui assombrit le papier avec la profondeur.
+// Changement d'écran interne : fondu d'entrée et défilement remis en haut (app.js ne le fait qu'entre écrans hôtes).
+// Mode test (?test=1) : window.__oss = { session, run, combat, meta, content }.
+import { testMode } from '../core.js';
+import * as session from './ossuaire/session.js';
+import * as kit from './ossuaire/kit.js';
+import * as home from './ossuaire/home.js';
+import * as prerun from './ossuaire/prerun.js';
+import * as chapel from './ossuaire/chapel.js';
+import * as end from './ossuaire/end.js';
+import * as passeur from './ossuaire/passeur.js';
+import * as map from './ossuaire/map.js';
+import * as combat from './ossuaire/combat.js';
+import * as reward from './ossuaire/reward.js';
+import * as shop from './ossuaire/shop.js';
+import * as forge from './ossuaire/forge.js';
+import * as event from './ossuaire/event.js';
+import * as treasure from './ossuaire/treasure.js';
+import * as cursed from './ossuaire/cursed.js';
+import * as sanctuary from './ossuaire/sanctuary.js';
+import * as gamble from './ossuaire/gamble.js';
+import * as RUN from '../ossuaire/core/run.js';
+import * as COMBAT from '../ossuaire/core/combat.js';
+import * as META from '../ossuaire/core/meta.js';
+import * as CONTENT from '../ossuaire/content/index.js';
+
+const VIEWS = { home, prerun, chapel, end };
+const PHASES = { map, combat, reward, shop, forge, event, treasure, cursed, sanctuary, gamble, passeur, victory: end, defeat: end };
+
+/** Profondeur affichée par palier de biome : le papier vire à la suie (css/ossuaire-kit.css). */
+const DEPTH = { 1: 0, 2: 0.3, 3: 0.8, 4: 1 };
+
+export const active = session.active;
+export const open = session.open;
+
+/** [nom de l'écran, module]. */
+function current() {
+  const s = session.state();
+  if (s.view && VIEWS[s.view]) return [s.view, VIEWS[s.view]];
+  const phase = s.run?.phase;
+  if (phase && PHASES[phase]) return [phase === 'victory' || phase === 'defeat' ? 'end' : phase, PHASES[phase]];
+  return ['home', home];
+}
+
+const ctxOf = (core) => ({ core, s: session.state() });
+let shown = null;
+
+export function render(_g, core) {
+  const [, mod] = current();
+  return mod.render(ctxOf(core));
+}
+
+export function before(_g, core) {
+  const [name, mod] = current();
+  if (name === shown) mod.before?.(ctxOf(core));
+}
+
+export function after(_g, core) {
+  const [name, mod] = current();
+  const s = session.state();
+  const body = document.body;
+  body.dataset.oss = name;
+  const inRun = !!s.run && !VIEWS[s.view] || name === 'end';
+  const tier = inRun ? CONTENT.BIOMES[s.run?.map?.biome]?.tier ?? 1 : 0;
+  body.dataset.ossTier = String(tier);
+  body.style.setProperty('--oss-depth', String(DEPTH[tier] ?? 0));
+  if (shown !== name) {
+    const root = document.querySelector('#app > .oss');
+    if (root && shown !== null) {
+      root.scrollTop = 0;
+      root.classList.add('screen-in');
+    }
+    shown = name;
+  }
+  mod.after?.(ctxOf(core));
+}
+
+/** Ligne de la bannière de l'écran Jouer. */
+export function bannerMeta() {
+  let run = session.state().run;
+  if (!session.active()) {
+    try {
+      run = META.loadRun();
+    } catch {
+      run = null;
+    }
+  }
+  if (!run || run.phase === 'victory' || run.phase === 'defeat') return 'Seul';
+  const biome = CONTENT.BIOMES[run.map?.biome]?.name;
+  return biome ? `Descente en cours : ${biome}` : 'Descente en cours';
+}
+
+export const actions = Object.assign(
+  {},
+  kit.actions,
+  ...[home, prerun, chapel, end, passeur, map, combat, reward, shop, forge, event, treasure, cursed, sanctuary, gamble].map((m) => m.actions ?? {})
+);
+
+if (testMode && typeof window !== 'undefined') {
+  window.__oss = { session, run: RUN, combat: COMBAT, meta: META, content: CONTENT };
+}
