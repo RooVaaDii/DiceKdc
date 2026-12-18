@@ -148,9 +148,10 @@ function openPowerInfo(core, g, id, seat) {
 }
 
 /** Rien ne marque, mais un pouvoir peut sauver le tour. */
-export function openRescue(core) {
+export function openRescue(core, only = null) {
   const g = core.getGame();
-  const list = G.rescues(g);
+  const list = G.rescues(g).filter((r) => !only || r.id === only);
+  if (!list.length) return;
   const t = g.turn;
   core.openModal(
     `<h2 class="sheet-title">Rien ne marque</h2>
@@ -161,7 +162,7 @@ export function openRescue(core) {
           (r) => `<button class="btn ${r.save ? 'btn-primary' : 'btn-secondary'} btn-block rescue-btn" type="button" data-act="menu-rescue" data-id="${r.id}">${core.esc(POWERS[r.id].name)}<small>${r.save ? `encaisser ${core.fmt(r.save)}` : 'relancer tous les dés'}</small></button>`
         )
         .join('')}
-      <button class="btn btn-danger btn-block" type="button" data-act="menu-farkle">Perdre le tour</button>
+      ${only ? '<button class="btn btn-ghost btn-block" type="button" data-act="close">Pas maintenant</button>' : '<button class="btn btn-danger btn-block" type="button" data-act="menu-farkle">Perdre le tour</button>'}
     </div>`,
     'confirm rescue'
   );

@@ -200,3 +200,74 @@ button.map-node { padding: 0; border: 0; background: none; color: inherit; font:
 @media (prefers-reduced-motion: reduce) { .camp-bank .hearts .is-new { animation: none; } }
 .camp-bank .al-hit { display: block; margin-top: 2px; font-size: 11.5px; color: var(--muted); }
 .camp-bank .al-hit.is-bad { color: var(--accent); font-weight: 600; }
+
+/* ---------- Ouverture d'un acte (réf. « Campagne ») : paysage, titre, route en losanges, progression, récompenses ---------- */
+.camp-act { gap: 12px; }
+.act-sheet { display: flex; flex-direction: column; align-items: center; gap: 0; padding: 0 0 18px; overflow: hidden; text-align: center; }
+.act-land { display: block; flex: none; width: 100%; height: clamp(150px, 44vw, 210px); margin-bottom: -26px; color: var(--ink); }
+.act-land .al-sun { fill: var(--accent); opacity: 0.3; }
+.act-land .al-moon { fill: var(--accent); opacity: 0.18; }
+.act-land .al-cloud { fill: var(--line-2, rgba(59, 26, 18, 0.12)); opacity: 0.7; }
+.act-land .al-far { fill: currentColor; opacity: 0.12; }
+.act-land .al-focal { color: var(--ink); fill: currentColor; }
+.act-land .al-focal .s1 { opacity: 0.16; }
+.act-land .al-focal .s2 { opacity: 0.62; }
+.act-land .al-focal .s3 { opacity: 0.28; }
+.act-land .al-focal :is(.dc-win, .dc-fly, .dc-star) { fill: var(--bg); opacity: 0.9; }
+.act-land .al-focal :is(.dc-flag, .flag) { fill: var(--accent); opacity: 1; }
+.act-land .al-mid { fill: currentColor; opacity: 0.18; }
+.act-land .al-firs { fill: currentColor; opacity: 0.58; }
+.act-land .al-near { fill: var(--fill, var(--zone)); }
+.act-body { position: relative; display: grid; justify-items: center; gap: 6px; padding: 0 18px; }
+.act-k { font: 600 14px / 1 var(--font-label); letter-spacing: 0.16em; text-transform: uppercase; color: var(--accent); }
+.camp-act .act-name { margin: 0; font: 700 clamp(32px, 10vw, 46px) / 1.02 var(--font-display); color: var(--ink); text-wrap: balance; }
+.camp-act .act-name::after { display: none; }
+.act-rule { display: flex; align-items: center; gap: 8px; width: min(64%, 240px); margin: 4px 0 2px; }
+.act-rule i { flex: 1; height: 1.5px; background: var(--ink); opacity: 0.75; }
+.act-rule b { width: 9px; height: 9px; rotate: 45deg; box-shadow: inset 0 0 0 1.5px var(--ink); background: radial-gradient(circle, var(--ink) 0 1.4px, transparent 1.6px); }
+.camp-act .act-intro { max-width: 32ch; margin: 0; font-style: italic; font-size: 16px; line-height: 1.35; color: var(--ink); opacity: 0.85; }
+.act-route { display: block; flex: none; width: 100%; height: auto; aspect-ratio: 360 / 150; margin: 4px 0 2px; color: var(--ink); }
+.act-route .ar-hill1 { fill: currentColor; opacity: 0.09; }
+.act-route .ar-hill2 { fill: currentColor; opacity: 0.13; }
+.act-route .ar-firs { fill: currentColor; opacity: 0.34; }
+.act-route .ar-path { fill: none; stroke: var(--ink); stroke-width: 2.2; stroke-dasharray: 7 6; stroke-linecap: round; }
+.act-route .ar-halo { fill: var(--fill, var(--zone)); }
+.act-route .ar-dia { fill: var(--ink); }
+.act-route .ar-ico { color: var(--bg); }
+.act-route .ar-ico .al-hole { fill: var(--ink); }
+.act-route .is-lock .ar-dia { fill: color-mix(in srgb, var(--ink) 78%, var(--bg)); }
+.act-route .is-now .ar-dia { fill: var(--accent); stroke: var(--bg); stroke-width: 2; }
+.act-route .is-now .ar-halo { fill: color-mix(in srgb, var(--accent) 18%, var(--bg)); animation: act-halo 1.8s ease-in-out infinite; transform-box: fill-box; transform-origin: center; }
+@keyframes act-halo { 50% { scale: 1.12; opacity: 0.6; } }
+.act-prog { display: flex; justify-content: space-between; align-items: baseline; width: calc(100% - 40px); margin-top: 4px; font: 500 15px / 1 var(--font); color: var(--ink); }
+.act-prog b { font: 600 18px / 1 var(--font); }
+.act-seg { display: grid; grid-template-columns: repeat(var(--n), 1fr); gap: 4px; width: calc(100% - 40px); margin: 8px 0 0; padding: 0; list-style: none; }
+.act-seg li { height: 10px; border-radius: 2px; background: color-mix(in srgb, var(--ink) 12%, var(--bg)); }
+.act-seg li.on { background: var(--accent); }
+.act-rw-h { margin: 20px 0 0; font: 700 21px / 1.1 var(--font); color: var(--ink); }
+.act-rw-sub { margin: 4px 20px 0; font-size: 13px; color: var(--muted); }
+.act-rw { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; width: calc(100% - 40px); max-width: 360px; margin: 12px 0 0; padding: 0; list-style: none; }
+.act-rw-t { display: grid; justify-items: center; gap: 6px; }
+.act-rw-ico { position: relative; display: grid; place-items: center; width: 100%; aspect-ratio: 1.15; border-radius: 10px; background: color-mix(in srgb, var(--ink) 9%, var(--bg)); color: var(--ink); }
+.act-rw-ico svg { width: 48%; height: auto; }
+.act-rw-ico .rw-banner { fill: var(--accent); width: 36%; }
+.act-rw-ico .rw-lys { position: absolute; width: 18%; top: 34%; color: var(--bg); }
+.act-rw-ico .rw-coins { fill: var(--ink); stroke: var(--bg); stroke-width: 1.4; }
+.act-rw-ico .rw-chest { fill: var(--ink); }
+.act-rw-ico .rw-band { fill: var(--bg); opacity: 0.3; }
+.act-rw-ico .rw-lock { fill: var(--bg); stroke: var(--ink); stroke-width: 2; }
+.act-rw-t small { font-size: 12px; color: var(--muted); }
+.act-go { flex-direction: row; gap: 10px; }
+/* coins creusés : le paysage suit la découpe de la zone */
+.act-sheet {
+  --m: #000;
+  mask:
+    radial-gradient(circle at 0 0, #0000 var(--n), var(--m) calc(var(--n) + 0.5px)) 0 0 / var(--n) var(--n) no-repeat,
+    radial-gradient(circle at 100% 0, #0000 var(--n), var(--m) calc(var(--n) + 0.5px)) 100% 0 / var(--n) var(--n) no-repeat,
+    radial-gradient(circle at 0 100%, #0000 var(--n), var(--m) calc(var(--n) + 0.5px)) 0 100% / var(--n) var(--n) no-repeat,
+    radial-gradient(circle at 100% 100%, #0000 var(--n), var(--m) calc(var(--n) + 0.5px)) 100% 100% / var(--n) var(--n) no-repeat,
+    linear-gradient(var(--m), var(--m)) 50% 0 / calc(100% - 2 * var(--n)) 100% no-repeat,
+    linear-gradient(var(--m), var(--m)) 0 50% / var(--n) calc(100% - 2 * var(--n)) no-repeat,
+    linear-gradient(var(--m), var(--m)) 100% 50% / var(--n) calc(100% - 2 * var(--n)) no-repeat;
+}
+@media (prefers-reduced-motion: reduce) { .act-route .is-now .ar-halo { animation: none; } }

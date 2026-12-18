@@ -37,6 +37,7 @@ let settling = false; // prochain rendu après une annulation : dés reposés sa
 let lastKey = null; // clé du dernier lancer affiché
 let rollEnd = 0; // fin du lancer affiché (ms)
 let wait3d = null; // clé du lancer 3D qui attend la fin de la mise de côté : ses dés HTML restent cachés
+let warned3d = false;
 const rethrows = new Map(); // clé -> lancers 3D refaits faute de cubes (lancer remplacé, écran redimensionné)
 let rollTimer = 0;
 let rolls = 0; // lancers affichés (window.__dk.rollsShown)
@@ -89,29 +90,27 @@ function appDice(core, g, interactive) {
   const chosen = new Set(G.selectionColors(g));
   const seed = rollKey(g);
   const at = V3.placed(seed); // lancer 3D posé : chaque dé sur son cube
-  // rien ne marque : un dé qui peut sauver le tour (Sorcière, Ange gardien) se touche pour agir, cerclé sur le tapis
+  // rien ne marque : le dé qui peut sauver le tour (Sorcière, Ange gardien), touché, propose son pouvoir (aucun indice à l'écran)
   const saves = interactive && !G.rollScores(g) ? new Map(G.rescues(g).filter((r) => r.c != null && r.id !== 'mendiant').map((r) => [r.c, r])) : new Map();
-  let rings = '';
   const dice = g.turn.roll
     .filter((d) => !chosen.has(d.c))
     .sort(poweredFirst(marks, (d) => d.c))
     .map((d) => {
       const save = saves.get(d.c);
       const pos = at?.has(d.c) ? placedStyle(at.get(d.c)) : scatter(seed, d.c);
-      if (save) rings += `<span class="save-ring" ${pos} aria-hidden="true"><b>${core.esc(POWERS[save.id].short)}</b></span>`;
       return dieHtml(d.v, {
         color: tintOf(g, d.c),
         mark: marks[d.c],
         tag: 'button',
         key: `d${d.c}`,
-        cls: `${V3.shows(seed, d.c, d.v) ? 'in3d' : ''}${save ? ' is-save' : ''}`,
+        cls: V3.shows(seed, d.c, d.v) ? 'in3d' : '',
         attrs: save
-          ? `${pos} data-act="game-rescue" data-id="${save.id}" data-c="${d.c}" aria-label="${core.esc(POWERS[save.id].name)} : ${save.save ? `encaisser ${save.save}` : 'relancer tous les dés'}"`
+          ? `${pos} data-act="game-rescue" data-id="${save.id}" data-c="${d.c}" aria-label="Dé ${dieWord(g, d.c)}"`
           : `${pos} data-act="game-toggle" data-c="${d.c}" aria-pressed="false" aria-label="Garder ${d.v}${marks[d.c] ? ` (dé ${dieWord(g, d.c)})` : ''}"${interactive ? '' : ' disabled'}`,
       });
     })
     .join('');
-  return dice + rings;
+  return dice;
 }
 
 /** Vrais dés : sélection posée, puis le pavé des faces (ou des couleurs en mode pouvoirs). */
@@ -283,8 +282,8 @@ export function render(g, core) {
   } else if (cur.bot) selText = `${core.esc(cur.name)} ${t.roll ? 'réfléchit…' : 'prend les dés…'}`;
   else if (!local && core.live.active) selText = `${core.esc(cur.name)} joue${virtual ? '…' : ' sur son appareil…'}`;
   else if (dead) {
-    const save = G.rescues(g).find((r) => r.c != null && r.id !== 'mendiant');
-    selText = save && local ? `Rien ne marque. Touchez le dé ${core.esc(POWERS[save.id].short)} pour vous sauver.` : powered && modals.hasPlayablePower(g) ? 'Rien ne marque. Un pouvoir peut vous sauver.' : `Rien ne marque. ${t.points ? `${core.fmt(t.points)} points perdus.` : 'Tour perdu.'}`;
+    const save = G.rescues(g).some((r) => r.c != null && r.id !== 'mendiant');
+    selText = !save && powered && modals.hasPlayablePower(g) ? 'Rien ne marque. Un pouvoir peut vous sauver.' : `Rien ne marque. ${t.points ? `${core.fmt(t.points)} points perdus.` : 'Tour perdu.'}`;
     selCls = 'invalid';
   } else if (virtual) selText = !t.roll ? 'Lancez les dés' : t.rolls === 0 ? 'Gardez un 1, un 5 ou une combinaison' : '';
   else selText = ''; // vrais dés : la consigne est déjà sur le plateau
@@ -479,7 +478,7 @@ export function before(g) {
   const app = $app();
   if (!g?.virtual || !app || reduced()) return;
   const at = new Map();
-  for (const el of app.querySelectorAll(DICE_SEL)) at.set(el.dataset.c, { rect: el.getBoundingClientRect(), face: el.dataset.v, where: whereOf(el) });
+  for (const el of app.querySelectorAll(DICE_SEL)) at.set(el.dataset.c, { rect: el.getBoundingClientRect(), face: el.dataset.v, where: whereOf(el), gl: !!el.closest('.gl') });
   flip = { at };
 }
 
@@ -515,11 +514,13 @@ function playFlip(f) {
     const lift = dy > 0 ? -36 : -18;
     n++;
     el.style.visibility = 'hidden';
+    // un dé qui quitte le tapis 3D : son double n'apparaît qu'en route, jamais posé en 2D sur le tapis
+    const from3d = was.where === 'zone' && was.gl;
     const anim = ghost.animate(
       [
-        { transform: 'none', transformOrigin: '0 0' },
-        { transform: `translate(${dx * 0.4}px, ${dy * 0.4 + lift}px) scale(${1 + (s - 1) * 0.3 + 0.08}) rotate(${dy > 0 ? -10 : 10}deg)`, transformOrigin: '0 0', offset: 0.45 },
-        { transform: `translate(${dx}px, ${dy}px) scale(${s})`, transformOrigin: '0 0' },
+        { transform: 'none', transformOrigin: '0 0', opacity: from3d ? 0 : 1 },
+        { transform: `translate(${dx * 0.4}px, ${dy * 0.4 + lift}px) scale(${1 + (s - 1) * 0.3 + 0.08}) rotate(${dy > 0 ? -10 : 10}deg)`, transformOrigin: '0 0', offset: 0.45, opacity: 1 },
+        { transform: `translate(${dx}px, ${dy}px) scale(${s})`, transformOrigin: '0 0', opacity: 1 },
       ],
       { duration: SET_MS - 80, delay, easing: 'cubic-bezier(0.3, 0.6, 0.25, 1)', fill: 'both' }
     );
@@ -594,7 +595,12 @@ export function after(g, core) {
     return;
   }
   // sans WebGL du tout, la 3D s'éteint : les dés cachés en attendant (.gl) s'affichent
-  V3.preload().then((ok) => !ok && $app()?.querySelector('[data-dice-zone].gl') && coreRef?.render());
+  V3.preload().then((ok) => {
+    if (ok || !$app()?.querySelector('[data-dice-zone].gl')) return;
+    if (!warned3d) coreRef?.toast?.('Dés 3D indisponibles', { sub: V3.lastError || 'WebGL refusé par l’appareil', tone: 'bad', ms: 4000 });
+    warned3d = true;
+    coreRef?.render();
+  });
   const key = rollKey(g);
   const sameGame = lastKey !== null && lastKey.split(':')[0] === g.id;
   const fresh = (key !== lastKey || fortuneOnce(g)) && !!g.turn.roll;
@@ -712,7 +718,7 @@ export const actions = {
   'game-farkle': (_el, core) => modals.farkleOrRescue(core),
   'game-clear': (_el, core) => core.act(G.clearSelection),
   'game-toggle': (el, core) => core.act(G.toggleRolled, Number(el.dataset.c)),
-  'game-rescue': (el, core) => core.act(G.rescue, el.dataset.id),
+  'game-rescue': (el, core) => modals.openRescue(core, el.dataset.id),
   'game-keep': (el, core) => core.act(G.addDie, Number(el.dataset.v), el.dataset.c === undefined ? undefined : Number(el.dataset.c)),
   'game-unkeep': (el, core) => {
     const i = Number(el.dataset.i);

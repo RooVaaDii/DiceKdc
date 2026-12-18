@@ -230,16 +230,40 @@ function placeShadow(cube) {
 /* Calque, caméra, tapis                                                */
 /* ------------------------------------------------------------------ */
 
+/**
+ * Charge la 3D. Un échec (réseau, contexte WebGL refusé un instant, appli qui revient de l'arrière-plan) ne
+ * l'éteint pas : on réessaie, 6 fois en ~5 s ; seulement ensuite les dés de l'app s'affichent sans 3D.
+ * Pendant ce temps, usable() reste vrai : jamais de dés 2D sur le tapis.
+ */
+let offAt = 0;
+export let lastError = '';
 export function preload() {
   if (phase === 'ready') return Promise.resolve(true);
+  if (phase === 'off' && Date.now() - offAt > 20000) phase = 'idle'; // nouvel essai, 20 s plus tard
   if (phase === 'off') return Promise.resolve(false);
   if (loading) return loading;
   phase = 'loading';
-  loading = Promise.all([import(LIB), loadIcons()])
+  const attempt = (k) =>
+    tryLoad().then((ok) => (ok || k >= 5 ? ok : new Promise((r) => setTimeout(r, 400 + k * 250)).then(() => attempt(k + 1))));
+  loading = attempt(0).then((ok) => {
+    phase = ok ? 'ready' : 'off';
+    if (!ok) {
+      loading = null;
+      offAt = Date.now();
+    }
+    return ok;
+  });
+  return loading;
+}
+
+function tryLoad() {
+  return Promise.all([import(LIB), loadIcons()])
     .then(([lib]) => {
       T = lib;
       const probe = document.createElement('canvas');
-      if (!(probe.getContext('webgl2') || probe.getContext('webgl'))) throw new Error('WebGL indisponible');
+      const pgl = probe.getContext('webgl2') || probe.getContext('webgl');
+      if (!pgl) throw new Error('WebGL indisponible');
+      pgl.getExtension('WEBGL_lose_context')?.loseContext(); // le contexte d'essai ne compte pas dans la limite du navigateur
       layer = document.createElement('div');
       layer.id = 'dice-layer';
       layer.setAttribute('aria-hidden', 'true');
@@ -265,7 +289,6 @@ export function preload() {
       hullGeo = new T.RoundedBoxGeometry(1, 1, 1, 3, 0.2);
       shadowGeo = new T.PlaneGeometry(1.9, 1.9);
       shadowTex = makeShadowTex();
-      phase = 'ready';
       let last = `${innerWidth}x${innerHeight}`;
       addEventListener('resize', () => {
         const now = `${innerWidth}x${innerHeight}`;
@@ -284,12 +307,15 @@ export function preload() {
     })
     .catch((e) => {
       console.warn('[dés 3D]', e.message);
-      phase = 'off';
+      lastError = String(e?.message ?? e);
+      try {
+        renderer?.dispose();
+      } catch {}
+      renderer = null;
       layer?.remove();
       layer = null;
       return false;
     });
-  return loading;
 }
 
 /** Recadre la vue sur la zone des dés après un changement de taille ; les dés posés gardent leur place sur le tapis. */

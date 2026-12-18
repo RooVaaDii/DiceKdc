@@ -258,8 +258,3 @@
 .game .dice-zone .mat-motto .mm-lys { width: 22px; height: 22px; filter: drop-shadow(0 1.5px 0 rgba(255, 196, 170, 0.22)); }
 @keyframes motto-in { from { opacity: 0; transform: scale(0.96); } }
 
-/* Rien ne marque : le dé qui peut sauver le tour (Sorcière, Ange gardien), cerclé et nommé ; on le touche pour agir */
-.dice-zone > .save-ring { position: absolute; left: calc(var(--x, 0.5) * 100%); top: calc(var(--y, 0.5) * 100%); width: calc(var(--die, 56px) * 1.5); aspect-ratio: 1; translate: -50% -50%; border-radius: 50%; box-shadow: 0 0 0 3px var(--bg, #f6ecdc), 0 0 0 8px color-mix(in srgb, var(--bg, #f6ecdc) 30%, transparent); pointer-events: none; z-index: 2; animation: save-ring 1.1s ease-in-out infinite; }
-.dice-zone > .save-ring b { position: absolute; left: 50%; top: 100%; translate: -50% 6px; padding: 2px 8px; font: 600 11px / 1.3 var(--font-label); letter-spacing: 0.06em; text-transform: uppercase; white-space: nowrap; color: var(--bg, #f6ecdc); background: var(--ink, #3b1a12); }
-@keyframes save-ring { 50% { scale: 1.08; opacity: 0.75; } }
-@media (prefers-reduced-motion: reduce) { .dice-zone > .save-ring { animation: none; } }

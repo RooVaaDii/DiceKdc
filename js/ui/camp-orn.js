@@ -135,3 +135,71 @@ export const chestSvg = () => `<svg class="adv-chest" viewBox="0 0 120 96" aria-
 
 /** Nom de l'auberge, en titre. */
 export const signSvg = (name) => `<h2 class="adv-sign">${esc(name)}</h2>`;
+
+/* ------------------------------------------------------------------ */
+/* Ouverture d'un acte : paysage, route en losanges                     */
+/* ------------------------------------------------------------------ */
+
+/** Sapin en aplat : trois étages, pied en bas (b), hauteur h. */
+const fir = (x, b, h) => {
+  const w = h * 0.36;
+  return `M${f1(x)} ${f1(b - h)}L${f1(x + w * 0.55)} ${f1(b - h * 0.6)}H${f1(x + w * 0.3)}L${f1(x + w * 0.8)} ${f1(b - h * 0.28)}H${f1(x + w * 0.45)}L${f1(x + w)} ${f1(b)}H${f1(x - w)}L${f1(x - w * 0.45)} ${f1(b - h * 0.28)}H${f1(x - w * 0.8)}L${f1(x - w * 0.3)} ${f1(b - h * 0.6)}H${f1(x - w * 0.55)}Z`;
+};
+const firs = (list) => list.map(([x, b, h]) => fir(x, b, h)).join('');
+
+/** Paysage de l'acte en trois plans d'encre sous un soleil rouille (décor de l'acte au centre). */
+export function actLandscape(actId) {
+  const [d1, d2] = ACT_DECOR[actId] ?? ['foret', 'chateau'];
+  const focal = d2 === 'lune' ? d1 : d2;
+  const sun = actId === 'crypte' || actId === 'marais' ? 'al-moon' : 'al-sun';
+  return `<svg class="act-land" viewBox="0 0 360 190" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
+    <circle class="${sun}" cx="128" cy="74" r="44"/>
+    <g class="al-cloud"><rect x="236" y="38" width="74" height="9" rx="4.5"/><rect x="256" y="29" width="38" height="9" rx="4.5"/><rect x="30" y="52" width="46" height="7" rx="3.5"/></g>
+    <path class="al-far" d="M0 150Q60 118 120 132T240 120Q300 110 360 128V190H0Z"/>
+    ${DECORS[focal] ? `<svg class="al-focal" x="78" y="20" width="230" height="115" viewBox="0 0 160 80">${DECORS[focal]}</svg>` : ''}
+    <path class="al-mid" d="M0 190V150Q70 120 150 138Q230 156 300 128Q332 116 360 124V190Z"/>
+    <path class="al-firs" d="${firs([[18, 170, 88], [44, 166, 66], [68, 172, 46], [300, 166, 74], [330, 172, 96], [352, 170, 60]])}"/>
+    <path class="al-near" d="M0 190V176Q90 150 180 166T360 160V190Z"/>
+  </svg>`;
+}
+
+const DIAMOND_ICON = {
+  done: '<path d="M-6 0l4 4 8-9" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>',
+  now: '<path d="M-7-7l14 14M7-7L-7 7M-8-4l4-4M8-4l-4-4M-8 4l4 4M8 4l-4 4" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/>',
+  lock: '<rect x="-5.5" y="-1.5" width="11" height="8.5" rx="1.5" fill="currentColor"/><path d="M-3.4-1.5v-2.6a3.4 3.4 0 0 1 6.8 0v2.6" fill="none" stroke="currentColor" stroke-width="2"/>',
+  boss: '<path d="M0-8c-5 0-8 3.2-8 7.4 0 3 1.5 5 3.3 6.2V8h9.4V5.6C6.5 4.4 8 2.4 8-.6 8-4.8 5-8 0-8Z" fill="currentColor"/><circle cx="-3" cy="-.5" r="2" class="al-hole"/><circle cx="3" cy="-.5" r="2" class="al-hole"/>',
+};
+
+/** Route de l'acte : un losange par étape, fait (coche), en cours (épées), à venir (cadenas), boss au bout. */
+export function actRoute(c) {
+  const act = D.ACTS[c.act] ?? D.ACTS[0];
+  const n = act.route.length;
+  const W = 360;
+  const pts = Array.from({ length: n }, (_, k) => {
+    const x = 30 + (k * (W - 60)) / Math.max(1, n - 1);
+    const y = 96 - (k / Math.max(1, n - 1)) * 52 + (k % 2 ? -8 : 8);
+    return [f1(x), f1(y)];
+  });
+  let path = `M${pts[0][0]} ${pts[0][1]}`;
+  for (let k = 1; k < n; k++) {
+    const [x0, y0] = pts[k - 1];
+    const [x1, y1] = pts[k];
+    const mx = f1((x0 + x1) / 2);
+    path += `C${mx} ${y0} ${mx} ${y1} ${x1} ${y1}`;
+  }
+  const marks = pts
+    .map(([x, y], k) => {
+      const st = k < c.step ? 'done' : k === c.step ? 'now' : 'lock';
+      const ico = k === n - 1 && st === 'lock' ? 'boss' : st;
+      const s = st === 'now' ? 17 : 13;
+      return `<g class="ar-node is-${st}" transform="translate(${x} ${y})" style="--k:${k}"><rect class="ar-halo" x="${-s - 5}" y="${-s - 5}" width="${2 * s + 10}" height="${2 * s + 10}" rx="4" transform="rotate(45)"/><rect class="ar-dia" x="${-s}" y="${-s}" width="${2 * s}" height="${2 * s}" rx="3" transform="rotate(45)"/><g class="ar-ico" transform="scale(${st === 'now' ? 1.05 : 0.85})">${DIAMOND_ICON[ico]}</g></g>`;
+    })
+    .join('');
+  return `<svg class="act-route" viewBox="0 0 ${W} 150" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Étape ${Math.min(c.step + 1, n)} sur ${n}">
+    <path class="ar-hill1" d="M0 150V96Q50 70 110 92T230 80Q290 66 360 86V150Z"/>
+    <path class="ar-firs" d="${firs([[16, 120, 52], [36, 126, 40], [96, 132, 34], [214, 128, 40], [236, 134, 30], [318, 116, 48], [342, 124, 58]])}"/>
+    <path class="ar-hill2" d="M0 150V128Q80 112 170 124T360 118V150Z"/>
+    <path class="ar-path" d="${path}"/>
+    ${marks}
+  </svg>`;
+}

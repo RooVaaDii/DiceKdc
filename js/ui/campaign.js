@@ -10,7 +10,8 @@ import { STYLE_WORD, dieLook } from '../dice-styles.js';
 import { powerBadge } from './power-icons.js';
 import { dieHtml } from './die.js';
 import { enemyArt, enemyCard, classArt, classIcon, placeIcon, relicIcon, heartIcon, shieldIcon, sealIcon } from './camp-art.js';
-import { ribbon, rays, sparkles, medal, mapHtml, scrollTop, scrollBottom, chestSvg, signSvg } from './camp-orn.js';
+import { ribbon, rays, sparkles, medal, mapHtml, scrollTop, scrollBottom, chestSvg, signSvg, actLandscape, actRoute } from './camp-orn.js';
+import { lys } from './art.js';
 
 const ROMAN = ['I', 'II', 'III', 'IV', 'V'];
 const reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -155,17 +156,35 @@ const SCREENS = {
   act(g, core) {
     const c = g.campaign;
     const act = C.actOf(c);
-    const n = C.actCount(c);
+    const n = act.route.length;
+    const done = Math.min(c.step, n);
+    const seal = (D.SEAL_OF_BOSS[act.boss] ?? []).length;
+    const R = D.SPOILS.boss;
+    const tiles = [
+      [`<svg class="rw-banner" viewBox="0 0 40 50" aria-hidden="true"><path d="M4 2h32v46L20 38 4 48Z"/></svg>${lys('rw-lys')}`, seal ? 'Un sceau brisé' : `${R.xp} XP`],
+      [`<svg viewBox="0 0 48 40" aria-hidden="true"><g class="rw-coins"><ellipse cx="17" cy="30" rx="12" ry="5"/><path d="M5 22v8h24v-8"/><ellipse cx="17" cy="22" rx="12" ry="5" class="rw-top"/><ellipse cx="33" cy="26" rx="11" ry="4.6"/><path d="M22 18v8h22v-8"/><ellipse cx="33" cy="18" rx="11" ry="4.6" class="rw-top"/><path d="M14 10v8h22v-8"/><ellipse cx="25" cy="10" rx="11" ry="4.6" class="rw-top"/></g></svg>`, `${R.gold} pièces`],
+      [`<svg viewBox="0 0 48 40" aria-hidden="true"><path class="rw-chest" d="M6 18h36v18H6Z"/><path class="rw-chest" d="M6 18c0-9 6-14 18-14s18 5 18 14Z"/><path class="rw-band" d="M4 17h40v3H4Z"/><rect class="rw-lock" x="20" y="15" width="8" height="9" rx="1.5"/></svg>`, 'Une relique'],
+    ]
+      .map(([ico, cap]) => `<li class="act-rw-t"><span class="act-rw-ico">${ico}</span><small>${cap}</small></li>`)
+      .join('');
     return screen(
       'act',
-      `<div class="act-card">
-        ${ribbon(`Acte ${ROMAN[c.act]}`, { tone: 'ink', size: 1.15, cls: 'act-rb' })}
-        <h1 class="act-name">${core.esc(act.name)}</h1>
-        <p class="act-intro">${core.esc(act.intro)}</p>
-        <div class="act-boss">${rays('boss-rays')}<span class="act-boss-card afr-iron">${enemyCard(act.boss)}</span><span class="act-boss-name"><small>Le maître des lieux</small>${core.esc(D.ENEMIES[act.boss].name)}<small>${core.esc(D.ENEMIES[act.boss].title)}</small></span></div>
-        <ol class="acts-track">${Array.from({ length: n }, (_, k) => `<li class="${k < c.act ? 'done' : k === c.act ? 'now' : ''}"><span>${ROMAN[k]}</span></li>`).join('')}</ol>
-      </div>
-      <div class="action-bar camp-actions"><button class="btn btn-primary" type="button" data-act="camp-tomap">En route</button></div>`
+      `<article class="act-sheet afr">
+        ${actLandscape(act.id)}
+        <div class="act-body">
+          <p class="act-k">Acte ${c.act + 1}</p>
+          <h1 class="act-name">${core.esc(act.name)}</h1>
+          <p class="act-rule" aria-hidden="true"><i></i><b></b><i></i></p>
+          <p class="act-intro">${core.esc(act.intro)}</p>
+        </div>
+        ${actRoute(c)}
+        <div class="act-prog"><span>Progression</span><b class="num">${done} / ${n}</b></div>
+        <ol class="act-seg" style="--n:${n}" aria-hidden="true">${Array.from({ length: n }, (_, k) => `<li class="${k < done ? 'on' : ''}"></li>`).join('')}</ol>
+        <h2 class="act-rw-h">Récompenses d’acte</h2>
+        <p class="act-rw-sub">${core.esc(D.ENEMIES[act.boss].name)}, ${core.esc(D.ENEMIES[act.boss].title)}, garde la fin de la route.</p>
+        <ul class="act-rw">${tiles}</ul>
+      </article>
+      <div class="action-bar camp-actions"><button class="btn btn-primary act-go" type="button" data-act="camp-tomap">Continuer <span aria-hidden="true">→</span></button></div>`
     );
   },
 
