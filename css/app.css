@@ -609,6 +609,8 @@ body:not([data-screen="game"]) #dice-layer { display: none; }
 .dice-zone.is-placed > .die[style*="--x"] { position: absolute; left: calc(var(--x) * 100%); top: calc(var(--y) * 100%); margin: calc(var(--die) / -2) 0 0 calc(var(--die) / -2); transform: rotate(var(--rot)); }
 .dice-zone.is-3d > .die { visibility: hidden; }
 .dice-zone > .die.in3d { opacity: 0; transition: none; }
+/* dés de l'app quand la 3D marche : jamais dessinés en 2D (ils ne servent que de cibles au toucher) */
+.dice-zone.virtual.gl > .die { opacity: 0; transition: none; animation: none; }
 
 /* ---------- Mouvement ---------- */
 

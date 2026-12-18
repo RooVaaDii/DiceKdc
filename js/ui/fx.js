@@ -2,6 +2,8 @@
 // Tout est en SVG vectoriel (net à toute taille, sans WebGL) : des traînées effilées qui font le tour du cadre
 // (tirets animés sur le contour, superposés du plus large et plus pâle au plus fin et plus vif), et des
 // éléments qui suivent le contour (animateMotion) : langues de feu, braises, runes, étincelles, arcs électriques.
+// Les variations (tirets, opacité, échelle, montée) sont des animations CSS (css/profile.css : fx-*), bien moins
+// coûteuses que leurs équivalents SMIL ; seuls les trajets le long du contour restent en animateMotion.
 //
 //   fxHtml(kind, cls, h) calque <svg> posé sur la bannière, qui déborde de 6cqw autour du cadre ; h : hauteur du cadre
 //   mountFx(root)       mouvement réduit : fige les effets de root sur une image
@@ -33,6 +35,9 @@ function contour(i, c = 7) {
 }
 
 let uid = 0;
+/** Animation CSS d'un élément (keyframes fx-* de css/profile.css) ; vars : propriétés --x lues par les keyframes. */
+const anim = (name, dur, delay = 0, vars = '', timing = '') =>
+  `style="animation:${name} ${r1(dur * 100) / 100}s ${timing || 'ease-in-out'} ${r1(delay * 100) / 100}s infinite${vars ? `;${vars}` : ''}"`;
 function rng(seed) {
   let s = seed >>> 0;
   return () => {
@@ -50,15 +55,17 @@ function trail(path, { head0 = 0, dur = 6, dir = 1, tail = 90, pieces = 6, layer
   const { d, len } = path;
   let out = '';
   const seg = tail / pieces;
+  const N = 1000 / len; // tirets mesurés en millièmes du tour (pathLength), pour des keyframes communes
   for (let k = pieces - 1; k >= 0; k--) {
     const taper = 1 - k / pieces;
+    // la pièce k couvre [tête - (k+1)·seg, tête - k·seg] ; à t = 0 le tiret commence à -offset = start
+    const start = (head0 * len - (k + 1) * seg) * N;
+    // fx-cw fait passer l'offset de 0 à -1000 en dur : l'offset -start est atteint à la fraction start/1000 (sens inverse : 1 - …)
+    const frac = ((((dir > 0 ? start : -start) / 1000) % 1) + 1) % 1;
+    const delay = -frac * dur + begin;
     for (const [w, op, col] of layers) {
-      // la pièce k couvre [tête - (k+1)·seg, tête - k·seg] ; le tiret commence à -offset
-      const start = head0 * len - (k + 1) * seg;
-      const o0 = -start;
-      const o1 = o0 - dir * len;
-      out += `<path d="${d}" fill="none" stroke="${col}" stroke-width="${r1(w * (0.35 + 0.65 * taper))}" stroke-opacity="${r1(op * taper * 100) / 100}" stroke-linecap="round"
-        stroke-dasharray="${r1(seg + 0.4)} ${r1(len - seg - 0.4)}" stroke-dashoffset="${r1(o0)}"><animate attributeName="stroke-dashoffset" values="${r1(o0)};${r1(o1)}" dur="${dur}s" begin="${begin}s" repeatCount="indefinite"/></path>`;
+      out += `<path d="${d}" pathLength="1000" fill="none" stroke="${col}" stroke-width="${r1(w * (0.35 + 0.65 * taper))}" stroke-opacity="${r1(op * taper * 100) / 100}" stroke-linecap="round"
+        stroke-dasharray="${r1((seg + 0.4) * N)} ${r1((len - seg - 0.4) * N)}" ${anim(dir > 0 ? 'fx-cw' : 'fx-ccw', dur, delay, '', 'linear')}/>`;
     }
   }
   return out;
@@ -94,27 +101,26 @@ function spots(n, i, r) {
 
 /** Scintillement : étoile à quatre branches qui s'allume et tourne un instant. */
 const twinkle = (x, y, s, dur, b, fill) =>
-  `<g transform="translate(${r1(x)} ${r1(y)})"><g opacity="0">${star4(s, fill)}<animate attributeName="opacity" values="0;1;0;0" keyTimes="0;.12;.3;1" dur="${dur}s" begin="${b}s" repeatCount="indefinite"/>
-    <animateTransform attributeName="transform" type="scale" values=".2;1.2;.2;.2" keyTimes="0;.12;.3;1" dur="${dur}s" begin="${b}s" repeatCount="indefinite"/></g></g>`;
+  `<g transform="translate(${r1(x)} ${r1(y)})"><g class="fx-o" ${anim('fx-twinkle', dur, b, '', 'linear')}>${star4(s, fill)}</g></g>`;
 
 /** Lueur du cadre qui respire : un trait large et pâle sur tout le contour. */
 const aura = (p, col, w, lo, hi, dur) =>
-  `<path d="${p.d}" fill="none" stroke="${col}" stroke-width="${w}" stroke-opacity="${lo}" stroke-linejoin="round"><animate attributeName="stroke-opacity" values="${lo};${hi};${lo}" dur="${dur}s" repeatCount="indefinite"/></path>`;
+  `<path d="${p.d}" fill="none" stroke="${col}" stroke-width="${w}" stroke-opacity="${hi}" stroke-linejoin="round" ${anim('fx-breathe', dur, 0, `--lo:${r1((lo / hi) * 100) / 100}`)}/>`;
 
 const FX = {
   /** Halo d'or : deux comètes dorées qui se poursuivent autour du cadre, une étoile à leur tête, le cadre qui rayonne et scintille. */
   halo() {
     const p = contour(1.2);
     const r = rng(5);
-    const layers = [[18, 0.1, '#ffd36b'], [10, 0.22, '#ffcf5a'], [5, 0.5, '#ffe08a'], [2.2, 0.95, '#fff1b8'], [1, 1, '#ffffff']];
+    const layers = [[16, 0.14, '#ffd36b'], [6, 0.45, '#ffe08a'], [2.2, 0.95, '#fff1b8'], [1, 1, '#ffffff']];
     let out = aura(p, '#ffd36b', 12, 0.08, 0.26, 4) + aura(p, '#fff1b8', 3, 0.15, 0.45, 4);
     for (const h of [0.1, 0.6]) {
-      out += trail(p, { head0: h, dur: 6, tail: 230, pieces: 10, layers });
-      out += rider(p, `<circle r="9" fill="#ffe9a0" opacity=".25"/><circle r="4.5" fill="#fff4c4" opacity=".6"/><g>${star4(8)}<animateTransform attributeName="transform" type="rotate" values="0;90" dur="1.4s" repeatCount="indefinite"/></g>`, { head0: h, dur: 6 });
-      for (let k = 1; k <= 4; k++)
-        out += rider(p, `<g transform="translate(${r1((r() - 0.5) * 6)} ${-r1(4 + r() * 6)}) scale(${r1(0.5 - k * 0.07)})">${star4(6)}</g>`, { head0: h, dur: 6, lag: k * 0.035 });
+      out += trail(p, { head0: h, dur: 6, tail: 230, pieces: 6, layers });
+      out += rider(p, `<circle r="9" fill="#ffe9a0" opacity=".25"/><circle r="4.5" fill="#fff4c4" opacity=".6"/><g ${anim('fx-spin', 1.4, 0, '', 'linear')}>${star4(8)}</g>`, { head0: h, dur: 6 });
+      for (let k = 1; k <= 2; k++)
+        out += rider(p, `<g transform="translate(${r1((r() - 0.5) * 6)} ${-r1(4 + r() * 6)}) scale(${r1(0.5 - k * 0.1)})">${star4(6)}</g>`, { head0: h, dur: 6, lag: k * 0.05 });
     }
-    spots(14, 0, r).forEach(([x, y, nx, ny], k) => (out += twinkle(x + nx * 3, y + ny * 3, r1(3 + r() * 3), r1(2.2 + r() * 2), r1(r() * 3), k % 3 ? '#fff6d0' : '#ffffff')));
+    spots(9, 0, r).forEach(([x, y, nx, ny], k) => (out += twinkle(x + nx * 3, y + ny * 3, r1(3 + r() * 3), r1(2.2 + r() * 2), r1(r() * 3), k % 3 ? '#fff6d0' : '#ffffff')));
     return out;
   },
 
@@ -125,25 +131,24 @@ const FX = {
     const dur = 7;
     let out = aura(p, '#ff6a1a', 10, 0.06, 0.2, 2.6);
     const lick = (h, w, c1, c2, c3, sp, k) =>
-      `<g><path d="M${-w} 0C${r1(-w * 1.1)} ${r1(-h * 0.5)} ${r1(-w * 0.5)} ${r1(-h * 0.8)} ${r1(w * 0.15)} ${-h}C${r1(-w * 0.05)} ${r1(-h * 0.7)} ${r1(w * 1.2)} ${r1(-h * 0.45)} ${w} 0Z" fill="${c1}" opacity=".85"/>
+      `<g ${anim('fx-lick', sp, -k * 0.13)}><path d="M${-w} 0C${r1(-w * 1.1)} ${r1(-h * 0.5)} ${r1(-w * 0.5)} ${r1(-h * 0.8)} ${r1(w * 0.15)} ${-h}C${r1(-w * 0.05)} ${r1(-h * 0.7)} ${r1(w * 1.2)} ${r1(-h * 0.45)} ${w} 0Z" fill="${c1}" opacity=".85"/>
         <path d="M${r1(-w * 0.62)} 0C${r1(-w * 0.55)} ${r1(-h * 0.32)} ${r1(-w * 0.1)} ${r1(-h * 0.45)} 0 ${r1(-h * 0.72)}C${r1(w * 0.2)} ${r1(-h * 0.4)} ${r1(w * 0.68)} ${r1(-h * 0.28)} ${r1(w * 0.62)} 0Z" fill="${c2}"/>
         <path d="M${r1(-w * 0.3)} 0C${r1(-w * 0.25)} ${r1(-h * 0.2)} 0 ${r1(-h * 0.3)} 0 ${r1(-h * 0.4)}C${r1(w * 0.1)} ${r1(-h * 0.25)} ${r1(w * 0.3)} ${r1(-h * 0.15)} ${r1(w * 0.3)} 0Z" fill="${c3}"/>
-        <animateTransform attributeName="transform" type="scale" values="1 1;.85 1.3;1.1 .78;.9 1.18;1 1" dur="${sp}s" begin="-${r1(k * 0.13)}s" repeatCount="indefinite"/></g>`;
+</g>`;
     for (const head0 of [0.15, 0.65]) {
-      out += trail(p, { head0, dur, tail: 240, pieces: 10, layers: [[16, 0.12, '#ff4a12'], [9, 0.26, '#ff7a1c'], [4.5, 0.55, '#ffa43a'], [2, 0.95, '#ffe08a'], [0.8, 1, '#fff6d8']] });
+      out += trail(p, { head0, dur, tail: 240, pieces: 6, layers: [[14, 0.16, '#ff4a12'], [5.5, 0.5, '#ff8a2a'], [2, 0.95, '#ffe08a'], [0.8, 1, '#fff6d8']] });
       // langues de feu irrégulières qui se chevauchent : hauteur, largeur, penchant et écart tirés au hasard
       let lag = 0;
-      for (let k = 0; k < 22; k++) {
-        const t = 1 - k / 22;
+      for (let k = 0; k < 15; k++) {
+        const t = 1 - k / 15;
         const hj = 0.55 + r() * 0.7;
         const tilt = r1((r() - 0.5) * 24 - 8);
         out += rider(p, `<g opacity="${r1((0.35 + 0.65 * t) * 100) / 100}"><g transform="translate(${r1((r() - 0.5) * 3)} 1.5) rotate(${tilt})">${lick(r1((4 + 14 * t) * hj), r1((2 + 2.6 * t) * (0.8 + r() * 0.4)), '#e8461a', '#ff9a2e', '#ffe9a8', r1(0.38 + r() * 0.3), k)}</g></g>`, { head0, dur, lag });
-        lag += 0.005 + r() * 0.008;
+        lag += 0.007 + r() * 0.011;
       }
-      for (let k = 0; k < 6; k++) {
+      for (let k = 0; k < 4; k++) {
         const life = r1(0.9 + r() * 0.9);
-        out += rider(p, `<g><circle r="${r1(0.7 + r() * 0.8)}" fill="#ffd27a"/><animateTransform attributeName="transform" type="translate" values="0 -4;${r1((r() - 0.5) * 10)} ${-r1(14 + r() * 10)}" dur="${life}s" begin="-${r1(r() * life)}s" repeatCount="indefinite"/>
-          <animate attributeName="opacity" values="1;0" dur="${life}s" repeatCount="indefinite"/></g>`, { head0, dur, lag: 0.01 + k * 0.03 });
+        out += rider(p, `<g ${anim('fx-spark', life, -r() * life, `--x:${r1((r() - 0.5) * 10)}px;--y:${-r1(14 + r() * 10)}px`, 'linear')}><circle r="${r1(0.7 + r() * 0.8)}" fill="#ffd27a"/></g>`, { head0, dur, lag: 0.01 + k * 0.03 });
       }
     }
     return out;
@@ -154,21 +159,19 @@ const FX = {
     const p = contour(1);
     const r = rng(9);
     let out = aura(p, '#ff5a1a', 14, 0.06, 0.2, 3.4) + aura(p, '#ff9a3d', 3, 0.2, 0.55, 2.2);
-    for (let k = 0; k < 30; k++) {
+    for (let k = 0; k < 20; k++) {
       const life = 1.8 + r() * 2;
       const rise = 10 + r() * 14;
       const s = 0.8 + r() * 1;
       const b = -r() * life;
       const col = r() > 0.55 ? '#ffd27a' : '#ff8a2a';
-      const ember = `<g><circle r="${r1(s * 2.6)}" fill="${col}" opacity=".22"/><circle r="${r1(s)}" fill="${col}"/><circle r="${r1(s * 0.45)}" fill="#fff6d8"/>
-        <animateTransform attributeName="transform" type="translate" values="0 0;${r1((r() - 0.5) * 8)} ${-r1(rise)}" dur="${r1(life)}s" begin="${r1(b)}s" repeatCount="indefinite"/>
-        <animate attributeName="opacity" values="0;1;.85;0" keyTimes="0;.12;.6;1" dur="${r1(life)}s" begin="${r1(b)}s" repeatCount="indefinite"/></g>`;
+      const ember = `<g ${anim('fx-ember', life, b, `--x:${r1((r() - 0.5) * 8)}px;--y:${-r1(rise)}px`, 'ease-out')}><circle r="${r1(s * 2.6)}" fill="${col}" opacity=".22"/><circle r="${r1(s)}" fill="${col}"/><circle r="${r1(s * 0.45)}" fill="#fff6d8"/></g>`;
       out += rider(p, ember, { head0: r(), dur: r1(12 + r() * 10), dir: r() > 0.5 ? 1 : -1 });
     }
     // foyers : des points du cadre qui s'embrasent un instant
     spots(8, 0, r).forEach(([x, y]) => {
       const d = r1(2 + r() * 2);
-      out += `<circle cx="${r1(x)}" cy="${r1(y)}" r="4" fill="#ff8a3a" opacity="0"><animate attributeName="opacity" values="0;.3;0" dur="${d}s" begin="${r1(r() * d)}s" repeatCount="indefinite"/></circle>`;
+      out += `<circle cx="${r1(x)}" cy="${r1(y)}" r="4" fill="#ff8a3a" fill-opacity=".3" class="fx-o" ${anim('fx-glow', d, -r() * d)}/>`;
     });
     return out;
   },
@@ -182,10 +185,10 @@ const FX = {
     const runes = 'ᚠᚢᚦᚨᚱᚲᚷᚹᚺᚾᛁᛃᛇᛈᛉᛊᛏᛒᛖᛗᛚᛜᛞᛟ';
     const line = Array.from({ length: 4 }, () => runes).join(' ');
     let out = `<path id="${id}" d="${o.d}" fill="none"/>` + aura(p, '#9b5ee0', 12, 0.06, 0.22, 3.6);
-    out += `<text font-family="serif" font-size="6.4" fill="#d9bfff" opacity=".7" letter-spacing="3.2"><textPath href="#${id}">${line}<animate attributeName="startOffset" values="0;-${r1(o.len / 4)}" dur="16s" repeatCount="indefinite"/></textPath>
-      <animate attributeName="opacity" values=".35;.8;.35" dur="3.6s" repeatCount="indefinite"/></text>`;
-    out += trail(p, { head0: 0.05, dur: 8, tail: 200, pieces: 9, layers: [[14, 0.1, '#9b5ee0'], [7, 0.28, '#b98af0'], [3, 0.7, '#d6b8ff'], [1.1, 1, '#f6eeff']] });
-    out += trail(q, { head0: 0.55, dur: 10, dir: -1, tail: 160, pieces: 8, layers: [[10, 0.1, '#6fd3ff'], [4.5, 0.3, '#8fdcff'], [1.8, 0.75, '#c8eeff'], [0.7, 1, '#ffffff']] });
+    out += `<text font-family="serif" font-size="6.4" fill="#d9bfff" fill-opacity=".8" letter-spacing="3.2" ${anim('fx-breathe', 3.6, 0, '--lo:.44')}><textPath href="#${id}">${line}<animate attributeName="startOffset" values="0;-${r1(o.len / 4)}" dur="16s" repeatCount="indefinite"/></textPath>
+</text>`;
+    out += trail(p, { head0: 0.05, dur: 8, tail: 200, pieces: 6, layers: [[14, 0.12, '#9b5ee0'], [4.5, 0.45, '#c39cf4'], [1.1, 1, '#f6eeff']] });
+    out += trail(q, { head0: 0.55, dur: 10, dir: -1, tail: 160, pieces: 5, layers: [[10, 0.12, '#6fd3ff'], [3, 0.5, '#a8e4ff'], [0.7, 1, '#ffffff']] });
     out += rider(p, `<circle r="7" fill="#c9a2ff" opacity=".3"/><circle r="2.6" fill="#fff"/>`, { head0: 0.05, dur: 8 });
     out += rider(q, `<circle r="6" fill="#8fdcff" opacity=".3"/><circle r="2.2" fill="#fff"/>`, { head0: 0.55, dur: 10, dir: -1 });
     return out;
@@ -195,9 +198,9 @@ const FX = {
   eclairs() {
     const p = contour(1);
     const r = rng(17);
-    let out = `<path d="${p.d}" fill="none" stroke="#7fbaff" stroke-width="12" stroke-opacity=".06"><animate attributeName="stroke-opacity" values=".05;.05;.35;.05;.25;.05;.05" keyTimes="0;.4;.43;.47;.5;.55;1" dur="2.8s" repeatCount="indefinite"/></path>`;
+    let out = `<path d="${p.d}" fill="none" stroke="#7fbaff" stroke-width="12" stroke-opacity=".35" ${anim('fx-flash', 2.8, 0, '', 'linear')}/>`;
     for (const h of [0.3, 0.8])
-      out += trail(p, { head0: h, dur: 4.4, tail: 150, pieces: 8, layers: [[14, 0.12, '#6fb4ff'], [6, 0.35, '#9ccaff'], [2.4, 0.85, '#d8ebff'], [0.9, 1, '#ffffff']] })
+      out += trail(p, { head0: h, dur: 4.4, tail: 150, pieces: 6, layers: [[14, 0.14, '#6fb4ff'], [4, 0.55, '#b4d6ff'], [0.9, 1, '#ffffff']] })
         + rider(p, `<circle r="8" fill="#9ccaff" opacity=".3"/><circle r="3" fill="#fff"/>`, { head0: h, dur: 4.4 });
     spots(12, 0, r).forEach(([x, y, nx, ny]) => {
       const ux = -ny;
@@ -211,8 +214,7 @@ const FX = {
       }
       const dur = r1(2 + r() * 2.4);
       const b = r1(r() * 3);
-      out += `<g opacity="0"><path d="${d}" fill="none" stroke="#8fc2ff" stroke-width="5" stroke-opacity=".3" stroke-linejoin="round"/><path d="${d}" fill="none" stroke="#e8f3ff" stroke-width="1.3" stroke-linejoin="round"/>
-        <animate attributeName="opacity" values="0;1;0;1;0;0" keyTimes="0;.03;.06;.09;.13;1" dur="${dur}s" begin="${b}s" repeatCount="indefinite"/></g>`;
+      out += `<g class="fx-o" ${anim('fx-bolt', dur, b, '', 'linear')}><path d="${d}" fill="none" stroke="#8fc2ff" stroke-width="5" stroke-opacity=".3" stroke-linejoin="round"/><path d="${d}" fill="none" stroke="#e8f3ff" stroke-width="1.3" stroke-linejoin="round"/></g>`;
     });
     return out;
   },
@@ -231,5 +233,6 @@ export function mountFx(root) {
   for (const svg of root.querySelectorAll('svg[data-fx]')) {
     svg.pauseAnimations?.();
     svg.setCurrentTime?.(1.5);
+    svg.classList.add('is-still');
   }
 }

@@ -48,6 +48,8 @@ let play = null; // { frames, order, t0, dur, resolve }
 const reduced = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 
 export const ready = () => phase === 'ready';
+/** La 3D est (ou sera) disponible : les dés de l'app ne s'affichent alors jamais en 2D. */
+export const usable = () => phase === 'ready' || phase === 'loading' || (phase !== 'off' && !reduced());
 export const flying = (key) => inFlight !== null && inFlight === key;
 export const placed = (key) => (landed && landed.key === key ? landed.at : null);
 export const shows = (key, c, v) => shownKey === key && cubes.get(c)?.v === v;

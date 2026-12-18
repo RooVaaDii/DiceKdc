@@ -68,6 +68,21 @@ document.addEventListener(
 );
 
 let tab = null; // onglet choisi (null : selon le contexte)
+const STEP = 25; // bannières montrées d'un coup (puis « Afficher la suite »)
+let shown = STEP;
+/** Bannières déjà dessinées (même profil, même apparence : même SVG), pour ne pas tout refaire à chaque mise à jour. */
+const plateMemo = new Map();
+function rankPlate(p, core) {
+  const look = lookOf(p.name, p);
+  const key = JSON.stringify([p, look, core.headOf(p.name)]);
+  let html = plateMemo.get(key);
+  if (!html) {
+    if (plateMemo.size > 400) plateMemo.clear();
+    html = plateHtml({ ...p, head: core.headOf(p.name) }, look, { slim: true, cls: 'rank-plate' });
+    plateMemo.set(key, html);
+  }
+  return html;
+}
 
 const TABS = [
   ['trophees', 'Trophées'],
@@ -109,17 +124,23 @@ function trophies(core) {
   if (!list.length) return `<p class="empty">Aucun profil pour l'instant : terminez une partie à deux joueurs nommés pour entrer au classement.</p>${foot}`;
   let rank = 0;
   let prev = null;
+  const ranks = list.map((p, k) => {
+    if (p.trophies !== prev) rank = k + 1;
+    prev = p.trophies;
+    return rank;
+  });
+  const more = list.length - shown;
   return `<ol class="rk-list troph-list">${list
+    .slice(0, shown)
     .map((p, k) => {
-      if (p.trophies !== prev) rank = k + 1;
-      prev = p.trophies;
+      const rank = ranks[k];
       return `<li class="troph-row is-plate" data-key="rk-${esc(p.id)}">
         <div class="tr-slide"><span class="tr-pos">${rank}</span>
-        <button class="tr-plate" type="button" data-act="rank-profile" data-id="${esc(p.id)}" aria-label="Fiche de ${esc(p.name)} : ${fmt(p.trophies ?? 0)} trophées, ${plural(p.wins ?? 0, 'victoire')}">${plateHtml({ ...p, head: core.headOf(p.name) }, lookOf(p.name, p), { slim: true, cls: 'rank-plate' })}</button></div>
+        <button class="tr-plate" type="button" data-act="rank-profile" data-id="${esc(p.id)}" aria-label="Fiche de ${esc(p.name)} : ${fmt(p.trophies ?? 0)} trophées, ${plural(p.wins ?? 0, 'victoire')}">${rankPlate(p, core)}</button></div>
         <button class="icon-btn tr-del" tabindex="-1" type="button" data-act="rank-del" data-id="${esc(p.id)}" aria-label="Supprimer ${esc(p.name)}">${core.ico('trash')}</button>
       </li>`;
     })
-    .join('')}</ol>${foot}`;
+    .join('')}</ol>${more > 0 ? `<button class="btn btn-ghost rank-more" type="button" data-act="rank-more">Afficher la suite (${more})</button>` : ''}${foot}`;
 }
 
 function deltaFor(g, p) {
@@ -333,6 +354,17 @@ export function render(_game, core, arg) {
     <button class="btn btn-ghost rank-essai" type="button" data-act="rank-essai">Profil d’essai : tout essayer</button>`;
 }
 
+/* Rangées hors de l'écran : rendu suspendu (content-visibility), leurs animations ne coûtent plus rien.
+   Réobservées après chaque rendu : morph peut avoir retiré la classe. */
+let offIO = null;
+export function after(el) {
+  offIO?.disconnect();
+  const rows = el.querySelectorAll('.troph-row.is-plate');
+  if (!rows.length || !('IntersectionObserver' in window)) return;
+  offIO = new IntersectionObserver((es) => es.forEach((e) => e.target.classList.toggle('is-off', !e.isIntersecting)), { rootMargin: '160px 0px' });
+  rows.forEach((r) => offIO.observe(r));
+}
+
 /** Données changées (partie, profils) : on redessine l'onglet s'il en dépend. */
 export function sync(core, what = 'game') {
   if (core.paneName() !== 'classement') return;
@@ -343,8 +375,13 @@ export function sync(core, what = 'game') {
 export const actions = {
   'rank-profile': (el, core) => core.openPane('profil', { id: el.dataset.id, from: 'classement' }),
   'rank-essai': (_el, core) => core.openPane('profil', { id: 'essai', from: 'classement' }),
+  'rank-more': (_el, core) => {
+    shown += STEP * 2;
+    core.refreshPane('classement');
+  },
   'rank-tab': (el, core) => {
     tab = el.dataset.tab;
+    shown = STEP;
     core.refreshPane('classement');
   },
   'rank-clear-past': (_el, core) => {

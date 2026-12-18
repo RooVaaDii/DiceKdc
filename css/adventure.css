@@ -131,8 +131,9 @@ button.map-node { padding: 0; border: 0; background: none; color: inherit; font:
 .vic-stage { position: relative; display: grid; place-items: center; margin: 8px 0 14px; }
 .camp .vic-art { position: relative; width: min(38vw, 150px); margin: 0; padding: 0 !important; background: none !important; }
 .camp .vic-art .enemy-card { display: block; }
-.vic-slash { position: absolute; left: -8%; top: 50%; width: 116%; height: 4px; background: var(--accent); rotate: -38deg; transform-origin: 0 50%; scale: 0 1; translate: 0 -50%; animation: adv-slash 360ms cubic-bezier(0.6, 0, 0.3, 1) 650ms forwards; }
-@keyframes adv-slash { to { scale: 1 1; } }
+.vic-skull { position: absolute; left: 50%; top: 50%; width: min(22vw, 84px); translate: -50% -50%; color: var(--ink); animation: adv-skull 420ms cubic-bezier(0.3, 1.5, 0.5, 1) 650ms both; }
+.vic-skull svg { display: block; width: 100%; height: auto; }
+@keyframes adv-skull { from { opacity: 0; scale: 2.2; } }
 .vic-banner.defeat .vic-art { filter: grayscale(0.6); }
 .spoils { display: flex; justify-content: center; gap: 28px; }
 .camp .spoil { display: grid; justify-items: center; gap: 4px; font: 600 26px / 1 var(--font-display); }
@@ -189,5 +190,5 @@ button.map-node { padding: 0; border: 0; background: none; color: inherit; font:
 
 @media (prefers-reduced-motion: reduce) {
   .map-road.is-next, .map-node.is-now .adv-medal, .map-flag, .sp-medal, .vic-rb, .lvl-burst, .adv-chest * { animation: none !important; }
-  .vic-slash { animation: none; scale: 1 1; }
+  .vic-skull { animation: none; }
 }

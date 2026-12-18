@@ -207,7 +207,7 @@ const SCREENS = {
     return screen(
       'victory',
       `<div class="vic-banner tier-${sp.tier}">
-        <div class="vic-stage">${rays(`vic-rays${sp.tier === 'boss' ? ' is-boss' : ''}`)}${sparkles(sp.tier === 'boss' ? 10 : 6)}<div class="vic-art slain afr-iron">${enemyCard(sp.enemy)}<i class="vic-slash"></i></div></div>
+        <div class="vic-stage">${rays(`vic-rays${sp.tier === 'boss' ? ' is-boss' : ''}`)}${sparkles(sp.tier === 'boss' ? 10 : 6)}<div class="vic-art slain afr-iron">${enemyCard(sp.enemy)}</div><span class="vic-skull" aria-hidden="true"><svg viewBox="0 0 64 64"><path d="M32 4C17 4 7 14 7 28c0 9 4 15 10 19v9c0 2 2 4 4 4h22c2 0 4-2 4-4v-9c6-4 10-10 10-19C57 14 47 4 32 4Z" fill="#3b1a12"/><circle cx="22" cy="29" r="7.5" fill="#f6ecdc"/><circle cx="42" cy="29" r="7.5" fill="#f6ecdc"/><path d="M32 38l-4 7h8Z" fill="#f6ecdc"/><path d="M24 50v8M32 50v8M40 50v8" stroke="#f6ecdc" stroke-width="2.4"/></svg></span></div>
         ${ribbon(sp.tier === 'boss' ? 'Boss vaincu !' : sp.tier === 'elite' ? 'Élite vaincue !' : 'Victoire !', { tone: 'gold', size: 1.1, cls: 'vic-rb' })}
         <h1 class="camp-title small">${core.esc(e.name)}</h1>
         <p class="muted">en ${sp.rounds} manche${sp.rounds > 1 ? 's' : ''}</p>

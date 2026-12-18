@@ -37,6 +37,8 @@ let settling = false; // prochain rendu après une annulation : dés reposés sa
 let lastKey = null; // clé du dernier lancer affiché
 let rollEnd = 0; // fin du lancer affiché (ms)
 let wait3d = null; // clé du lancer 3D qui attend la fin de la mise de côté : ses dés HTML restent cachés
+let failed3d = null; // clé d'un lancer que la 3D n'a pas pu montrer (deux essais) : ses dés restent en 2D
+const rethrows = new Map(); // clé -> lancers 3D refaits faute de cubes (lancer remplacé, écran redimensionné)
 let rollTimer = 0;
 let rolls = 0; // lancers affichés (window.__dk.rollsShown)
 let coreRef = null;
@@ -306,7 +308,7 @@ export function render(g, core) {
     <section class="tray" aria-label="Dés" data-key="tray">
       ${frameHtml('cartouche', 'tray-frame')}
       <div class="tray-in" data-toast-anchor>
-      <div class="cluster dice-zone ${virtual ? 'virtual' : 'real'}${rolling && !on3d ? ' is-rolling' : ''}${on3d ? ' is-placed' : ''}${V3.flying(rk) || (wait3d === rk && !!t.roll) ? ' is-3d' : ''}" data-dice-zone data-throw="${rolls % 2 ? 'r' : 'l'}" style="--cols:${cols}">${zone}</div>
+      <div class="cluster dice-zone ${virtual ? 'virtual' : 'real'}${rolling && !on3d ? ' is-rolling' : ''}${on3d ? ' is-placed' : ''}${V3.flying(rk) || (wait3d === rk && !!t.roll) ? ' is-3d' : ''}${virtual && V3.usable() && failed3d !== rk ? ' gl' : ''}" data-dice-zone data-throw="${rolls % 2 ? 'r' : 'l'}" style="--cols:${cols}">${zone}</div>
       <div class="tray-foot">
         <div class="kept-row" aria-label="${core.plural(kept.length, 'dé')} mis de côté">${keptRow}</div>
         <p class="turn-pts"><span class="turn-k">Ce tour</span> <span class="turn-v num" data-pts="${t.points}">${core.fmt(t.points)}</span></p>
@@ -355,7 +357,12 @@ function showRoll(count = true) {
   wait3d = null;
   const zone = $app()?.querySelector('[data-dice-zone]');
   if (!zone || reduced()) return;
-  if (V3.ready() && throw3d(zone)) return;
+  if (V3.usable() && failed3d !== rollKey(coreRef?.getGame())) {
+    // dés de l'app : toujours en 3D ; la bibliothèque encore en chargement lance dès qu'elle est prête
+    if (V3.ready()) throw3d(zone);
+    else V3.preload().then((ok) => (ok ? rescue3d() : coreRef?.render()));
+    return;
+  }
   rollEnd = Date.now() + ROLL_MS;
   zone.dataset.throw = rolls % 2 ? 'r' : 'l';
   zone.classList.remove('is-rolling');
@@ -401,6 +408,23 @@ function throw3d(zone) {
     coreRef?.render();
   });
   return true;
+}
+
+/** Un lancer sans cubes (lancer remplacé trop vite, 3D vidée par un changement de taille, bibliothèque arrivée
+ *  après coup) : on le relance en 3D, deux fois au plus ; ensuite seulement ses dés s'affichent en 2D. */
+function rescue3d() {
+  const g = coreRef?.getGame();
+  if (!g?.virtual || !g.turn.roll || !V3.ready()) return;
+  const key = rollKey(g);
+  if (V3.flying(key) || V3.placed(key) || wait3d === key || failed3d === key) return;
+  const zone = $app()?.querySelector('[data-dice-zone]');
+  const n = rethrows.get(key) ?? 0;
+  if (rethrows.size > 50) rethrows.clear();
+  rethrows.set(key, n + 1);
+  if (n >= 2 || !zone || !throw3d(zone)) {
+    failed3d = key;
+    coreRef?.render();
+  }
 }
 
 /* ---------- Avant / après le rendu : dés gardés qui glissent (FLIP), scores qui comptent ---------- */
@@ -531,7 +555,8 @@ export function after(g, core) {
     V3.clear();
     return;
   }
-  V3.preload();
+  // sans WebGL, la 3D s'éteint : les dés cachés en attendant (.gl) reviennent en 2D
+  V3.preload().then((ok) => !ok && $app()?.querySelector('[data-dice-zone].gl') && coreRef?.render());
   const key = rollKey(g);
   const sameGame = lastKey !== null && lastKey.split(':')[0] === g.id;
   const fresh = (key !== lastKey || fortuneOnce(g)) && !!g.turn.roll;
@@ -573,6 +598,8 @@ export function after(g, core) {
   }
   const keep = new Set([...(zoneEl?.querySelectorAll('.die.in3d[data-c]') ?? [])].map((el) => Number(el.dataset.c)));
   V3.prune(key, keep);
+  // lancer à l'écran sans cubes ni lancer prévu : il part en 3D (jamais de dés 2D tant que la 3D marche)
+  if (g.turn.roll && !reduced() && wait3d !== key && !(fresh && sameGame && !settling) && !V3.flying(key) && !V3.placed(key)) queueMicrotask(rescue3d);
 }
 
 /* ------------------------------------------------------------------ */
