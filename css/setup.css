@@ -175,9 +175,11 @@
 .me-new .input { flex: 1; min-width: 0; }
 .me-later { margin-top: 6px; }
 
-/* Têtes verrouillées (js/heads.js : headGridHtml) : grisées, le palier qui les débloque en dessous */
-.head-pick.is-locked { opacity: 1; cursor: default; }
-.head-pick.is-locked .head { filter: grayscale(1) brightness(0.55); opacity: 0.55; }
-.head-pick.is-locked span { color: var(--muted, #7a6a5c); }
+/* Têtes verrouillées (js/heads.js : headGridHtml) : en couleur, un cadenas sur l'épaule et le palier en dessous */
+.head-pick.is-locked { position: relative; opacity: 1; cursor: default; }
+.head-pick.is-locked .head { filter: none; opacity: 1; }
+.head-pick.is-locked > span:not(.head-lock) { color: var(--muted, #7a6a5c); }
+.head-lock { position: absolute; top: 4px; right: calc(50% - 40px); display: grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; background: var(--ink, #2a1712); color: var(--bg, #f8ecdc); box-shadow: 0 0 0 2px var(--bg, #f8ecdc); }
+.head-lock .icon { width: 15px; height: 15px; }
 .head-pick .head-need { max-width: 84px; font: 500 11px / 1.15 var(--font); color: var(--muted, #7a6a5c); text-align: center; }
 .rv-rewards .rv-head, .pro-reward .pro-reward-head { width: 56px; }

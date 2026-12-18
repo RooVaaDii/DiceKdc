@@ -3,6 +3,7 @@
 // partagé, sinon une tête par défaut tirée du nom (stable d'un appareil à l'autre).
 import { read, write } from './store.js';
 import { FREE_HEADS, headNeed, ownsHead, RULE } from './unlocks.js';
+import { icon } from './ui/icons.js';
 
 export const HEADS = [
   ['chevalier', 'Chevalier'], ['chaperon', 'Chaperon'], ['mage', 'Mage'], ['eveque', 'Évêque'], ['roi', 'Roi'], ['archer', 'Archer'],
@@ -34,7 +35,9 @@ export function headGridHtml({ cur, unlocked = new Set(), act, extra = '' }) {
     const need = headNeed(h.id);
     const open = h.id === cur || ownsHead(h.id, unlocked);
     const lock = open ? '' : `<small class="head-need">${RULE[need]?.label ?? ''}</small>`;
-    return `<button class="head-pick${open ? '' : ' is-locked'}" type="button" data-act="${act}" ${extra} data-h="${h.id}" aria-pressed="${h.id === cur}" aria-label="${h.label}${open ? '' : ` : verrouillée, ${RULE[need]?.label ?? ''}`}" ${open ? '' : 'disabled'}>${headHtml(h.id)}<span>${h.label}</span>${lock}</button>`;
+    // la tête garde ses couleurs : seul un cadenas, et le palier en dessous, disent qu'elle est à débloquer
+    const badge = open ? '' : `<span class="head-lock">${icon('lock')}</span>`;
+    return `<button class="head-pick${open ? '' : ' is-locked'}" type="button" data-act="${act}" ${extra} data-h="${h.id}" aria-pressed="${h.id === cur}" aria-label="${h.label}${open ? '' : ` : verrouillée, ${RULE[need]?.label ?? ''}`}" ${open ? '' : 'disabled'}>${headHtml(h.id)}${badge}<span>${h.label}</span>${lock}</button>`;
   }).join('');
 }
 
