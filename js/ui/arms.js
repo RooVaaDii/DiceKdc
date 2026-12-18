@@ -8,6 +8,7 @@
 // lui donnent du relief. Couleurs accordées à la DA (encre #3b1a12, crème, rouille).
 import { LYS } from './art.js';
 import { RULE } from '../unlocks.js';
+import { RICH, richField } from './fields.js';
 
 const INK = '#3b1a12';
 
@@ -376,7 +377,7 @@ export function armsSvg(look, o = {}) {
   const a = paint(look.t1, `${id}a`, defs);
   const b = paint(look.t2, `${id}b`, defs);
   const ct = TINCTURES[look.ct] ?? TINCTURES.or;
-  let field = fieldSvg(look.field, a, b, H);
+  let field = RICH.has(look.field) ? richField(look.field, TINCTURES[look.t1] ?? TINCTURES.gueules, TINCTURES[look.t2] ?? TINCTURES.or, 100, H) : fieldSvg(look.field, a, b, H);
   if (look.field === 'bordure') field += `<path d="${outline}" fill="${a}" stroke="${INK}" stroke-width="1.6" transform="translate(50 ${H / 2}) scale(.78) translate(-50 ${-H / 2})"/>`;
   const cy = look.field === 'cercle' ? H * 0.46 + 4 : look.shape === 'rond' ? 60 : 54;
   const size = look.field === 'cercle' ? H * 0.52 : look.field === 'bordure' ? 50 : look.shape === 'losange' ? 46 : 60;
@@ -401,34 +402,6 @@ export function armsSvg(look, o = {}) {
   <path d="${outline}" fill="none" stroke="${INK}" stroke-opacity=".8" stroke-width="1.3" stroke-linejoin="round" transform="translate(50 ${H / 2}) scale(.95) translate(-50 ${-H / 2})"/>
   ${crownSvg(crown, false)}
 </svg>`;
-}
-
-/** Fanion des armoiries (boîte 100 × 230) : étoffe au fond et au meuble, galon d'or, plis, pointe en queue d'aronde. */
-export function pennantSvg(look) {
-  const id = `pn${++uid}`;
-  const H = 200;
-  const cut = 'M6 10H94V200L50 172L6 200Z';
-  const defs = [];
-  const a = paint(look.t1, `${id}a`, defs);
-  const b = paint(look.t2, `${id}b`, defs);
-  const ct = TINCTURES[look.ct] ?? TINCTURES.or;
-  const charge = chargeSvg(look.charge, ct, { y: look.field === 'cercle' ? H * 0.46 + 4 : 82, size: 62 });
-  return `<svg class="arms arms-pennant" viewBox="-4 -6 108 216" aria-hidden="true" focusable="false">
-  <defs>${defs.join('')}<clipPath id="${id}c"><path d="${cut}"/></clipPath>
-    <linearGradient id="${id}f" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#000" stop-opacity=".28"/><stop offset=".22" stop-color="#fff" stop-opacity=".14"/>
-      <stop offset=".45" stop-color="#000" stop-opacity=".12"/><stop offset=".7" stop-color="#fff" stop-opacity=".1"/><stop offset="1" stop-color="#000" stop-opacity=".3"/></linearGradient></defs>
-  <path d="${cut}" fill="${INK}" opacity=".3" transform="translate(3 4)"/>
-  <g clip-path="url(#${id}c)">${fieldSvg(look.field, a, b, H)}${charge}<rect x="0" y="0" width="100" height="${H}" fill="url(#${id}f)"/></g>
-  <path d="M13 10V188L50 164L87 188V10" fill="none" stroke="${TINCTURES.or}" stroke-width="3"/><path d="M13 10V188L50 164L87 188V10" fill="none" stroke="${INK}" stroke-opacity=".45" stroke-width=".8" transform="translate(1.4 0)"/>
-  <path d="${cut}" fill="none" stroke="${INK}" stroke-width="3.4" stroke-linejoin="round"/>
-  <rect x="-2" y="2" width="104" height="10" rx="5" fill="${TINCTURES.or}" stroke="${INK}" stroke-width="3"/><path d="M4 5.5H96" stroke="#fff" stroke-opacity=".6" stroke-width="1.6"/>
-</svg>`;
-}
-
-/** Ornement seul (derrière ou devant), dans la boîte de l'écu : pour timbrer une tête. */
-export function ornamentSvg(crown, behind, cls = '') {
-  const inner = crownSvg(crown ?? 'aucun', behind);
-  return inner ? `<svg class="${cls}" viewBox="${shieldBox(crown).vb}" aria-hidden="true" focusable="false">${inner}</svg>` : '';
 }
 
 function shieldBox(crown) {

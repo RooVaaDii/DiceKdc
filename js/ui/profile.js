@@ -8,13 +8,14 @@ import { plateHtml, partPreview } from './plate.js';
 import { mountFx } from './fx.js';
 import { statsHtml } from './ranking.js';
 import { revealFor } from './reveal.js';
+import { meName } from './me.js';
 
 export const title = 'Profil';
 
 const TABS = [
-  ['armes', 'Armoiries'],
   ['exploits', 'Exploits'],
   ['stats', 'Statistiques'],
+  ['armes', 'Armoiries'],
 ];
 const KINDS = [
   ['frame', 'Cadre'],
@@ -37,7 +38,7 @@ const KIND_LABEL = { shape: 'Écu', field: 'Fond', tincture: 'Couleur', charge: 
 // état du panneau (un seul profil ouvert à la fois)
 let st = fresh(null);
 function fresh(id) {
-  return { id, from: null, load: 'idle', data: null, tab: 'armes', kind: 'field', target: 't1', draft: null, saving: false, entered: false };
+  return { id, from: null, load: 'idle', data: null, tab: id === 'essai' ? 'armes' : 'exploits', kind: 'field', target: 't1', draft: null, saving: false, entered: false };
 }
 
 // Profil d'essai : tout est débloqué, rien ne part au serveur (armoiries, nom et tête gardés sur l'appareil).
@@ -205,7 +206,15 @@ export function render(_game, core, arg) {
   }
   const p = profileOf(core);
   const back = `<div class="pro-top">${st.from ? `<button class="btn btn-ghost pf-back" type="button" data-act="pro-back">${core.ico('back')}Retour</button>` : '<i></i>'}${
-    isEssai() ? '' : `<button class="btn btn-ghost pro-try" type="button" data-act="pro-essai">Tout essayer</button>`
+    isEssai()
+      ? ''
+      : `<span class="pro-top-r">${
+          p && meName(core).toLowerCase() !== p.name.toLowerCase()
+            ? `<button class="btn btn-ghost pro-try" type="button" data-act="me-set" data-name="${core.esc(p.name)}">C’est moi</button>`
+            : p
+              ? '<span class="pro-me-tag">C’est toi</span>'
+              : ''
+        }<button class="btn btn-ghost pro-try" type="button" data-act="pro-essai">Tout essayer</button></span>`
   }</div>`;
   if (!p) {
     return `<div class="pro">${back}<p class="empty">${st.load === 'err' ? 'Profil introuvable (hors ligne ?).' : 'Chargement du profil…'}</p></div>`;

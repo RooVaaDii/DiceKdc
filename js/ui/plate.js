@@ -1,11 +1,12 @@
-// Bannière de joueur : plaque horizontale (rapport 3 : 1) composée comme une carte de joueur :
-//   fanion des armoiries · buste du capybara (orné : couronne, lauriers, gloire, ailes) · nom, trophées, niveau et
+// Bannière de joueur : plaque horizontale (rapport 15 : 4) composée comme une carte de joueur :
+//   écu des armoiries · buste du capybara (orné : couronne, lauriers, gloire, ailes) · nom, trophées, niveau et
 //   expérience · médailles épinglées · ruban « Niv. » · décor estompé (château, moulin, lune, dragon).
-// Le cadre est un SVG (boîte 300 × 100, même rapport que la plaque) : dix matières, chacune avec ses ornements
+// Le cadre est un SVG (boîte 300 × 80, même rapport que la plaque) : dix matières, chacune avec ses ornements
 // (cimier, rivets, coins, rubans, runes, braises) ; l'effet animé (js/ui/fx.js) tourne autour du cadre.
 // Tout est dimensionné en cqw : la même plaque sert en grand (profil) et en vignette (éditeur, révélation).
 import { LYS } from './art.js';
-import { TINCTURES, pennantSvg, medalSvg, medalSlotSvg, partSwatch } from './arms.js';
+import { TINCTURES, armsSvg, medalSvg, medalSlotSvg, partSwatch } from './arms.js';
+import { RICH, richField } from './fields.js';
 import { headHtml } from '../heads.js';
 import { fxHtml } from './fx.js';
 import { levelOf, MEDALS_MAX } from '../unlocks.js';
@@ -13,9 +14,16 @@ import { icon } from './icons.js';
 
 const INK = '#3b1a12';
 const LIGHT = new Set(['or', 'argent', 'hermine']);
+/** Fonds chargés : un voile sombre derrière le texte. */
+const BUSY = new Set(['gemmes', 'vitrail', 'marbre']);
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const fmt = (n) => n.toLocaleString('fr-FR').replace(/[\u202f\u00a0 ]/g, '\u00a0');
 const f1 = (n) => Math.round(n * 10) / 10;
+/** Boîte du cadre : 300 × H (même rapport que la plaque). */
+const H = 80;
+/** Pièces dessinées pour le bas d'une boîte de 100 : remontées au bas de la boîte. */
+const bot = (g) => `<g transform="translate(0 ${H - 100})">${g}</g>`;
+const mid = (g) => `<g transform="translate(0 ${H / 2 - 50})">${g}</g>`;
 
 /* ------------------------------------------------------------------ */
 /* Matières (dégradés partagés, posés une fois dans la page)           */
@@ -52,13 +60,13 @@ if (typeof document !== 'undefined' && !document.querySelector('.plate-defs')) d
 /* Géométrie du cadre                                                  */
 /* ------------------------------------------------------------------ */
 
-/** Rectangle aux coins coupés, rentré de i (boîte 300 × 100). */
+/** Rectangle aux coins coupés, rentré de i (boîte 300 × H). */
 function oct(i, c = 7) {
   const k = Math.max(1, c - i * 0.4142);
   const a = f1(i);
   const p = [
-    [a + k, a], [300 - a - k, a], [300 - a, a + k], [300 - a, 100 - a - k],
-    [300 - a - k, 100 - a], [a + k, 100 - a], [a, 100 - a - k], [a, a + k],
+    [a + k, a], [300 - a - k, a], [300 - a, a + k], [300 - a, H - a - k],
+    [300 - a - k, H - a], [a + k, H - a], [a, H - a - k], [a, a + k],
   ];
   return `M${p.map(([x, y]) => `${f1(x)} ${f1(y)}`).join('L')}Z`;
 }
@@ -74,14 +82,14 @@ function band(mat, w, { shine = false, c = 7 } = {}) {
 }
 /** Le même motif dans les quatre coins (dessiné pour le coin haut-gauche). */
 const corners = (g) =>
-  ['', 'translate(300 0) scale(-1 1)', 'translate(0 100) scale(1 -1)', 'translate(300 100) scale(-1 -1)'].map((t) => `<g transform="${t}">${g}</g>`).join('');
+  ['', 'translate(300 0) scale(-1 1)', `translate(0 ${H}) scale(1 -1)`, `translate(300 ${H}) scale(-1 -1)`].map((t) => `<g transform="${t}">${g}</g>`).join('');
 const lys = (x, y, s, fill, stroke = 'none', sw = 0) =>
   `<path d="${LYS}" transform="translate(${f1(x - s / 2)} ${f1(y - s / 2)}) scale(${s / 100})" fill="${fill}" stroke="${stroke}" stroke-width="${sw ? f1(sw / (s / 100)) : 0}" paint-order="stroke"/>`;
 const rivet = (x, y, r = 1) => `<circle cx="${x}" cy="${y}" r="${r}" fill="${INK}" fill-opacity=".55"/><circle cx="${f1(x - r * 0.3)}" cy="${f1(y - r * 0.3)}" r="${f1(r * 0.45)}" fill="#fff" fill-opacity=".6"/>`;
 const rivets = (w, n = 7) =>
   Array.from({ length: n }, (_, k) => {
     const x = f1(30 + (k * 240) / (n - 1));
-    return rivet(x, f1(w / 2)) + rivet(x, f1(100 - w / 2));
+    return rivet(x, f1(w / 2)) + rivet(x, f1(H - w / 2));
   }).join('');
 const st = `stroke="${INK}" stroke-width=".9" stroke-linejoin="round"`;
 
@@ -97,8 +105,68 @@ function laurelBranch(x0, x1, y, mat = 'gold') {
   return `<path d="M${x0} ${y}Q${f1((x0 + x1) / 2)} ${y - 7} ${x1} ${y - 2}" fill="none" stroke="#7a5010" stroke-width="1"/>${leaves.join('')}`;
 }
 const gem = (x, y, r, id = 'pl-gem') => `<circle cx="${x}" cy="${y}" r="${r}" fill="url(#${id})" stroke="${INK}" stroke-width=".7"/>`;
-const ribbons = `<path d="M3 24L-11 19L-6 32L-13 46L3 41Z" fill="url(#pl-ribbon)" ${st}/><path d="M3 24L-6 32L3 41" fill="none" stroke="#5a1a0e" stroke-width=".7"/>
-  <g transform="translate(300 0) scale(-1 1)"><path d="M3 24L-11 19L-6 32L-13 46L3 41Z" fill="url(#pl-ribbon)" ${st}/><path d="M3 24L-6 32L3 41" fill="none" stroke="#5a1a0e" stroke-width=".7"/></g>`;
+/** Rubans de gueules aux deux bouts, à mi-hauteur : bande pliée derrière le cadre, queue d'aronde, liserés d'or. */
+const ribbonL = `<g transform="translate(0 ${H / 2 - 40})">
+  <path d="M5 30L-4 32V48L5 50Z" fill="#5e170b" ${st}/>
+  <path d="M-4 32H-15L-10.5 40L-15 48H-4Z" fill="url(#pl-ribbon)" ${st}/>
+  <path d="M-14 33.6H-4.6M-14 46.4H-4.6" stroke="#f4d57a" stroke-width=".55"/>
+  <path d="M-4 32L1 34V46L-4 48" fill="none" stroke="#000" stroke-opacity=".3" stroke-width=".6"/></g>`;
+const ribbons = `${ribbonL}<g transform="translate(300 0) scale(-1 1)">${ribbonL}</g>`;
+
+/** Filigrane gravé le long d'une bande : rinceau ondulé, vrilles et petites feuilles (bande du haut, de x0 à x1, milieu y). */
+function vine(x0, x1, y, amp = 1.3, step = 9) {
+  let d = `M${x0} ${y}`;
+  let curls = '';
+  for (let x = x0, k = 0; x < x1 - step / 2; x += step, k++) {
+    const s = k % 2 ? 1 : -1;
+    d += `Q${f1(x + step / 2)} ${f1(y + s * amp * 2)} ${f1(x + step)} ${y}`;
+    const cx = x + step / 2;
+    const cy = y + s * amp * 1.05;
+    curls += `M${f1(cx)} ${f1(cy)}c${f1(-1.4)} ${f1(-s * 0.2)} ${f1(-1.6)} ${f1(-s * 1.4)} ${f1(-0.5)} ${f1(-s * 1.5)}c.6 0 .7 ${f1(s * 0.6)} .2 ${f1(s * 0.8)}`;
+  }
+  return `<path d="${d}${curls}" fill="none" stroke="#6b4510" stroke-opacity=".75" stroke-width=".42" stroke-linecap="round"/>
+    <path d="${d}" fill="none" stroke="#fff6d0" stroke-opacity=".45" stroke-width=".3" transform="translate(.25 .3)"/>`;
+}
+/** Rinceaux sur les quatre bandes d'un cadre d'épaisseur w (le haut laisse la place du cimier). */
+const vines = (w, gap = [126, 174]) =>
+  `${vine(18, gap[0], w / 2)}${vine(gap[1], 282, w / 2)}${vine(18, 282, H - w / 2)}` +
+  `<g transform="matrix(0 1 1 0 0 0)">${vine(16, H - 16, w / 2)}</g><g transform="matrix(0 1 -1 0 300 0)">${vine(16, H - 16, w / 2)}</g>`;
+/** Rang de perles sur un contour intérieur. */
+function beads(i, gapTop = null, r = 0.62, sp = 3.3) {
+  const k = Math.max(1, 7 - i * 0.4142);
+  const pts = [[i + k, i], [300 - i - k, i], [300 - i, i + k], [300 - i, H - i - k], [300 - i - k, H - i], [i + k, H - i], [i, H - i - k], [i, i + k]];
+  let out = '';
+  for (let n = 0; n < pts.length; n++) {
+    const [x0, y0] = pts[n];
+    const [x1, y1] = pts[(n + 1) % pts.length];
+    const L = Math.hypot(x1 - x0, y1 - y0);
+    const m = Math.max(1, Math.floor(L / sp));
+    for (let j = 0; j < m; j++) {
+      const x = x0 + ((x1 - x0) * (j + 0.5)) / m;
+      const y = y0 + ((y1 - y0) * (j + 0.5)) / m;
+      if (gapTop && y < i + 0.1 && x > gapTop[0] && x < gapTop[1]) continue;
+      out += `<circle cx="${f1(x)}" cy="${f1(y)}" r="${r}"/>`;
+    }
+  }
+  return `<g fill="url(#pl-gold)" stroke="#5a3a10" stroke-width=".22">${out}</g>`;
+}
+/** Volute d'or (fil doré cerné d'encre) : un trait d, une couche d'encre puis l'or et un reflet. */
+const wire = (d, w = 1.7, mat = 'gold') =>
+  `<path d="${d}" fill="none" stroke="${INK}" stroke-width="${f1(w + 1)}" stroke-linecap="round"/><path d="${d}" fill="none" stroke="url(#pl-${mat})" stroke-width="${w}" stroke-linecap="round"/><path d="${d}" fill="none" stroke="#fffbe6" stroke-opacity=".55" stroke-width="${f1(w * 0.28)}" stroke-linecap="round" transform="translate(-.2 -.3)"/>`;
+/** Coin orné (coin haut-gauche) : feuille d'acanthe sur la diagonale, deux rinceaux le long des bords, une gemme. */
+function cornerOrn(w, g = 'pl-gem', big = 1, mat = 'gold') {
+  const s = big;
+  const arm = `M${f1(w + 1)} ${f1(w + 2.5)}C${f1(w + 6 * s)} ${f1(w - 0.5)} ${f1(w + 13 * s)} ${f1(w - 0.8)} ${f1(w + 18 * s)} ${f1(w + 1.6 * s)}C${f1(w + 21 * s)} ${f1(w + 3.6 * s)} ${f1(w + 19 * s)} ${f1(w + 7 * s)} ${f1(w + 16 * s)} ${f1(w + 6 * s)}C${f1(w + 14 * s)} ${f1(w + 5.2 * s)} ${f1(w + 15 * s)} ${f1(w + 3 * s)} ${f1(w + 16.6 * s)} ${f1(w + 3.6 * s)}`;
+  const leaf = `M${f1(w * 0.5)} ${f1(w * 0.5)}C${f1(w + 4 * s)} ${f1(w - 1 * s)} ${f1(w + 7 * s)} ${f1(w + 3 * s)} ${f1(w + 8 * s)} ${f1(w + 8 * s)}C${f1(w + 3 * s)} ${f1(w + 7 * s)} ${f1(w - 1 * s)} ${f1(w + 4 * s)} ${f1(w * 0.5)} ${f1(w * 0.5)}Z`;
+  return `${wire(arm, 1.7, mat)}<g transform="matrix(0 1 1 0 0 0)">${wire(arm, 1.7, mat)}</g>
+    <path d="${leaf}" fill="url(#pl-${mat})" ${st}/><path d="M${f1(w * 0.5 + 1)} ${f1(w * 0.5 + 1)}L${f1(w + 6 * s)} ${f1(w + 6 * s)}" stroke="#7a5010" stroke-width=".5"/>
+    ${gem(f1(w * 0.55 + 1.2), f1(w * 0.55 + 1.2), f1(2.2 * s), g)}<circle cx="${f1(w * 0.55 + 0.5)}" cy="${f1(w * 0.55 + 0.5)}" r="${f1(0.7 * s)}" fill="#fff" fill-opacity=".7"/>`;
+}
+/** Grandes volutes en C de part et d'autre du cimier (x = centre). */
+const crestScrolls = (y = 1, sp = 12) => {
+  const c = `M${150 - sp} ${y + 3}C${150 - sp - 6} ${y + 3} ${150 - sp - 10} ${y - 1} ${150 - sp - 9} ${y - 5}C${150 - sp - 8} ${y - 8} ${150 - sp - 4} ${y - 8} ${150 - sp - 3.6} ${y - 5.4}C${150 - sp - 3.2} ${y - 3.6} ${150 - sp - 5.4} ${y - 3} ${150 - sp - 5.6} ${y - 4.6}`;
+  return `${wire(c, 1.5)}<g transform="translate(300 0) scale(-1 1)">${wire(c, 1.5)}</g>`;
+};
 const RUNES = 'ᚠᚢᚦᚨᚱᚲᚷᚹᚺᚾᛁᛃᛇᛈᛉᛊᛏᛒᛖᛗᛚᛜᛞᛟ';
 
 /**
@@ -113,7 +181,7 @@ const FRAMES = {
       <path d="${oct(4.2)}" fill="none" stroke="#94502c" stroke-width=".6"/>
       ${corners(`<path d="M7.5 4.2L10.5 7.2L7.5 10.2L4.5 7.2Z" fill="#94502c"/>`)}
       <path d="M140 0.9H160" stroke="#f6ecdc" stroke-width="2.6"/>${lys(150, 0.5, 13, '#94502c', '#f6ecdc', 1.6)}
-      <path d="M146 100H154" stroke="#f6ecdc" stroke-width="2.6"/><path d="M150 96.6L153 100L150 103.4L147 100Z" fill="#94502c"/>`,
+      ${bot(`<path d="M146 100H154" stroke="#f6ecdc" stroke-width="2.6"/><path d="M150 96.6L153 100L150 103.4L147 100Z" fill="#94502c"/>`)}`,
   },
   chene: {
     w: 4.6,
@@ -130,7 +198,7 @@ const FRAMES = {
     svg: () => `${band('leather', 4.6)}
       <path d="${oct(2.3)}" fill="none" stroke="#f1d9b0" stroke-opacity=".85" stroke-width=".5" stroke-dasharray="2.2 1.6"/>
       ${corners(`<path d="M0 7L7 0H17L0 17Z" fill="url(#pl-gold)" ${st}/>${rivet(6.5, 6.5, 1.3)}`)}
-      ${[60, 105, 195, 240].map((x) => rivet(x, 2.3, 1.05) + rivet(x, 97.7, 1.05)).join('')}
+      ${[60, 105, 195, 240].map((x) => rivet(x, 2.3, 1.05) + rivet(x, H - 2.3, 1.05)).join('')}
       <circle cx="150" cy="1" r="6" fill="url(#pl-gold)" ${st}/>${lys(150, 1, 8, '#7e2313')}`,
   },
   fer: {
@@ -139,8 +207,8 @@ const FRAMES = {
     svg: () => `${band('iron', 4.4, { shine: true })}${rivets(4.4)}
       <path d="M131 1Q141 1 145 -5L150 -13L155 -5Q159 1 169 1V4.4H131Z" fill="url(#pl-iron)" ${st}/>
       <path d="M140 3.4Q145 2 147.4 -3L150 -8L152.6 -3Q155 2 160 3.4" fill="none" stroke="${INK}" stroke-opacity=".5" stroke-width=".6"/>${lys(150, -1.4, 8.5, INK)}
-      <path d="M-6 50L0 42L6 50L0 58Z" fill="url(#pl-iron)" ${st}/>${gem(0, 50, 1.8)}
-      <path d="M294 50L300 42L306 50L300 58Z" fill="url(#pl-iron)" ${st}/>${gem(300, 50, 1.8)}`,
+      ${mid(`<path d="M-6 50L0 42L6 50L0 58Z" fill="url(#pl-iron)" ${st}/>${gem(0, 50, 1.8)}
+      <path d="M294 50L300 42L306 50L300 58Z" fill="url(#pl-iron)" ${st}/>${gem(300, 50, 1.8)}`)}`,
   },
   bronze: {
     w: 4.6,
@@ -155,28 +223,29 @@ const FRAMES = {
     lvl: 'ice',
     fx: 'sparks',
     svg: () => `${band('ice', 4.2, { shine: true })}
-      ${corners(`<path d="M2 2L-7 -5L-2 1L-9 4L1 4Z M5 0L3 -9L7 -1Z M0 5L-9 3L-1 7Z" fill="url(#pl-ice)" ${st}/>`)}
-      ${[40, 75, 225, 260].map((x) => `<path d="M${x} 0L${x + 2} -5L${x + 4} 0Z" fill="url(#pl-ice)" ${st}/><path d="M${x} 100L${x + 2} 106L${x + 4} 100Z" fill="url(#pl-ice)" ${st}/>`).join('')}
+      ${corners(`<path d="M2 2L-7 -5L-2 1L-9 4L1 4Z M5 0L3 -9L7 -1Z M0 5L-9 3L-1 7Z" fill="url(#pl-ice)" ${st}/>${cornerOrn(4.2, 'pl-vgem', 0.9, 'ice')}`)}
+      ${[40, 75, 225, 260].map((x) => `<path d="M${x} 0L${x + 2} -5L${x + 4} 0Z" fill="url(#pl-ice)" ${st}/><path d="M${x} ${H}L${x + 2} ${H + 6}L${x + 4} ${H}Z" fill="url(#pl-ice)" ${st}/>`).join('')}
       <g transform="translate(150 -1)" stroke="#5d8fb8" stroke-width="1.3" stroke-linecap="round"><circle r="7" fill="url(#pl-ice)" stroke="${INK}" stroke-width=".9"/>${[0, 60, 120].map((a) => `<path d="M0 -5V5M-2 -3.6L0 -2L2 -3.6M-2 3.6L0 2L2 3.6" transform="rotate(${a})" fill="none"/>`).join('')}</g>`,
   },
   or: {
     w: 5,
     lvl: 'gold',
-    svg: () => `${ribbons}${band('gold', 5, { shine: true })}
-      <path d="${oct(6.6)}" fill="none" stroke="url(#pl-gold)" stroke-width="1"/><path d="${oct(7.2)}" fill="none" stroke="${INK}" stroke-opacity=".5" stroke-width=".5"/>
-      ${corners(`<path d="M9 13Q8 6 15 7Q19 8 18 11Q16 13 14 11" fill="none" stroke="url(#pl-gold)" stroke-width="1.2"/><path d="M9 13Q8 6 15 7Q19 8 18 11Q16 13 14 11" fill="none" stroke="${INK}" stroke-opacity=".5" stroke-width=".35"/>`)}
-      ${laurelBranch(140, 116, 2)}${laurelBranch(160, 184, 2)}
+    svg: () => `${ribbons}${band('gold', 5, { shine: true })}${vines(5)}
+      <path d="${oct(6.4)}" fill="none" stroke="#7e2313" stroke-width=".9"/>${beads(7.6, [128, 172], 0.55, 3.1)}
+      ${corners(cornerOrn(5))}
+      ${laurelBranch(138, 112, 2)}${laurelBranch(162, 188, 2)}${crestScrolls(1.4, 11)}
       <path d="M140 -9H160V2C160 9 155 12.5 150 14.5C145 12.5 140 9 140 2Z" fill="url(#pl-gold)" ${st}/>
-      <path d="M142.6 -6.4H157.4V2C157.4 7.4 153.6 10 150 11.6C146.4 10 142.6 7.4 142.6 2Z" fill="#7e2313"/>${lys(150, 1.6, 10.5, '#f4d57a')}
-      <path d="M150 94L156 100L150 106L144 100Z" fill="url(#pl-gold)" ${st}/>${gem(150, 100, 2.2)}`,
+      <path d="M142.6 -6.4H157.4V2C157.4 7.4 153.6 10 150 11.6C146.4 10 142.6 7.4 142.6 2Z" fill="#7e2313"/><path d="M144 -5H156" stroke="#fff" stroke-opacity=".25" stroke-width=".8"/>${lys(150, 1.6, 10.5, '#f4d57a', INK, 0.5)}
+      ${bot(`${wire('M136 99C140 104 145 104 147 100M164 99C160 104 155 104 153 100', 1.2)}<path d="M150 93.5L156.5 100L150 106.5L143.5 100Z" fill="url(#pl-gold)" ${st}/>${gem(150, 100, 2.4)}`)}`,
   },
   braise: {
     w: 4.8,
     lvl: 'red',
     svg: () => `${band('ember', 4.8)}
       <g class="pl-ember" fill="none" stroke="#ff8a2a" stroke-width=".8" stroke-linecap="round">
-        <path d="M14 2.4L22 1.4L30 3.4L41 1.8L52 3L60 2M96 2.6L108 1.6L117 3.2L130 2M170 2.2L181 3.4L193 1.6L205 3M240 2L251 3.4L262 1.8L276 3M20 97.6L31 98.6L44 96.8L55 98.2M110 97.4L122 98.8L134 97L148 98.4M190 98L202 96.6L214 98.4L228 97.2M262 97.6L274 98.8L286 97.2M2.4 22L1.4 34L3.2 46L1.8 60M297.6 30L298.6 44L297 58L298.4 72"/></g>
-      ${corners(`<path d="M2 2L-8 -8L-1 4ZM2 2L-8 -8L4 -1Z" fill="url(#pl-ember)" ${st}/>`)}
+        <path d="M14 2.4L22 1.4L30 3.4L41 1.8L52 3L60 2M96 2.6L108 1.6L117 3.2L130 2M170 2.2L181 3.4L193 1.6L205 3M240 2L251 3.4L262 1.8L276 3M2.4 18L1.4 30L3.2 42L1.8 56M297.6 22L298.6 36L297 50L298.4 62"/></g>
+      ${bot(`<path class="pl-ember" d="M20 97.6L31 98.6L44 96.8L55 98.2M110 97.4L122 98.8L134 97L148 98.4M190 98L202 96.6L214 98.4L228 97.2M262 97.6L274 98.8L286 97.2" fill="none" stroke="#ff8a2a" stroke-width=".8" stroke-linecap="round"/>`)}
+      ${corners(`<path d="M2 2L-8 -8L-1 4ZM2 2L-8 -8L4 -1Z" fill="url(#pl-ember)" ${st}/>${cornerOrn(4.8, 'pl-fire', 1, 'ember')}`)}
       <path d="M141 -1H159L156 5H144Z" fill="url(#pl-ember)" ${st}/>
       <path class="pl-flame" d="M150 -14C152 -9 156 -7 156 -3C156 0 153 -1 150 -1C147 -1 144 0 144 -3C144 -7 148 -8 150 -14Z" fill="url(#pl-fire)" ${st}/>`,
   },
@@ -185,22 +254,25 @@ const FRAMES = {
     lvl: 'violet',
     svg: () => `${band('stone', 5)}
       <g class="pl-rune" fill="#dcc0ff" font-family="serif" font-size="3.6" text-anchor="middle">
-        ${Array.from({ length: 22 }, (_, k) => `<text x="${f1(20 + k * 12.4)}" y="3.8">${RUNES[k % RUNES.length]}</text><text x="${f1(20 + k * 12.4)}" y="98.6">${RUNES[(k + 7) % RUNES.length]}</text>`).join('')}</g>
-      ${corners(`<path d="M2 2L9 2L2 9Z" fill="url(#pl-vgem)" ${st}/>`)}
+        ${Array.from({ length: 22 }, (_, k) => `<text x="${f1(20 + k * 12.4)}" y="3.8">${RUNES[k % RUNES.length]}</text><text x="${f1(20 + k * 12.4)}" y="${H - 1.4}">${RUNES[(k + 7) % RUNES.length]}</text>`).join('')}</g>
+      ${corners(cornerOrn(5, 'pl-vgem', 1, 'stone'))}
       <path d="M150 -10L157 0L150 10L143 0Z" fill="url(#pl-vgem)" ${st}/><path d="M150 -10L150 10M143 0H157" stroke="#fff" stroke-opacity=".35" stroke-width=".5"/>`,
   },
   royal: {
     w: 6,
     lvl: 'gold',
     fx: 'sparks',
-    svg: () => `${ribbons}${band('gold', 6, { shine: true })}
-      <path d="${oct(7.4)}" fill="none" stroke="#7e2313" stroke-width="1.6"/><path d="${oct(8.6)}" fill="none" stroke="url(#pl-gold)" stroke-width=".8"/>
-      ${corners(`${gem(7, 7, 2.6)}<path d="M12 4Q20 3 24 8" fill="none" stroke="#7a5010" stroke-width=".6"/>`)}
-      ${laurelBranch(138, 108, 3)}${laurelBranch(162, 192, 3)}
+    svg: () => `${ribbons}${band('gold', 6, { shine: true })}${vines(6, [118, 182])}
+      <path d="${oct(7.2)}" fill="none" stroke="#7e2313" stroke-width="1.5"/><path d="${oct(8.3)}" fill="none" stroke="url(#pl-gold)" stroke-width=".7"/>${beads(9.4, null, 0.5, 3)}
+      ${corners(cornerOrn(6, 'pl-gem', 1.25))}
+      ${[60, 96, 204, 240].map((x) => `${gem(x, 3, 1.4)}${gem(x, H - 3, 1.4)}`).join('')}
+      ${laurelBranch(136, 104, 3)}${laurelBranch(164, 196, 3)}${crestScrolls(2, 13)}
       <path d="M139 -4H161V4C161 11 156 15 150 17C144 15 139 11 139 4Z" fill="url(#pl-gold)" ${st}/>
-      <path d="M142 -1.4H158V4C158 9.6 154 12.6 150 14.2C146 12.6 142 9.6 142 4Z" fill="#7e2313"/>${lys(150, 5, 10.5, '#f4d57a')}
-      <path d="M140 -5L138 -17L144.5 -11L150 -20L155.5 -11L162 -17L160 -5Z" fill="url(#pl-gold)" ${st}/>${gem(150, -9, 1.6)}${gem(143, -8.5, 1.1)}${gem(157, -8.5, 1.1)}
-      <path d="M150 93L157 100L150 107L143 100Z" fill="url(#pl-gold)" ${st}/>${gem(150, 100, 2.6)}`,
+      <path d="M142 -1.4H158V4C158 9.6 154 12.6 150 14.2C146 12.6 142 9.6 142 4Z" fill="#7e2313"/><path d="M143.4 0H156.6" stroke="#fff" stroke-opacity=".25" stroke-width=".8"/>${lys(150, 5, 10.5, '#f4d57a', INK, 0.5)}
+      <path d="M140 -5L138 -17L144.5 -11L150 -20L155.5 -11L162 -17L160 -5Z" fill="url(#pl-gold)" ${st}/><path d="M139.6 -5H160.4V-2.4H139.6Z" fill="url(#pl-gold)" ${st}/>
+      ${gem(150, -8.6, 1.7)}${gem(143.4, -8.4, 1.15, 'pl-vgem')}${gem(156.6, -8.4, 1.15, 'pl-vgem')}
+      <circle cx="138" cy="-17.6" r="1.4" fill="#fbf4e4" ${st}/><circle cx="150" cy="-20.8" r="1.6" fill="#fbf4e4" ${st}/><circle cx="162" cy="-17.6" r="1.4" fill="#fbf4e4" ${st}/>
+      ${bot(`${wire('M134 99.5C139 105.5 145 105 147.5 100.5M166 99.5C161 105.5 155 105 152.5 100.5', 1.3)}<path d="M150 92.5L157.5 100L150 107.5L142.5 100Z" fill="url(#pl-gold)" ${st}/>${gem(150, 100, 2.8)}<circle cx="149" cy="99" r=".8" fill="#fff" fill-opacity=".7"/>`)}`,
   },
 };
 const FRAME_ALIAS = { bois: 'chene' };
@@ -267,7 +339,7 @@ export function plateHtml(p, look, o = {}) {
   const F = FRAMES[frame];
   const base = TINCTURES[look.t1] ?? TINCTURES.gueules;
   const alt = TINCTURES[look.t2] ?? TINCTURES.or;
-  const light = LIGHT.has(look.t1);
+  const light = look.field === 'dore' || (LIGHT.has(look.t1) && !['etoiles', 'gemmes', 'vitrail'].includes(look.field));
   const { level, xp, need } = levelOf(p);
   const medals = (look.medals ?? []).slice(0, MEDALS_MAX);
   const slots = Array.from({ length: MEDALS_MAX }, (_, i) => `<li style="--i:${i}">${medals[i] ? medalSvg(medals[i], 'plate-medal') : medalSlotSvg('plate-medal')}</li>`).join('');
@@ -276,9 +348,9 @@ export function plateHtml(p, look, o = {}) {
   const decor = DECORS[look.decor] ? `<svg class="plate-decor dc-${look.decor}" viewBox="0 0 160 80" aria-hidden="true">${DECORS[look.decor]}</svg>` : '';
   const sparks = F.fx === 'sparks' && !o.mini ? `<span class="plate-sparks" aria-hidden="true">${Array.from({ length: 7 }, (_, i) => `<i style="--i:${i}"></i>`).join('')}</span>` : '';
   return `<div class="plate fr-${frame} lvl-${F.lvl}${light ? ' is-light' : ''}${look.crown === 'rayons' ? ' has-rays' : ''}${o.cls ? ` ${o.cls}` : ''}" style="--a:${base};--b:${alt};--bw:${f1(F.w / 3)}cqw" role="img" aria-label="Bannière de ${esc(p.name)}, niveau ${level}">
-    <span class="plate-in f-${look.field}" aria-hidden="true"><i class="plate-light"></i>${decor}</span>
-    <svg class="plate-frame" viewBox="0 0 300 100" preserveAspectRatio="none" aria-hidden="true">${F.svg()}</svg>
-    <span class="plate-flag" aria-hidden="true">${pennantSvg(look)}</span>
+    <span class="plate-in f-${look.field}${BUSY.has(look.field) ? ' is-busy' : ''}" aria-hidden="true">${RICH.has(look.field) ? `<svg class="plate-rich" viewBox="0 0 300 ${H}" preserveAspectRatio="xMidYMid slice">${richField(look.field, base, alt, 300, H)}</svg>` : ''}<i class="plate-light"></i>${decor}</span>
+    <svg class="plate-frame" viewBox="0 0 300 ${H}" preserveAspectRatio="none" aria-hidden="true">${F.svg()}</svg>
+    <span class="plate-arms" aria-hidden="true">${armsSvg(look)}</span>
     ${o.edit ? `<button class="plate-head" type="button" data-act="pro-head" aria-label="Changer de tête">${head}<i class="plate-pen">${icon('edit')}</i></button>` : `<span class="plate-head">${head}</span>`}
     <i class="plate-sep plate-sep-1" aria-hidden="true"></i>
     <span class="plate-main">

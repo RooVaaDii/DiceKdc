@@ -274,11 +274,15 @@ export function preload() {
         const now = `${innerWidth}x${innerHeight}`;
         if (now === last) return;
         last = now;
-        if (cubes.size || inFlight) {
-          clear();
-          onReset?.();
-        }
+        if (!cubes.size && !inFlight) return;
+        // la vue change de taille (barre d'adresse, retour dans l'app, rotation) : on recadre la caméra sur la zone
+        // sans toucher aux dés ; s'ils ne tiennent plus, on efface (la 2D prend le relais jusqu'au lancer suivant)
+        if (!refit()) clear();
+        onReset?.();
       });
+      // contexte WebGL perdu (appli en arrière-plan, mémoire) : on le laisse revenir puis on redessine
+      renderer.domElement.addEventListener('webglcontextlost', (e) => e.preventDefault());
+      renderer.domElement.addEventListener('webglcontextrestored', () => draw());
       return true;
     })
     .catch((e) => {
@@ -289,6 +293,15 @@ export function preload() {
       return false;
     });
   return loading;
+}
+
+/** Recadre la vue sur la zone des dés après un changement de taille ; les dés posés gardent leur place sur le tapis. */
+function refit() {
+  const zoneEl = document.querySelector('[data-dice-zone]');
+  if (!view || !zoneEl || !frame(zoneEl, view.px)) return false;
+  if (landed && !inFlight) for (const cube of cubes.values()) landed.at.set(cube.c, spotOf(cube));
+  draw();
+  return true;
 }
 
 /** Caméra au-dessus du tapis, un peu inclinée ; un dé posé au centre de la zone mesure `px` pixels. */

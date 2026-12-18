@@ -1,255 +1,181 @@
-// Effets animés autour du cadre d'une bannière (halo d'or, flammes, braises, arcanes, éclairs) : une traînée
-// discrète qui fait le tour du cadre. Un seul contexte WebGL, partagé, dessine chaque effet visible puis le recopie
-// dans sa toile 2D (pas de limite de contextes).
+// Effets animés autour du cadre d'une bannière : halo d'or, flammes, braises, arcanes, éclairs.
+// Tout est en SVG vectoriel (net à toute taille, sans WebGL) : des traînées effilées qui font le tour du cadre
+// (tirets animés sur le contour, superposés du plus large et plus pâle au plus fin et plus vif), et des
+// éléments qui suivent le contour (animateMotion) : langues de feu, braises, runes, étincelles, arcs électriques.
 //
-//   fxHtml(kind, cls)   emplacement <canvas data-fx> posé sur la bannière, qui déborde un peu de son cadre
-//   mountFx(root)       anime les emplacements de root ; ceux qui quittent la page sont oubliés
+//   fxHtml(kind, cls)   calque <svg> posé sur la bannière, qui déborde de 4cqw autour du cadre
+//   mountFx(root)       mouvement réduit : fige les effets de root sur une image
 //
-// Le cadre est le rectangle du parent (.plate) : sa demi-taille (box) et l'échelle (sc : 1 = 1 % de sa hauteur)
-// sont passées au shader, en pixels de la toile. Sans WebGL : rien. Mouvement réduit : une image fixe.
+// Boîte : celle du cadre (300 × 80, js/ui/plate.js) agrandie de 12 de chaque côté.
 
-const KINDS = { halo: 1, braises: 2, flammes: 3, arcane: 4, eclairs: 5 };
-export const FX_KINDS = Object.keys(KINDS);
+const KINDS = ['halo', 'braises', 'flammes', 'arcane', 'eclairs'];
+export const FX_KINDS = KINDS;
 
-export const fxHtml = (kind, cls = '') => (KINDS[kind] ? `<canvas class="fx fx-${kind}${cls ? ` ${cls}` : ''}" data-fx="${kind}" aria-hidden="true"></canvas>` : '');
+const W = 300;
+const H = 80;
+const M = 12;
+const r1 = (n) => Math.round(n * 10) / 10;
 
-const VERT = `attribute vec2 a;void main(){gl_Position=vec4(a,0.,1.);}`;
-
-const FRAG = `precision highp float;
-uniform float t;
-uniform int k;
-uniform vec2 res;
-uniform vec2 box;
-uniform float sc;
-float h1(float n){return fract(sin(n*127.1+.7)*43758.5453);}
-float h2(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
-float nz(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);
-  return mix(mix(h2(i),h2(i+vec2(1,0)),f.x),mix(h2(i+vec2(0,1)),h2(i+vec2(1,1)),f.x),f.y);}
-float fbm(vec2 p){float s=0.,a=.5;for(int i=0;i<4;i++){s+=a*nz(p);p=p*2.07+vec2(1.7,9.2);a*=.5;}return s;}
-float sdBox(vec2 p,vec2 b,float r){vec2 q=abs(p)-b+r;return length(max(q,0.))+min(max(q.x,q.y),0.)-r;}
-float P(){return 4.*(box.x+box.y);}
-// position le long du cadre (0..1), sens inverse des aiguilles d'une montre depuis le bas du bord droit
-float perim(vec2 p){vec2 b=box,a=abs(p);float s;
-  if(b.x-a.x<b.y-a.y) s=p.x>0.?b.y+p.y:2.*b.y+2.*b.x+(b.y-p.y);
-  else s=p.y>0.?2.*b.y+(b.x-p.x):4.*b.y+2.*b.x+(p.x+b.x);
-  return s/P();}
-vec2 edgePt(float s){vec2 b=box;float L=fract(s)*P();
-  if(L<2.*b.y)return vec2(b.x,L-b.y);L-=2.*b.y;
-  if(L<2.*b.x)return vec2(b.x-L,b.y);L-=2.*b.x;
-  if(L<2.*b.y)return vec2(-b.x,b.y-L);L-=2.*b.y;
-  return vec2(L-b.x,-b.y);}
-vec2 edgeN(float s){vec2 b=box;float L=fract(s)*P();
-  if(L<2.*b.y)return vec2(1.,0.);L-=2.*b.y;
-  if(L<2.*b.x)return vec2(0.,1.);L-=2.*b.x;
-  if(L<2.*b.y)return vec2(-1.,0.);return vec2(0.,-1.);}
-// halo d'or : deux filets de lumière qui tournent autour du cadre, queue qui s'évase, paillettes
-vec4 halo(vec2 p,float d,float s){
-  float c=0.,core=0.,sp=0.;
-  for(int j=0;j<2;j++){float fj=float(j);
-    float head=fract(t*.075+fj*.5);
-    float u=fract(head-s);
-    float wob=sin(s*70.+t*2.4+fj*3.)*sc*1.6*min(u*6.,1.);
-    float w=(.9+u*16.)*sc;
-    c+=exp(-u*7.)*exp(-pow((d-wob-.5*sc)/w,2.))*.55;
-    core+=exp(-u*45.)*exp(-pow((d-.5*sc)/(1.*sc),2.));
-    for(int q=0;q<6;q++){float fq=float(q)+fj*7.;
-      float ph=fract(t*.6+h1(fq));
-      vec2 at=edgePt(head-h1(fq+2.)*.06)+edgeN(head-h1(fq+2.)*.06)*(h1(fq+5.)-.35)*9.*sc*ph;
-      sp+=smoothstep(1.4*sc,0.,length(p-at))*(1.-ph);}
+/** Contour du cadre (coins coupés), rentré de i ; longueur exacte, pour les tirets. */
+function contour(i, c = 7) {
+  const k = Math.max(1, c - i * 0.4142);
+  const p = [
+    [i + k, i], [W - i - k, i], [W - i, i + k], [W - i, H - i - k],
+    [W - i - k, H - i], [i + k, H - i], [i, H - i - k], [i, i + k],
+  ];
+  let len = 0;
+  for (let n = 0; n < p.length; n++) {
+    const [x0, y0] = p[n];
+    const [x1, y1] = p[(n + 1) % p.length];
+    len += Math.hypot(x1 - x0, y1 - y0);
   }
-  float base=.07*exp(-abs(d)/(2.5*sc))*(.75+.25*sin(t*1.3));
-  float i=c+core*1.3+sp*.9+base;
-  vec3 col=mix(vec3(1.,.64,.16),vec3(1.,.97,.8),clamp(core+sp+c*.3,0.,1.));
-  return vec4(col*i,clamp(i,0.,1.));
-}
-// flammes : une flambée qui court sur le cadre, de petites langues tout autour
-vec4 flammes(vec2 p,float d,float s){
-  float head=fract(t*.06);
-  float u=fract(head-s);
-  float z=exp(-u*3.2)+.12;
-  float n=fbm(vec2(s*P()/(6.*sc),d/sc*.16-t*2.6));
-  float hgt=(2.+11.*z)*sc*(.4+n);
-  float lick=step(-1.*sc,d)*smoothstep(hgt,0.,d)*smoothstep(.25,.75,n);
-  float edge=exp(-abs(d)/(1.2*sc))*.5;
-  float i=clamp((lick*1.5+edge)*z,0.,1.);
-  vec3 col=mix(vec3(.7,.1,.02),vec3(1.,.5,.08),smoothstep(.05,.45,i));
-  col=mix(col,vec3(1.,.88,.55),smoothstep(.55,1.,i));
-  return vec4(col*i,i);
-}
-// braises : des escarbilles se détachent du cadre et montent, une lueur rougeoie au passage
-vec4 braises(vec2 p,float d,float s){
-  float head=fract(t*.05);
-  float u=fract(head-s);
-  float glow=exp(-abs(d)/(1.6*sc))*(.1+.45*exp(-u*4.));
-  float e=0.;
-  for(int j=0;j<26;j++){float fj=float(j);
-    float s0=h1(fj*1.31);
-    float ph=fract(t*(.16+h1(fj+.5)*.14)+h1(fj*7.3));
-    vec2 n=edgeN(s0);
-    vec2 at=edgePt(s0)+n*ph*7.*sc+vec2(sin(ph*7.+fj)*2.5*sc,ph*ph*16.*sc);
-    float r=(1.5-ph)*.9*sc;
-    float tw=.6+.4*sin(t*9.+fj*3.);
-    e+=smoothstep(r*2.2,r*.2,length(p-at))*(1.-ph)*tw;}
-  float i=clamp(glow+e,0.,1.);
-  vec3 col=mix(vec3(.85,.22,.03),vec3(1.,.78,.35),clamp(e,0.,1.));
-  return vec4(col*i,i);
-}
-// arcanes : un ruban violet tourne, des signes défilent juste au-dehors du cadre
-vec4 arcane(vec2 p,float d,float s){
-  float head=fract(t*.07);
-  float u=fract(head-s);
-  float zone=exp(-u*3.5);
-  float rib=exp(-pow((d-(1.+sin(s*40.-t*3.)*1.5)*sc)/(1.1*sc),2.))*zone;
-  float zm=exp(-u*6.);
-  float g=fract(s*P()/(7.*sc)-t*.8);
-  float marks=smoothstep(.5,.62,g)*smoothstep(.95,.8,g)*exp(-pow((d-5.*sc)/(.9*sc),2.))*zm;
-  float line=exp(-abs(d)/(1.4*sc))*(.06+.04*sin(t*2.))+exp(-abs(d)/(.8*sc))*zone*.4;
-  float i=clamp(rib*1.1+marks*.7+line,0.,1.);
-  vec3 col=mix(vec3(.45,.25,.9),vec3(.7,.9,1.),clamp(rib,0.,1.));
-  return vec4(col*i,i);
-}
-// éclairs : un arc électrique rampe sur le cadre, crépite et se ramifie
-vec4 eclairs(vec2 p,float d,float s){
-  float head=fract(t*.09);
-  float u=fract(head-s);
-  float zone=exp(-u*9.);
-  float st=floor(t*18.);
-  float off=(fbm(vec2(s*P()/(3.*sc),st*.71))-.5)*8.*sc;
-  float arc=exp(-pow((d-off)/(.55*sc),2.));
-  float gl=exp(-pow((d-off)/(4.*sc),2.))*.3;
-  float i=(arc+gl)*zone*(.7+.3*h1(st))+.05*exp(-abs(d)/(2.*sc));
-  i=clamp(i,0.,1.);
-  vec3 col=mix(vec3(.35,.6,1.),vec3(.95,.98,1.),clamp(arc*zone,0.,1.));
-  return vec4(col*i,i);
-}
-void main(){
-  vec2 p=gl_FragCoord.xy-res*.5;
-  float d=sdBox(p,box,3.*sc);
-  float s=perim(p);
-  vec4 o=vec4(0.);
-  if(k==1)o=halo(p,d,s);else if(k==2)o=braises(p,d,s);else if(k==3)o=flammes(p,d,s);else if(k==4)o=arcane(p,d,s);else if(k==5)o=eclairs(p,d,s);
-  gl_FragColor=o;
-}`;
-
-let gl = null;
-let glCanvas = null;
-let prog = null;
-let uT;
-let uK;
-let uRes;
-let uBox;
-let uSc;
-let broken = false;
-const items = new Set(); // { el, kind, ctx, seen }
-let raf = 0;
-let io = null;
-const t0 = performance.now();
-const reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
-
-function setup() {
-  if (gl || broken) return !!gl;
-  try {
-    glCanvas = document.createElement('canvas');
-    glCanvas.width = 1024;
-    glCanvas.height = 512;
-    gl = glCanvas.getContext('webgl', { premultipliedAlpha: true, preserveDrawingBuffer: true, antialias: false });
-    if (!gl) throw new Error('webgl');
-    const sh = (type, src) => {
-      const s = gl.createShader(type);
-      gl.shaderSource(s, src);
-      gl.compileShader(s);
-      if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s));
-      return s;
-    };
-    prog = gl.createProgram();
-    gl.attachShader(prog, sh(gl.VERTEX_SHADER, VERT));
-    gl.attachShader(prog, sh(gl.FRAGMENT_SHADER, FRAG));
-    gl.linkProgram(prog);
-    if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(prog));
-    gl.useProgram(prog);
-    const buf = gl.createBuffer();
-    gl.bindBuffer(gl.ARRAY_BUFFER, buf);
-    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
-    const loc = gl.getAttribLocation(prog, 'a');
-    gl.enableVertexAttribArray(loc);
-    gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
-    uT = gl.getUniformLocation(prog, 't');
-    uK = gl.getUniformLocation(prog, 'k');
-    uRes = gl.getUniformLocation(prog, 'res');
-    uBox = gl.getUniformLocation(prog, 'box');
-    uSc = gl.getUniformLocation(prog, 'sc');
-    return true;
-  } catch (e) {
-    console.warn('[effets]', e.message);
-    broken = true;
-    gl = null;
-    return false;
-  }
+  return { d: `M${p.map(([x, y]) => `${r1(x)} ${r1(y)}`).join('L')}Z`, len };
 }
 
-function draw(it, time) {
-  const el = it.el;
-  const host = el.parentElement;
-  if (!host) return;
-  const cw = el.clientWidth;
-  const ch = el.clientHeight;
-  if (!cw || !ch) return;
-  const dpr = Math.min(2, devicePixelRatio || 1, 1024 / cw, 512 / ch);
-  const w = Math.round(cw * dpr);
-  const h = Math.round(ch * dpr);
-  if (el.width !== w || el.height !== h) {
-    el.width = w;
-    el.height = h;
-  }
-  gl.viewport(0, 0, w, h);
-  gl.clearColor(0, 0, 0, 0);
-  gl.clear(gl.COLOR_BUFFER_BIT);
-  gl.uniform1f(uT, time + it.phase);
-  gl.uniform1i(uK, KINDS[it.kind]);
-  gl.uniform2f(uRes, w, h);
-  gl.uniform2f(uBox, (host.clientWidth / 2) * dpr, (host.clientHeight / 2) * dpr);
-  gl.uniform1f(uSc, (host.clientHeight / 100) * dpr);
-  gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
-  it.ctx.clearRect(0, 0, w, h);
-  it.ctx.drawImage(glCanvas, 0, glCanvas.height - h, w, h, 0, 0, w, h);
+let uid = 0;
+function rng(seed) {
+  let s = seed >>> 0;
+  return () => {
+    s = (s * 1664525 + 1013904223) >>> 0;
+    return s / 4294967296;
+  };
 }
 
-function loop(now) {
-  raf = 0;
-  const time = reduced() ? 2.2 : (now - t0) / 1000;
-  for (const it of items) {
-    if (!it.el.isConnected) {
-      items.delete(it);
-      io?.unobserve(it.el);
-      continue;
-    }
-    if (it.seen && (!reduced() || !it.done)) {
-      draw(it, time);
-      it.done = true;
+/**
+ * Traînée effilée : pièces successives (de la tête vers la queue) toujours alignées sur la même tête.
+ * head0 : position de départ de la tête (0–1 du tour), dur : durée d'un tour, dir : 1 horaire, -1 inverse.
+ * layers : [[largeur, opacité, couleur]] du plus large au plus fin ; tail : longueur de la queue (unités).
+ */
+function trail(path, { head0 = 0, dur = 6, dir = 1, tail = 90, pieces = 6, layers, begin = 0 }) {
+  const { d, len } = path;
+  let out = '';
+  const seg = tail / pieces;
+  for (let k = pieces - 1; k >= 0; k--) {
+    const taper = 1 - k / pieces;
+    for (const [w, op, col] of layers) {
+      // la pièce k couvre [tête - (k+1)·seg, tête - k·seg] ; le tiret commence à -offset
+      const start = head0 * len - (k + 1) * seg;
+      const o0 = -start;
+      const o1 = o0 - dir * len;
+      out += `<path d="${d}" fill="none" stroke="${col}" stroke-width="${r1(w * (0.35 + 0.65 * taper))}" stroke-opacity="${r1(op * taper * 100) / 100}" stroke-linecap="round"
+        stroke-dasharray="${r1(seg + 0.4)} ${r1(len - seg - 0.4)}" stroke-dashoffset="${r1(o0)}"><animate attributeName="stroke-dashoffset" values="${r1(o0)};${r1(o1)}" dur="${dur}s" begin="${begin}s" repeatCount="indefinite"/></path>`;
     }
   }
-  if (items.size && !reduced()) raf = requestAnimationFrame(loop);
-  else if (items.size) setTimeout(() => !raf && (raf = requestAnimationFrame(loop)), 500);
+  return out;
 }
 
-/** Anime les effets posés dans root (à rappeler après chaque rendu : les toiles déjà suivies sont gardées). */
+/** Un élément qui suit le contour, en retard de lag (0–1 du tour) sur la tête ; rotate auto : -y pointe vers l'extérieur. */
+function rider(path, inner, { head0 = 0, dur = 6, lag = 0, dir = 1 }) {
+  const at = (((head0 - lag) % 1) + 1) % 1;
+  const kp = dir > 0 ? `${r1(at * 1000) / 1000};1;0;${r1(at * 1000) / 1000}` : `${r1(at * 1000) / 1000};0;1;${r1(at * 1000) / 1000}`;
+  const t1 = dir > 0 ? 1 - at : at;
+  const kt = `0;${r1(t1 * 1000) / 1000};${r1(t1 * 1000) / 1000};1`;
+  // tour complet en partant de « at » : deux tronçons (at→fin, début→at)
+  return `<g>${inner}<animateMotion dur="${dur}s" repeatCount="indefinite" rotate="auto" keyPoints="${kp}" keyTimes="${kt}" calcMode="linear" path="${path.d}"/></g>`;
+}
+
+const FX = {
+  /** Halo d'or : deux comètes dorées qui se poursuivent, une étoile à leur tête, le cadre qui respire. */
+  halo() {
+    const p = contour(1.2);
+    const layers = [[7, 0.12, '#ffd36b'], [3.6, 0.3, '#ffcf5a'], [1.6, 0.85, '#fff1b8'], [0.7, 1, '#ffffff']];
+    const star = (s) => `<path d="M0 ${-s}Q${r1(s * 0.15)} ${r1(-s * 0.15)} ${s} 0Q${r1(s * 0.15)} ${r1(s * 0.15)} 0 ${s}Q${r1(-s * 0.15)} ${r1(s * 0.15)} ${-s} 0Q${r1(-s * 0.15)} ${r1(-s * 0.15)} 0 ${-s}Z" fill="#fffbe6">
+      <animateTransform attributeName="transform" type="rotate" values="0;90" dur="1.6s" repeatCount="indefinite"/></path>`;
+    let out = `<path d="${p.d}" fill="none" stroke="#ffd36b" stroke-width="4" stroke-opacity=".08"><animate attributeName="stroke-opacity" values=".04;.16;.04" dur="4s" repeatCount="indefinite"/></path>`;
+    for (const h of [0.1, 0.6]) {
+      out += trail(p, { head0: h, dur: 7, tail: 120, pieces: 7, layers });
+      out += rider(p, `<circle r="2.4" fill="#fff4c4" opacity=".5"/>${star(3.4)}`, { head0: h, dur: 7 });
+      out += rider(p, `<g transform="translate(0 -3.5) scale(.45)">${star(3.4)}</g>`, { head0: h, dur: 7, lag: 0.04 });
+    }
+    return out;
+  },
+
+  /** Flammes : une flamme légère court sur le cadre, des langues de feu dansent derrière elle. */
+  flammes() {
+    const p = contour(1);
+    const head0 = 0.2;
+    const dur = 8;
+    let out = trail(p, { head0, dur, tail: 150, pieces: 8, layers: [[6, 0.14, '#ff6a1a'], [3, 0.45, '#ff8c2a'], [1.3, 0.9, '#ffd27a'], [0.5, 1, '#fff6d8']] });
+    const lick = (h, w, c1, c2, sp, k) =>
+      `<g><path d="M${-w} 0C${r1(-w * 0.9)} ${r1(-h * 0.45)} ${r1(-w * 0.2)} ${r1(-h * 0.6)} 0 ${-h}C${r1(w * 0.3)} ${r1(-h * 0.55)} ${r1(w * 1.1)} ${r1(-h * 0.4)} ${w} 0Z" fill="${c1}"/>
+        <path d="M${r1(-w * 0.5)} 0C${r1(-w * 0.45)} ${r1(-h * 0.3)} ${r1(-w * 0.1)} ${r1(-h * 0.4)} 0 ${r1(-h * 0.62)}C${r1(w * 0.2)} ${r1(-h * 0.35)} ${r1(w * 0.55)} ${r1(-h * 0.25)} ${r1(w * 0.5)} 0Z" fill="${c2}"/>
+        <animateTransform attributeName="transform" type="scale" values="1 1;.85 1.25;1.1 .8;.9 1.15;1 1" dur="${sp}s" begin="-${r1(k * 0.13)}s" repeatCount="indefinite"/></g>`;
+    for (let k = 0; k < 9; k++) {
+      const t = 1 - k / 9;
+      out += rider(p, `<g opacity="${r1(t * 100) / 100}">${lick(3 + 6 * t, 1.4 + 1.2 * t, '#ff7a1c', '#ffe08a', r1(0.5 + (k % 3) * 0.12), k)}</g>`, { head0, dur, lag: k * 0.016 });
+    }
+    return out;
+  },
+
+  /** Braises : des escarbilles suivent le cadre en montant et en s'éteignant ; le cadre rougeoie. */
+  braises() {
+    const p = contour(1);
+    const r = rng(9);
+    let out = `<path d="${p.d}" fill="none" stroke="#ff7a2a" stroke-width="1.6" stroke-opacity=".1"><animate attributeName="stroke-opacity" values=".05;.22;.08;.18;.05" dur="3.4s" repeatCount="indefinite"/></path>`;
+    for (let k = 0; k < 16; k++) {
+      const life = 1.6 + r() * 1.8;
+      const rise = 4 + r() * 7;
+      const s = 0.45 + r() * 0.7;
+      const b = -r() * life;
+      const col = r() > 0.6 ? '#ffd27a' : '#ff8a2a';
+      const ember = `<g><circle r="${r1(s * 2.2)}" fill="${col}" opacity=".18"/><circle r="${r1(s)}" fill="${col}"/>
+        <animateTransform attributeName="transform" type="translate" values="0 0;${r1((r() - 0.5) * 4)} ${-r1(rise)}" dur="${r1(life)}s" begin="${r1(b)}s" repeatCount="indefinite"/>
+        <animate attributeName="opacity" values="0;1;.8;0" keyTimes="0;.15;.6;1" dur="${r1(life)}s" begin="${r1(b)}s" repeatCount="indefinite"/></g>`;
+      out += rider(p, ember, { head0: r(), dur: r1(14 + r() * 10), dir: r() > 0.5 ? 1 : -1 });
+    }
+    return out;
+  },
+
+  /** Arcanes : deux rubans violets tournent en sens contraires, des runes s'allument dans leur sillage. */
+  arcane() {
+    const p = contour(1.4);
+    const q = contour(-2.6);
+    const runes = 'ᚠᚢᚦᚨᚱᚲᚷᚹᚺᚾᛁᛃ';
+    let out = trail(p, { head0: 0.05, dur: 9, tail: 110, pieces: 7, layers: [[5, 0.14, '#9b5ee0'], [2.2, 0.5, '#b98af0'], [0.8, 1, '#efe2ff']] });
+    out += trail(q, { head0: 0.55, dur: 11, dir: -1, tail: 80, pieces: 6, layers: [[3.4, 0.12, '#6fd3ff'], [1.4, 0.45, '#a8e4ff'], [0.5, 0.9, '#ffffff']] });
+    for (let k = 0; k < 7; k++)
+      out += rider(
+        p,
+        `<text y="-4.4" font-family="serif" font-size="5" text-anchor="middle" fill="#e2ccff" opacity="${r1((1 - k / 7) * 85) / 100}">${runes[k]}</text>`,
+        { head0: 0.05, dur: 9, lag: 0.012 + k * 0.014 }
+      );
+    return out;
+  },
+
+  /** Éclairs : un arc électrique rampe sur le cadre ; des décharges crépitent çà et là. */
+  eclairs() {
+    const p = contour(1);
+    const r = rng(17);
+    let out = trail(p, { head0: 0.3, dur: 5, tail: 70, pieces: 6, layers: [[5, 0.14, '#6fb4ff'], [2, 0.5, '#9ccaff'], [0.7, 1, '#ffffff']] });
+    // décharges : un zigzag le long d'un bord, qui clignote deux fois dans son cycle
+    const bolts = [
+      [40, 0, 1, 0], [170, 0, 1, 0], [300, 22, 0, 1], [230, 80, -1, 0], [90, 80, -1, 0], [0, 55, 0, -1],
+    ];
+    bolts.forEach(([x, y, ux, uy], k) => {
+      const n = 7;
+      const step = 5.5;
+      let d = `M${x} ${y}`;
+      for (let i = 1; i <= n; i++) {
+        const off = i === n ? 0 : (r() - 0.5) * 7;
+        d += `L${r1(x + ux * step * i + uy * off)} ${r1(y + uy * step * i - ux * off)}`;
+      }
+      const dur = r1(3.2 + r() * 2.4);
+      const b = r1(r() * 3);
+      out += `<g opacity="0"><path d="${d}" fill="none" stroke="#8fc2ff" stroke-width="3" stroke-opacity=".3" stroke-linejoin="round"/><path d="${d}" fill="none" stroke="#fff" stroke-width=".8" stroke-linejoin="round"/>
+        <animate attributeName="opacity" values="0;1;0;1;0;0" keyTimes="0;.03;.06;.09;.13;1" dur="${dur}s" begin="${b}s" repeatCount="indefinite"/></g>`;
+    });
+    return out;
+  },
+};
+
+export const fxHtml = (kind, cls = '') =>
+  FX[kind] ? `<svg class="fx fx-${kind}${cls ? ` ${cls}` : ''}" viewBox="${-M} ${-M} ${W + 2 * M} ${H + 2 * M}" preserveAspectRatio="none" aria-hidden="true" data-fx="${kind}" data-u="${++uid}">${FX[kind]()}</svg>` : '';
+
+/** Mouvement réduit : les effets de root sont figés sur une image. */
 export function mountFx(root) {
-  const els = root?.querySelectorAll?.('canvas[data-fx]') ?? [];
-  if (!els.length) return;
-  if (!setup()) {
-    els.forEach((el) => el.classList.add('fx-static'));
-    return;
+  if (!root || typeof matchMedia === 'undefined' || !matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  for (const svg of root.querySelectorAll('svg[data-fx]')) {
+    svg.pauseAnimations?.();
+    svg.setCurrentTime?.(1.5);
   }
-  io ??= new IntersectionObserver((es) => {
-    for (const e of es) for (const it of items) if (it.el === e.target) it.seen = e.isIntersecting;
-  });
-  for (const el of els) {
-    if ([...items].some((it) => it.el === el && it.kind === el.dataset.fx)) continue;
-    for (const it of items) if (it.el === el) items.delete(it);
-    const ctx = el.getContext('2d');
-    if (!ctx) continue;
-    items.add({ el, kind: el.dataset.fx, ctx, seen: true, done: false, phase: Math.random() * 20 });
-    io.observe(el);
-  }
-  if (!raf) raf = requestAnimationFrame(loop);
 }

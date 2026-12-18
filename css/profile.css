@@ -49,12 +49,12 @@
 @keyframes bar-fill { from { transform: scaleX(0); } }
 
 /* ============ Bannière de joueur (js/ui/plate.js) ============ */
-/* Plaque 3 : 1 ; 100cqw = largeur. Colonnes : fanion 3–12 · buste 9–39 · séparateur 40 · nom 42–69 · séparateur 70 · médailles 72–96. */
+/* Plaque 15 : 4 ; 100cqw = largeur. Colonnes : écu 3–14 · buste 12–42 (dépasse en haut) · séparateur 43.5 · nom 45.5–70 · séparateur 71.5 · médailles 73–95. */
 
 .plate {
   --txt: #fdf6ea;
   --mix: color-mix(in srgb, var(--b) 36%, var(--a));
-  position: relative; container-type: inline-size; display: block; width: 100%; aspect-ratio: 3 / 1;
+  position: relative; container-type: inline-size; display: block; width: 100%; aspect-ratio: 15 / 4;
   color: var(--txt); isolation: isolate; text-align: left; line-height: 1;
 }
 .plate.is-light { --txt: #3b1a12; --mix: color-mix(in srgb, var(--b) 30%, var(--a)); }
@@ -67,12 +67,12 @@
 }
 .plate-in::after { content: ""; position: absolute; inset: 0; background: radial-gradient(120% 140% at 50% 50%, transparent 55%, rgba(20, 8, 4, 0.32)); pointer-events: none; }
 .is-light .plate-in::after { background: radial-gradient(120% 140% at 50% 50%, transparent 60%, rgba(90, 43, 20, 0.16)); }
-.plate-light { position: absolute; left: -6cqw; top: -14cqw; width: 62cqw; height: 70cqw; background: radial-gradient(closest-side, rgba(255, 236, 190, 0.2), rgba(255, 236, 190, 0.07) 55%, transparent); }
+.plate-light { position: absolute; left: -4cqw; top: -20cqw; width: 62cqw; height: 66cqw; background: radial-gradient(closest-side, rgba(255, 236, 190, 0.2), rgba(255, 236, 190, 0.07) 55%, transparent); }
 .is-light .plate-light { background: radial-gradient(closest-side, rgba(255, 255, 255, 0.5), rgba(255, 255, 255, 0.15) 55%, transparent); }
 .has-rays .plate-light {
   background: repeating-conic-gradient(from 0deg, rgba(255, 226, 150, 0.5) 0 5deg, transparent 5deg 14deg);
   -webkit-mask: radial-gradient(closest-side, #000 20%, transparent); mask: radial-gradient(closest-side, #000 20%, transparent);
-  width: 56cqw; height: 56cqw; left: -4cqw; top: -12cqw; animation: rays 40s linear infinite;
+  width: 60cqw; height: 60cqw; left: -3cqw; top: -18cqw; animation: rays 40s linear infinite;
 }
 
 /* fonds : partition des armoiries en sourdine (couleur 2 fondue dans la couleur 1) */
@@ -80,17 +80,17 @@
 .f-coupe { background: linear-gradient(var(--a) 50%, var(--mix) 50%); }
 .f-fasce { background: repeating-linear-gradient(var(--a) 0 12.5%, var(--mix) 12.5% 25%); }
 .f-pale { background: repeating-linear-gradient(90deg, var(--a) 0 5cqw, var(--mix) 5cqw 10cqw); }
-.f-cercle { background: radial-gradient(circle at 58cqw 50%, var(--a) 0 15cqw, var(--mix) calc(15cqw + 1px) 17cqw, var(--a) calc(17cqw + 1px) 25cqw, var(--mix) calc(25cqw + 1px)); }
+.f-cercle { background: radial-gradient(circle at 26cqw 50%, var(--mix) 0 11cqw, var(--a) calc(11cqw + 1px)); }
 .f-echiquete { background: conic-gradient(var(--mix) 25%, var(--a) 0 50%, var(--mix) 0 75%, var(--a) 0) 0 0 / 6cqw 6cqw; }
 .f-tranche { background: linear-gradient(112deg, var(--a) 50%, var(--mix) 50%); }
 .f-ecartele { background: conic-gradient(from 90deg at 50% 50%, var(--mix) 25%, var(--a) 0 50%, var(--mix) 0 75%, var(--a) 0); }
 .f-losange { background: linear-gradient(135deg, var(--mix) 25%, transparent 25%) -3cqw 0 / 6cqw 6cqw, linear-gradient(225deg, var(--mix) 25%, transparent 25%) -3cqw 0 / 6cqw 6cqw, linear-gradient(315deg, var(--mix) 25%, transparent 25%) 0 0 / 6cqw 6cqw, linear-gradient(45deg, var(--mix) 25%, var(--a) 25%) 0 0 / 6cqw 6cqw; }
 .f-chevron { background: linear-gradient(135deg, var(--mix) 25%, transparent 25%) -4cqw 0 / 8cqw 4cqw, linear-gradient(225deg, var(--mix) 25%, transparent 25%) -4cqw 0 / 8cqw 4cqw, linear-gradient(315deg, var(--mix) 25%, transparent 25%) 0 0 / 8cqw 4cqw, linear-gradient(45deg, var(--mix) 25%, var(--a) 25%) 0 0 / 8cqw 4cqw; }
-.f-gironne { background: repeating-conic-gradient(from 0deg at 23cqw 50%, var(--mix) 0 22.5deg, var(--a) 0 45deg); }
+.f-gironne { background: repeating-conic-gradient(from 0deg at 26cqw 50%, var(--mix) 0 22.5deg, var(--a) 0 45deg); }
 .f-bordure { background: var(--a); box-shadow: inset 0 0 0 2.4cqw var(--mix); }
 .f-onde { background: radial-gradient(circle at 50% 100%, var(--mix) 2.2cqw, transparent calc(2.2cqw + 1px)) 0 0 / 6cqw 4.5cqw, radial-gradient(circle at 50% 0, var(--a) 2.2cqw, var(--mix) calc(2.2cqw + 1px)) 3cqw 2.25cqw / 6cqw 4.5cqw; }
-.f-croix { background: linear-gradient(var(--mix), var(--mix)) 50% 50% / 100% 14% no-repeat, linear-gradient(var(--mix), var(--mix)) 23cqw 50% / 5cqw 100% no-repeat, var(--a); }
-.f-rayons { background: repeating-conic-gradient(from 0deg at 23cqw 50%, var(--mix) 0 6deg, var(--a) 0 15deg); }
+.f-croix { background: linear-gradient(var(--mix), var(--mix)) 50% 50% / 100% 14% no-repeat, linear-gradient(var(--mix), var(--mix)) 24cqw 50% / 5cqw 100% no-repeat, var(--a); }
+.f-rayons { background: repeating-conic-gradient(from 0deg at 26cqw 50%, var(--mix) 0 6deg, var(--a) 0 15deg); }
 
 /* cadre (SVG) */
 .plate-frame { inset: 0; z-index: 2; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
@@ -101,12 +101,14 @@
 @keyframes flame { from { transform: scale(0.92, 0.86) skewX(-3deg); } to { transform: scale(1.04, 1.08) skewX(3deg); } }
 @keyframes runes { from { opacity: 0.4; } to { opacity: 1; } }
 
-/* fanion des armoiries, pendu au cadre */
-.plate-flag { z-index: 3; left: 3.4cqw; top: calc(var(--bw) - 0.4cqw); width: 8.4cqw; filter: drop-shadow(0 0.5cqw 0.6cqw rgba(0, 0, 0, 0.3)); transform-origin: 50% 0; }
-.arms-pennant { display: block; width: 100%; height: auto; }
+/* écu des armoiries, à gauche */
+.plate-arms { z-index: 3; left: 3.4cqw; top: 50%; width: 10.6cqw; transform: translateY(-50%); filter: drop-shadow(0 0.5cqw 0.6cqw rgba(0, 0, 0, 0.3)); }
+.plate-arms .arms { display: block; width: 100%; height: auto; }
+.plate-rich { position: absolute; inset: 0; width: 100%; height: 100%; }
+.plate-in.is-busy::before { content: ""; position: absolute; inset: 0; z-index: 1; background: linear-gradient(90deg, transparent 38%, rgba(12, 6, 4, 0.5) 46% 72%, rgba(12, 6, 4, 0.3) 80%, transparent 97%); pointer-events: none; }
 
 /* buste : grand, posé sur le bord intérieur du cadre, le haut peut déborder */
-.plate-head { z-index: 4; left: 9.5cqw; bottom: var(--bw); width: 30cqw; height: 30cqw; padding: 0; border: 0; background: none; color: inherit; }
+.plate-head { z-index: 4; left: 12.4cqw; bottom: var(--bw); width: 30cqw; height: 30cqw; padding: 0; border: 0; background: none; color: inherit; }
 .plate-face { position: absolute; inset: 0; width: 100%; filter: drop-shadow(0 0.4cqw 0.5cqw rgba(0, 0, 0, 0.28)); }
 .plate-face img { object-position: 50% 100%; }
 .orn { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
@@ -116,14 +118,14 @@
 .plate-pen .icon { width: 58%; height: 58%; }
 
 .plate-sep { z-index: 3; top: 22%; bottom: 22%; width: 0.3cqw; background: linear-gradient(transparent, color-mix(in srgb, var(--txt) 40%, transparent) 20% 80%, transparent); }
-.plate-sep-1 { left: 40cqw; }
-.plate-sep-2 { left: 70.5cqw; }
+.plate-sep-1 { left: 43.5cqw; }
+.plate-sep-2 { left: 71.5cqw; }
 
 /* nom, trophées, expérience */
-.plate-main { z-index: 5; left: 42.4cqw; width: 26.6cqw; top: 0; bottom: 0; display: grid; align-content: center; gap: 1.5cqw; }
+.plate-main { z-index: 5; left: 45.5cqw; width: 24.5cqw; top: 0; bottom: 0; display: grid; align-content: center; gap: 1.1cqw; }
 .plate-name {
   display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis;
-  font: 800 min(7.2cqw, calc(46cqw / var(--n))) / 1.05 var(--font-display);
+  font: 800 min(6.8cqw, calc(42cqw / var(--n))) / 1.05 var(--font-display);
   text-shadow: 0 0.35cqw 0 rgba(0, 0, 0, 0.3);
 }
 .is-light .plate-name { text-shadow: 0 0.3cqw 0 rgba(255, 255, 255, 0.5); }
@@ -132,17 +134,17 @@
 .plate-troph { display: inline-flex; align-items: center; gap: 1.2cqw; font: 700 5.6cqw / 1 var(--font-display); }
 .plate-troph .icon { width: 5cqw; height: 5cqw; color: #f2c14e; filter: drop-shadow(0 0.25cqw 0 rgba(0, 0, 0, 0.3)); }
 .is-light .plate-troph .icon { color: #94502c; filter: none; }
-.plate-xp { display: grid; gap: 0.7cqw; }
-.plate-bar { position: relative; display: block; height: 2.6cqw; border-radius: 999px; background: rgba(0, 0, 0, 0.3); box-shadow: inset 0 0.3cqw 0.5cqw rgba(0, 0, 0, 0.35), 0 0 0 0.25cqw color-mix(in srgb, var(--txt) 22%, transparent); overflow: hidden; }
-.is-light .plate-bar { background: rgba(59, 26, 18, 0.14); }
-.plate-bar i { position: absolute; inset: 0; border-radius: inherit; transform-origin: 0 50%; transform: scaleX(var(--at)); background: linear-gradient(#ffe48a, #e0a52c 60%, #b8801a); box-shadow: 0 0 1.2cqw rgba(255, 200, 80, 0.55); }
-.lvl-red .plate-bar i { background: linear-gradient(#d65a3a, #a8341f 60%, #7e2313); box-shadow: none; }
-.plate-xp small { font: 700 2.5cqw / 1 var(--font); opacity: 0.8; justify-self: end; }
+.plate-xp { display: grid; gap: 0.6cqw; margin-top: 0.4cqw; opacity: 0.85; }
+.plate-bar { position: relative; display: block; height: 1.2cqw; border-radius: 999px; background: color-mix(in srgb, var(--txt) 16%, transparent); overflow: hidden; }
+.is-light .plate-bar { background: rgba(59, 26, 18, 0.12); }
+.plate-bar i { position: absolute; inset: 0; border-radius: inherit; transform-origin: 0 50%; transform: scaleX(var(--at)); background: color-mix(in srgb, #e6b54a 85%, var(--txt)); }
+.is-light .plate-bar i { background: #a8541f; }
+.plate-xp small { font: 600 2.2cqw / 1 var(--font); opacity: 0.7; justify-self: end; }
 
 /* médailles */
-.plate-medals { list-style: none; z-index: 5; left: 72.4cqw; width: 22.6cqw; top: 50%; display: flex; justify-content: space-between; margin: 0; padding: 0; transform: translateY(-38%); }
+.plate-medals { list-style: none; z-index: 5; left: 73.4cqw; width: 21.6cqw; top: 50%; display: flex; justify-content: space-between; margin: 0; padding: 0; transform: translateY(-38%); }
 .pane .plate-medals li { margin: 0; padding: 0; }
-.plate-medals li { width: 7.1cqw; }
+.plate-medals li { width: 6.7cqw; }
 .plate-medal { display: block; width: 100%; height: auto; filter: drop-shadow(0 0.4cqw 0.4cqw rgba(0, 0, 0, 0.35)); }
 
 /* ruban de niveau, à cheval sur le cadre en haut à droite */
@@ -411,3 +413,7 @@
   .rv-rays, .plate *, .plate { animation: none !important; }
   .pro-enter *, .is-pop * { animation-duration: 1ms !important; animation-delay: 0ms !important; }
 }
+/* cimier au milieu du bord haut : le texte descend un peu */
+.fr-or .plate-main, .fr-royal .plate-main { padding-top: 3.6cqw; gap: 0.7cqw; }
+.pro-top-r { display: flex; align-items: center; gap: 2px; }
+.pro-me-tag { font-size: 12.5px; color: var(--muted); padding: 0 6px; }

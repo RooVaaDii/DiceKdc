@@ -19,6 +19,7 @@ import * as tableView from './ui/table.js';
 import * as rankingView from './ui/ranking.js';
 import * as rulesView from './ui/rules.js';
 import * as profileView from './ui/profile.js';
+import * as meView from './ui/me.js';
 import { revealPlayers, revealOpen } from './ui/reveal.js';
 import * as modals from './ui/modals.js';
 import * as gameScreen from './ui/game.js';
@@ -40,7 +41,7 @@ const PANES = { table: tableView, classement: rankingView, regles: rulesView, pr
 const ACTIONS = {};
 function mergeActions() {
   for (const k of Object.keys(ACTIONS)) delete ACTIONS[k];
-  for (const v of [gameView, setupView, draftView, campView, overView, tableView, rankingView, rulesView, profileView, modals]) Object.assign(ACTIONS, v.actions ?? {});
+  for (const v of [gameView, setupView, draftView, campView, overView, tableView, rankingView, rulesView, profileView, meView, modals]) Object.assign(ACTIONS, v.actions ?? {});
 }
 
 /* ------------------------------------------------------------------ */
@@ -76,6 +77,8 @@ function render() {
   const view = viewOf(screen);
   if (shownScreen === 'game' && screen !== 'game') gameView.leave?.();
   document.body.dataset.screen = screen;
+  // retour à l'écran Jouer : le joueur de l'appareil reprend la première place
+  if (screen === 'setup' && shownScreen && shownScreen !== 'setup' && !testMode) meView.ensureMe(core);
   if (shownScreen === screen) view.before?.(g, core);
   setApp(view.render(g, core), screen);
   shownScreen = screen;
@@ -113,6 +116,11 @@ function botDelay(g) {
   if (G.canTdb(g) && g.virtual) return Math.max(4200, air + 3000);
   // une paire sur les 3 derniers dés : le temps de crier « Fion »
   if (G.canFion(g) && g.virtual) return Math.max(2800, air + 1800);
+  // choix des dés : le premier peu après l'arrêt des dés, les suivants à la file, puis on garde aussitôt
+  const next = BOT.nextMove(g)?.fn;
+  const picking = (g.turn?.selection?.length ?? 0) > 0;
+  if (next === 'toggleRolled') return picking ? 260 : Math.max(550, air + 450);
+  if ((next === 'keepAndReroll' || next === 'bank') && picking) return Math.max(380, air + 200);
   const type = g.last?.type;
   const base =
     type === 'bank' || type === 'farkle' || type === 'steal' || type === 'draft-done' ? 2700
@@ -146,7 +154,7 @@ function scheduleBot() {
     }
     // dés encore en vol, ou posés il y a moins de 650 ms (lancer plus long que prévu : image en retard) :
     // le bot attend qu'ils soient posés, plus un temps, avant de choisir
-    const wait = (gameView.busyUntil?.() ?? 0) + 650 - Date.now();
+    const wait = (gameView.busyUntil?.() ?? 0) + 450 - Date.now();
     if (!fast && wait > 0) {
       botTimer = setTimeout(scheduleBot, wait);
       return;
@@ -280,6 +288,8 @@ function onProfiles() {
   }
   rankingView.sync(core, 'profiles');
   profileView.sync(core);
+  // « Qui es-tu ? » ouvert avant l'arrivée des profils : on les propose
+  if (document.querySelector('.sheet.me-ask') && !document.activeElement?.matches?.('.me-new input')) meView.openAsk(core);
   // paliers atteints pendant la partie (ou la campagne) : révélés une fois le résultat compté
   if (g && (g.phase === 'over' || (g.campaign && g.phase !== 'playing' && g.phase !== 'draft'))) revealPlayers(core, g.players);
 }
@@ -334,6 +344,10 @@ document.addEventListener('submit', (e) => {
   if (form === 'setup-add') {
     e.preventDefault();
     return setupView.submit(e.target, core);
+  }
+  if (form === 'me-new') {
+    e.preventDefault();
+    return meView.submit(e.target, core);
   }
   if (form === 'pro-rename') {
     e.preventDefault();
@@ -492,6 +506,11 @@ async function boot() {
   if (await loadProfiles(onProfiles)) {
     core.profiles.migrateRoster();
     onProfiles();
+  }
+  // « Qui es-tu ? » (une fois les profils connus, pour les proposer)
+  if (!testMode) {
+    meView.askIfNeeded(core);
+    render();
   }
 }
 boot();

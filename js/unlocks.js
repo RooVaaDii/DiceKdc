@@ -97,6 +97,12 @@ export const PARTS = {
     { id: 'onde', label: 'Ondé', need: 'x-fion5' },
     { id: 'croix', label: 'Croix', need: 'w10' },
     { id: 'rayons', label: 'Rayonnant', need: 'tr1000' },
+    { id: 'damas', label: 'Damassé', need: 'tr450' },
+    { id: 'etoiles', label: 'Ciel étoilé', need: 'c-act' },
+    { id: 'marbre', label: 'Marbre veiné d’or', need: 'x-clean' },
+    { id: 'vitrail', label: 'Vitrail', need: 'x-powers5' },
+    { id: 'dore', label: 'Feuille d’or', need: 'tr700' },
+    { id: 'gemmes', label: 'Gemmes serties', need: 'x-turn3000' },
   ],
   tincture: [
     { id: 'or', label: 'Or' },
