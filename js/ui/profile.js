@@ -2,9 +2,9 @@
 // puis trois onglets : Armoiries (éditeur), Exploits (route des trophées, paliers) et Statistiques.
 // Les armoiries sont validées par le serveur (PATCH /api/profiles/:id { look }) d'après les paliers atteints.
 import * as U from '../unlocks.js';
-import { HEADS, headHtml } from '../heads.js';
+import { headHtml, headGridHtml, canPickHead } from '../heads.js';
 import { medalSvg } from './arms.js';
-import { plateHtml, partPreview } from './plate.js';
+import { plateHtml, partPreview, liveShine } from './plate.js';
 import { mountFx } from './fx.js';
 import { statsHtml } from './ranking.js';
 import { revealFor } from './reveal.js';
@@ -33,7 +33,7 @@ const TARGETS = [
   ['t2', 'Couleur 2'],
   ['ct', 'Meuble'],
 ];
-const KIND_LABEL = { shape: 'Écu', field: 'Fond', tincture: 'Couleur', charge: 'Meuble', frame: 'Cadre', decor: 'Décor', crown: 'Ornement', fx: 'Effet' };
+const KIND_LABEL = { head: 'Tête', shape: 'Écu', field: 'Fond', tincture: 'Couleur', charge: 'Meuble', frame: 'Cadre', decor: 'Décor', crown: 'Ornement', fx: 'Effet' };
 
 // état du panneau (un seul profil ouvert à la fois)
 let st = fresh(null);
@@ -134,11 +134,14 @@ function editor(core, p, look) {
 /* Exploits                                                            */
 /* ------------------------------------------------------------------ */
 
+/** Vignette d'une récompense : une tête (capybara) ou une pièce de la bannière. */
+const rewardPreview = (x, look) => (x.kind === 'head' ? headHtml(x.id, 'pro-reward-head') : partPreview(x.kind, x.id, look));
+
 function rewardChips(core, ruleId, look) {
   const r = U.rewardsOf(ruleId);
   if (!r.length) return '';
   return `<ul class="pro-rewards">${r
-    .map((x) => `<li class="pro-reward" title="${core.esc(`${KIND_LABEL[x.kind]} : ${x.label}`)}">${partPreview(x.kind, x.id, look)}<small>${core.esc(x.label)}</small></li>`)
+    .map((x) => `<li class="pro-reward" title="${core.esc(`${KIND_LABEL[x.kind]} : ${x.label}`)}">${rewardPreview(x, look)}<small>${core.esc(x.label)}</small></li>`)
     .join('')}</ul>`;
 }
 
@@ -263,6 +266,7 @@ function countUp(el) {
 
 export function after(el, core) {
   if (!st.id) return;
+  liveShine(true);
   mountFx(el);
   if (st.load === 'idle' && !isEssai()) load(core);
   const p = profileOf(core);
@@ -290,9 +294,7 @@ function openHeads(core, p) {
   core.openModal(
     `<h2 class="sheet-title">La tête de ${core.esc(p.name)}</h2>
     <p class="sheet-text">Elle suit ce profil à chaque partie, sur tous les appareils.</p>
-    <div class="head-grid">${HEADS.map(
-      (h) => `<button class="head-pick" type="button" data-act="pro-head-pick" data-h="${h.id}" aria-pressed="${h.id === cur}" aria-label="${h.label}">${headHtml(h.id)}<span>${h.label}</span></button>`
-    ).join('')}</div>`,
+    <div class="head-grid">${headGridHtml({ cur, unlocked: unlockedOf(p), act: 'pro-head-pick' })}</div>`,
     'heads'
   );
 }
@@ -355,7 +357,7 @@ function openRule(core, ruleId) {
       <h2 class="sheet-title">${core.esc(r.label)}</h2>
       <p class="sheet-text">${core.esc(r.desc)}</p>
       ${own ? '<p class="pro-rs-ok">Atteint</p>' : pr ? `<span class="pro-bar pro-rs-bar" style="--at:${pr.cur / pr.goal}"><small class="num">${core.fmt(pr.cur)} / ${core.fmt(pr.goal)}</small></span>` : ''}
-      ${rewards.length ? `<h3 class="pf-h">Débloque</h3><ul class="pro-rewards pro-rs-rewards">${rewards.map((x) => `<li class="pro-reward">${partPreview(x.kind, x.id, look)}<small>${KIND_LABEL[x.kind]} · ${core.esc(x.label)}</small></li>`).join('')}</ul>` : '<p class="hint">Une médaille à épingler sous sa bannière.</p>'}
+      ${rewards.length ? `<h3 class="pf-h">Débloque</h3><ul class="pro-rewards pro-rs-rewards">${rewards.map((x) => `<li class="pro-reward">${rewardPreview(x, look)}<small>${KIND_LABEL[x.kind]} · ${core.esc(x.label)}</small></li>`).join('')}</ul>` : '<p class="hint">Une médaille à épingler sous sa bannière.</p>'}
     </div>`,
     'rule'
   );
@@ -435,6 +437,7 @@ export const actions = {
   },
   'pro-head-pick': (el, core) => {
     const p = profileOf(core);
+    if (!p || !canPickHead(el.dataset.h, unlockedOf(p), headOfP(core, p))) return;
     core.closeModal();
     if (p?.essai) essaiStore.set({ head: el.dataset.h });
     else if (p) core.pickHead(p.name, el.dataset.h).then(() => core.refreshPane('profil'));

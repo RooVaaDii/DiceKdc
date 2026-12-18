@@ -29,6 +29,10 @@
 
 /* vitrine : la bannière, puis l'avancée des paliers */
 .pro-show { display: grid; gap: 12px; padding: 22px 10px 0; }
+/* place de l'effet le plus large (FX_MARGIN_MAX de js/ui/fx.js : 27 unités = 9 % de la bannière) de chaque côté de la
+   bannière, dans la marge du panneau (16px) : sur téléphone, la bannière se resserre d'autant ; au-delà de 620px,
+   le panneau (560px au plus) laisse assez de place autour. */
+@media (max-width: 619px) { .pro-show { padding-inline: max(10px, calc(7.7% - 13.5px)); } }
 .pro-got { display: grid; gap: 3px; margin: 0; padding: 0 4px; }
 .pro-got small { font-size: 12px; color: var(--muted); }
 .pro-got-bar { position: relative; height: 8px; border-radius: 999px; background: var(--zone-2); overflow: hidden; }
@@ -92,10 +96,12 @@
 .plate-frame { inset: 0; z-index: 2; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
 .pl-ember { animation: ember 2.4s ease-in-out infinite alternate; filter: drop-shadow(0 0 0.6px #ff6a00); }
 .pl-flame { transform-box: fill-box; transform-origin: 50% 100%; animation: flame 0.9s ease-in-out infinite alternate; }
-.pl-rune { animation: runes 3.2s ease-in-out infinite alternate; }
+/* calque posé sur le cadre (runes du cadre runique) : seul le calque entier s'anime, en opacité */
+.plate-over { inset: 0; z-index: 2; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
+.plate-over-runique { will-change: opacity; animation: runes 3.2s ease-in-out infinite alternate; }
 @keyframes ember { from { opacity: 0.45; } to { opacity: 1; } }
 @keyframes flame { from { transform: scale(0.92, 0.86) skewX(-3deg); } to { transform: scale(1.04, 1.08) skewX(3deg); } }
-@keyframes runes { from { opacity: 0.4; } to { opacity: 1; } }
+@keyframes runes { from { opacity: 0.62; } to { opacity: 1; } }
 
 /* écu des armoiries, à gauche */
 .plate-arms { z-index: 3; left: 3.4cqw; top: 50%; width: 10.6cqw; transform: translateY(-50%); filter: drop-shadow(0 0.5cqw 0.6cqw rgba(0, 0, 0, 0.3)); }
@@ -205,8 +211,13 @@
 @keyframes spin { to { transform: rotate(360deg); } }
 @keyframes drake { from { transform: translate(-3px, 2px); } to { transform: translate(4px, -3px); } }
 
-/* effet : la toile déborde du cadre ; l'effet tourne autour */
-.plate-fx { z-index: 7; left: -6cqw; right: -6cqw; top: -6cqw; bottom: -6cqw; width: calc(100% + 12cqw); height: calc(100% + 12cqw); pointer-events: none; }
+/* effet : la toile déborde du cadre de --fxm unités (js/ui/fx.js, fxMargin : portée de l'effet, ornements du cadre
+   compris ; 3 unités = 1cqw) ; l'effet tourne autour */
+.plate-fx {
+  --fxw: calc(var(--fxm, 18) * 1cqw / 3);
+  z-index: 7; left: calc(-1 * var(--fxw)); top: calc(-1 * var(--fxw));
+  width: calc(100% + 2 * var(--fxw)); height: calc(100% + 2 * var(--fxw)); pointer-events: none;
+}
 .plate-fx.fx-static { display: none; }
 
 /* scintillements (givre, royal) */
@@ -337,6 +348,8 @@
 .pro-reward .sw-fx { width: 28px; height: 28px; }
 .pro-reward .sw-plate { width: 64px; }
 .pro-rule.is-done .pro-rewards { opacity: 0.5; }
+/* la vignette d'effet déborde de sa bannière (js/ui/fx.js, fxMargin) : un peu d'air avant le bord de la liste */
+.pro-rules .pro-rewards { padding-right: 3px; }
 
 /* feuille d'un palier */
 .pro-rulesheet { display: grid; justify-items: center; gap: 8px; text-align: center; }
@@ -473,6 +486,8 @@
 
 /* classement : rang, bannière entière (bouton vers la fiche), suppression */
 .troph-row.is-plate { position: relative; display: block; min-height: 0; padding: 9px 4px 0; background: none; box-shadow: none; clip-path: none; touch-action: pan-y; }
+/* à droite, la place de l'effet le plus large (voir .pro-show) : sans quoi il est rogné par le bord du panneau */
+@media (max-width: 619px) { .troph-row.is-plate { padding-right: max(4px, calc(8.3% - 17px)); } }
 .troph-row.is-plate + .troph-row.is-plate { margin-top: 0; }
 .troph-row.is-plate .tr-slide { display: flex; align-items: center; gap: 6px; transform: translateX(var(--sx, 0px)); transition: transform 0.28s cubic-bezier(0.16, 1, 0.3, 1); }
 .troph-row.is-plate.is-open .tr-slide { transform: translateX(var(--sx, -64px)); }
@@ -487,8 +502,6 @@
 .troph-row.is-plate { contain-intrinsic-size: auto 72px; }
 .troph-row.is-plate.is-off { content-visibility: hidden; }
 .rank-more { width: 100%; margin-top: 6px; }
-/* dans la liste, le décor reste immobile (fenêtres, fanions, étoiles…) : seules les bannières ouvertes l'animent */
-.rank-plate .plate-decor, .rank-plate .plate-decor * { animation: none !important; }
 
 /* ---------- Effets des bannières (js/ui/fx.js) : animations CSS des traînées, lueurs, étincelles ---------- */
 .fx .fx-o { opacity: 0; }
@@ -505,3 +518,39 @@
 @keyframes fx-bolt { 0% { opacity: 0; } 3% { opacity: 1; } 6% { opacity: 0; } 9% { opacity: 1; } 13%, 100% { opacity: 0; } }
 .fx.is-still * { animation-play-state: paused !important; }
 @media (prefers-reduced-motion: reduce) { .fx * { animation-play-state: paused !important; } }
+
+/* ---------- Bannières animées sans rien redessiner ----------
+   Ce qui s'anime de l'intérieur d'un SVG (décor, effet) a son propre calque : seul ce calque est redessiné, pas la
+   bannière entière. Tout le reste bouge par calques entiers (transform, opacity), composés par le navigateur. */
+.plate-decor, .plate-fx { will-change: transform; }
+.rf-box { position: absolute; left: 0; top: 50%; width: 100%; transform: translateY(-50%); pointer-events: none; }
+/* reflet des fonds damassé et feuille d'or : le calque de la bande traverse le fond, puis attend */
+.rf-sheen { will-change: transform; animation: rf-sheen var(--t) linear infinite; }
+@keyframes rf-sheen { 0% { transform: translateX(var(--x0)); } 45%, 100% { transform: translateX(var(--x1)); } }
+/* lumière derrière le vitrail */
+.rf-breathe { will-change: opacity; animation: rf-breathe 6s linear infinite; }
+@keyframes rf-breathe { 0%, 100% { opacity: 0.55; } 50% { opacity: 1; } }
+/* éclats des gemmes : chacun s'allume et grandit à son heure */
+.rf-glint { position: absolute; display: block; aspect-ratio: 1; opacity: 0; transform: scale(0.2); animation: rf-glint var(--t) linear var(--d) infinite; }
+.rf-glint svg { display: block; width: 100%; height: 100%; }
+@keyframes rf-glint { 0%, 50% { opacity: 0; transform: scale(0.2); } 58% { opacity: 1; transform: scale(1); } 70% { opacity: 0; transform: scale(0.3); } 100% { opacity: 0; transform: scale(0.2); } }
+/* filons du marbre : une lueur glisse derrière le masque du filon */
+.rf-vein { position: absolute; inset: 0; overflow: hidden; -webkit-mask-size: 100% 100%; mask-size: 100% 100%; -webkit-mask-repeat: no-repeat; mask-repeat: no-repeat; }
+.rf-vein i { position: absolute; inset: 0; background: linear-gradient(90deg, transparent, #fffbe8 2%, #fffbe8 3%, transparent 5%); transform: translateX(-6%); animation: rf-vein var(--t) linear var(--d) infinite; }
+@keyframes rf-vein { 0% { transform: translateX(-6%); } 62%, 100% { transform: translateX(100%); } }
+/* reflet de la bande du cadre (js/ui/plate.js, shineHtml) */
+.plate-shine { inset: 0; z-index: 2; overflow: hidden; pointer-events: none; mix-blend-mode: overlay; -webkit-mask-size: 100% 100%; mask-size: 100% 100%; -webkit-mask-repeat: no-repeat; mask-repeat: no-repeat; }
+.plate-shine svg { position: absolute; inset: 0; width: 100%; height: 100%; will-change: transform; animation: pl-shine 4.2s linear infinite; }
+@keyframes pl-shine { 0% { transform: translateX(-46.67%); } 42%, 100% { transform: translateX(140%); } }
+@media (prefers-reduced-motion: reduce) { .rf-sheen, .rf-breathe, .rf-glint, .rf-vein i, .plate-shine svg { animation: none; } }
+
+/* ---------- Ciel étoilé (js/ui/fields.js, richLayers) : calques entiers posés sur le fond fixe ----------
+   Rien ne s'anime à l'intérieur d'un SVG : chaque calque ne change que d'opacité ou de place (composition seule).
+   Deux groupes d'étoiles s'allument à contretemps, à des rythmes différents ; une étoile filante de temps en temps. */
+.rf-layer { pointer-events: none; }
+.rf-tw { will-change: opacity; animation: rf-tw 3.1s ease-in-out infinite; }
+.rf-tw-2 { animation-duration: 4.3s; animation-delay: -2.2s; }
+.rf-shoot { inset: auto; opacity: 0; will-change: transform, opacity; animation: rf-shoot 9s linear infinite; }
+@keyframes rf-tw { 0%, 100% { opacity: 0.08; } 50% { opacity: 1; } }
+@keyframes rf-shoot { 0%, 86% { opacity: 0; transform: translate(0, 0); } 89% { opacity: 1; } 96%, 100% { opacity: 0; transform: translate(var(--sx), var(--sy)); } }
+@media (prefers-reduced-motion: reduce) { .rf-tw { animation: none !important; opacity: 0.6; } .rf-shoot { animation: none !important; } }

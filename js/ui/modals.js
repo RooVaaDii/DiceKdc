@@ -19,18 +19,26 @@ export function openMenu(core) {
   const game = core.getGame();
   const { live } = core;
   const canFull = document.fullscreenEnabled && !document.fullscreenElement;
+  // campagne : jamais « abandonnée » ici, elle est gardée à chaque coup ; on la met en pause et on la reprend plus tard
+  const camp = game?.campaign ?? null;
   const item = (act, ico, label) => `<button class="btn btn-secondary btn-block menu-item" type="button" data-act="${act}">${core.ico(ico)}${label}</button>`;
   core.openModal(
     `<h2 class="sheet-title">Menu</h2>
     <div class="sheet-actions menu-list">
-      <button class="btn btn-primary btn-block" type="button" data-act="menu-resume">Reprendre la partie</button>
+      <button class="btn btn-primary btn-block" type="button" data-act="menu-resume">${camp ? 'Retour à la campagne' : 'Reprendre la partie'}</button>
       ${item('menu-table', 'table', live.active ? `Table ${live.code}` : 'Inviter des joueurs')}
       ${live.active && game && game.players.filter((p) => !p.bot).length > 1 ? item('menu-seat', 'user', `Mon joueur : ${core.esc(core.mySeat() != null ? game.players[core.mySeat()].name : live.seat === '*' ? 'plusieurs ici' : 'à choisir')}`) : ''}
       ${item('menu-history', 'crown', 'Classement et historique')}
       ${game && G.isPowers(game) && game.phase === 'playing' ? item('menu-powers', 'dice', 'Pouvoirs de la table') : ''}
       ${item('menu-rules', 'book', 'Règles et barème')}
       ${canFull ? item('menu-fullscreen', 'full', 'Plein écran') : ''}
-      ${game && game.phase !== 'over' ? `<button class="btn btn-danger btn-block" type="button" data-act="menu-quit">Abandonner la partie</button>` : ''}
+      ${
+        camp
+          ? `<button class="btn btn-secondary btn-block" type="button" data-act="menu-pause">${camp.result === 'won' ? 'Quitter la campagne' : 'Mettre en pause'}<small>${camp.result === 'won' ? 'Elle reste dans Campagnes terminées.' : 'Tout est gardé : reprenez-la depuis Campagnes en cours.'}</small></button>`
+          : game && game.phase !== 'over'
+            ? `<button class="btn btn-danger btn-block" type="button" data-act="menu-quit">Abandonner la partie</button>`
+            : ''
+      }
     </div>`,
     'menu'
   );
@@ -363,6 +371,11 @@ export const actions = {
     document.documentElement.requestFullscreen?.().catch(() => {});
   },
   'menu-quit': (_el, core) => askQuit(core),
+  'menu-pause': (_el, core) => {
+    const won = core.getGame()?.campaign?.result === 'won';
+    core.quitToSetup();
+    if (!won) core.toast('Campagne en pause', { sub: 'Reprenez-la depuis Campagnes en cours.', ms: 2400, now: true });
+  },
   'menu-quit-yes': (_el, core) => core.quitToSetup(),
   'menu-power-use': (el, core) => {
     core.closeModal();

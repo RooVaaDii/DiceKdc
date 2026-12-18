@@ -6,7 +6,7 @@
 // Tout est dimensionné en cqw : la même plaque sert en grand (profil) et en vignette (éditeur, révélation).
 import { LYS } from './art.js';
 import { TINCTURES, armsSvg, medalSvg, medalSlotSvg, partSwatch } from './arms.js';
-import { RICH, richField } from './fields.js';
+import { RICH, richField, richLayers } from './fields.js';
 import { headHtml } from '../heads.js';
 import { fxHtml } from './fx.js';
 import { levelOf, MEDALS_MAX } from '../unlocks.js';
@@ -46,9 +46,8 @@ const grad = (id, c) =>
     .join('')}</linearGradient>`;
 const DEFS = `<svg class="plate-defs" width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
   ${Object.entries(MATS).map(([k, c]) => grad(k, c)).join('')}
-  <linearGradient id="pl-shine" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="50" y2="30">
-    <stop offset="0" stop-color="#fff" stop-opacity="0"/><stop offset=".5" stop-color="#fff" stop-opacity=".85"/><stop offset="1" stop-color="#fff" stop-opacity="0"/>
-    <animateTransform attributeName="gradientTransform" type="translate" values="-140 0;420 0;420 0" keyTimes="0;.42;1" dur="4.2s" repeatCount="indefinite"/></linearGradient>
+  <linearGradient id="pl-shine-band" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="50" y2="30">
+    <stop offset="0" stop-color="#fff" stop-opacity="0"/><stop offset=".5" stop-color="#fff" stop-opacity=".85"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>
   <radialGradient id="pl-gem" cx=".35" cy=".3" r=".8"><stop offset="0" stop-color="#ff9a86"/><stop offset=".5" stop-color="#c0392b"/><stop offset="1" stop-color="#5e100c"/></radialGradient>
   <radialGradient id="pl-vgem" cx=".35" cy=".3" r=".8"><stop offset="0" stop-color="#f2dcff"/><stop offset=".5" stop-color="#9b5ee0"/><stop offset="1" stop-color="#3a1666"/></radialGradient>
   <linearGradient id="pl-fire" x1="0" y1="1" x2="0" y2="0"><stop offset="0" stop-color="#c8401c"/><stop offset=".5" stop-color="#ff9a2e"/><stop offset="1" stop-color="#ffe9a0"/></linearGradient>
@@ -57,7 +56,21 @@ const DEFS = `<svg class="plate-defs" width="0" height="0" style="position:absol
   <linearGradient id="pl-beam" x1="1" y1="0" x2="0" y2="0"><stop offset="0" stop-color="#ffe08a" stop-opacity=".8"/><stop offset="1" stop-color="#ffe08a" stop-opacity="0"/></linearGradient>
   <linearGradient id="pl-aurora" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#5dffb0" stop-opacity="0"/><stop offset=".3" stop-color="#5dffb0" stop-opacity=".55"/><stop offset=".65" stop-color="#b07cff" stop-opacity=".5"/><stop offset="1" stop-color="#b07cff" stop-opacity="0"/></linearGradient>
 </defs></svg>`;
-if (typeof document !== 'undefined' && !document.querySelector('.plate-defs')) document.body?.insertAdjacentHTML('beforeend', DEFS);
+// Le reflet animé vit dans son propre <svg> : animé à côté des autres dégradés, il les faisait tous
+// redessiner à chaque image (toutes les bannières à l'écran, même figées ; Classement à 35 images/s au lieu de 60).
+const LIVE_DEFS = `<svg class="plate-defs plate-defs-live" width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+  <linearGradient id="pl-shine" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="50" y2="30">
+    <stop offset="0" stop-color="#fff" stop-opacity="0"/><stop offset=".5" stop-color="#fff" stop-opacity=".85"/><stop offset="1" stop-color="#fff" stop-opacity="0"/>
+    <animateTransform attributeName="gradientTransform" type="translate" values="-140 0;420 0;420 0" keyTimes="0;.42;1" dur="4.2s" repeatCount="indefinite"/></linearGradient>
+</defs></svg>`;
+if (typeof document !== 'undefined' && !document.querySelector('.plate-defs')) document.body?.insertAdjacentHTML('beforeend', DEFS + LIVE_DEFS);
+/** Reflet animé en marche ou à l'arrêt : arrêté sur le Classement (bannières figées), relancé là où il sert. */
+export function liveShine(on) {
+  const svg = typeof document !== 'undefined' ? document.querySelector('.plate-defs-live') : null;
+  if (!svg) return;
+  if (on) svg.unpauseAnimations?.();
+  else svg.pauseAnimations?.();
+}
 
 /* ------------------------------------------------------------------ */
 /* Géométrie du cadre                                                  */
@@ -74,14 +87,24 @@ function oct(i, c = 7) {
   return `M${p.map(([x, y]) => `${f1(x)} ${f1(y)}`).join('L')}Z`;
 }
 /** Bande du cadre en relief : matière, cernes d'encre, filet de lumière, ombre portée vers l'intérieur. */
-function band(mat, w, { shine = false, c = 7 } = {}) {
+function band(mat, w, { c = 7 } = {}) {
   return `<path d="${oct(0, c)}${oct(w, c)}" fill-rule="evenodd" fill="url(#pl-${mat})"/>
-    ${shine ? `<path d="${oct(0, c)}${oct(w, c)}" fill-rule="evenodd" fill="url(#pl-shine)" style="mix-blend-mode:overlay"/>` : ''}
     <path d="${oct(0.7, c)}" fill="none" stroke="#fff" stroke-opacity=".5" stroke-width=".55"/>
     <path d="${oct(w - 0.6, c)}" fill="none" stroke="#000" stroke-opacity=".3" stroke-width=".7"/>
     <path d="${oct(0, c)}" fill="none" stroke="${INK}" stroke-width="1.1" stroke-linejoin="round"/>
     <path d="${oct(w, c)}" fill="none" stroke="${INK}" stroke-width=".9" stroke-linejoin="round"/>
     <path d="${oct(w + 0.9, c)}" fill="none" stroke="#000" stroke-opacity=".18" stroke-width="1.6"/>`;
+}
+/**
+ * Reflet qui court sur la bande du cadre (fer, bronze, givre, or, royal) : un calque découpé à la forme de la bande
+ * (masque CSS), où une bande de lumière fixe glisse d'un bloc. Rien n'est redessiné : le navigateur déplace le calque
+ * (avant : un dégradé animé partagé, qui faisait redessiner toutes les bannières à chaque image).
+ */
+const SHINY = new Set(['fer', 'bronze', 'givre', 'or', 'royal']);
+function shineHtml(w, c = 7) {
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 ${H}" preserveAspectRatio="none"><path d="${oct(0, c)}${oct(w, c)}" fill-rule="evenodd"/></svg>`;
+  const m = `url('data:image/svg+xml,${encodeURIComponent(svg)}')`;
+  return `<span class="plate-shine" style="-webkit-mask-image:${m};mask-image:${m}" aria-hidden="true"><svg viewBox="0 0 300 ${H}" preserveAspectRatio="none"><rect x="${f1(-0.6 * H - 2)}" y="-2" width="${f1(0.6 * H + 74)}" height="${H + 4}" fill="url(#pl-shine-band)"/></svg></span>`;
 }
 /** Le même motif dans les quatre coins (dessiné pour le coin haut-gauche). */
 const corners = (g) =>
@@ -171,13 +194,35 @@ const crestScrolls = (y = 1, sp = 12) => {
   return `${wire(c, 1.5)}<g transform="translate(300 0) scale(-1 1)">${wire(c, 1.5)}</g>`;
 };
 const RUNES = 'ᚠᚢᚦᚨᚱᚲᚷᚹᚺᚾᛁᛃᛇᛈᛉᛊᛏᛒᛖᛗᛚᛜᛞᛟ';
+/**
+ * Runes gravées dans la bande (épaisseur w) : grandes, claires, cernées d'un liseré violet (lueur sans filtre),
+ * espacées, hors des coins ornés et du cimier ; deux de plus sur chaque côté quand la bannière est haute.
+ * Posées dans leur propre calque (FRAMES[…].over) : c'est le calque entier qui pulse (opacité), rien ne s'anime
+ * dans le SVG du cadre.
+ */
+function runeRow(w) {
+  const y = w / 2;
+  const base = 1.9; // décalage de la ligne de base : le glyphe centré dans la bande
+  const at = [];
+  for (let k = 0; k < 8; k++) {
+    const x = 34 + k * 14.6;
+    at.push([x, y + base], [300 - x, y + base], [x, H - y + base], [300 - x, H - y + base]);
+  }
+  if (H >= 70) for (const yy of [H / 2 - 6.5, H / 2 + 6.5]) at.push([y, yy + base], [300 - y, yy + base]);
+  const glyphs = at.map(([x, yy], k) => `<text x="${f1(x)}" y="${f1(yy)}">${RUNES[(k * 7) % RUNES.length]}</text>`).join('');
+  return `<g fill="#f6ecff" stroke="#a874ff" stroke-opacity=".6" stroke-width="1.1" paint-order="stroke" stroke-linejoin="round" font-family="serif" font-size="5.4" text-anchor="middle">${glyphs}</g>`;
+}
 
 /**
  * Cadres : w (épaisseur, unités de la boîte), lvl (couleur du ruban de niveau), et le dessin.
  * Les ornements qui débordent (cimier, rubans, pics) sortent de la boîte : le SVG est en overflow visible.
+ * over : ce qui pulse (runes), dessiné dans un calque à part posé sur le cadre et animé en entier.
+ * pad : débord des ornements hors de la boîte (unités, le plus grand des quatre côtés) ; le calque de l'effet
+ * animé (js/ui/fx.js, fxMargin) déborde au moins d'autant, pour que l'effet ait toute la place autour du cadre.
  */
 const FRAMES = {
   parchemin: {
+    pad: 6,
     w: 1.8,
     lvl: 'red',
     svg: () => `${band('rust', 1.8)}
@@ -187,6 +232,7 @@ const FRAMES = {
       ${bot(`<path d="M146 100H154" stroke="#f6ecdc" stroke-width="2.6"/><path d="M150 96.6L153 100L150 103.4L147 100Z" fill="#94502c"/>`)}`,
   },
   chene: {
+    pad: 2,
     w: 4.6,
     lvl: 'red',
     svg: () => `${band('wood', 4.6)}
@@ -196,6 +242,7 @@ const FRAMES = {
       <path d="M140 -1.5H160V6H140Z" fill="url(#pl-iron)" ${st}/>${rivet(144, 2.3, 1)}${rivet(156, 2.3, 1)}${lys(150, 2.3, 8, INK)}`,
   },
   cuir: {
+    pad: 5,
     w: 4.6,
     lvl: 'red',
     svg: () => `${band('leather', 4.6)}
@@ -205,35 +252,39 @@ const FRAMES = {
       <circle cx="150" cy="1" r="6" fill="url(#pl-gold)" ${st}/>${lys(150, 1, 8, '#7e2313')}`,
   },
   fer: {
+    pad: 13,
     w: 4.4,
     lvl: 'gold',
-    svg: () => `${band('iron', 4.4, { shine: true })}${rivets(4.4)}
+    svg: () => `${band('iron', 4.4)}${rivets(4.4)}
       <path d="M131 1Q141 1 145 -5L150 -13L155 -5Q159 1 169 1V4.4H131Z" fill="url(#pl-iron)" ${st}/>
       <path d="M140 3.4Q145 2 147.4 -3L150 -8L152.6 -3Q155 2 160 3.4" fill="none" stroke="${INK}" stroke-opacity=".5" stroke-width=".6"/>${lys(150, -1.4, 8.5, INK)}
       ${mid(`<path d="M-6 50L0 42L6 50L0 58Z" fill="url(#pl-iron)" ${st}/>${gem(0, 50, 1.8)}
       <path d="M294 50L300 42L306 50L300 58Z" fill="url(#pl-iron)" ${st}/>${gem(300, 50, 1.8)}`)}`,
   },
   bronze: {
+    pad: 8,
     w: 4.6,
     lvl: 'gold',
-    svg: () => `${band('bronze', 4.6, { shine: true })}
+    svg: () => `${band('bronze', 4.6)}
       <path d="${oct(6.2)}" fill="none" stroke="#d08a4a" stroke-width=".6"/>
       ${corners(`<g transform="translate(5.5 5.5)">${Array.from({ length: 8 }, (_, k) => `<ellipse cx="0" cy="-3.2" rx="1.6" ry="2.8" transform="rotate(${k * 45})" fill="url(#pl-bronze)" ${st}/>`).join('')}<circle r="2" fill="url(#pl-gold)" ${st}/></g>`)}
       <circle cx="150" cy="0" r="7.5" fill="url(#pl-bronze)" ${st}/><circle cx="150" cy="0" r="5.4" fill="none" stroke="${INK}" stroke-opacity=".5" stroke-width=".6"/>${lys(150, 0, 8, INK)}`,
   },
   givre: {
+    pad: 9,
     w: 4.2,
     lvl: 'ice',
     fx: 'sparks',
-    svg: () => `${band('ice', 4.2, { shine: true })}
+    svg: () => `${band('ice', 4.2)}
       ${corners(`<path d="M2 2L-7 -5L-2 1L-9 4L1 4Z M5 0L3 -9L7 -1Z M0 5L-9 3L-1 7Z" fill="url(#pl-ice)" ${st}/>${cornerOrn(4.2, 'pl-vgem', 0.9, 'ice')}`)}
       ${[40, 75, 225, 260].map((x) => `<path d="M${x} 0L${x + 2} -5L${x + 4} 0Z" fill="url(#pl-ice)" ${st}/><path d="M${x} ${H}L${x + 2} ${H + 6}L${x + 4} ${H}Z" fill="url(#pl-ice)" ${st}/>`).join('')}
       <g transform="translate(150 -1)" stroke="#5d8fb8" stroke-width="1.3" stroke-linecap="round"><circle r="7" fill="url(#pl-ice)" stroke="${INK}" stroke-width=".9"/>${[0, 60, 120].map((a) => `<path d="M0 -5V5M-2 -3.6L0 -2L2 -3.6M-2 3.6L0 2L2 3.6" transform="rotate(${a})" fill="none"/>`).join('')}</g>`,
   },
   or: {
+    pad: 15,
     w: 5,
     lvl: 'gold',
-    svg: () => `${ribbons()}${band('gold', 5, { shine: true })}${vines(5)}
+    svg: () => `${ribbons()}${band('gold', 5)}${vines(5)}
       <path d="${oct(6.4)}" fill="none" stroke="#7e2313" stroke-width=".9"/>${beads(7.6, [128, 172], 0.55, 3.1)}
       ${corners(cornerOrn(5))}
       ${laurelBranch(138, 112, 2)}${laurelBranch(162, 188, 2)}${crestScrolls(1.4, 11)}
@@ -242,6 +293,7 @@ const FRAMES = {
       ${bot(`${wire('M136 99C140 104 145 104 147 100M164 99C160 104 155 104 153 100', 1.2)}<path d="M150 93.5L156.5 100L150 106.5L143.5 100Z" fill="url(#pl-gold)" ${st}/>${gem(150, 100, 2.4)}`)}`,
   },
   braise: {
+    pad: 13,
     w: 4.8,
     lvl: 'red',
     svg: () => `${band('ember', 4.8)}
@@ -253,19 +305,21 @@ const FRAMES = {
       <path class="pl-flame" d="M150 -14C152 -9 156 -7 156 -3C156 0 153 -1 150 -1C147 -1 144 0 144 -3C144 -7 148 -8 150 -14Z" fill="url(#pl-fire)" ${st}/>`,
   },
   runique: {
-    w: 5,
+    pad: 10,
+    w: 6.4,
     lvl: 'violet',
-    svg: () => `${band('stone', 5)}
-      <g class="pl-rune" fill="#dcc0ff" font-family="serif" font-size="3.6" text-anchor="middle">
-        ${Array.from({ length: 22 }, (_, k) => `<text x="${f1(20 + k * 12.4)}" y="3.8">${RUNES[k % RUNES.length]}</text><text x="${f1(20 + k * 12.4)}" y="${H - 1.4}">${RUNES[(k + 7) % RUNES.length]}</text>`).join('')}</g>
-      ${corners(cornerOrn(5, 'pl-vgem', 1, 'stone'))}
+    over: () => runeRow(6.4),
+    svg: () => `${band('stone', 6.4)}
+      <path d="${oct(3.2)}" fill="none" stroke="#0c0814" stroke-opacity=".55" stroke-width="4.4"/>
+      ${corners(cornerOrn(6.4, 'pl-vgem', 1, 'stone'))}
       <path d="M150 -10L157 0L150 10L143 0Z" fill="url(#pl-vgem)" ${st}/><path d="M150 -10L150 10M143 0H157" stroke="#fff" stroke-opacity=".35" stroke-width=".5"/>`,
   },
   royal: {
+    pad: 23,
     w: 6,
     lvl: 'gold',
     fx: 'sparks',
-    svg: () => `${ribbons()}${band('gold', 6, { shine: true })}${vines(6, [118, 182])}
+    svg: () => `${ribbons()}${band('gold', 6)}${vines(6, [118, 182])}
       <path d="${oct(7.2)}" fill="none" stroke="#7e2313" stroke-width="1.5"/><path d="${oct(8.3)}" fill="none" stroke="url(#pl-gold)" stroke-width=".7"/>${beads(9.4, null, 0.5, 3)}
       ${corners(cornerOrn(6, 'pl-gem', 1.25))}
       ${[60, 96, 204, 240].map((x) => `${gem(x, 3, 1.4)}${gem(x, H - 3, 1.4)}`).join('')}
@@ -404,9 +458,13 @@ export function plateHtml(p, look, o = {}) {
   const decor = DECORS[look.decor] ? `<svg class="plate-decor dc-${look.decor}" viewBox="0 0 160 80" aria-hidden="true">${DECORS[look.decor]}</svg>` : '';
   const sparks = F.fx === 'sparks' && !o.mini ? `<span class="plate-sparks" aria-hidden="true">${Array.from({ length: 7 }, (_, i) => `<i style="--i:${i}"></i>`).join('')}</span>` : '';
   return `<div class="plate fr-${frame} lvl-${F.lvl}${light ? ' is-light' : ''}${look.crown === 'rayons' ? ' has-rays' : ''}${o.slim ? ' plate-slim' : ''}${o.cls ? ` ${o.cls}` : ''}" style="--a:${base};--b:${alt};--bw:${f1(F.w / 3)}cqw" role="img" aria-label="Bannière de ${esc(p.name)}, niveau ${level}">
-    <span class="plate-in f-${look.field}${BUSY.has(look.field) ? ' is-busy' : ''}" aria-hidden="true">${RICH.has(look.field) ? `<svg class="plate-rich" viewBox="0 0 300 ${H}" preserveAspectRatio="xMidYMid slice">${richField(look.field, base, alt, 300, H)}</svg>` : ''}<i class="plate-light"></i>${decor}</span>
+    <span class="plate-in f-${look.field}${BUSY.has(look.field) ? ' is-busy' : ''}" aria-hidden="true">${RICH.has(look.field) ? `<svg class="plate-rich" viewBox="0 0 300 ${H}" preserveAspectRatio="xMidYMid slice">${richField(look.field, base, alt, 300, H, true)}</svg>` : ''}${richLayers(look.field, 300, H)
+      .map((l) => (l.html ? l.html : `<svg class="plate-rich rf-layer ${l.cls}" viewBox="${l.box ?? `0 0 300 ${H}`}" preserveAspectRatio="xMidYMid ${l.box ? 'meet' : 'slice'}"${l.style ? ` style="${l.style}"` : ''}>${l.svg}</svg>`))
+      .join('')}<i class="plate-light"></i>${decor}</span>
     <svg class="plate-frame" viewBox="0 0 300 ${H}" preserveAspectRatio="none" aria-hidden="true">${F.svg()}</svg>
-    <span class="plate-arms" aria-hidden="true">${armsSvg(look)}</span>
+    ${SHINY.has(frame) ? shineHtml(F.w) : ''}
+    ${F.over ? `<svg class="plate-over plate-over-${frame}" viewBox="0 0 300 ${H}" preserveAspectRatio="none" aria-hidden="true">${F.over()}</svg>` : ''}
+    <span class="plate-arms" aria-hidden="true">${armsSvg(look, { still: true })}</span>
     ${o.edit ? `<button class="plate-head" type="button" data-act="pro-head" aria-label="Changer de tête">${head}<i class="plate-pen">${icon('edit')}</i></button>` : `<span class="plate-head">${head}</span>`}
     <i class="plate-sep plate-sep-1" aria-hidden="true"></i>
     <span class="plate-main">
@@ -417,7 +475,7 @@ export function plateHtml(p, look, o = {}) {
     <i class="plate-sep plate-sep-2" aria-hidden="true"></i>
     <ul class="plate-medals">${slots}</ul>
     <span class="plate-lvl">Niv. <b class="num">${level}</b></span>
-    ${o.fx === false ? '' : fxHtml(look.fx, 'plate-fx', H)}${sparks}
+    ${o.fx === false ? '' : fxHtml(look.fx, 'plate-fx', H, F.pad)}${sparks}
   </div>`;
 }
 

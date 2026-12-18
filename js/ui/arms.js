@@ -1,6 +1,7 @@
 // Armoiries dessinées (SVG en ligne) d'après un look (js/unlocks.js) :
 //
-//   armsSvg(look, { crown, cls, place })  écu (100 × 120), timbré de son ornement si crown
+//   armsSvg(look, { crown, cls, place, still })  écu (100 × 120), timbré de son ornement si crown ; still : fond riche
+//   sans animation (l'écu posé sur la bannière, dont le fond, lui, s'anime en calques)
 //   partSwatch(kind, id, look)            vignette d'une pièce pour l'éditeur (forme, fond, émail, meuble…)
 //   medalSvg(ruleId, cls)                 médaille d'un palier (ruban de la rubrique, disque, marque)
 //
@@ -377,7 +378,7 @@ export function armsSvg(look, o = {}) {
   const a = paint(look.t1, `${id}a`, defs);
   const b = paint(look.t2, `${id}b`, defs);
   const ct = TINCTURES[look.ct] ?? TINCTURES.or;
-  let field = RICH.has(look.field) ? richField(look.field, TINCTURES[look.t1] ?? TINCTURES.gueules, TINCTURES[look.t2] ?? TINCTURES.or, 100, H) : fieldSvg(look.field, a, b, H);
+  let field = RICH.has(look.field) ? richField(look.field, TINCTURES[look.t1] ?? TINCTURES.gueules, TINCTURES[look.t2] ?? TINCTURES.or, 100, H, o.still ? 'still' : 'live') : fieldSvg(look.field, a, b, H);
   if (look.field === 'bordure') field += `<path d="${outline}" fill="${a}" stroke="${INK}" stroke-width="1.6" transform="translate(50 ${H / 2}) scale(.78) translate(-50 ${-H / 2})"/>`;
   const cy = look.field === 'cercle' ? H * 0.46 + 4 : look.shape === 'rond' ? 60 : 54;
   const size = look.field === 'cercle' ? H * 0.52 : look.field === 'bordure' ? 50 : look.shape === 'losange' ? 46 : 60;
@@ -463,41 +464,107 @@ const MEDAL = {
   'x-turn1000': ['bourse', 1], 'x-turn1500': ['bourse', 2], 'x-turn3000': ['bourse', 4], 'x-hot': ['flamme', 2], 'x-clean': ['ecu', 1],
   'x-streak3': ['etoiles', 2], 'x-table5': ['table', 1], 'x-crush': ['marteau', 3], 'x-powers5': ['fiole', 2], 'x-tdb5': ['cor', 1], 'x-fion5': ['cloche', 1],
 };
-// métal : [clair, moyen, sombre, couleur de l'icône]
-const METALS = [
-  ['#f3c08a', '#c07a3a', '#7a4419', '#3b1a12'],
-  ['#ffffff', '#c9ccd3', '#7d818c', '#2b2f3a'],
-  ['#fff1b0', '#e2ae3a', '#8f6012', '#3b1a12'],
-  ['#ff9a86', '#c0392b', '#6e1410', '#fff1d6'],
-  ['#f2fbff', '#9fd4f0', '#3f7fa8', '#14324a'],
+// Paliers : bronze, argent, or, rubis, diamant. Chacun a sa matière (listel en relief, champ en creux), sa gravure,
+// son ruban et des ornements qui se lisent même petits (bannière : une vingtaine de pixels) :
+//   bronze : métal brun-rouge mat, listel nu, une gorge gravée ;
+//   argent : métal froid et brillant, tranche cordonnée, rang de perles, champ guilloché, éclat ;
+//   or     : jaune franc, rang de perles, couronne de lauriers, champ rayonnant, étoile au sommet ;
+//   rubis  : or, champ de rubis, lauriers, couronne sertie ; diamant : platine, champ taillé à facettes, couronne
+//            au diamant, tranche cordonnée et éclats.
+// rim : listel [clair, moyen, sombre] · face : champ [clair, moyen, sombre] · ink : icône · emb : relief de l'icône
+// hl : reflet (0–1) · rib : ruban [couleur, ombre, liseré] · orn : ornements (milled, beads, laurel, crest, glint, eng)
+const M_GOLD = ['#fff7c2', '#f0bf32', '#9c6200'];
+const TIERS = [
+  { rim: ['#f0ad7a', '#ad5d29', '#5c2608'], face: ['#eaa56f', '#b8682f', '#6a300f'], ink: '#3a1505', emb: '#ffcf9f', hl: 0.3, rib: ['#8a4a22', '#552a10', '#e0a36b'], orn: { eng: 'ring' } },
+  { rim: ['#ffffff', '#c3cad6', '#5d6574'], face: ['#ffffff', '#cdd3de', '#848d9d'], ink: '#262d3a', emb: '#ffffff', hl: 0.95, rib: ['#3b6ea8', '#1f3f66', '#eef2f8'], orn: { milled: 1, beads: 1, eng: 'guilloche', glint: 1 } },
+  { rim: M_GOLD, face: ['#fff0a6', '#ebb52c', '#93590a'], ink: '#4a2a00', emb: '#fff8d6', hl: 0.8, rib: ['#c8432a', '#7e2313', '#ffd860'], orn: { beads: 1, laurel: 1, crest: 'star', eng: 'rays', glint: 1 } },
+  { rim: M_GOLD, face: ['#ffa391', '#c0392b', '#5e100c'], ink: '#fff1d6', emb: '#3a0604', hl: 0.8, rib: ['#7b3f9e', '#3f1d5a', '#ffd860'], orn: { beads: 1, laurel: 1, crest: 'ruby', eng: 'rays', glint: 1 } },
+  { rim: ['#ffffff', '#bfdcee', '#4d7694'], face: ['#f4fdff', '#a6dcf5', '#3a82b2'], ink: '#10304a', emb: '#ffffff', hl: 0.95, rib: ['#1d4f86', '#0e2a4a', '#eaf7ff'], orn: { milled: 1, beads: 1, laurel: 1, crest: 'diamond', eng: 'facets', glint: 2 } },
 ];
+const mCirc = (cx, cy, r) => `M${cx - r} ${cy}a${r} ${r} 0 1 0 ${2 * r} 0a${r} ${r} 0 1 0 ${-2 * r} 0Z`;
+/**
+ * Formes des rubriques : out (contour), face (champ), ring (rang de perles), c (centre), R (rayon des lauriers),
+ * top (haut du contour, pour le cimier), back (derrière : rubans de la rosette).
+ */
+const mRosette = Array.from({ length: 20 }, (_, k) => {
+  const a = (k / 20) * Math.PI * 2;
+  return `${k ? 'L' : 'M'}${r1(30 + 23 * Math.cos(a))} ${r1(28 + 23 * Math.sin(a))}L${r1(30 + 19.5 * Math.cos(a + Math.PI / 20))} ${r1(28 + 19.5 * Math.sin(a + Math.PI / 20))}`;
+}).join('') + 'Z';
 const BADGES = {
   // rosette dentelée et ses rubans
-  trophees: (g) => {
-    const lobes = Array.from({ length: 20 }, (_, k) => {
-      const a = (k / 20) * Math.PI * 2;
-      return `${k ? 'L' : 'M'}${r1(30 + 23 * Math.cos(a))} ${r1(28 + 23 * Math.sin(a))}L${r1(30 + 19.5 * Math.cos(a + Math.PI / 20))} ${r1(28 + 19.5 * Math.sin(a + Math.PI / 20))}`;
-    }).join('');
-    return `<path d="M17 42L11 66L19 61L24 68L28 46ZM43 42L49 66L41 61L36 68L32 46Z" fill="#a8341f" stroke="${INK}" stroke-width="1.6" stroke-linejoin="round"/>
-      <path d="${lobes}Z" fill="url(#${g}m)" stroke="${INK}" stroke-width="1.8" stroke-linejoin="round"/>
-      <circle cx="30" cy="28" r="15.5" fill="url(#${g}d)" stroke="${INK}" stroke-opacity=".6" stroke-width="1.2"/>`;
-  },
-  // pièce au listel perlé
-  parties: (g) => `<circle cx="30" cy="35" r="25" fill="url(#${g}m)" stroke="${INK}" stroke-width="2"/>
-      <circle cx="30" cy="35" r="20" fill="url(#${g}d)" stroke="${INK}" stroke-opacity=".55" stroke-width="1.2"/>
-      <circle cx="30" cy="35" r="22.5" fill="none" stroke="${INK}" stroke-opacity=".4" stroke-width="1.6" stroke-dasharray="1.2 2.6"/>`,
+  trophees: { out: mRosette, face: mCirc(30, 28, 15.5), ring: mCirc(30, 28, 17.6), c: [30, 28], R: 19.5, top: 5, back: (t) =>
+    `<path d="M17 42L11 66L19 61L24 68L28 46ZM43 42L49 66L41 61L36 68L32 46Z" fill="${t.rib[0]}" stroke="${INK}" stroke-width="1.6" stroke-linejoin="round"/>
+    <path d="M19.6 46.5L15.2 62.6M40.4 46.5L44.8 62.6" stroke="${t.rib[2]}" stroke-width="1.7"/><path d="M24 47L21.5 63.5M36 47L38.5 63.5" stroke="${t.rib[1]}" stroke-width="1.4" stroke-opacity=".7"/>` },
+  // pièce
+  parties: { out: mCirc(30, 35, 25), face: mCirc(30, 35, 19.5), ring: mCirc(30, 35, 22.3), c: [30, 35], R: 22.3, top: 10 },
   // blason
-  campagne: (g) => `<path d="M7 5H53V30C53 51 42 61 30 67C18 61 7 51 7 30Z" fill="url(#${g}m)" stroke="${INK}" stroke-width="2" stroke-linejoin="round"/>
-      <path d="M12 10H48V30C48 47 39 55 30 60C21 55 12 47 12 30Z" fill="url(#${g}d)" stroke="${INK}" stroke-opacity=".55" stroke-width="1.2"/>`,
-  // hexagone d'acier riveté
-  bots: (g) => `<path d="M30 6L55 20.5V49.5L30 64L5 49.5V20.5Z" fill="url(#${g}m)" stroke="${INK}" stroke-width="2" stroke-linejoin="round"/>
-      <path d="M30 11.5L50 23V47L30 58.5L10 47V23Z" fill="url(#${g}d)" stroke="${INK}" stroke-opacity=".55" stroke-width="1.2"/>
-      <g fill="${INK}" opacity=".55"><circle cx="30" cy="8.6" r="1.1"/><circle cx="52.4" cy="22" r="1.1"/><circle cx="52.4" cy="48" r="1.1"/><circle cx="30" cy="61.4" r="1.1"/><circle cx="7.6" cy="48" r="1.1"/><circle cx="7.6" cy="22" r="1.1"/></g>`,
+  campagne: { out: 'M7 5H53V30C53 51 42 61 30 67C18 61 7 51 7 30Z', face: 'M12.5 10.5H47.5V30C47.5 46.5 39 54.5 30 59.5C21 54.5 12.5 46.5 12.5 30Z', ring: 'M9.8 7.8H50.2V30C50.2 49 40.6 58 30 63.6C19.4 58 9.8 49 9.8 30Z', c: [30, 31], R: 21.5, top: 5 },
+  // hexagone
+  bots: { out: 'M30 6L55 20.5V49.5L30 64L5 49.5V20.5Z', face: 'M30 12L50 23.5V46.5L30 58L10 46.5V23.5Z', ring: 'M30 9L52.5 22V48L30 61L7.5 48V22Z', c: [30, 35], R: 22.5, top: 6 },
   // losange
-  exploits: (g) => `<path d="M30 3L57 35L30 67L3 35Z" fill="url(#${g}m)" stroke="${INK}" stroke-width="2" stroke-linejoin="round"/>
-      <path d="M30 10L51 35L30 60L9 35Z" fill="url(#${g}d)" stroke="${INK}" stroke-opacity=".55" stroke-width="1.2"/>`,
+  exploits: { out: 'M30 3L57 35L30 67L3 35Z', face: 'M30 11L50.2 35L30 59L9.8 35Z', ring: 'M30 6.8L53.8 35L30 63.2L6.2 35Z', c: [30, 35], R: 21.5, top: 3 },
 };
 const ICON_AT = { trophees: [30, 25], parties: [30, 31], campagne: [30, 30], bots: [30, 32], exploits: [30, 33] };
+
+/** Couronne de lauriers sur la moitié basse (centre c, rayon R) : deux branches symétriques. */
+function mLaurel([cx, cy], R, g) {
+  let leaves = '';
+  const n = 6;
+  for (let k = 0; k < n; k++) {
+    const th = 102 + (k * 100) / (n - 1); // du bas (90°) vers le haut à gauche
+    const rr = R + (k % 2 ? 1.1 : -1.1);
+    const x = cx + rr * Math.cos((th * Math.PI) / 180);
+    const y = cy + rr * Math.sin((th * Math.PI) / 180);
+    const s = 1 - k * 0.06;
+    leaves += `<path d="M0 0C1.8 -2.3 5.2 -2.3 7 0C5.2 2.3 1.8 2.3 0 0Z" transform="translate(${r1(x)} ${r1(y)}) rotate(${r1(th + 90 + (k % 2 ? -18 : 18))}) scale(${r1(s * 100) / 100})" fill="url(#${g}m)" stroke="${INK}" stroke-width=".75"/>`;
+  }
+  const a0 = (100 * Math.PI) / 180;
+  const a1 = (204 * Math.PI) / 180;
+  const stem = `<path d="M${r1(cx + R * Math.cos(a0))} ${r1(cy + R * Math.sin(a0))}A${R} ${R} 0 0 1 ${r1(cx + R * Math.cos(a1))} ${r1(cy + R * Math.sin(a1))}" fill="none" stroke="${INK}" stroke-opacity=".7" stroke-width="1"/>`;
+  const branch = `${stem}${leaves}`;
+  return `<g>${branch}</g><g transform="translate(${2 * cx} 0) scale(-1 1)">${branch}</g>`;
+}
+/** Cimier au sommet du contour : étoile (or), couronne au rubis, couronne au diamant. */
+function mCrest(kind, top, g) {
+  if (kind === 'star') {
+    const y = Math.max(top + 1.5, 6.2);
+    return `<path d="${star(5, 5.6, 2.4, 30, y)}" fill="url(#${g}m)" stroke="${INK}" stroke-width=".9" stroke-linejoin="round"/>`;
+  }
+  const y = Math.max(top + 2.4, 9);
+  const stone = kind === 'ruby' ? `<circle cx="30" cy="${r1(y - 1.8)}" r="1.9" fill="#d23a2a" stroke="${INK}" stroke-width=".6"/><circle cx="29.4" cy="${r1(y - 2.4)}" r=".6" fill="#fff" fill-opacity=".8"/>`
+    : `<path d="M30 ${r1(y - 4.2)}L32.2 ${r1(y - 1.8)}L30 ${r1(y + 0.4)}L27.8 ${r1(y - 1.8)}Z" fill="#eaf8ff" stroke="${INK}" stroke-width=".6"/><path d="M27.8 ${r1(y - 1.8)}H32.2" stroke="#7fb6d8" stroke-width=".4"/>`;
+  return `<path d="M22.5 ${r1(y + 1)}L21.5 ${r1(y - 6)}L25.8 ${r1(y - 2.6)}L30 ${r1(y - 8.6)}L34.2 ${r1(y - 2.6)}L38.5 ${r1(y - 6)}L37.5 ${r1(y + 1)}Z" fill="url(#${g}m)" stroke="${INK}" stroke-width=".9" stroke-linejoin="round"/>
+    <circle cx="21.5" cy="${r1(y - 6.4)}" r="1.1" fill="#fbf4e4" stroke="${INK}" stroke-width=".5"/><circle cx="30" cy="${r1(y - 9)}" r="1.2" fill="#fbf4e4" stroke="${INK}" stroke-width=".5"/><circle cx="38.5" cy="${r1(y - 6.4)}" r="1.1" fill="#fbf4e4" stroke="${INK}" stroke-width=".5"/>${stone}`;
+}
+/** Gravure du champ (découpée par le champ) : gorge, guilloché, rayons, facettes. */
+function mEngraving(kind, B, t) {
+  const [cx, cy] = B.c;
+  const ring = (k, op, w) => `<path d="${B.face}" fill="none" stroke="${t.face[2]}" stroke-opacity="${op}" stroke-width="${w}" transform="translate(${r1(cx * (1 - k))} ${r1(cy * (1 - k))}) scale(${k})"/>`;
+  if (kind === 'ring') return ring(0.84, 0.55, 0.9);
+  if (kind === 'guilloche') return `${ring(0.86, 0.4, 0.6)}${ring(0.74, 0.3, 0.5)}${ring(0.62, 0.22, 0.45)}`;
+  if (kind === 'rays') {
+    let d = '';
+    for (let k = 0; k < 32; k++) {
+      const a = (k / 32) * Math.PI * 2;
+      d += `M${r1(cx + 7 * Math.cos(a))} ${r1(cy + 7 * Math.sin(a))}L${r1(cx + 26 * Math.cos(a))} ${r1(cy + 26 * Math.sin(a))}`;
+    }
+    return `<path d="${d}" stroke="${t.face[2]}" stroke-opacity=".3" stroke-width=".8"/>${ring(0.84, 0.4, 0.7)}`;
+  }
+  // facettes : rayons du centre au bord et un octogone, en lumière et en ombre
+  let d = '';
+  const pts = Array.from({ length: 8 }, (_, k) => {
+    const a = ((k * 45 + 22.5) * Math.PI) / 180;
+    return [r1(cx + 11 * Math.cos(a)), r1(cy + 11 * Math.sin(a))];
+  });
+  for (let k = 0; k < 8; k++) {
+    const a = ((k * 45 + 22.5) * Math.PI) / 180;
+    d += `M${pts[k][0]} ${pts[k][1]}L${r1(cx + 30 * Math.cos(a))} ${r1(cy + 30 * Math.sin(a))}`;
+  }
+  return `<path d="M${pts.map((p) => p.join(' ')).join('L')}Z" fill="#fff" fill-opacity=".18" stroke="#fff" stroke-opacity=".7" stroke-width=".7"/>
+    <path d="${d}" stroke="#fff" stroke-opacity=".6" stroke-width=".7"/><path d="${d}" stroke="${t.face[2]}" stroke-opacity=".35" stroke-width=".6" transform="translate(.6 .6)"/>`;
+}
+const mGlint = (x, y, s) =>
+  `<path d="M${x} ${r1(y - s)}Q${r1(x + s * 0.13)} ${r1(y - s * 0.13)} ${r1(x + s)} ${y}Q${r1(x + s * 0.13)} ${r1(y + s * 0.13)} ${x} ${r1(y + s)}Q${r1(x - s * 0.13)} ${r1(y + s * 0.13)} ${r1(x - s)} ${y}Q${r1(x - s * 0.13)} ${r1(y - s * 0.13)} ${x} ${r1(y - s)}Z" fill="#fff"/>`;
 
 function medalMark(rule) {
   const n = rule.goal;
@@ -507,23 +574,43 @@ function medalMark(rule) {
   return '';
 }
 
-/** Médaille d'un palier (boîte 60 × 70). locked : emplacement vide, gris, cadenassé. */
+/** Médaille d'un palier (boîte 60 × 70). */
 export function medalSvg(ruleId, cls = '') {
   const rule = RULE[ruleId];
   if (!rule) return '';
   const g = `md${++uid}`;
   const [ic, tier] = MEDAL[ruleId] ?? ['lys', 2];
-  const [hi, mid, lo, ink] = METALS[tier];
+  const t = TIERS[tier];
+  const o = t.orn;
+  const B = BADGES[rule.group] ?? BADGES.exploits;
   const mark = medalMark(rule);
   const [cx, cy] = ICON_AT[rule.group] ?? [30, 32];
   const iy = mark ? cy - 4 : cy;
-  return `<svg class="medal medal-${rule.group}${cls ? ` ${cls}` : ''}" viewBox="0 0 60 70" aria-hidden="true" focusable="false">
-  <defs><linearGradient id="${g}m" x1="0" y1="0" x2=".4" y2="1"><stop offset="0" stop-color="${hi}"/><stop offset=".45" stop-color="${mid}"/><stop offset=".55" stop-color="${mid}"/><stop offset="1" stop-color="${lo}"/></linearGradient>
-    <radialGradient id="${g}d" cx=".4" cy=".3" r=".8"><stop offset="0" stop-color="${hi}"/><stop offset=".6" stop-color="${mid}"/><stop offset="1" stop-color="${lo}"/></radialGradient></defs>
-  ${(BADGES[rule.group] ?? BADGES.exploits)(g)}
-  <g transform="translate(${cx - 9.5} ${iy - 9.5}) scale(.79)" fill="${ink}" color="${ink}">${ICN[ic]}</g>
-  ${mark ? `<text x="${cx}" y="${iy + 17.5}" text-anchor="middle" font-family="Alegreya, Georgia, serif" font-weight="800" font-size="${mark.length > 3 ? 8 : 9.5}" fill="${ink}">${mark}</text>` : ''}
-  <path d="M16 20A17 17 0 0 1 32 11" fill="none" stroke="#fff" stroke-opacity=".55" stroke-width="2" stroke-linecap="round"/>
+  const [fx, fy] = B.c;
+  const icon = (fill, dx = 0, dy = 0, op = 1) =>
+    `<g transform="translate(${r1(cx - 9.5 + dx)} ${r1(iy - 9.5 + dy)}) scale(.79)" fill="${fill}" color="${fill}" opacity="${op}">${ICN[ic]}</g>` +
+    (mark ? `<text x="${r1(cx + dx)}" y="${r1(iy + 17.5 + dy)}" text-anchor="middle" font-family="Alegreya, Georgia, serif" font-weight="800" font-size="${mark.length > 3 ? 8 : 9.5}" fill="${fill}" opacity="${op}">${mark}</text>` : '');
+  const beads = o.beads
+    ? `<path d="${B.ring}" pathLength="100" fill="none" stroke="${t.rim[2]}" stroke-width="2.5" stroke-linecap="round" stroke-dasharray="0 3.57" transform="translate(.25 .35)"/>
+       <path d="${B.ring}" pathLength="100" fill="none" stroke="${t.rim[0]}" stroke-width="1.7" stroke-linecap="round" stroke-dasharray="0 3.57"/>`
+    : `<path d="${B.ring}" fill="none" stroke="${t.rim[2]}" stroke-opacity=".55" stroke-width=".9"/>`;
+  return `<svg class="medal medal-${rule.group} medal-t${tier}${cls ? ` ${cls}` : ''}" viewBox="0 0 60 70" aria-hidden="true" focusable="false">
+  <defs><linearGradient id="${g}m" x1="0" y1="0" x2=".55" y2="1"><stop offset="0" stop-color="${t.rim[0]}"/><stop offset=".42" stop-color="${t.rim[1]}"/><stop offset=".6" stop-color="${t.rim[1]}"/><stop offset="1" stop-color="${t.rim[2]}"/></linearGradient>
+    <radialGradient id="${g}d" cx=".58" cy=".66" r=".85"><stop offset="0" stop-color="${t.face[0]}"/><stop offset=".55" stop-color="${t.face[1]}"/><stop offset="1" stop-color="${t.face[2]}"/></radialGradient>
+    <clipPath id="${g}c"><path d="${B.face}"/></clipPath>${t.orn.milled ? `<clipPath id="${g}o"><path d="${B.out}"/></clipPath>` : ''}</defs>
+  ${B.back ? B.back(t) : ''}
+  <path d="${B.out}" fill="url(#${g}m)" stroke="${INK}" stroke-width="1.8" stroke-linejoin="round"/>
+  ${o.milled ? `<path d="${B.out}" pathLength="160" fill="none" stroke="${t.rim[2]}" stroke-opacity=".6" stroke-width="2.4" stroke-dasharray=".45 .55" clip-path="url(#${g}o)"/>` : ''}
+  ${beads}
+  <path d="${B.face}" fill="url(#${g}d)" stroke="${INK}" stroke-opacity=".6" stroke-width="1.2"/>
+  <g clip-path="url(#${g}c)" fill="none">${mEngraving(o.eng, B, t)}
+    <path d="${B.face}" stroke="#000" stroke-opacity=".28" stroke-width="2.4" transform="translate(-.8 -1)"/>
+    <path d="${B.face}" stroke="${t.face[0]}" stroke-opacity=".8" stroke-width="1.6" transform="translate(.9 1.1)"/></g>
+  ${o.laurel ? mLaurel(B.c, B.R, g) : ''}
+  ${icon(t.emb, 0.55, 0.7, 0.6)}${icon(t.ink)}
+  <path d="M${fx - 14} ${fy - 8}A17 17 0 0 1 ${fx + 2} ${fy - 17}" fill="none" stroke="#fff" stroke-opacity="${t.hl}" stroke-width="2" stroke-linecap="round"/>
+  ${o.glint ? mGlint(fx - 11, fy - 12, 3.4) : ''}${o.glint > 1 ? mGlint(fx + 12, fy + 10, 2.4) : ''}
+  ${o.crest ? mCrest(o.crest, B.top, g) : ''}
 </svg>`;
 }
 

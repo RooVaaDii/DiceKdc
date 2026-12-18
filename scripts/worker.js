@@ -7,7 +7,7 @@
 import { DurableObject } from 'cloudflare:workers';
 import { rate, ranks, nameKey, cleanProfileName, START } from './elo.js';
 import { cleanStats, summarize } from './stats.js';
-import { UNLOCK_RULES, CAMP_FEATS, factsOf, unlockedOf, cleanLook } from './unlocks.js';
+import { UNLOCK_RULES, CAMP_FEATS, SEAL_FEATS, sealsOfFeats, factsOf, unlockedOf, cleanLook } from './unlocks.js';
 
 const ELO_RULES = 2; // version des règles de trophées : un changement rejoue l'historique (Profiles.replayRatings)
 
@@ -37,7 +37,7 @@ export default {
       if (request.method !== 'GET' && request.method !== 'HEAD') return json({ error: 'method' }, 405);
       return json({ ok: true, v: 2 });
     }
-    if (/^\/api\/(profiles|results|tables|feats)(\/|$)/.test(url.pathname)) {
+    if (/^\/api\/(profiles|results|tables|feats|campaigns)(\/|$)/.test(url.pathname)) {
       return env.PROFILES.get(env.PROFILES.idFromName('global')).fetch(request);
     }
     if (url.pathname.startsWith('/api/')) return json({ error: 'not_found' }, 404);
@@ -222,6 +222,8 @@ export class Table extends DurableObject {
 const MAX_PROFILES = 500;
 const TABLE_TTL = 6 * 3600 * 1000; // une table silencieuse depuis 6 h sort de la liste
 const MAX_BODY = 16 * 1024;
+const MAX_CAMP_BODY = 128 * 1024; // une campagne gardée (état complet, chronique comprise)
+const MAX_CAMPAIGNS = 300; // au-delà, les plus anciennes sont oubliées
 const MAX_SCORE = 1_000_000;
 const CRESTS = 6; // écus 0 à 5
 const MAX_NAMES = 50;
@@ -294,8 +296,9 @@ const parse = (t, fallback) => {
   }
 };
 
-const publicProfile = (r) => ({
+const publicProfile = (r, seals = []) => ({
   id: r.id,
+  seals,
   name: r.name,
   look: parse(r.look, null),
   unlocks: parse(r.unlocks, []),
@@ -338,6 +341,9 @@ export class Profiles extends DurableObject {
     if (!cols.includes('look')) this.sql.exec(`ALTER TABLE profiles ADD COLUMN look TEXT`);
     if (!cols.includes('unlocks')) this.sql.exec(`ALTER TABLE profiles ADD COLUMN unlocks TEXT`);
     this.sql.exec(`CREATE TABLE IF NOT EXISTS feats(pid TEXT NOT NULL, feat TEXT NOT NULL, at INTEGER, PRIMARY KEY(pid, feat))`);
+    // v84 : campagnes gardées avec les profils de leurs joueurs (reprises depuis n'importe quel appareil)
+    this.sql.exec(`CREATE TABLE IF NOT EXISTS campaigns(id TEXT PRIMARY KEY, saved_at INTEGER NOT NULL, sum TEXT NOT NULL, game TEXT NOT NULL)`);
+    this.sql.exec(`CREATE TABLE IF NOT EXISTS campaign_players(cid TEXT NOT NULL, pid TEXT NOT NULL, PRIMARY KEY(cid, pid))`);
     if (this.row(`SELECT v FROM meta WHERE k = 'unlocks'`)?.v !== String(UNLOCK_RULES))
       this.ctx.storage.transactionSync(() => {
         for (const p of this.rows(`SELECT * FROM profiles`)) this.refreshUnlocks(p);
@@ -461,11 +467,11 @@ export class Profiles extends DurableObject {
     }
   }
 
-  async readBody(request) {
+  async readBody(request, max = MAX_BODY) {
     const len = Number(request.headers.get('content-length') || 0);
-    if (len > MAX_BODY) throw new HttpError(413, 'too_large');
+    if (len > max) throw new HttpError(413, 'too_large');
     const text = await request.text();
-    if (text.length > MAX_BODY) throw new HttpError(413, 'too_large');
+    if (text.length > max) throw new HttpError(413, 'too_large');
     try {
       return JSON.parse(text);
     } catch {
@@ -497,6 +503,18 @@ export class Profiles extends DurableObject {
       if (method === 'DELETE') return this.deleteProfile(decodeURIComponent(pm[1]));
       if (method !== 'PATCH') throw new HttpError(405, 'method');
       return this.patchProfile(decodeURIComponent(pm[1]), await this.readBody(request));
+    }
+    if (path === '/api/campaigns') {
+      if (method !== 'GET') throw new HttpError(405, 'method');
+      return this.listCampaigns(url);
+    }
+    const cm = path.match(/^\/api\/campaigns\/([^/]+)$/);
+    if (cm) {
+      const id = decodeURIComponent(cm[1]);
+      if (method === 'GET') return this.getCampaign(id);
+      if (method === 'PUT') return this.putCampaign(id, await this.readBody(request, MAX_CAMP_BODY));
+      if (method === 'DELETE') return this.deleteCampaign(id);
+      throw new HttpError(405, 'method');
     }
     if (path === '/api/feats') {
       if (method !== 'POST') throw new HttpError(405, 'method');
@@ -536,7 +554,7 @@ export class Profiles extends DurableObject {
     const rated = games.filter((g) => g.d && Number.isFinite(g.d.after));
     return json({
       v: 1,
-      profile: publicProfile(prof),
+      profile: this.pub(prof),
       games: n,
       wins,
       avgScore: n ? Math.round(games.reduce((s, g) => s + g.score, 0) / n) : 0,
@@ -555,11 +573,16 @@ export class Profiles extends DurableObject {
     });
   }
 
+  /** Profil public, avec ses sceaux de campagne. */
+  pub(r) {
+    return publicProfile(r, sealsOfFeats(this.rows(`SELECT feat FROM feats WHERE pid = ?`, r.id).map((x) => x.feat)));
+  }
+
   listProfiles(url) {
     const rev = this.rev();
     const asked = url.searchParams.get('rev');
     if (asked !== null && Number(asked) === rev) return json({ v: 1, rev, unchanged: true });
-    const profiles = this.rows(`SELECT * FROM profiles ORDER BY trophies DESC, name_key ASC`).map(publicProfile);
+    const profiles = this.rows(`SELECT * FROM profiles ORDER BY trophies DESC, name_key ASC`).map((r) => this.pub(r));
     return json({ v: 1, rev, profiles });
   }
 
@@ -579,10 +602,10 @@ export class Profiles extends DurableObject {
       let created = 0;
       const out = items.map(({ name, crest }) => {
         const found = this.byKey(nameKey(name));
-        if (found) return { ...publicProfile(found), existing: true };
+        if (found) return { ...this.pub(found), existing: true };
         if (this.count() >= MAX_PROFILES) throw new HttpError(409, 'profile_limit');
         created++;
-        return { ...publicProfile(this.insertProfile(name, crest ?? 0)), existing: false };
+        return { ...this.pub(this.insertProfile(name, crest ?? 0)), existing: false };
       });
       if (created) this.bump();
       return json({ rev: this.rev(), profiles: out });
@@ -638,7 +661,7 @@ export class Profiles extends DurableObject {
       }
       if (name !== undefined) {
         const other = this.byKey(nameKey(name));
-        if (other && other.id !== id) throw new HttpError(409, 'name_taken', { profile: publicProfile(other) });
+        if (other && other.id !== id) throw new HttpError(409, 'name_taken', { profile: this.pub(other) });
       }
       const next = { ...p, ...(name !== undefined ? { name, name_key: nameKey(name) } : {}), ...(crest !== undefined ? { crest } : {}), ...(head !== undefined ? { head } : {}), ...(look !== undefined ? { look } : {}) };
       if (next.name !== p.name || next.crest !== p.crest || (next.head ?? null) !== (p.head ?? null) || (next.look ?? null) !== (p.look ?? null)) {
@@ -646,7 +669,7 @@ export class Profiles extends DurableObject {
         this.sql.exec(`UPDATE profiles SET name = ?, name_key = ?, crest = ?, head = ?, look = ?, updated_at = ? WHERE id = ?`, next.name, next.name_key, next.crest, next.head ?? null, next.look ?? null, next.updated_at, id);
         this.bump();
       }
-      return json({ profile: publicProfile(next), rev: this.rev() });
+      return json({ profile: this.pub(next), rev: this.rev() });
     });
   }
 
@@ -733,9 +756,9 @@ export class Profiles extends DurableObject {
     return json(dry ? run() : this.ctx.storage.transactionSync(run));
   }
 
-  /** Exploit de campagne pour les joueurs nommés d'une campagne : { v: 1, feat, players: [{ pid?, name }] }. */
+  /** Exploit ou sceau de campagne (s-<sceau>) pour les joueurs nommés d'une campagne : { v: 1, feat, players: [{ pid?, name }] }. */
   postFeat(b) {
-    if (!b || typeof b !== 'object' || b.v !== 1 || !CAMP_FEATS.includes(b.feat)) throw bad('feat');
+    if (!b || typeof b !== 'object' || b.v !== 1 || !(CAMP_FEATS.includes(b.feat) || SEAL_FEATS.includes(b.feat))) throw bad('feat');
     if (!Array.isArray(b.players) || !b.players.length || b.players.length > 4) throw bad('players');
     const players = b.players.map((p) => {
       if (!p || typeof p !== 'object') throw bad('players');
@@ -754,12 +777,81 @@ export class Profiles extends DurableObject {
           prof = this.insertProfile(p.name);
           moved = true;
         }
+        const had = this.rows(`SELECT 1 FROM feats WHERE pid = ? AND feat = ?`, prof.id, b.feat).length > 0;
         this.sql.exec(`INSERT OR IGNORE INTO feats(pid, feat, at) VALUES(?, ?, ?)`, prof.id, b.feat, Date.now());
+        if (!had && SEAL_FEATS.includes(b.feat)) moved = true; // un sceau nouveau : les autres appareils doivent le voir
         if (this.refreshUnlocks(this.byId(prof.id))) moved = true;
-        out.push(publicProfile(this.byId(prof.id)));
+        out.push(this.pub(this.byId(prof.id)));
       }
       if (moved) this.bump();
       return json({ rev: this.rev(), profiles: out });
+    });
+  }
+
+  /* ---------- Campagnes gardées ---------- */
+
+  /** Campagnes des profils demandés (?pids=a,b) : [{ id, savedAt, sum }], la plus récente d'abord. */
+  listCampaigns(url) {
+    const pids = String(url.searchParams.get('pids') ?? '').split(',').map((x) => x.trim()).filter((x) => x && x.length <= 64).slice(0, 8);
+    if (!pids.length) return json({ v: 1, campaigns: [] });
+    const rows = this.rows(
+      `SELECT DISTINCT c.id, c.saved_at, c.sum FROM campaigns c JOIN campaign_players cp ON cp.cid = c.id WHERE cp.pid IN (${pids.map(() => '?').join(',')}) ORDER BY c.saved_at DESC LIMIT 20`,
+      ...pids
+    );
+    return json({ v: 1, campaigns: rows.map((r) => ({ id: r.id, savedAt: r.saved_at, sum: parse(r.sum, null) })) });
+  }
+
+  getCampaign(id) {
+    const r = this.row(`SELECT * FROM campaigns WHERE id = ?`, id);
+    if (!r) throw new HttpError(404, 'not_found');
+    return json({ v: 1, id: r.id, savedAt: r.saved_at, game: parse(r.game, null) });
+  }
+
+  /**
+   * Garde une campagne : { v: 1, savedAt, players: [{ pid?, name }], sum, game }. La plus récente gagne
+   * (un envoi plus ancien que celui gardé est ignoré : stale).
+   */
+  putCampaign(id, b) {
+    if (typeof id !== 'string' || !id || id.length > 64) throw bad('id');
+    if (!b || typeof b !== 'object' || b.v !== 1) throw bad('body');
+    if (!Number.isFinite(b.savedAt) || b.savedAt <= 0) throw bad('savedAt');
+    if (!b.game || typeof b.game !== 'object' || b.game.campaign?.id !== id) throw bad('game');
+    if (!b.sum || typeof b.sum !== 'object' || Array.isArray(b.sum)) throw bad('sum');
+    if (!Array.isArray(b.players) || !b.players.length || b.players.length > 4) throw bad('players');
+    const players = b.players.map((p) => {
+      if (!p || typeof p !== 'object') throw bad('players');
+      if (p.pid !== undefined && p.pid !== null && (typeof p.pid !== 'string' || p.pid.length > 64)) throw bad('pid');
+      return { pid: p.pid ?? null, name: cleanProfileName(typeof p.name === 'string' ? p.name : '') };
+    });
+    return this.ctx.storage.transactionSync(() => {
+      const now = this.row(`SELECT saved_at FROM campaigns WHERE id = ?`, id);
+      if (now && now.saved_at > b.savedAt) return json({ ok: true, stale: true, savedAt: now.saved_at });
+      const pids = [];
+      for (const p of players) {
+        const prof = (p.pid && this.byId(p.pid)) || (nameKey(p.name) && this.byKey(nameKey(p.name)));
+        if (prof) pids.push(prof.id);
+      }
+      if (!pids.length) throw bad('players');
+      this.sql.exec(`INSERT OR REPLACE INTO campaigns(id, saved_at, sum, game) VALUES(?, ?, ?, ?)`, id, b.savedAt, JSON.stringify(b.sum), JSON.stringify(b.game));
+      for (const pid of pids) this.sql.exec(`INSERT OR IGNORE INTO campaign_players(cid, pid) VALUES(?, ?)`, id, pid);
+      const n = this.row(`SELECT COUNT(*) AS n FROM campaigns`).n;
+      if (n > MAX_CAMPAIGNS) {
+        const old = this.rows(`SELECT id FROM campaigns ORDER BY saved_at ASC LIMIT ?`, n - MAX_CAMPAIGNS).map((r) => r.id);
+        for (const x of old) {
+          this.sql.exec(`DELETE FROM campaigns WHERE id = ?`, x);
+          this.sql.exec(`DELETE FROM campaign_players WHERE cid = ?`, x);
+        }
+      }
+      return json({ ok: true, savedAt: b.savedAt });
+    });
+  }
+
+  /** Oublie une campagne (pour tous ses joueurs). */
+  deleteCampaign(id) {
+    return this.ctx.storage.transactionSync(() => {
+      this.sql.exec(`DELETE FROM campaigns WHERE id = ?`, id);
+      this.sql.exec(`DELETE FROM campaign_players WHERE cid = ?`, id);
+      return json({ deleted: id });
     });
   }
 

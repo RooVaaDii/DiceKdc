@@ -37,10 +37,19 @@ test('chaque pièce verrouillée renvoie à un palier connu', () => {
   assert.ok(U.rewardsOf('g50').some((r) => r.kind === 'frame' && r.id === 'or'));
 });
 
-test('defaultLook : stable, valide sans aucun palier', () => {
+test('defaultLook : la même bannière pour tous, valide sans aucun palier', () => {
   const a = U.defaultLook('Aldric');
-  assert.deepEqual(a, U.defaultLook('aldric'));
+  assert.deepEqual(a, U.defaultLook('Zoé'));
   assert.deepEqual(U.cleanLook(a, new Set()), a);
+});
+
+test('têtes : six libres, les autres débloquées par un palier existant ; récompenses listées', () => {
+  assert.equal(U.FREE_HEADS.length, 6);
+  for (const h of U.HEAD_UNLOCKS) if (h.need) assert.ok(U.RULE[h.need], h.id);
+  assert.ok(U.ownsHead('chevalier', new Set()));
+  assert.ok(!U.ownsHead('roi', new Set()));
+  assert.ok(U.ownsHead('roi', new Set(['tr500'])));
+  assert.ok(U.rewardsOf('w1').some((r) => r.kind === 'head' && r.id === 'mage'));
 });
 
 test('cleanLook : refuse les pièces inconnues, signale les verrouillées, borne les médailles', () => {
@@ -65,4 +74,12 @@ test('levelOf : niveau et expérience', () => {
   assert.deepEqual(U.levelOf({ games: 4, wins: 0, unlocks: [] }), { level: 2, xp: 0, need: 500 });
   const l = U.levelOf({ games: 100, wins: 60, unlocks: Array(20).fill('x') });
   assert.ok(l.level > 10 && l.xp < l.need);
+});
+
+test('sceaux : la liste du profil suit celle de la campagne', async () => {
+  const D = await import('../js/campaign/data.js');
+  assert.deepEqual([...U.SEAL_IDS].sort(), Object.keys(D.SEALS).sort());
+  assert.deepEqual(U.sealsOfFeats(['c-fight', 's-heroique', 's-inconnu']), ['heroique']);
+  const f = U.factsOf([], { feats: ['s-heroique'] });
+  assert.equal(f['s-heroique'], undefined); // un sceau ne compte pour aucun palier
 });

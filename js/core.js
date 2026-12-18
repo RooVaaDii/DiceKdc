@@ -6,6 +6,7 @@ import * as S from './store.js';
 import * as BOT from './bot.js';
 import * as CAMP from './campaign/engine.js';
 import * as CSTORE from './campaign/store.js';
+import * as CLOUD from './campaign/cloud.js';
 import { Live, newCode, normaliseCode, CODE_RE } from './live.js';
 import { icon } from './ui/icons.js';
 import * as H from './heads.js';
@@ -261,7 +262,50 @@ function campaignFeats(g) {
   if (c.act > 0 || c.result === 'won') feats.push('c-act');
   if (c.result === 'won') feats.push('c-won');
   if (c.result === 'won' && c.heroic) feats.push('c-heroic');
+  // sceaux brisés pendant la campagne : gardés dans le profil de chaque joueur
+  for (const id of c.broken ?? []) feats.push(U.sealFeat(id));
   for (const f of feats) profiles.queueFeat(f, g.players, `${c.id}:${f}`);
+}
+
+/** Sceaux d'une campagne : ceux de l'appareil et ceux des profils de ses joueurs nommés. */
+export function campSeals(names = []) {
+  const all = new Set(CSTORE.seals());
+  for (const n of names) for (const id of profiles.byName(String(n ?? '').trim())?.seals ?? []) all.add(id);
+  return U.SEAL_IDS.filter((id) => all.has(id));
+}
+
+/** Joueurs humains nommés de la mise en route (ni bot, ni invité). */
+export const setupNamed = () => setup.names.map((n) => String(n ?? '').trim()).filter((n, i) => n && !setup.bots[i]);
+
+/**
+ * Sceaux gardés sur cet appareil avant qu'ils suivent les profils : ceux des campagnes gardées vont à leurs
+ * joueurs ; ceux dont la campagne a été oubliée vont aux joueurs de la prochaine campagne lancée ici.
+ */
+export function shareDeviceSeals(players = null) {
+  for (const x of CSTORE.list()) if (x.game?.campaign) campaignFeats(x.game);
+  if (!players) return;
+  for (const id of CSTORE.seals()) for (const p of players) profiles.queueFeat(U.sealFeat(id), [p], `appareil:${String(p.name).trim().toLowerCase()}:${id}`);
+}
+
+/**
+ * Campagnes gardées avec les profils : envoi après chaque coup, et récupération de celles du joueur de
+ * l'appareil, des joueurs choisis et des joueurs des campagnes déjà là.
+ */
+export function syncCampaigns() {
+  const me = S.read('des-de-taverne.moi.v1');
+  const pids = [me?.id, ...setupNamed().map((n) => profiles.byName(n)?.id)];
+  for (const x of CSTORE.list()) for (const p of x.game?.players ?? []) pids.push(p.pid);
+  return CLOUD.pull(pids.filter(Boolean));
+}
+export const forgetCampaign = (id) => CLOUD.forget(id);
+export function initCampaignSync() {
+  // une fois par appareil : les campagnes déjà gardées ici partent avec les profils de leurs joueurs
+  if (!S.read('des-de-taverne.camp-migre.v1')) {
+    for (const x of CSTORE.list()) CLOUD.queue(x.game);
+    S.write('des-de-taverne.camp-migre.v1', 1);
+  }
+  CLOUD.init({ onChange: () => render(), wake: () => syncCampaigns() });
+  return syncCampaigns();
 }
 
 /** Choix d'une tête pour un nom : gardé sur l'appareil, envoyé au profil partagé s'il existe. */
@@ -284,6 +328,7 @@ function commit() {
   S.saveGame(game, history);
   if (game?.campaign) {
     CSTORE.save(game);
+    CLOUD.queue(game);
     campaignFeats(game);
   }
   if (game?.phase === 'over' && !game.campaign) {
@@ -361,7 +406,9 @@ export function startGame() {
       toast('La campagne se joue seul ou jusqu’à 4', { tone: 'bad', sub: 'Sans bot.', now: true });
       return;
     }
-    resetGame(CAMP.newCampaign({ names: keep.map((i) => names[i]), pids: keep.map((i) => pids[i]), guests: keep.map((i) => guests[i]), virtual: setup.roll === 'app', seals: CSTORE.seals(), heroic: !!setup.heroic }));
+    const named = keep.filter((i) => !guests[i]);
+    shareDeviceSeals(named.map((i) => ({ name: names[i], pid: pids[i] })));
+    resetGame(CAMP.newCampaign({ names: keep.map((i) => names[i]), pids: keep.map((i) => pids[i]), guests: keep.map((i) => guests[i]), virtual: setup.roll === 'app', seals: campSeals(named.map((i) => names[i])), heroic: !!setup.heroic }));
     return;
   }
   resetGame(
@@ -650,6 +697,12 @@ export const core = {
   headOf,
   lookOf,
   pickHead,
+  campSeals,
+  setupNamed,
+  shareDeviceSeals,
+  syncCampaigns,
+  forgetCampaign,
+  initCampaignSync,
   vibrate,
   placeholders,
   startGame,

@@ -371,7 +371,11 @@ function showRoll(count = true) {
     if (V3.ready()) {
       if (reduced() || !throw3d(zone)) place3d(zone);
     }
-    else V3.preload().then((ok) => (ok ? rescue3d() : coreRef?.render()));
+    else {
+      // bibliothèque encore en chargement : personne ne joue avant que ces dés aient roulé
+      rollEnd = Date.now() + 4000;
+      V3.preload().then((ok) => (ok ? rescue3d() : coreRef?.render()));
+    }
     return;
   }
   if (reduced()) return;
@@ -412,8 +416,10 @@ function throw3d(zone) {
   zone.classList.remove('is-rolling');
   zone.classList.add('is-placed', 'is-3d'); // la zone prend tout le tapis avant d'être mesurée
   const size = els[0].offsetWidth || 60; // taille des dés posés (css/game.css : .is-placed)
-  rollEnd = Date.now() + 4000;
-  V3.throwDice(key, zone, dice, size).then((ok) => {
+  const done = V3.throwDice(key, zone, dice, size);
+  // fin réelle du vol (connue dès le lancer) : les bots choisissent peu après l'arrêt, pas au bout de 4 s
+  rollEnd = V3.landsAt() || Date.now() + 4000;
+  done.then((ok) => {
     const now = coreRef?.getGame();
     if (!now?.turn?.roll || rollKey(now) !== key) return; // un autre lancer a pris la place
     rollEnd = Date.now();
@@ -670,6 +676,9 @@ export function leave() {
 }
 
 export const busyUntil = () => rollEnd;
+/** Dés de l'app prêts à être lancés en 3D (ou 3D indisponible) : un bot ne lance pas avant. */
+export const diceReady = () => !V3.usable() || V3.ready();
+export const preload3d = () => V3.preload();
 export const rollsShown = () => rolls;
 
 /* ------------------------------------------------------------------ */

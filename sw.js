@@ -1,5 +1,5 @@
 // Service worker : tout est mis en cache pour jouer hors ligne.
-const CACHE = 'des-de-taverne-v83-min';
+const CACHE = 'des-de-taverne-v84-min';
 // Liste générée depuis le disque par tools/assets/gen-precache.cjs : ne pas éditer à la main.
 // precache:start
 const ASSETS = [
@@ -15,6 +15,7 @@ const ASSETS = [
   'css/setup.css',
   'js/app.js',
   'js/bot.js',
+  'js/campaign/cloud.js',
   'js/campaign/data.js',
   'js/campaign/engine.js',
   'js/campaign/store.js',
@@ -140,9 +141,8 @@ self.addEventListener('activate', (e) => {
   );
 });
 
-// Code (page, scripts, styles) : réseau d'abord, pour toujours avoir la dernière version ;
-// le cache sert hors ligne ou si le réseau traîne. Icônes et bibliothèques tierces figées (js/vendor) :
-// cache d'abord. /api/ n'est jamais intercepté.
+// Icônes et bibliothèques tierces figées (js/vendor) : cache d'abord, rafraîchi en arrière-plan.
+// /api/ n'est jamais intercepté.
 const STATIC = /\/icons\/|\/js\/vendor\//;
 
 // Chemin inconnu : le serveur renvoie index.html en 200 (application d'une seule page). Une page HTML
@@ -156,12 +156,32 @@ function cacheable(req, res) {
   return req.mode === 'navigate' || path.endsWith('/') || path.endsWith('.html');
 }
 
+// En ligne, l'app s'ouvre depuis le cache : chaque version a son cache rempli d'un coup à l'installation
+// (CACHE change à chaque déploiement), et l'app se recharge dès qu'une nouvelle version prend la main
+// (controllerchange, js/app.js). Réseau d'abord seulement en développement local, pour voir ses modifications.
+const DEV = /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname);
+
 self.addEventListener('fetch', (e) => {
   const req = e.request;
   const url = new URL(req.url);
   if (req.method !== 'GET' || url.origin !== location.origin || url.pathname.startsWith('/api/')) return;
-  e.respondWith(STATIC.test(url.pathname) ? cacheFirst(req, e) : networkFirst(req));
+  if (STATIC.test(url.pathname)) e.respondWith(cacheFirst(req, e));
+  else e.respondWith(DEV ? networkFirst(req) : cachedApp(req));
 });
+
+/** Fichier de la version installée : le cache d'abord, sans le remplacer en douce (pas de mélange de versions). */
+async function cachedApp(req) {
+  const cache = await caches.open(CACHE);
+  const cached = (await cache.match(req, { ignoreSearch: true })) || (req.mode === 'navigate' ? await cache.match('index.html') : null);
+  if (cached) return cached;
+  try {
+    const res = await fetch(req);
+    if (cacheable(req, res)) cache.put(req, res.clone());
+    return res;
+  } catch {
+    return Response.error();
+  }
+}
 
 async function cacheFirst(req, e) {
   const cache = await caches.open(CACHE);

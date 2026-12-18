@@ -174,3 +174,10 @@
 .me-new { display: flex; gap: 8px; }
 .me-new .input { flex: 1; min-width: 0; }
 .me-later { margin-top: 6px; }
+
+/* Têtes verrouillées (js/heads.js : headGridHtml) : grisées, le palier qui les débloque en dessous */
+.head-pick.is-locked { opacity: 1; cursor: default; }
+.head-pick.is-locked .head { filter: grayscale(1) brightness(0.55); opacity: 0.55; }
+.head-pick.is-locked span { color: var(--muted, #7a6a5c); }
+.head-pick .head-need { max-width: 84px; font: 500 11px / 1.15 var(--font); color: var(--muted, #7a6a5c); text-align: center; }
+.rv-rewards .rv-head, .pro-reward .pro-reward-head { width: 56px; }

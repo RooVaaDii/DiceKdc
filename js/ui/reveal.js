@@ -3,10 +3,14 @@
 // Ce qui a déjà été montré est gardé par appareil et par profil (des-de-taverne.vus.v1).
 import * as U from '../unlocks.js';
 import { medalSvg } from './arms.js';
-import { partPreview } from './plate.js';
+import { partPreview, liveShine } from './plate.js';
+import { headHtml } from '../heads.js';
+
+/** Vignette d'une nouveauté : une tête (capybara) ou une pièce de la bannière. */
+const preview = (x, look) => (x.kind === 'head' ? headHtml(x.id, 'rv-head') : partPreview(x.kind, x.id, look));
 
 export const SEEN_KEY = 'des-de-taverne.vus.v1';
-const KIND_LABEL = { shape: 'Écu', field: 'Fond', tincture: 'Couleur', charge: 'Meuble', frame: 'Cadre', decor: 'Décor', crown: 'Ornement', fx: 'Effet' };
+const KIND_LABEL = { head: 'Tête', shape: 'Écu', field: 'Fond', tincture: 'Couleur', charge: 'Meuble', frame: 'Cadre', decor: 'Décor', crown: 'Ornement', fx: 'Effet' };
 
 function readSeen() {
   try {
@@ -42,6 +46,7 @@ export function revealFor(core, p) {
   if (!ids.length) return;
   markSeen(p.id, ids);
   queue.push({ name: p.name, look: core.lookOf(p.name), ids });
+  liveShine(true);
   if (!open) next(core);
 }
 
@@ -65,7 +70,7 @@ function summary(core, item) {
       <p class="rv-who">${core.esc(item.name)}</p>
       <h2 class="rv-title">${item.ids.length} paliers atteints</h2>
       <ul class="rv-medals">${item.ids.map((id, i) => `<li style="--i:${i}" title="${core.esc(U.RULE[id].label)}">${medalSvg(id, 'rv-mini')}</li>`).join('')}</ul>
-      ${shown.length ? `<p class="rv-desc">Débloqués pour vos armoiries :</p><ul class="rv-rewards">${shown.map((x, i) => `<li style="--i:${i + item.ids.length / 2}">${partPreview(x.kind, x.id, item.look)}<small>${KIND_LABEL[x.kind]}<b>${core.esc(x.label)}</b></small></li>`).join('')}</ul>${rewards.length > shown.length ? `<p class="rv-desc">et ${rewards.length - shown.length} de plus.</p>` : ''}` : ''}
+      ${shown.length ? `<p class="rv-desc">Débloqués pour vos armoiries :</p><ul class="rv-rewards">${shown.map((x, i) => `<li style="--i:${i + item.ids.length / 2}">${preview(x, item.look)}<small>${KIND_LABEL[x.kind]}<b>${core.esc(x.label)}</b></small></li>`).join('')}</ul>${rewards.length > shown.length ? `<p class="rv-desc">et ${rewards.length - shown.length} de plus.</p>` : ''}` : ''}
     </div>
     <p class="rv-tap">Touchez pour continuer</p>`;
 }
@@ -81,7 +86,7 @@ function card(core, item, k) {
       <p class="rv-who">${core.esc(item.name)}</p>
       <h2 class="rv-title">${core.esc(r.label)}</h2>
       <p class="rv-desc">${core.esc(r.desc)}</p>
-      ${rewards.length ? `<ul class="rv-rewards">${rewards.map((x, i) => `<li style="--i:${i}">${partPreview(x.kind, x.id, item.look)}<small>${KIND_LABEL[x.kind]}<b>${core.esc(x.label)}</b></small></li>`).join('')}</ul>` : '<p class="rv-desc rv-pin">Une médaille à épingler sous sa bannière.</p>'}
+      ${rewards.length ? `<ul class="rv-rewards">${rewards.map((x, i) => `<li style="--i:${i}">${preview(x, item.look)}<small>${KIND_LABEL[x.kind]}<b>${core.esc(x.label)}</b></small></li>`).join('')}</ul>` : '<p class="rv-desc rv-pin">Une médaille à épingler sous sa bannière.</p>'}
     </div>
     <div class="rv-sparks" aria-hidden="true">${Array.from({ length: 14 }, (_, i) => `<i style="--a:${(i * 360) / 14 + (i % 2) * 9}deg;--d:${110 + (i % 3) * 38}px;--s:${0.6 + (i % 4) * 0.18}"></i>`).join('')}</div>
     <p class="rv-tap">${n > 1 ? `${k + 1} / ${n} · ` : ''}Touchez pour continuer</p>`;

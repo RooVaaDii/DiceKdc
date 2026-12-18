@@ -50,6 +50,12 @@ export const ready = () => phase === 'ready';
 /** La 3D est (ou sera) disponible : les dés de l'app ne s'affichent alors jamais en 2D. */
 export const usable = () => phase !== 'off';
 export const flying = (key) => inFlight !== null && inFlight === key;
+/** Heure (Date.now) où le lancer en cours aura fini de rouler ; 0 sans lancer. Le vol est calculé d'avance. */
+export function landsAt() {
+  if (!play) return 0;
+  const left = (play.frames.length - 1) * STEP * REC * 1000 - (performance.now() - play.t0);
+  return Date.now() + Math.max(0, left);
+}
 export const placed = (key) => (landed && landed.key === key ? landed.at : null);
 export const shows = (key, c, v) => shownKey === key && cubes.get(c)?.v === v;
 export const timeLeft = () => (play ? Math.max(0, play.dur - (performance.now() - play.t0)) : 0);
@@ -250,10 +256,36 @@ export function preload() {
     if (!ok) {
       loading = null;
       offAt = Date.now();
-    }
+    } else setTimeout(warmUp, 0);
     return ok;
   });
   return loading;
+}
+
+/**
+ * Prépare le GPU avant le premier lancer : compile les trois programmes (faces, contour, ombre) et envoie
+ * les textures d'un dé d'os. Sans cela, le premier lancer d'une partie fige l'écran le temps de la compilation
+ * (≈ 350 ms sur un ordinateur, davantage sur un téléphone). Le dé d'essai n'est jamais dessiné ni libéré :
+ * libérer ses matériaux supprimerait les programmes compilés, que les vrais dés réutilisent.
+ */
+let warm = null;
+function warmUp() {
+  if (warm || !renderer || !scene || !camera) return;
+  try {
+    warm = makeCube(-1, 1, 'bone', null);
+    // hors du champ, au cas où un rendu passerait avant la fin de la compilation
+    warm.root.position.set(0, -500, 0);
+    warm.shadow.position.set(0, -500, 0);
+    const textures = [...warm.mesh.material.map((m) => m.map), shadowTex];
+    const compiled = renderer.compileAsync ? renderer.compileAsync(scene, camera) : Promise.resolve(renderer.compile(scene, camera));
+    compiled
+      .then(() => textures.forEach((t) => renderer.initTexture?.(t)))
+      .catch(() => {})
+      .finally(() => scene.remove(warm.root, warm.shadow));
+  } catch (e) {
+    console.warn('[dés 3D] préparation', e?.message ?? e);
+    if (warm) scene.remove(warm.root, warm.shadow);
+  }
 }
 
 function tryLoad() {

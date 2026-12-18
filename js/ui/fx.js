@@ -5,17 +5,29 @@
 // Les variations (tirets, opacité, échelle, montée) sont des animations CSS (css/profile.css : fx-*), bien moins
 // coûteuses que leurs équivalents SMIL ; seuls les trajets le long du contour restent en animateMotion.
 //
-//   fxHtml(kind, cls, h) calque <svg> posé sur la bannière, qui déborde de 6cqw autour du cadre ; h : hauteur du cadre
-//   mountFx(root)       mouvement réduit : fige les effets de root sur une image
+//   fxHtml(kind, cls, h, pad) calque <svg> posé sur la bannière, qui déborde du cadre de fxMargin(kind, pad) ;
+//                             h : hauteur du cadre, pad : débord des ornements du cadre (FRAMES[…].pad, js/ui/plate.js)
+//   fxMargin(kind, pad)       marge du calque (unités du cadre) : la portée de l'effet, et au moins les ornements
+//   mountFx(root)             mouvement réduit : fige les effets de root sur une image
 //
-// Boîte : celle du cadre (300 × 80, ou 300 × 50 en version fine, js/ui/plate.js) agrandie de 18 de chaque côté (6cqw).
+// Boîte : celle du cadre (300 × 80, ou 300 × 52 en version fine, js/ui/plate.js) agrandie de M de chaque côté
+// (M/3 cqw, posé en --fxm sur le calque) : assez pour que l'effet ne soit jamais rogné par sa propre boîte.
 
 const KINDS = ['halo', 'braises', 'flammes', 'arcane', 'eclairs'];
 export const FX_KINDS = KINDS;
 
 const W = 300;
 let H = 80;
-const M = 18;
+/**
+ * Portée de chaque effet hors du cadre (unités), mesurée sur toute l'animation, avec une petite marge :
+ * halo (comètes, scintillements) 10, braises (escarbilles qui montent) 26, flammes (langues et étincelles) 22,
+ * arcanes (cercle de runes) 16,5, éclairs (décharges le long du cadre) 10.
+ */
+const REACH = { halo: 13, braises: 27, flammes: 24, arcane: 18, eclairs: 13 };
+/** Marge la plus grande (unités) : css/profile.css réserve la place autour des bannières pour celle-là. */
+export const FX_MARGIN_MAX = 27;
+/** Marge du calque : la portée de l'effet, et de quoi couvrir les ornements du cadre qui débordent (pad). */
+export const fxMargin = (kind, pad = 0) => Math.min(FX_MARGIN_MAX, Math.max(REACH[kind] ?? 18, Math.ceil(pad) + 2));
 const r1 = (n) => Math.round(n * 10) / 10;
 
 /** Contour du cadre (coins coupés), rentré de i ; longueur exacte, pour les tirets. */
@@ -203,10 +215,17 @@ const FX = {
       out += trail(p, { head0: h, dur: 4.4, tail: 150, pieces: 6, layers: [[14, 0.14, '#6fb4ff'], [4, 0.55, '#b4d6ff'], [0.9, 1, '#ffffff']] })
         + rider(p, `<circle r="8" fill="#9ccaff" opacity=".3"/><circle r="3" fill="#fff"/>`, { head0: h, dur: 4.4 });
     spots(12, 0, r).forEach(([x, y, nx, ny]) => {
-      const ux = -ny;
-      const uy = nx;
+      // la décharge court le long de son bord, du côté où il reste de la place (sans dépasser le coin)
+      let ux = -ny;
+      let uy = nx;
       const n = 8;
-      const step = 4 + r() * 3;
+      const ahead = ux > 0 ? W - x : ux < 0 ? x : uy > 0 ? H - y : y;
+      const back = (ux ? W : H) - ahead;
+      if (back > ahead) {
+        ux = -ux;
+        uy = -uy;
+      }
+      const step = Math.min(4 + r() * 3, (Math.max(ahead, back) - 4) / n);
       let d = `M${r1(x)} ${r1(y)}`;
       for (let i = 1; i <= n; i++) {
         const out_ = i === n ? 0 : (r() - 0.3) * 9;
@@ -220,11 +239,12 @@ const FX = {
   },
 };
 
-export const fxHtml = (kind, cls = '', h = 80) => {
+export const fxHtml = (kind, cls = '', h = 80, pad = 0) => {
   if (!FX[kind]) return '';
   H = h;
   ++uid;
-  return `<svg class="fx fx-${kind}${cls ? ` ${cls}` : ''}" viewBox="${-M} ${-M} ${W + 2 * M} ${H + 2 * M}" preserveAspectRatio="none" aria-hidden="true" data-fx="${kind}" data-u="${uid}">${FX[kind]()}</svg>`;
+  const M = fxMargin(kind, pad);
+  return `<svg class="fx fx-${kind}${cls ? ` ${cls}` : ''}" viewBox="${-M} ${-M} ${W + 2 * M} ${H + 2 * M}" preserveAspectRatio="none" style="--fxm:${M}" aria-hidden="true" data-fx="${kind}" data-u="${uid}">${FX[kind]()}</svg>`;
 };
 
 /** Mouvement réduit : les effets de root sont figés sur une image. */

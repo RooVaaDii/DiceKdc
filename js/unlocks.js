@@ -68,6 +68,16 @@ export const GROUPS = [
 export const CAMP_FEATS = ['c-fight', 'c-boss', 'c-act', 'c-won', 'c-heroic'];
 
 /**
+ * Sceaux de campagne (js/campaign/data.js : SEALS), gardés dans le profil : envoyés comme exploits
+ * « s-<sceau> », ils ne comptent pour aucun palier. Une campagne a les sceaux de tous ses joueurs.
+ */
+export const SEAL_IDS = ['barde', 'reliques', 'heroique', 'crypte', 'legende'];
+export const sealFeat = (id) => `s-${id}`;
+export const SEAL_FEATS = SEAL_IDS.map(sealFeat);
+/** Sceaux d'une liste d'exploits. */
+export const sealsOfFeats = (feats) => SEAL_IDS.filter((id) => (feats ?? []).includes(sealFeat(id)));
+
+/**
  * Pièces des armoiries, par sorte. need : palier qui les débloque (sans need : libre).
  * Couleurs (émaux) : métaux, couleurs, fourrures (motif) ; le rendu est dans js/ui/arms.js.
  */
@@ -174,6 +184,40 @@ export const PARTS = {
     { id: 'eclairs', label: 'Éclairs', need: 'x-turn3000' },
   ],
 };
+/** Bannière de départ commune : écu classique de gueules plein, un dé d'or, cadre de parchemin. */
+export const DEFAULT_LOOK = Object.freeze({ v: 1, shape: 'classique', field: 'plein', t1: 'gueules', t2: 'or', charge: 'de', ct: 'or', frame: 'parchemin', decor: 'aucun', crown: 'aucun', fx: 'aucun', medals: [] });
+
+/**
+ * Têtes de joueur (capybaras, js/heads.js) : six libres, les autres débloquées par un palier.
+ * Une tête déjà choisie reste au profil même si elle n'est pas débloquée (choix d'avant les déblocages).
+ */
+export const HEAD_UNLOCKS = [
+  { id: 'chevalier', label: 'Chevalier' },
+  { id: 'chaperon', label: 'Chaperon' },
+  { id: 'moine', label: 'Moine' },
+  { id: 'cuisinier', label: 'Cuisinier' },
+  { id: 'archer', label: 'Archer' },
+  { id: 'troubadour', label: 'Troubadour' },
+  { id: 'mage', label: 'Mage', need: 'w1' },
+  { id: 'viking', label: 'Viking', need: 'g5' },
+  { id: 'pirate', label: 'Pirate', need: 'b1' },
+  { id: 'medecin', label: 'Médecin', need: 'g10' },
+  { id: 'druide', label: 'Druide', need: 'c-fight' },
+  { id: 'alchimiste', label: 'Alchimiste', need: 'x-turn1000' },
+  { id: 'barbare', label: 'Barbare', need: 'w10' },
+  { id: 'mousquetaire', label: 'Mousquetaire', need: 'x-streak3' },
+  { id: 'eveque', label: 'Évêque', need: 'c-act' },
+  { id: 'erudit', label: 'Érudit', need: 'g25' },
+  { id: 'ombre', label: 'Ombre', need: 'x-clean' },
+  { id: 'roi', label: 'Roi', need: 'tr500' },
+];
+const HEAD_NEED = Object.fromEntries(HEAD_UNLOCKS.map((h) => [h.id, h.need ?? null]));
+export const FREE_HEADS = HEAD_UNLOCKS.filter((h) => !h.need).map((h) => h.id);
+/** Palier qui débloque une tête (null : libre). */
+export const headNeed = (id) => HEAD_NEED[id] ?? null;
+/** Tête utilisable avec ces paliers ? */
+export const ownsHead = (id, unlocked) => id in HEAD_NEED && (!HEAD_NEED[id] || unlocked.has(HEAD_NEED[id]));
+
 export const PART_KINDS = Object.keys(PARTS);
 const PART = Object.fromEntries(PART_KINDS.map((k) => [k, Object.fromEntries(PARTS[k].map((p) => [p.id, p]))]));
 export const partOf = (kind, id) => PART[kind]?.[id] ?? null;
@@ -183,6 +227,7 @@ export const MEDALS_MAX = 3;
 export function rewardsOf(ruleId) {
   const out = [];
   for (const k of PART_KINDS) for (const p of PARTS[k]) if (p.need === ruleId) out.push({ kind: k, id: p.id, label: p.label });
+  for (const h of HEAD_UNLOCKS) if (h.need === ruleId) out.push({ kind: 'head', id: h.id, label: h.label });
   return out;
 }
 
@@ -255,32 +300,10 @@ function hash(s) {
   return h >>> 0;
 }
 
-/** Armoiries par défaut d'un nom (pièces libres seulement), les mêmes partout. */
-export function defaultLook(name) {
-  let h = hash(name);
-  const pick = (list) => {
-    const x = list[h % list.length];
-    h = Math.floor(h / list.length) ^ 0x5bd1e995;
-    h >>>= 0;
-    return x;
-  };
-  const colors = BASE('tincture').map((p) => p.id).filter((id) => !METALS.includes(id));
-  const metal = pick(METALS);
-  const color = pick(colors);
-  return {
-    v: 1,
-    shape: pick(['classique', 'francais']),
-    field: pick(['plein', 'parti', 'coupe', 'fasce', 'pale']),
-    t1: color,
-    t2: metal,
-    charge: pick(['lys', 'etoile', 'de', 'coeur']),
-    ct: metal === 'or' ? 'argent' : 'or',
-    frame: 'parchemin',
-    decor: pick(['chateau', 'moulin']),
-    crown: 'aucun',
-    fx: 'aucun',
-    medals: [],
-  };
+/** Armoiries par défaut (pièces libres seulement) : une seule bannière, la même pour tous les profils non personnalisés. */
+export function defaultLook(_name) {
+  // la même bannière pour tous tant que le profil n'a pas choisi la sienne (le nom ne compte plus)
+  return { ...DEFAULT_LOOK, medals: [] };
 }
 
 const FIELDS = { shape: 'shape', field: 'field', t1: 'tincture', t2: 'tincture', charge: 'charge', ct: 'tincture', frame: 'frame', decor: 'decor', crown: 'crown', fx: 'fx' };

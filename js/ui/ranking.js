@@ -4,7 +4,7 @@ import { headHtml } from '../heads.js';
 import * as S from '../store.js';
 import { POWERS } from '../powers.js';
 import { lookOf } from '../unlocks.js';
-import { plateHtml } from './plate.js';
+import { plateHtml, liveShine } from './plate.js';
 
 export const title = 'Classement';
 
@@ -78,6 +78,7 @@ function rankPlate(p, core) {
   let html = plateMemo.get(key);
   if (!html) {
     if (plateMemo.size > 400) plateMemo.clear();
+    // reflet fixe : le reflet animé (dégradé partagé) ferait redessiner toutes les bannières à chaque image
     html = plateHtml({ ...p, head: core.headOf(p.name) }, look, { slim: true, cls: 'rank-plate' });
     plateMemo.set(key, html);
   }
@@ -354,10 +355,14 @@ export function render(_game, core, arg) {
     <button class="btn btn-ghost rank-essai" type="button" data-act="rank-essai">Profil d’essai : tout essayer</button>`;
 }
 
+/* Bannières du classement entièrement animées : ce qui bouge est fait de calques entiers (déplacés, fondus) que le
+   navigateur compose sans rien redessiner (js/ui/fields.js : richLayers, js/ui/plate.js : reflet du cadre) ; les
+   parties encore animées de l'intérieur (décor, effet) ont leur propre calque (css/profile.css). */
 /* Rangées hors de l'écran : rendu suspendu (content-visibility), leurs animations ne coûtent plus rien.
    Réobservées après chaque rendu : morph peut avoir retiré la classe. */
 let offIO = null;
 export function after(el) {
+  liveShine(true);
   offIO?.disconnect();
   const rows = el.querySelectorAll('.troph-row.is-plate');
   if (!rows.length || !('IntersectionObserver' in window)) return;

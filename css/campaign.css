@@ -21,7 +21,8 @@
   display: flex;
   flex-direction: column;
   gap: 16px;
-  padding-top: calc(16px + var(--safe-t));
+  /* l'encoche est déjà réservée par #shell (css/app.css) : ne pas la compter une seconde fois */
+  padding-top: 16px;
 }
 .camp .action-bar { background: linear-gradient(transparent, rgba(18, 9, 4, 0.96) 30%); border-top: 0; margin-top: auto; }
 .camp .action-bar.stack { flex-direction: column; }
@@ -238,6 +239,10 @@
 .camp-saves { gap: 6px; }
 .camp-save { gap: 8px; }
 .camp-save small { display: block; }
+/* Campagnes terminées : rangées à part, marquées d'une couronne d'or, en retrait des campagnes à reprendre */
+.camp-save.is-won { background: linear-gradient(100deg, rgba(217, 167, 58, 0.16), rgba(217, 167, 58, 0.04) 60%); box-shadow: inset 3px 0 0 #c9962e; }
+.camp-save-mark { display: grid; place-items: center; width: 30px; height: 30px; flex: none; border-radius: 50%; color: #6b4a0e; background: radial-gradient(circle at 35% 30%, #ffe8a3, #d9a73a 60%, #9c6f1c); }
+.camp-save-mark svg { width: 17px; height: 17px; }
 .camp-heroic input { width: 22px; height: 22px; accent-color: var(--vermilion); }
 .seals-box summary { cursor: pointer; padding: 6px 0; }
 .seals-box .seals { margin-top: 6px; }
@@ -270,12 +275,14 @@
 .foe-tags span { font-size: 10.5px; line-height: 1; padding: 3px 5px; border-radius: 4px; color: var(--ivory); background: rgba(255, 255, 255, 0.1); white-space: nowrap; }
 .foe-bar { position: relative; height: 16px; border-radius: 8px; background: rgba(0, 0, 0, 0.6); overflow: hidden; box-shadow: inset 0 0 0 1px rgba(201, 164, 92, 0.35); }
 .foe-ghost, .foe-fill, .foe-guard { position: absolute; inset: 0 auto 0 0; }
-.foe-ghost { width: var(--hp); background: #f3d9a6; }
-.foe-fill { width: var(--hp); background: linear-gradient(#d4493b, #7d1d16); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.25); transition: width 600ms var(--ease); }
+/* PV : la barre se règle par transform (--hpk, de 0 à 1), sans relayout ; la traînée claire attend puis rejoint */
+.foe-ghost, .foe-fill { width: 100%; transform-origin: left center; transform: scaleX(var(--hpk, 1)); }
+.foe-ghost { background: #f3d9a6; transition: transform 460ms cubic-bezier(0.4, 0, 1, 1) 360ms; }
+.foe-fill { background: linear-gradient(#d4493b, #7d1d16); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.25); transition: transform 380ms var(--ease); }
 .foe-guard { left: auto; right: 0; width: var(--guard); background: repeating-linear-gradient(-45deg, rgba(143, 179, 230, 0.55) 0 4px, rgba(143, 179, 230, 0.25) 4px 8px); }
 .foe-hp { position: absolute; inset: 0; display: grid; place-items: center; font: 600 12px / 1 var(--font); color: var(--ivory); text-shadow: 0 1px 2px #000; }
 .foe-hp small { font-size: 10px; opacity: 0.85; }
-.intent { display: flex; align-items: center; gap: 6px; min-width: 0; padding: 4px 8px; border-radius: 8px; font-size: 12.5px; line-height: 1.2; background: rgba(184, 57, 46, 0.16); box-shadow: inset 0 0 0 1px rgba(184, 57, 46, 0.4); }
+.intent { position: relative; display: flex; align-items: center; gap: 6px; min-width: 0; padding: 4px 8px; border-radius: 8px; font-size: 12.5px; line-height: 1.2; background: rgba(184, 57, 46, 0.16); box-shadow: inset 0 0 0 1px rgba(184, 57, 46, 0.4); }
 .intent .int-ico { flex: none; font-size: 15px; }
 .intent .int-txt { flex: 1 1 auto; min-width: 0; overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
 .intent .int-txt b { color: #f0b48a; font-weight: 600; }
@@ -482,6 +489,10 @@ img.enemy-card { display: block; width: 100%; height: auto; filter: none; }
 .game.is-campaign .intent:is(.k-armor, .k-min, .k-guard, .k-heal) { background: rgba(59, 26, 18, 0.06); box-shadow: inset 0 0 0 1.5px var(--line-2); }
 .game.is-campaign .intent:is(.k-armor, .k-min, .k-guard, .k-heal) .int-txt b { color: var(--ink); }
 .game.is-campaign .intent.charged { background: rgba(168, 52, 31, 0.2); }
+/* l'intention s'exécute (tour de l'ennemi) : encre pleine, le temps des coups */
+.game.is-campaign .intent.is-acting { color: var(--on-accent); background: var(--accent); box-shadow: inset 0 0 0 1.5px var(--accent-deep); }
+.game.is-campaign .intent.is-acting .int-txt b, .game.is-campaign .intent.is-acting .int-when { color: var(--on-accent); }
+.game.is-campaign .intent.is-acting .int-when { font-weight: 700; }
 .game.is-campaign .fh {
   color: var(--ink);
   background: var(--surface);
@@ -505,11 +516,36 @@ img.enemy-card { display: block; width: 100%; height: auto; filter: none; }
 .camp .grave { color: var(--muted); }
 
 /* nombres qui volent : sur crème */
+.camp-float { color: var(--accent); text-shadow: 0 2px 0 var(--bg), 2px 0 0 var(--bg), -2px 0 0 var(--bg), 0 -2px 0 var(--bg); }
+.camp-float.big { font-size: 44px; color: var(--accent-deep); text-shadow: 0 3px 0 var(--bg), 3px 0 0 var(--bg), -3px 0 0 var(--bg), 0 -2px 0 var(--bg); }
+.camp-float.gold { color: var(--gold); text-shadow: 0 2px 0 var(--bg), 2px 0 0 var(--bg), -2px 0 0 var(--bg); }
 .camp-float.hurt { color: var(--bad); text-shadow: 0 0 0 transparent, 0 2px 0 var(--bg); }
 .camp-float.shield { color: #2f5a93; text-shadow: 0 2px 0 var(--bg); }
 .camp-float.heal { color: var(--good); text-shadow: 0 2px 0 var(--bg); }
 .camp-float.poison { color: #5c7a1e; text-shadow: 0 2px 0 var(--bg); }
 .camp-float.muted { color: var(--ink); text-shadow: 0 1px 0 var(--bg); }
+
+/* ---------- Séquence du combat (js/ui/campaign.js, afterFight) : effets posés sur <body>, transform et opacity ---------- */
+.camp-fx { position: fixed; z-index: 60; pointer-events: none; display: block; will-change: transform, opacity; }
+.camp-fx svg { display: block; width: 100%; height: 100%; overflow: visible; }
+/* entaille : une lame d'encre en travers de l'ennemi, la seconde (gros coup) en croix, vermillon */
+.camp-slash { transform-origin: 8% 92%; }
+.camp-slash path { fill: var(--ink); stroke: var(--bg); stroke-width: 2.5; stroke-linejoin: round; }
+.camp-slash.is-cross { transform-origin: 92% 92%; }
+.camp-slash.is-cross svg { transform: scaleX(-1); }
+.camp-slash.is-cross path { fill: var(--accent); }
+/* étoile d'impact */
+.camp-burst path { fill: var(--sel); stroke: var(--ink); stroke-width: 3; stroke-linejoin: round; }
+/* cœur, bouclier qui sautent de la carte */
+.camp-shard { display: inline-flex; align-items: center; justify-content: center; font-size: 12px; line-height: 1; }
+.camp-shard svg { width: 100%; height: 100%; }
+.camp-shard.is-ht { color: var(--accent); }
+.camp-shard.is-sh { color: #2f5a93; }
+/* « Tour de l'ennemi » : cartouche à cheval sur le bas de l'illustration */
+.camp-cue { white-space: nowrap; }
+.camp-cue b { display: block; padding: 3px 9px 4px; font: 700 12px / 1 var(--font-label); letter-spacing: 0.06em; color: var(--on-accent); background: var(--ink); border-radius: 4px; box-shadow: 0 0 0 2px var(--bg); }
+/* nouvelle intention : un liseré vermillon qui s'éteint (opacité seule) */
+.camp-int-flash { border-radius: 8px; box-shadow: inset 0 0 0 2.5px var(--accent), 0 0 0 3px rgba(168, 52, 31, 0.18); opacity: 0; }
 
 @media (max-height: 520px) {
   .vic-art { width: 90px; }

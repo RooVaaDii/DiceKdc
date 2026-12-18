@@ -2,6 +2,7 @@
 // Chaque nom a sa tête : celle choisie sur cet appareil (en attente d'envoi), sinon celle du profil
 // partagé, sinon une tête par défaut tirée du nom (stable d'un appareil à l'autre).
 import { read, write } from './store.js';
+import { FREE_HEADS, headNeed, ownsHead, RULE } from './unlocks.js';
 
 export const HEADS = [
   ['chevalier', 'Chevalier'], ['chaperon', 'Chaperon'], ['mage', 'Mage'], ['eveque', 'Évêque'], ['roi', 'Roi'], ['archer', 'Archer'],
@@ -16,12 +17,29 @@ export const isHead = (id) => typeof id === 'string' && IDS.has(id);
 export const headUrl = (id) => `img/heads/${isHead(id) ? id : HEADS[0].id}.webp`;
 const key = (name) => String(name ?? '').trim().toLowerCase();
 
-/** Tête par défaut d'un nom : un hachage simple du nom, la même partout. */
+/** Tête par défaut d'un nom : un hachage simple du nom, parmi les têtes libres, la même partout. */
 export function defaultHead(name) {
   let h = 0;
   for (const ch of key(name)) h = (h * 31 + ch.codePointAt(0)) >>> 0;
-  return HEADS[h % HEADS.length].id;
+  return FREE_HEADS[h % FREE_HEADS.length];
 }
+
+/**
+ * Grille de choix des têtes : les têtes verrouillées montrent leur palier et ne se choisissent pas
+ * (sauf la tête actuelle, gardée si elle a été choisie avant les déblocages).
+ * @param act data-act des boutons ; extra : attributs en plus (ex. data-i)
+ */
+export function headGridHtml({ cur, unlocked = new Set(), act, extra = '' }) {
+  return HEADS.map((h) => {
+    const need = headNeed(h.id);
+    const open = h.id === cur || ownsHead(h.id, unlocked);
+    const lock = open ? '' : `<small class="head-need">${RULE[need]?.label ?? ''}</small>`;
+    return `<button class="head-pick${open ? '' : ' is-locked'}" type="button" data-act="${act}" ${extra} data-h="${h.id}" aria-pressed="${h.id === cur}" aria-label="${h.label}${open ? '' : ` : verrouillée, ${RULE[need]?.label ?? ''}`}" ${open ? '' : 'disabled'}>${headHtml(h.id)}<span>${h.label}</span>${lock}</button>`;
+  }).join('');
+}
+
+/** Tête choisissable par ce profil (ou un invité sans profil) ? */
+export const canPickHead = (id, unlocked = new Set(), cur = null) => isHead(id) && (id === cur || ownsHead(id, unlocked));
 
 /** Tête d'un nom : choix local, puis profil partagé, puis défaut. */
 export function headOf(name, profile = null) {

@@ -34,6 +34,15 @@ export function save(game) {
   if (game.campaign.broken?.length) addSeals(game.campaign.broken);
 }
 
+/** Campagne reçue d'un autre appareil (js/campaign/cloud.js) : gardée telle quelle, avec son heure. */
+export function put(game, savedAt) {
+  if (!game?.campaign?.id) return;
+  const all = list().filter((x) => x.id !== game.campaign.id);
+  all.push({ id: game.campaign.id, savedAt, sum: summary(game), game });
+  all.sort((a, b) => b.savedAt - a.savedAt);
+  write(KEY, all.slice(0, MAX));
+}
+
 export function remove(id) {
   write(
     KEY,

@@ -13,7 +13,6 @@ import core, { configure, restore, joinInvite, loadProfiles, getGame, testMode, 
 import * as setupView from './ui/setup.js';
 import * as draftView from './ui/draft.js';
 import * as campView from './ui/campaign.js';
-import * as CD from './campaign/data.js';
 import * as overView from './ui/over.js';
 import * as tableView from './ui/table.js';
 import * as rankingView from './ui/ranking.js';
@@ -86,7 +85,6 @@ function render() {
   rankingView.sync(core, 'game');
   keepAwake(!!g && g.phase !== 'over');
   scheduleBot();
-  scheduleAutoFarkle();
   askSeat();
 }
 
@@ -160,6 +158,12 @@ function scheduleBot() {
       botTimer = setTimeout(scheduleBot, wait);
       return;
     }
+    // dés 3D encore en chargement (début de partie) : le bot attend, sinon ses dés apparaîtraient déjà posés
+    if (!fast && now.virtual && gameView.diceReady && !gameView.diceReady()) {
+      gameView.preload3d?.();
+      botTimer = setTimeout(scheduleBot, 150);
+      return;
+    }
     const m = BOT.nextMove(now);
     if (!m) return;
     const args = m.fn.startsWith('draft') ? [...m.args, Math.random] : m.args;
@@ -167,41 +171,8 @@ function scheduleBot() {
   }, botDelay(game) + (host ? 0 : 8000));
 }
 
-/* ---------- « Rien ne marque » automatique ---------- */
-
-let farkleTimer = 0;
-let farkleKey = '';
-
-/** Lancer de l'app qui ne marque rien, au tour d'une personne de cet appareil : quelques instants après l'arrêt
- *  des dés (plus longtemps si l'on peut encore crier « Trou de bite » ou « Fion »), le tour est perdu tout seul,
- *  ou la fenêtre des sauvetages s'ouvre. Si un autre pouvoir peut changer le lancer, on laisse la main. */
-function farkleKeyOf(g) {
-  const t = g?.turn;
-  if (!g || g.phase !== 'playing' || !g.virtual || !t?.roll || G.rollScores(g) || !core.isLocalTurn()) return '';
-  if (!G.rescues(g).length && modals.hasPlayablePower(g)) return '';
-  // un dé qui sauve (Sorcière, Ange gardien) : rien d'automatique, le joueur touche le dé (cerclé) ou « Rien ne marque »
-  if (G.rescues(g).some((r) => r.c != null && r.id !== 'mendiant')) return '';
-  return `${g.id}:${g.current}:${t.rolls}:${t.roll.map((d) => d.v).join('')}`;
-}
-
-function scheduleAutoFarkle() {
-  const g = getGame();
-  const key = farkleKeyOf(g);
-  if (key === farkleKey) return;
-  clearTimeout(farkleTimer);
-  farkleKey = key;
-  if (!key) return;
-  const cry = G.canTdb(g) ? 3000 : G.canFion(g) ? 1800 : 0;
-  const fire = () => {
-    const now = getGame();
-    if (farkleKeyOf(now) !== key) return;
-    const wait = (gameView.busyUntil?.() ?? 0) + 650 + cry - Date.now();
-    if (!fast && wait > 0) return void (farkleTimer = setTimeout(fire, wait));
-    if (core.windowOpen()) return void (farkleTimer = setTimeout(fire, 600));
-    modals.farkleOrRescue(core);
-  };
-  farkleTimer = setTimeout(fire, fast ? 30 : 120);
-}
+/* « Rien ne marque » : jamais automatique. Le joueur touche « Rien ne marque » (bouton principal) ; un pouvoir
+   qui peut changer le lancer ou sauver le tour reste ainsi toujours jouable. */
 
 /* ---------- Annonces (toasts) ---------- */
 
@@ -274,13 +245,9 @@ function announce(ev) {
   for (const n of notes) say(n.title, { sub: `${n.player} ${n.text}`, ms: n.rarity === 'legend' ? 2200 : 1600 });
 }
 
-/** Campagne : contre-attaque de l'ennemi sur un « rien ne marque », coups de cri. */
-function campAnnounce(ev, game, say) {
-  const f = game.campaign.fight;
-  if (ev.type === 'farkle' && f && !ev.fion) {
-    say(`${CD.ENEMIES[f.enemy]?.name ?? "L'ennemi"} contre-attaque`, { tone: 'bad', sub: `sur ${game.players[ev.player]?.name ?? ''}`, ms: 1800 });
-  }
-}
+/** Campagne : rien à annoncer ici. La contre-attaque sur un « rien ne marque » (et son effet : cœur perdu, bouclier,
+ *  esquive, Prière) est annoncée par la séquence du combat (js/ui/campaign.js, afterFight), au moment du coup. */
+function campAnnounce() {}
 
 /* ---------- Table en direct, profils, panneaux ---------- */
 
@@ -543,7 +510,9 @@ async function boot() {
   // Profils partagés (trophées) : l'app joue sans eux s'ils manquent.
   if (await loadProfiles(onProfiles)) {
     core.profiles.migrateRoster();
+    core.shareDeviceSeals?.();
     onProfiles();
+    if (!testMode) core.initCampaignSync?.();
   }
   // « Qui es-tu ? » (une fois les profils connus, pour les proposer)
   if (!testMode) {
