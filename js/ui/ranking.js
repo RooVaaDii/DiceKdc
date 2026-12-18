@@ -4,7 +4,7 @@ import { headHtml } from '../heads.js';
 import * as S from '../store.js';
 import { POWERS } from '../powers.js';
 import { lookOf } from '../unlocks.js';
-import { armsSvg } from './arms.js';
+import { plateHtml } from './plate.js';
 
 export const title = 'Classement';
 
@@ -54,13 +54,11 @@ function trophies(core) {
     .map((p, k) => {
       if (p.trophies !== prev) rank = k + 1;
       prev = p.trophies;
-      return `<li class="troph-row">
+      return `<li class="troph-row is-plate">
         <span class="tr-pos">${rank}</span>
-        <span class="tr-arms">${armsSvg(lookOf(p.name, p), { cls: 'tr-shield' })}${headHtml(core.headOf(p.name), 'tr-crest')}</span>
-        <button class="tr-open" type="button" data-act="rank-profile" data-id="${esc(p.id)}" aria-label="Fiche de ${esc(p.name)}"><span class="tr-name">${esc(p.name)}</span><span class="tr-stats">${plural(p.wins ?? 0, 'victoire')} · ${plural(p.games ?? 0, 'partie')}</span></button>
-        <span class="tr-troph">${core.ico('trophy', 'troph-ico')}<b>${fmt(p.trophies ?? 0)}</b></span>
+        <button class="tr-plate" type="button" data-act="rank-profile" data-id="${esc(p.id)}" aria-label="Fiche de ${esc(p.name)} : ${fmt(p.trophies ?? 0)} trophées, ${plural(p.wins ?? 0, 'victoire')}">${plateHtml({ ...p, head: core.headOf(p.name) }, lookOf(p.name, p), { slim: true, cls: 'rank-plate' })}</button>
         <button class="icon-btn tr-del" type="button" data-act="rank-del" data-id="${esc(p.id)}" aria-label="Supprimer ${esc(p.name)}">${core.ico('trash')}</button>
-      </li>`;
+      </li>`;;
     })
     .join('')}</ol>${foot}`;
 }

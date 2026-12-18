@@ -151,6 +151,12 @@ export const PARTS = {
     { id: 'moulin', label: 'Moulin' },
     { id: 'lune', label: 'Clair de lune', need: 'tr600' },
     { id: 'dragon', label: 'Dragon', need: 'c-boss' },
+    { id: 'foret', label: 'Forêt aux lucioles', need: 'b3' },
+    { id: 'tournoi', label: 'Tournoi', need: 'tr500' },
+    { id: 'port', label: 'Port et phare', need: 'x-crush' },
+    { id: 'cathedrale', label: 'Cathédrale', need: 'c-fight' },
+    { id: 'montagnes', label: 'Cimes et aurore', need: 'x-tdb5' },
+    { id: 'cite', label: 'Cité d’or', need: 'x-turn1000' },
   ],
   crown: [
     { id: 'aucun', label: 'Aucun' },

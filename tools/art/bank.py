@@ -1,10 +1,55 @@
 """Résultat de tour : les 5 paliers « Belle bourse ! » de la planche fournie (tools/art/src/bank/belle-bourse.png).
 Fond parchemin détouré (remplissage depuis les bords, couleur proche du fond lissé), légendes « … pts » retirées,
-chaque palier recadré et écrit en webp dans img/bank/tier-N.webp.  Usage : python3 tools/art/bank.py"""
+chaque palier recadré, le texte du ruban effacé (repeint depuis le ruban autour), écrit en webp dans img/bank/tier-N.webp.
+Imprime pour chaque palier la courbe du texte effacé (x0, x1, y = a·x² + b·x + c, hauteur), à reporter dans
+js/ui/bank-fx.js (RIBBON) : le titre du palier y est réécrit en SVG le long du ruban.  Usage : python3 tools/art/bank.py"""
 from pathlib import Path
 import numpy as np
 import cv2
 from PIL import Image
+
+
+def detext(rgba, mode):
+    """Efface le texte du ruban : face du ruban (crème, or ou rouge), trous de la face = lettres, repeints."""
+    rgb = rgba[:, :, :3].copy()
+    a = rgba[:, :, 3]
+    h, w = a.shape
+    gray = cv2.cvtColor(rgb, cv2.COLOR_RGB2GRAY)
+    hsv = cv2.cvtColor(rgb, cv2.COLOR_RGB2HSV)
+    band = np.zeros_like(gray, bool)
+    band[int(h * .5):int(h * .9), :] = True
+    hu, sa, va = hsv[:, :, 0], hsv[:, :, 1], hsv[:, :, 2]
+    if mode == 'red': face = ((hu < 12) | (hu > 170)) & (sa > 120)
+    elif mode == 'gold': face = (hu >= 15) & (hu <= 26) & (va > 225) & (sa > 95) & (sa < 170)
+    else: face = (gray > 175) & (sa < 120)
+    face = cv2.morphologyEx((face & band & (a > 200)).astype(np.uint8), cv2.MORPH_OPEN, np.ones((3, 3), np.uint8))
+    n, lab, st, _ = cv2.connectedComponentsWithStats(face)
+    reg = (lab == 1 + np.argmax(st[1:, cv2.CC_STAT_AREA])).astype(np.uint8)
+    cnts, _ = cv2.findContours(reg, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_NONE)
+    filled = np.zeros_like(reg)
+    cv2.drawContours(filled, cnts, -1, 1, cv2.FILLED)
+    filled = cv2.erode(filled, np.ones((5, 5), np.uint8))
+    text = (filled > 0) & (reg == 0)
+    text = cv2.dilate(text.astype(np.uint8), np.ones((5, 5), np.uint8)) & filled
+    clean = cv2.inpaint(rgb, text * 255, 7, cv2.INPAINT_TELEA)
+    # ligne médiane du ruban lui-même (milieu entre ses bords haut et bas, colonne par colonne) : le titre suit
+    # la courbe et l'inclinaison du ruban, pas celles des lettres effacées
+    ys, xs = np.where(text > 0)
+    tx0, tx1 = int(np.percentile(xs, 2)), int(np.percentile(xs, 98))
+    mx, my, th = [], [], []
+    for x in range(tx0, tx1 + 1, 3):
+        col = np.where(filled[:, x] > 0)[0]
+        if len(col) > 10:
+            mx.append(x); my.append((col.min() + col.max()) / 2); th.append(col.max() - col.min())
+    mid = np.polyfit(mx, my, 2)
+    cols = {}
+    for x, y in zip(xs, ys): cols.setdefault(x // 4, []).append(y)
+    cx = np.array([k * 4 + 2 for k in cols]); cy = np.array([np.mean(v) for v in cols.values()])
+    fit = np.polyfit(cx, cy, 2)
+    hgt = float(np.percentile([max(v) - min(v) for v in cols.values()], 85))
+    x0, x1 = np.percentile(xs, 2), np.percentile(xs, 98)
+    return np.dstack([clean, a]), (int(x0), int(x1), [round(float(v), 6) for v in mid], round(hgt, 1), round(float(np.median(th)), 1))
+
 
 ROOT = Path(__file__).resolve().parents[2]
 im = np.array(Image.open(ROOT / 'tools/art/src/bank/belle-bourse.png').convert('RGB')).astype(np.float32)
@@ -59,5 +104,8 @@ for i, (x0, x1) in enumerate(runs):
     y0, y1 = max(0, ys[0] - 4), min(H, ys[-1] + 5)
     tile = Image.fromarray(rgba[y0:y1, max(0, x0 - 4):min(W, x1 + 4)], 'RGBA')
     tile.thumbnail((520, 520), Image.LANCZOS)
+    arr, curve = detext(np.array(tile.convert('RGBA')), ['cream', 'cream', 'cream', 'gold', 'red'][i])
+    print('ruban', i, tile.size, curve)
+    tile = Image.fromarray(arr, 'RGBA')
     tile.save(out / f'tier-{i}.webp', quality=88, alpha_quality=90, method=6)
     print(f'tier-{i}', tile.size)

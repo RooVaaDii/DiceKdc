@@ -19,8 +19,8 @@ const BUSY = new Set(['gemmes', 'vitrail', 'marbre']);
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const fmt = (n) => n.toLocaleString('fr-FR').replace(/[\u202f\u00a0 ]/g, '\u00a0');
 const f1 = (n) => Math.round(n * 10) / 10;
-/** Boîte du cadre : 300 × H (même rapport que la plaque). */
-const H = 80;
+/** Boîte du cadre : 300 × H (même rapport que la plaque) ; 300 × 52 pour la bannière fine (classement). */
+let H = 80;
 /** Pièces dessinées pour le bas d'une boîte de 100 : remontées au bas de la boîte. */
 const bot = (g) => `<g transform="translate(0 ${H - 100})">${g}</g>`;
 const mid = (g) => `<g transform="translate(0 ${H / 2 - 50})">${g}</g>`;
@@ -53,6 +53,9 @@ const DEFS = `<svg class="plate-defs" width="0" height="0" style="position:absol
   <radialGradient id="pl-vgem" cx=".35" cy=".3" r=".8"><stop offset="0" stop-color="#f2dcff"/><stop offset=".5" stop-color="#9b5ee0"/><stop offset="1" stop-color="#3a1666"/></radialGradient>
   <linearGradient id="pl-fire" x1="0" y1="1" x2="0" y2="0"><stop offset="0" stop-color="#c8401c"/><stop offset=".5" stop-color="#ff9a2e"/><stop offset="1" stop-color="#ffe9a0"/></linearGradient>
   <linearGradient id="pl-ribbon" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#c8432a"/><stop offset="1" stop-color="#7e2313"/></linearGradient>
+  <radialGradient id="pl-moonglow"><stop offset="0" stop-color="#ffe7a3" stop-opacity=".55"/><stop offset=".55" stop-color="#ffe7a3" stop-opacity=".12"/><stop offset="1" stop-color="#ffe7a3" stop-opacity="0"/></radialGradient>
+  <linearGradient id="pl-beam" x1="1" y1="0" x2="0" y2="0"><stop offset="0" stop-color="#ffe08a" stop-opacity=".8"/><stop offset="1" stop-color="#ffe08a" stop-opacity="0"/></linearGradient>
+  <linearGradient id="pl-aurora" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#5dffb0" stop-opacity="0"/><stop offset=".3" stop-color="#5dffb0" stop-opacity=".55"/><stop offset=".65" stop-color="#b07cff" stop-opacity=".5"/><stop offset="1" stop-color="#b07cff" stop-opacity="0"/></linearGradient>
 </defs></svg>`;
 if (typeof document !== 'undefined' && !document.querySelector('.plate-defs')) document.body?.insertAdjacentHTML('beforeend', DEFS);
 
@@ -106,12 +109,12 @@ function laurelBranch(x0, x1, y, mat = 'gold') {
 }
 const gem = (x, y, r, id = 'pl-gem') => `<circle cx="${x}" cy="${y}" r="${r}" fill="url(#${id})" stroke="${INK}" stroke-width=".7"/>`;
 /** Rubans de gueules aux deux bouts, à mi-hauteur : bande pliée derrière le cadre, queue d'aronde, liserés d'or. */
-const ribbonL = `<g transform="translate(0 ${H / 2 - 40})">
+const ribbonL = () => `<g transform="translate(0 ${H / 2 - 40})">
   <path d="M5 30L-4 32V48L5 50Z" fill="#5e170b" ${st}/>
   <path d="M-4 32H-15L-10.5 40L-15 48H-4Z" fill="url(#pl-ribbon)" ${st}/>
   <path d="M-14 33.6H-4.6M-14 46.4H-4.6" stroke="#f4d57a" stroke-width=".55"/>
   <path d="M-4 32L1 34V46L-4 48" fill="none" stroke="#000" stroke-opacity=".3" stroke-width=".6"/></g>`;
-const ribbons = `${ribbonL}<g transform="translate(300 0) scale(-1 1)">${ribbonL}</g>`;
+const ribbons = () => `${ribbonL()}<g transform="translate(300 0) scale(-1 1)">${ribbonL()}</g>`;
 
 /** Filigrane gravé le long d'une bande : rinceau ondulé, vrilles et petites feuilles (bande du haut, de x0 à x1, milieu y). */
 function vine(x0, x1, y, amp = 1.3, step = 9) {
@@ -230,7 +233,7 @@ const FRAMES = {
   or: {
     w: 5,
     lvl: 'gold',
-    svg: () => `${ribbons}${band('gold', 5, { shine: true })}${vines(5)}
+    svg: () => `${ribbons()}${band('gold', 5, { shine: true })}${vines(5)}
       <path d="${oct(6.4)}" fill="none" stroke="#7e2313" stroke-width=".9"/>${beads(7.6, [128, 172], 0.55, 3.1)}
       ${corners(cornerOrn(5))}
       ${laurelBranch(138, 112, 2)}${laurelBranch(162, 188, 2)}${crestScrolls(1.4, 11)}
@@ -262,7 +265,7 @@ const FRAMES = {
     w: 6,
     lvl: 'gold',
     fx: 'sparks',
-    svg: () => `${ribbons}${band('gold', 6, { shine: true })}${vines(6, [118, 182])}
+    svg: () => `${ribbons()}${band('gold', 6, { shine: true })}${vines(6, [118, 182])}
       <path d="${oct(7.2)}" fill="none" stroke="#7e2313" stroke-width="1.5"/><path d="${oct(8.3)}" fill="none" stroke="url(#pl-gold)" stroke-width=".7"/>${beads(9.4, null, 0.5, 3)}
       ${corners(cornerOrn(6, 'pl-gem', 1.25))}
       ${[60, 96, 204, 240].map((x) => `${gem(x, 3, 1.4)}${gem(x, H - 3, 1.4)}`).join('')}
@@ -281,22 +284,74 @@ const FRAME_ALIAS = { bois: 'chene' };
 /* Décors (boîte 160 × 80, silhouettes)                                */
 /* ------------------------------------------------------------------ */
 
-const crenels = (x, y, w, n) => Array.from({ length: n }, (_, k) => `M${x + (k * w) / n} ${y}h${w / n / 2}v-4h-${w / n / 2}Z`).join('');
+// Trois plans : s1 lointain, s2 milieu, s3 proche (silhouettes à la couleur du texte, plus ou moins estompées),
+// et des touches de couleur qui vivent : fenêtres qui vacillent, lune, vitrail, phare, aurore, dômes dorés.
+const crenels = (x, y, w, n) => Array.from({ length: n }, (_, k) => `M${f1(x + (k * w) / n)} ${y}h${f1(w / n / 2)}v-4h-${f1(w / n / 2)}Z`).join('');
 const tower = (x, y, w, h) => `M${x} ${y + h}V${y}H${x + w}V${y + h}Z${crenels(x, y, w, 3)}`;
-const flag = (x, y) => `M${x} ${y}v-14h1.6v14ZM${x + 1.6} ${y - 14}l9 3-9 3Z`;
-const CASTLE = `${tower(62, 34, 18, 34)}${tower(80, 24, 22, 44)}${tower(102, 36, 16, 32)}${tower(52, 46, 10, 22)}${tower(118, 44, 10, 24)}${flag(90, 24)}${flag(68, 34)}${flag(108, 36)}M84 68v-10a7 7 0 0 1 14 0v10Z`;
-const HILLS = 'M0 80Q30 60 64 68T128 62Q146 58 160 64V80Z';
-const DECORS = {
-  chateau: `<path d="${HILLS}"/><path d="${CASTLE}"/><path d="M12 28a8 5 0 0 1 16 0a6 4 0 0 1 10 2H10a4 3 0 0 1 2-2ZM132 18a6 4 0 0 1 12 0a4 3 0 0 1 8 1.6h-22Z" opacity=".6"/>`,
-  moulin: `<path d="${HILLS}"/><path d="M92 70L98 34H114L120 70Z"/><path d="M96 34L106 23L116 34Z"/>
-    <g class="dc-blades"><path d="M106 36L103 4H109ZM106 36L138 33V39ZM106 36L109 68H103ZM106 36L74 39V33Z"/></g>
-    <circle cx="106" cy="36" r="3"/><path d="M30 70V58H42V70ZM28 58L36 50L44 58Z"/>`,
-  lune: `<circle class="dc-moon" cx="112" cy="32" r="25"/><path d="${HILLS}"/><path class="dc-sil" d="${CASTLE}"/>`,
-  dragon: `<path d="${HILLS}"/><g class="dc-drake"><path d="M66 40C80 30 96 34 104 40C112 46 124 44 132 38C128 48 116 54 104 50C96 48 88 50 80 56L72 50Z"/>
-    <path d="M86 40C88 22 100 10 118 4C110 14 110 22 116 28C106 26 98 32 94 42Z"/><path d="M132 38L144 33L139 43Z"/><path d="M66 40L58 44L68 47Z"/></g>
-    <path d="${tower(22, 42, 16, 26)}"/>`,
-};
+const spire = (x, y, w, h, tip) => `M${x} ${y + h}V${y}L${x + w / 2} ${y - tip}L${x + w} ${y}V${y + h}Z`;
+const flagAt = (x, y, k = 0) => `<path d="M${x} ${y}v-14h1.4v14Z"/><path class="dc-flag" style="--d:${k * 0.3}s" d="M${x + 1.4} ${y - 14}l9 2.4-9 3.6Z"/>`;
+const win = (x, y, w = 2.2, h = 3.4, k = 0) => `<rect class="dc-win" style="--d:${f1(k * 0.7)}s" x="${x}" y="${y}" width="${w}" height="${h}" rx=".8"/>`;
+const FAR = 'M0 80V60Q18 50 40 56T86 52Q114 44 160 54V80Z';
+const HILLS = 'M0 80Q30 64 64 70T128 66Q146 62 160 68V80Z';
+const CASTLE = `${tower(62, 34, 18, 34)}${tower(80, 24, 22, 44)}${tower(102, 36, 16, 32)}${tower(52, 46, 10, 22)}${tower(118, 44, 10, 24)}M84 68v-10a7 7 0 0 1 14 0v10Z`;
+const CASTLE_FLAGS = `${flagAt(90, 24)}${flagAt(68, 34, 1)}${flagAt(108, 36, 2)}`;
+const CASTLE_WIN = `${win(85, 32, 2.2, 3.4, 0)}${win(94.6, 32, 2.2, 3.4, 1)}${win(89.8, 42, 2.2, 3.4, 2)}${win(69.6, 42, 2.2, 3.4, 3)}${win(108.6, 44, 2.2, 3.4, 4)}`;
+const cloud = (x, y, s = 1) => `<path d="M${x} ${y}a${8 * s} ${5 * s} 0 0 1 ${16 * s} 0a${6 * s} ${4 * s} 0 0 1 ${10 * s} 2H${f1(x - 2 * s)}a${4 * s} ${3 * s} 0 0 1 ${2 * s} -2Z"/>`;
+const pine = (x, b, h) => `M${x} ${f1(b - h)}L${f1(x + h * 0.22)} ${f1(b - h * 0.62)}H${f1(x + h * 0.12)}L${f1(x + h * 0.32)} ${f1(b - h * 0.28)}H${f1(x + h * 0.2)}L${f1(x + h * 0.4)} ${b}H${f1(x - h * 0.4)}L${f1(x - h * 0.2)} ${f1(b - h * 0.28)}H${f1(x - h * 0.32)}L${f1(x - h * 0.12)} ${f1(b - h * 0.62)}H${f1(x - h * 0.22)}Z`;
+const stars = (pts) => pts.map(([x, y, r], k) => `<circle class="dc-star" style="--d:${f1(k * 0.37)}s" cx="${x}" cy="${y}" r="${r}"/>`).join('');
 
+const DECORS = {
+  chateau: `<g class="s1"><path d="${FAR}"/><g class="dc-cloud">${cloud(14, 24)}${cloud(126, 14, 0.8)}</g></g>
+    <g class="s2"><path d="${CASTLE}"/>${CASTLE_FLAGS}</g>${CASTLE_WIN}<path class="s3" d="${HILLS}"/>`,
+  moulin: `<path class="s1" d="${FAR}"/>
+    <g class="s2"><path d="M86 72L94 34H116L124 72Z"/><path d="M91 34L105 21L119 34Z"/><path d="M26 72V58H40V72ZM24 58L33 50L42 58Z"/><path d="M44 72V63H52V72ZM43 63L48 58L53 63Z"/></g>
+    ${win(103, 44, 4, 5, 0)}${win(31, 62, 3, 3.4, 2)}
+    <g class="s2 dc-blades"><path d="M105 36L101 2H109ZM105 36L139 32V40ZM105 36L109 70H101ZM105 36L71 40V32Z"/><path d="M102 8H108M102 14H108M102 20H108M131 33V39M125 33V39M119 33V39" stroke="currentColor" stroke-width=".6" opacity=".6"/></g>
+    <circle class="s3" cx="105" cy="36" r="3"/>
+    <g class="s2 dc-birds"><path d="M16 22q2.4-2.6 4.8 0q2.4-2.6 4.8 0M34 14q1.8-2 3.6 0q1.8-2 3.6 0M52 26q1.6-1.8 3.2 0q1.6-1.8 3.2 0" fill="none" stroke="currentColor" stroke-width="1.1"/></g>
+    <path class="s3" d="M0 80V72Q40 66 80 72T160 70V80Z"/>`,
+  lune: `<circle cx="112" cy="30" r="36" fill="url(#pl-moonglow)"/>${stars([[18, 12, 0.8], [40, 24, 0.6], [62, 8, 0.9], [76, 22, 0.5], [144, 10, 0.7], [150, 40, 0.6], [28, 40, 0.5]])}
+    <g class="dc-moon"><circle cx="112" cy="30" r="20"/><circle cx="104" cy="24" r="3.4" fill="#000" opacity=".07"/><circle cx="118" cy="36" r="4.6" fill="#000" opacity=".06"/><circle cx="116" cy="22" r="2" fill="#000" opacity=".06"/></g>
+    <path class="dc-sil s1" d="${FAR}"/><g class="dc-sil"><path d="${CASTLE}"/>${CASTLE_FLAGS}</g>${CASTLE_WIN}<path class="dc-sil" d="${HILLS}"/>`,
+  dragon: `<path class="s1" d="M0 80V54L22 36L38 52L60 30L84 56L104 40L126 58L148 44L160 52V80Z"/>
+    <g class="s2"><path d="${tower(18, 40, 16, 32)}"/><path d="M16 40H36L26 28Z"/></g>${win(24, 48, 3, 4, 1)}
+    <g class="dc-drake s3"><path d="M70 40C84 30 100 34 108 40C116 46 128 44 136 38C132 48 120 54 108 50C100 48 92 50 84 56L76 50Z"/>
+      <path class="dc-wing" d="M90 40C92 22 104 10 122 4C114 14 114 22 120 28C110 26 102 32 98 42Z"/><path d="M136 38L148 33L143 43Z"/><path d="M70 40L62 44L72 47Z"/>
+      <path class="dc-fire" d="M62 44C54 40 46 44 38 42C44 46 50 48 56 47C50 50 44 54 36 54C46 56 56 52 62 46Z"/></g>
+    ${[0, 1, 2, 3, 4].map((k) => `<circle class="dc-ember" style="--d:${k * 0.5}s;--x:${(k % 2 ? 1 : -1) * (2 + k)}px" cx="${24 + k * 2}" cy="38" r="${0.8 + (k % 3) * 0.3}"/>`).join('')}
+    <path class="s3" d="${HILLS}"/>`,
+  foret: `<g class="s1">${[8, 22, 36, 52, 68, 84, 100, 116, 132, 148].map((x, k) => `<path d="${pine(x, 70, 26 + (k % 3) * 6)}"/>`).join('')}</g>
+    <g class="s2">${[16, 44, 76, 108, 140].map((x, k) => `<path d="${pine(x, 78, 38 + (k % 2) * 8)}"/>`).join('')}</g>
+    ${[[30, 50], [58, 40], [86, 58], [112, 44], [128, 62], [70, 66], [146, 54], [40, 64]].map(([x, y], k) => `<circle class="dc-fly" style="--d:${f1(k * 0.55)}s;--x:${(k % 2 ? 1 : -1) * 5}px;--y:${-3 - (k % 3) * 2}px" cx="${x}" cy="${y}" r="1.1"/>`).join('')}
+    <path class="s3" d="M0 80V74Q40 70 80 74T160 72V80Z"/>`,
+  cathedrale: `<path class="s1" d="${FAR}"/>
+    <g class="s2"><path d="${spire(56, 28, 16, 44, 22)}${spire(108, 28, 16, 44, 22)}M72 72V36L90 22L108 36V72Z${spire(40, 48, 16, 24, 8)}${spire(124, 48, 16, 24, 8)}"/><path d="M90 22V8M86 12H94" stroke="currentColor" stroke-width="1.4"/></g>
+    <g class="dc-rose"><circle cx="90" cy="44" r="9" fill="#2a1208" opacity=".5"/>${Array.from({ length: 8 }, (_, k) => `<path d="M90 44L${f1(90 + 8 * Math.cos((k * Math.PI) / 4))} ${f1(44 + 8 * Math.sin((k * Math.PI) / 4))}A8 8 0 0 1 ${f1(90 + 8 * Math.cos(((k + 1) * Math.PI) / 4))} ${f1(44 + 8 * Math.sin(((k + 1) * Math.PI) / 4))}Z" fill="${['#c0392b', '#2e5c8e', '#e3b246', '#3e7549'][k % 4]}" stroke="#2a1208" stroke-width=".6"/>`).join('')}<circle cx="90" cy="44" r="2.4" fill="#ffe7a3" stroke="#2a1208" stroke-width=".6"/></g>
+    ${win(61, 44, 3, 8, 0)}${win(67, 44, 3, 8, 1)}${win(111, 44, 3, 8, 2)}${win(117, 44, 3, 8, 3)}${win(87.5, 62, 5, 8, 1)}
+    <path class="s3" d="${HILLS}"/>`,
+  port: `<path class="s1" d="M0 80V58Q30 52 60 58V80Z"/>
+    <g class="s2"><path d="M124 70L127 30H137L140 70Z"/><path d="M125 30H139V26H125Z"/><path d="M127 26L132 18L137 26Z"/></g>
+    <path class="dc-beam" d="M132 24L60 10L60 36Z" fill="url(#pl-beam)"/><circle cx="132" cy="24" r="2.6" fill="#ffe08a"/>
+    <g class="dc-ship s2"><path d="M40 62H78L72 70H46Z"/><path d="M58 62V30M66 62V36" stroke="currentColor" stroke-width="1.2"/><path d="M58 32Q48 44 50 58H58ZM66 38Q74 48 72 58H66Z"/><path d="M58 30l8 2.4-8 2.4Z"/></g>
+    <g class="dc-waves"><path class="s3" d="M-40 72q5-3 10 0t10 0t10 0t10 0t10 0t10 0t10 0t10 0t10 0t10 0t10 0t10 0t10 0t10 0t10 0t10 0t10 0t10 0t10 0t10 0t10 0V80H-40Z"/></g>`,
+  tournoi: `<path class="s1" d="${FAR}"/>
+    ${[[30, 18, 0], [72, 22, 1], [118, 20, 2]].map(([x, w, k]) => `<g class="dc-tent"><path class="s2" d="M${x - w / 2} 70V52L${x} 38L${x + w / 2} 52V70Z"/>
+      <path d="M${x - w / 2} 52L${x} 38L${x + w / 2} 52Z" fill="var(--b)" opacity=".55"/><path d="M${x - w / 6} 70V56H${x + w / 6}V70Z" fill="#000" opacity=".25"/>
+      <path class="s2" d="M${x} 38v-10h1v10Z"/><path class="dc-flag dc-pennon" style="--d:${k * 0.4}s" d="M${x + 1} 28l8 1.8-8 2.6Z"/></g>`).join('')}
+    <path class="s3" d="M0 80V72H160V80ZM0 66H160V67.4H0Z${[6, 30, 54, 78, 102, 126, 150].map((x) => `M${x} 66v6h1.4v-6Z`).join('')}"/>`,
+  montagnes: `<path class="dc-aurora" d="M-10 30C20 10 50 34 80 18S130 6 170 22V34C130 20 110 34 80 30S20 24 -10 42Z" fill="url(#pl-aurora)"/>
+    ${stars([[20, 8, 0.6], [48, 14, 0.7], [100, 6, 0.6], [140, 12, 0.8], [70, 4, 0.5]])}
+    <path class="s1" d="M0 80V56L24 32L44 50L70 22L96 52L118 30L144 50L160 40V80Z"/>
+    <path d="M70 22L62 32L68 30L72 34L76 30L80 32ZM118 30L112 37L117 36L121 38L124 36Z" fill="#fff" opacity=".45"/>
+    <path class="s2" d="M0 80V64L18 52L36 66L58 48L84 68L110 54L134 68L160 58V80Z"/><path class="s3" d="M0 80V74Q40 70 80 74T160 72V80Z"/>`,
+  cite: `<path class="s1" d="${FAR}"/>
+    <g class="s2"><path d="M30 72V48H44V72ZM46 72V40H58V72ZM96 72V44H108V72ZM110 72V52H124V72ZM126 72V46H136V72Z"/><path d="M60 72V44H92V72Z"/><path d="M73 44V30H79V44Z"/></g>
+    <g class="dc-gold"><path d="M60 44A16 14 0 0 1 92 44Z" fill="url(#pl-gold)"/><path d="M60 44A16 14 0 0 1 92 44Z" fill="url(#pl-shine)" style="mix-blend-mode:overlay"/>
+      <path d="M46 40A6 6 0 0 1 58 40Z M96 44A6 6 0 0 1 108 44Z" fill="url(#pl-gold)"/><path d="M76 30L74 22L76 14L78 22Z M126 46L131 34L136 46Z" fill="url(#pl-gold)"/>
+      <circle cx="76" cy="12.6" r="1.4" fill="#fff6d0"/></g>
+    ${win(34, 54, 2, 3, 0)}${win(38, 60, 2, 3, 1)}${win(50, 48, 2, 3, 2)}${win(66, 52, 3, 5, 3)}${win(83, 52, 3, 5, 0)}${win(100, 52, 2, 3, 1)}${win(114, 58, 2, 3, 2)}${win(129, 54, 2, 3, 3)}
+    <path class="s3" d="M0 80V74H160V80Z"/>`,
+};
 /* ------------------------------------------------------------------ */
 /* Ornements de la tête (boîte 100 × 100 de l'image)                   */
 /* ------------------------------------------------------------------ */
@@ -332,9 +387,10 @@ function headOrn(crown, behind) {
 /**
  * @param p   { name, head, trophies, games, wins, unlocks }
  * @param look armoiries (js/unlocks.js : lookOf)
- * @param o   { cls, edit (tête et nom cliquables), fx (false : sans effet animé), mini (vignette) }
+ * @param o   { cls, edit (tête et nom cliquables), fx (false : sans effet animé), mini (vignette), slim (bannière fine, sans XP) }
  */
 export function plateHtml(p, look, o = {}) {
+  H = o.slim ? 52 : 80;
   const frame = FRAMES[look.frame] ? look.frame : FRAME_ALIAS[look.frame] ?? 'parchemin';
   const F = FRAMES[frame];
   const base = TINCTURES[look.t1] ?? TINCTURES.gueules;
@@ -347,7 +403,7 @@ export function plateHtml(p, look, o = {}) {
   const head = `${headOrn(look.crown, true)}${headHtml(p.head, 'plate-face')}${headOrn(look.crown, false)}`;
   const decor = DECORS[look.decor] ? `<svg class="plate-decor dc-${look.decor}" viewBox="0 0 160 80" aria-hidden="true">${DECORS[look.decor]}</svg>` : '';
   const sparks = F.fx === 'sparks' && !o.mini ? `<span class="plate-sparks" aria-hidden="true">${Array.from({ length: 7 }, (_, i) => `<i style="--i:${i}"></i>`).join('')}</span>` : '';
-  return `<div class="plate fr-${frame} lvl-${F.lvl}${light ? ' is-light' : ''}${look.crown === 'rayons' ? ' has-rays' : ''}${o.cls ? ` ${o.cls}` : ''}" style="--a:${base};--b:${alt};--bw:${f1(F.w / 3)}cqw" role="img" aria-label="Bannière de ${esc(p.name)}, niveau ${level}">
+  return `<div class="plate fr-${frame} lvl-${F.lvl}${light ? ' is-light' : ''}${look.crown === 'rayons' ? ' has-rays' : ''}${o.slim ? ' plate-slim' : ''}${o.cls ? ` ${o.cls}` : ''}" style="--a:${base};--b:${alt};--bw:${f1(F.w / 3)}cqw" role="img" aria-label="Bannière de ${esc(p.name)}, niveau ${level}">
     <span class="plate-in f-${look.field}${BUSY.has(look.field) ? ' is-busy' : ''}" aria-hidden="true">${RICH.has(look.field) ? `<svg class="plate-rich" viewBox="0 0 300 ${H}" preserveAspectRatio="xMidYMid slice">${richField(look.field, base, alt, 300, H)}</svg>` : ''}<i class="plate-light"></i>${decor}</span>
     <svg class="plate-frame" viewBox="0 0 300 ${H}" preserveAspectRatio="none" aria-hidden="true">${F.svg()}</svg>
     <span class="plate-arms" aria-hidden="true">${armsSvg(look)}</span>
@@ -356,12 +412,12 @@ export function plateHtml(p, look, o = {}) {
     <span class="plate-main">
       ${o.edit ? `<button class="plate-rename" type="button" data-act="pro-rename" aria-label="Renommer">${name}${icon('edit', 'plate-pen-ico')}</button>` : name}
       <span class="plate-troph">${icon('trophy')}<b class="num" data-count="${p.trophies ?? 0}">${fmt(p.trophies ?? 0)}</b></span>
-      <span class="plate-xp"><span class="plate-bar"><i style="--at:${f1(xp / need)}"></i></span><small class="num">${fmt(xp)} / ${fmt(need)} XP</small></span>
+      ${o.slim ? '' : `<span class="plate-xp"><span class="plate-bar"><i style="--at:${f1(xp / need)}"></i></span><small class="num">${fmt(xp)} / ${fmt(need)} XP</small></span>`}
     </span>
     <i class="plate-sep plate-sep-2" aria-hidden="true"></i>
     <ul class="plate-medals">${slots}</ul>
     <span class="plate-lvl">Niv. <b class="num">${level}</b></span>
-    ${o.fx === false ? '' : fxHtml(look.fx, 'plate-fx')}${sparks}
+    ${o.fx === false ? '' : fxHtml(look.fx, 'plate-fx', H)}${sparks}
   </div>`;
 }
 

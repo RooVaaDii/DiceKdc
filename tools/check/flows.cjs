@@ -564,7 +564,7 @@ async function profilesDisplay() {
   if (!(await has(page, '.pane-classement'))) await tap(page, '[data-act="over-new"]');
   if (!(await has(page, '.pane-classement'))) await tap(page, '[data-act="setup-history"]');
   await tap(page, '[data-act="rank-tab"][data-tab="trophees"]');
-  const rows = await page.evaluate(() => [...document.querySelectorAll('.troph-row')].map((r) => r.querySelector('.tr-name').textContent + ' ' + r.querySelector('.tr-troph').textContent.trim()));
+  const rows = await page.evaluate(() => [...document.querySelectorAll('.troph-row')].map((r) => r.querySelector('.plate-name').textContent + ' ' + r.querySelector('.plate-troph').textContent.trim()));
   assert(rows[0] === 'Ana 316' && rows.length === 3, `classement : ${rows}`);
   await tap(page, '[data-act="rank-tab"][data-tab="parties"]');
   assert((await count(page, '.pg-delta')) === 2, 'écarts dans les parties passées');

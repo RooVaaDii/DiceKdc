@@ -694,27 +694,72 @@ body:not([data-screen="game"]) #dice-layer { display: none; }
   pointer-events: none;
 }
 .bf-card {
-  display: flex; flex-direction: column; align-items: center; text-align: center;
+  position: relative; display: flex; flex-direction: column; align-items: center; text-align: center;
   width: min(300px, 92%); max-height: 100%;
-  animation: bf-in 320ms var(--ease) both;
+  animation: bf-in 360ms cubic-bezier(0.2, 1.35, 0.4, 1) both;
 }
-.bank-fx.is-out .bf-card { animation: bf-out 200ms var(--ease-exit) forwards; }
-/* illustration détourée (img/bank) : posée telle quelle, plus grande aux paliers hauts */
-.bf-art { display: block; width: var(--art, 76%); height: auto; max-height: 58vh; object-fit: contain; filter: drop-shadow(0 6px 10px rgba(48, 10, 4, 0.35)); animation: bf-art 420ms var(--ease) 40ms both; }
+.bank-fx.is-out .bf-card { animation: bf-out 220ms var(--ease-exit) forwards; }
+/* illustration détourée (img/bank) et son ruban : le titre du palier y est écrit en SVG, le long de la courbe */
+.bf-pic { position: relative; width: var(--art, 76%); animation: bf-art 520ms cubic-bezier(0.2, 1.5, 0.4, 1) 40ms both; }
+.bf-art { display: block; width: 100%; height: auto; max-height: 58vh; object-fit: contain; filter: drop-shadow(0 6px 10px rgba(48, 10, 4, 0.35)); }
+.bf-ribbon { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
+.bf-title { font-family: var(--font-display); font-weight: 700; letter-spacing: 0.01em; transform-box: fill-box; transform-origin: 50% 50%; animation: bf-stamp 460ms cubic-bezier(0.3, 1.6, 0.5, 1) 260ms both; }
+.tier-4 .bf-title { paint-order: stroke; stroke: #7a1d10; stroke-width: 2px; animation: bf-stamp 460ms cubic-bezier(0.3, 1.6, 0.5, 1) 300ms both, bf-glint 1.6s ease-in-out 900ms infinite alternate; }
 .tier-1 .bf-card { --art: 80%; }
 .tier-2 .bf-card { --art: 86%; }
 .tier-3 .bf-card { --art: 94%; }
 .tier-4 .bf-card { --art: 100%; }
-.bf-plaque { margin-top: -6px; padding: 6px 18px 8px; border-radius: 10px; background: rgba(252, 246, 236, 0.94); box-shadow: 0 4px 14px rgba(48, 10, 4, 0.3); }
+.is-farkle .bf-card { --art: 92%; }
+.is-farkle .bf-pic { animation: bf-sag 700ms cubic-bezier(0.3, 1.4, 0.5, 1) both; }
+@keyframes bf-sag { 0% { transform: translateY(-30px) scale(0.85); opacity: 0; } 55% { transform: translateY(6px) scale(1.02, 0.96); opacity: 1; } 75% { transform: translateY(-2px); } }
+.bf-plaque { position: relative; margin-top: -6px; padding: 6px 18px 8px; border-radius: 10px; background: rgba(252, 246, 236, 0.94); box-shadow: 0 4px 14px rgba(48, 10, 4, 0.3); }
 .bf-amount { font: 600 34px / 1.05 var(--font-display); font-variant-numeric: tabular-nums lining-nums; color: var(--accent); }
+.tier-3 .bf-amount, .tier-4 .bf-amount { font-size: 40px; color: #a9741b; text-shadow: 0 1px 0 #fff3cf; }
+.is-farkle .bf-amount { font-size: 28px; color: var(--accent); }
 .bf-sub { font-size: var(--fs-13); color: var(--muted); }
 .bf-reached { margin-top: 2px; font-size: var(--fs-13); font-weight: 600; color: var(--accent); }
-@keyframes bf-in { from { transform: scale(0.92) translateY(12px); opacity: 0; } }
-@keyframes bf-out { to { transform: scale(0.97); opacity: 0; } }
-@keyframes bf-art { from { transform: scale(0.8); opacity: 0; } }
-@media (prefers-reduced-motion: reduce) {
-  .bf-card, .bf-art { animation: none; }
+
+/* palier 2 et plus : étincelles ; palier 3 : l'illustration tressaille ; légendaire : soleil de rayons qui tourne */
+.bf-spark { position: absolute; width: 14px; height: 14px; margin: -7px; transform: scale(0); background: #fff6cf;
+  clip-path: polygon(50% 0, 60% 40%, 100% 50%, 60% 60%, 50% 100%, 40% 60%, 0 50%, 40% 40%);
+  filter: drop-shadow(0 0 4px #ffd36b); animation: bf-spark 900ms ease-out var(--d) both; }
+.tier-3 .bf-pic { animation: bf-art 520ms cubic-bezier(0.2, 1.5, 0.4, 1) 40ms both, bf-shake 420ms ease-in-out 560ms; }
+.tier-4 .bf-pic { animation: bf-art-big 640ms cubic-bezier(0.2, 1.5, 0.4, 1) 60ms both, bf-shake 480ms ease-in-out 700ms; }
+.bf-burst { position: absolute; left: 50%; top: 38%; width: 170%; aspect-ratio: 1; translate: -50% -50%; pointer-events: none; animation: bf-burst 600ms ease-out both; }
+.bf-rays { position: absolute; inset: 0; border-radius: 50%;
+  background: repeating-conic-gradient(from 0deg, rgba(255, 214, 110, 0.55) 0 7deg, rgba(255, 214, 110, 0) 7deg 20deg);
+  -webkit-mask: radial-gradient(circle, #000 12%, rgba(0, 0, 0, 0.5) 38%, transparent 68%); mask: radial-gradient(circle, #000 12%, rgba(0, 0, 0, 0.5) 38%, transparent 68%);
+  animation: bf-spin 9s linear infinite; }
+.bf-rays2 { background: repeating-conic-gradient(from 10deg, rgba(255, 246, 207, 0.4) 0 3deg, rgba(255, 246, 207, 0) 3deg 30deg); animation-duration: 14s; animation-direction: reverse; }
+.tier-3 .bf-rays { opacity: 0.6; }
+.tier-3 .bf-rays2 { display: none; }
+.tier-4 .bf-burst::after { content: ""; position: absolute; inset: 28%; border-radius: 50%; background: radial-gradient(circle, rgba(255, 236, 170, 0.9), rgba(255, 200, 90, 0.35) 45%, transparent 70%); animation: bf-pulse 1.4s ease-in-out infinite alternate; }
+.bf-coins { position: absolute; left: 50%; top: 42%; width: 0; height: 0; }
+.bf-coin { position: absolute; width: 18px; height: 18px; margin: -9px; border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, #fff2b8, #f0c24e 45%, #b07a1c 80%); box-shadow: inset 0 0 0 2px #8a5a12, 0 2px 3px rgba(48, 10, 4, 0.35);
+  opacity: 0; animation: bf-coin 1.25s cubic-bezier(0.2, 0.65, 0.35, 1) var(--d) forwards; }
+@keyframes bf-in { from { transform: scale(0.86) translateY(14px); opacity: 0; } }
+@keyframes bf-out { to { transform: scale(0.96) translateY(-8px); opacity: 0; } }
+@keyframes bf-art { from { transform: scale(0.6) rotate(-6deg); opacity: 0; } }
+@keyframes bf-art-big { 0% { transform: scale(0.3) rotate(-10deg); opacity: 0; } 60% { transform: scale(1.08) rotate(2deg); opacity: 1; } }
+@keyframes bf-stamp { 0% { transform: scale(1.8); opacity: 0; } 60% { opacity: 1; } 100% { transform: none; } }
+@keyframes bf-glint { from { filter: drop-shadow(0 0 0 rgba(255, 220, 120, 0)); } to { filter: drop-shadow(0 0 5px rgba(255, 220, 120, 0.95)); } }
+@keyframes bf-shake { 0%, 100% { translate: 0; } 20% { translate: -4px 1px; } 40% { translate: 4px -1px; } 60% { translate: -3px 0; } 80% { translate: 2px 1px; } }
+@keyframes bf-spark { 0% { transform: scale(0) rotate(0); opacity: 0; } 30% { transform: scale(var(--s)) rotate(45deg); opacity: 1; } 100% { transform: scale(0) rotate(120deg); opacity: 0; } }
+@keyframes bf-burst { from { scale: 0.3; opacity: 0; } }
+@keyframes bf-spin { to { rotate: 360deg; } }
+@keyframes bf-pulse { from { opacity: 0.55; scale: 0.9; } to { opacity: 1; scale: 1.08; } }
+@keyframes bf-coin {
+  0% { transform: translate(0, 0) scale(0.4) rotate(0); opacity: 0; }
+  12% { opacity: 1; }
+  55% { transform: translate(var(--x), var(--y)) scale(var(--s)) rotate(calc(var(--r) * 0.6)); opacity: 1; }
+  100% { transform: translate(calc(var(--x) * 1.15), calc(var(--y) + 160px)) scale(var(--s)) rotate(var(--r)); opacity: 0; }
 }
+@media (prefers-reduced-motion: reduce) {
+  .bf-card, .bf-pic, .bf-title, .bf-rays, .bf-burst, .bf-burst::after, .bf-spark { animation: none; }
+  .bf-spark { display: none; }
+}
+
 
 /* emblème du pouvoir sur le dé (dieHtml mark = id) : en grand sur toute la face, en filigrane, comme incrusté */
 .die .die-logo { position: absolute; inset: 9%; display: grid; place-items: center; opacity: 0.3; pointer-events: none; }

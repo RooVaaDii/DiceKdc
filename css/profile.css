@@ -159,14 +159,53 @@
 .lvl-violet .plate-lvl { background: linear-gradient(#a77be0, #5b3a86); }
 .lvl-ice .plate-lvl { background: linear-gradient(#ffffff, #a9d6f2 55%, #5d8fb8); color: #14324a; text-shadow: none; }
 
-/* décor estompé à droite */
-.plate-decor { right: 0; bottom: 0; width: 44cqw; height: auto; fill: currentColor; color: var(--txt); opacity: 0.16; }
-.is-light .plate-decor { color: #94502c; opacity: 0.22; }
-.dc-lune .dc-moon { fill: #ffe7a3; }
-.dc-lune { opacity: 0.5; color: #1d0f0a; }
-.is-light .dc-lune { color: #5a2b14; opacity: 0.32; }
+/* décor à droite, sur toute la hauteur, fondu vers la gauche : trois plans estompés et des touches de couleur */
+.plate-decor { position: absolute; right: 0; bottom: 0; height: 100%; width: auto; max-width: 70%; color: var(--txt); fill: currentColor; -webkit-mask: linear-gradient(90deg, transparent, #000 34%); mask: linear-gradient(90deg, transparent, #000 34%); }
+.is-light .plate-decor { color: #94502c; }
+.plate-decor .s1 { opacity: 0.1; }
+.plate-decor .s2 { opacity: 0.2; }
+.plate-decor .s3 { opacity: 0.26; }
+.is-light .plate-decor .s1 { opacity: 0.12; }
+.is-light .plate-decor .s2 { opacity: 0.2; }
+.is-light .plate-decor .s3 { opacity: 0.24; }
+.plate-decor .dc-win { fill: #ffcf6a; opacity: 0.75; animation: dc-win 3.4s ease-in-out infinite; animation-delay: var(--d); }
+.is-light .plate-decor .dc-win { fill: #c8741f; opacity: 0.55; }
+.dc-flag { transform-box: fill-box; transform-origin: 0 50%; animation: dc-flag 1.6s ease-in-out infinite alternate; animation-delay: var(--d); }
+.dc-pennon { fill: var(--b); opacity: 0.8; }
+.dc-cloud { animation: dc-drift 26s ease-in-out infinite alternate; }
 .dc-blades { transform-box: fill-box; transform-origin: 50% 50%; animation: spin 16s linear infinite; }
+.dc-birds { animation: dc-birds 9s ease-in-out infinite alternate; }
+.dc-moon { fill: #ffe7a3; opacity: 0.95; }
+.dc-sil { color: #1d0f0a; opacity: 0.55; }
+.is-light .dc-sil { color: #5a2b14; opacity: 0.3; }
+.plate-decor .dc-sil.s1 { opacity: 0.25; }
+.plate-decor .dc-star { fill: #fff6d8; animation: dc-star 2.8s ease-in-out infinite; animation-delay: var(--d); }
+.is-light .plate-decor .dc-star { fill: #c8741f; }
 .dc-drake { animation: drake 5s ease-in-out infinite alternate; }
+.dc-wing { transform-box: fill-box; transform-origin: 20% 100%; animation: dc-wing 0.9s ease-in-out infinite alternate; }
+.dc-fire { fill: #ff8a2a; opacity: 0.85; transform-box: fill-box; transform-origin: 100% 50%; animation: dc-fire 0.5s ease-in-out infinite alternate; }
+.dc-ember { fill: #ff9a3d; animation: dc-ember 2.4s ease-out infinite; animation-delay: var(--d); }
+.dc-fly { fill: #eaff8a; filter: drop-shadow(0 0 1.5px #d8ff5a); animation: dc-fly 3.6s ease-in-out infinite alternate; animation-delay: var(--d); }
+.dc-rose { animation: dc-rose 4s ease-in-out infinite; }
+.dc-beam { transform-box: fill-box; transform-origin: 100% 50%; animation: dc-beam 5s ease-in-out infinite; }
+.dc-ship { animation: dc-ship 3.2s ease-in-out infinite alternate; }
+.dc-waves { animation: dc-waves 4s linear infinite; }
+.dc-aurora { animation: dc-aurora 7s ease-in-out infinite alternate; }
+.dc-gold { filter: drop-shadow(0 0 2px rgba(255, 210, 110, 0.6)); }
+@keyframes dc-win { 0%, 100% { opacity: 0.75; } 45% { opacity: 0.45; } 55% { opacity: 0.9; } }
+@keyframes dc-flag { from { transform: skewY(-8deg) scaleX(0.9); } to { transform: skewY(6deg) scaleX(1.05); } }
+@keyframes dc-drift { from { transform: translateX(-6px); } to { transform: translateX(8px); } }
+@keyframes dc-birds { from { transform: translate(0, 0); } to { transform: translate(18px, -4px); } }
+@keyframes dc-star { 0%, 100% { opacity: 0.25; } 50% { opacity: 1; } }
+@keyframes dc-wing { from { transform: scaleY(1); } to { transform: scaleY(0.55); } }
+@keyframes dc-fire { from { transform: scaleX(0.75); opacity: 0.6; } to { transform: scaleX(1.1); opacity: 0.95; } }
+@keyframes dc-ember { from { transform: translate(0, 0); opacity: 1; } to { transform: translate(var(--x), -22px); opacity: 0; } }
+@keyframes dc-fly { 0% { transform: translate(0, 0); opacity: 0.2; } 50% { opacity: 1; } 100% { transform: translate(var(--x), var(--y)); opacity: 0.35; } }
+@keyframes dc-rose { 0%, 100% { opacity: 0.75; } 50% { opacity: 1; } }
+@keyframes dc-beam { 0%, 100% { transform: scaleY(1); opacity: 0.9; } 50% { transform: scaleY(0.15); opacity: 0.2; } }
+@keyframes dc-ship { from { transform: translateY(0) rotate(-1deg); } to { transform: translateY(1.5px) rotate(1deg); } }
+@keyframes dc-waves { to { transform: translateX(20px); } }
+@keyframes dc-aurora { from { opacity: 0.55; transform: translateX(-6px); } to { opacity: 1; transform: translateX(6px); } }
 @keyframes spin { to { transform: rotate(360deg); } }
 @keyframes drake { from { transform: translate(-3px, 2px); } to { transform: translate(4px, -3px); } }
 
@@ -417,3 +456,30 @@
 .fr-or .plate-main, .fr-royal .plate-main { padding-top: 3.6cqw; gap: 0.7cqw; }
 .pro-top-r { display: flex; align-items: center; gap: 2px; }
 .pro-me-tag { font-size: 12.5px; color: var(--muted); padding: 0 6px; }
+
+/* ---------- Bannière fine (classement) : 300 × 52, sans XP, buste plus petit qui dépasse en haut ---------- */
+.plate-slim { aspect-ratio: 300 / 52; }
+.plate-slim .plate-arms { left: 3cqw; width: 7.6cqw; }
+.plate-slim .plate-head { left: 10.6cqw; width: 21cqw; height: 21cqw; }
+.plate-slim .plate-sep { top: 20%; bottom: 20%; }
+.plate-slim .plate-sep-1 { left: 32.5cqw; }
+.plate-slim .plate-sep-2 { left: 72.5cqw; }
+.plate-slim .plate-main { left: 34.5cqw; width: 36.5cqw; gap: 0.6cqw; }
+.plate-slim .plate-name { font-size: min(5.6cqw, calc(52cqw / var(--n))); }
+.plate-slim .plate-troph { font-size: 4.4cqw; gap: 1cqw; }
+.plate-slim .plate-troph .icon { width: 4cqw; height: 4cqw; }
+.plate-slim .plate-medals { left: 74.6cqw; width: 19.6cqw; transform: translateY(-46%); }
+.plate-slim .plate-medals li { width: 5.6cqw; }
+.plate-slim .plate-lvl { top: -1.2cqw; padding: 0.7cqw 1.8cqw 0.9cqw 3cqw; font-size: 2.8cqw; }
+.plate-slim .plate-lvl b { font-size: 3.6cqw; }
+.fr-or.plate-slim .plate-main, .fr-royal.plate-slim .plate-main { padding-top: 3cqw; gap: 0.3cqw; }
+.plate-slim .plate-light { top: -14cqw; height: 46cqw; }
+
+/* classement : rang, bannière entière (bouton vers la fiche), suppression */
+.troph-row.is-plate { gap: 6px; min-height: 0; padding: 18px 4px 6px 4px; background: none; box-shadow: none; clip-path: none; }
+.troph-row.is-plate + .troph-row.is-plate { margin-top: 2px; }
+.troph-row.is-plate .tr-pos { flex: none; width: 22px; }
+.tr-plate { all: unset; flex: 1 1 auto; min-width: 0; display: block; cursor: pointer; border-radius: 6px; }
+.tr-plate:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+.tr-plate .plate { pointer-events: none; }
+.troph-row.is-plate .tr-del { flex: none; }

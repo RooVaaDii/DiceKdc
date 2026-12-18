@@ -26,7 +26,7 @@ import * as gameScreen from './ui/game.js';
 import * as shell from './ui/shell.js';
 import { morphHtml } from './ui/morph.js';
 import { powerEventsOf } from './power-events.js';
-import { bankFx, bankBusyUntil } from './ui/bank-fx.js';
+import { bankFx, farkleFx, bankBusyUntil } from './ui/bank-fx.js';
 import { playIntro, introBusyUntil } from './ui/intro.js';
 
 const $app = document.getElementById('app');
@@ -86,6 +86,7 @@ function render() {
   rankingView.sync(core, 'game');
   keepAwake(!!g && g.phase !== 'over');
   scheduleBot();
+  scheduleAutoFarkle();
   askSeat();
 }
 
@@ -166,6 +167,40 @@ function scheduleBot() {
   }, botDelay(game) + (host ? 0 : 8000));
 }
 
+/* ---------- « Rien ne marque » automatique ---------- */
+
+let farkleTimer = 0;
+let farkleKey = '';
+
+/** Lancer de l'app qui ne marque rien, au tour d'une personne de cet appareil : quelques instants après l'arrêt
+ *  des dés (plus longtemps si l'on peut encore crier « Trou de bite » ou « Fion »), le tour est perdu tout seul,
+ *  ou la fenêtre des sauvetages s'ouvre. Si un autre pouvoir peut changer le lancer, on laisse la main. */
+function farkleKeyOf(g) {
+  const t = g?.turn;
+  if (!g || g.phase !== 'playing' || !g.virtual || !t?.roll || G.rollScores(g) || !core.isLocalTurn()) return '';
+  if (!G.rescues(g).length && modals.hasPlayablePower(g)) return '';
+  return `${g.id}:${g.current}:${t.rolls}:${t.roll.map((d) => d.v).join('')}`;
+}
+
+function scheduleAutoFarkle() {
+  const g = getGame();
+  const key = farkleKeyOf(g);
+  if (key === farkleKey) return;
+  clearTimeout(farkleTimer);
+  farkleKey = key;
+  if (!key) return;
+  const cry = G.canTdb(g) ? 3000 : G.canFion(g) ? 1800 : 0;
+  const fire = () => {
+    const now = getGame();
+    if (farkleKeyOf(now) !== key) return;
+    const wait = (gameView.busyUntil?.() ?? 0) + 650 + cry - Date.now();
+    if (!fast && wait > 0) return void (farkleTimer = setTimeout(fire, wait));
+    if (core.windowOpen()) return void (farkleTimer = setTimeout(fire, 600));
+    modals.farkleOrRescue(core);
+  };
+  farkleTimer = setTimeout(fire, fast ? 30 : 120);
+}
+
 /* ---------- Annonces (toasts) ---------- */
 
 /** « Brelan de 5 : +500 », « Un 1 + Un 5 : +150 ». */
@@ -192,7 +227,8 @@ function announce(ev) {
   if (game.campaign) campAnnounce(ev, game, say);
   if (ev.type === 'farkle') {
     core.vibrate([60, 40, 120]);
-    say('Rien ne marque', { tone: 'bad', sub: ev.points ? `${name} perd ${fmt(ev.points)}` : `${name} passe son tour` });
+    if (ev.fion) say('Rien ne marque', { tone: 'bad', sub: ev.points ? `${name} perd ${fmt(ev.points)}` : `${name} passe son tour` });
+    else farkleFx({ points: ev.points ?? 0, name });
   } else if (ev.type === 'hot' || ev.type === 'keep') {
     if (ev.type === 'hot') core.vibrate(40);
     say(comboLine(ev), { tone: 'accent', sub: ev.type === 'hot' ? 'Main chaude : relancez tous les dés' : '' });
