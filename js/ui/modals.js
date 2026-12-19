@@ -244,8 +244,22 @@ export function openTdb(core) {
 export function openOral(core) {
   const g = core.getGame();
   if (!g) return;
-  const tdb = G.canTdb(g);
-  const fion = G.canFion(g) || G.canCallFion(g);
+  // vrais dés : des dés déjà saisis n'empêchent pas la règle (on les retire, Annuler les rend)
+  const bare = !g.virtual && g.turn?.selection?.length ? G.clearSelection(g) : g;
+  const tdb = G.canTdb(bare);
+  const fion = G.canFion(bare) || G.canCallFion(bare);
+  if (!tdb && !fion) {
+    return core.openModal(
+      `<h2 class="sheet-title">Règles orales</h2>
+      <p class="sheet-text">Rien ne s'applique à ce moment du tour.</p>
+      <p class="sheet-text"><b>Trou de bite</b> : 2, 2, 4, 4, 6, 6 au premier lancer du tour.<br><b>Fion</b> : une paire quand il reste 3 dés à lancer.</p>
+      <div class="sheet-actions">
+        <button class="btn btn-primary btn-block" type="button" data-act="menu-resume">Compris</button>
+      </div>`,
+      'confirm oral'
+    );
+  }
+  if (bare !== g) core.act(G.clearSelection);
   if (tdb && fion) {
     return core.openModal(
       `<h2 class="sheet-title">Règles orales</h2>

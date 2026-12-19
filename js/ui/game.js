@@ -336,7 +336,9 @@ export function render(g, core) {
   const canClear = t.selection.length > 0 && local && !(virtual && dead);
   // « Trou de bite » : bouton en vue quand les dés de l'app font 2-2, 4-4, 6-6 ; discret avec les vrais dés
   const tdbBtn = oral && virtual ? `<button class="chip tdb-btn is-on" type="button" data-act="game-oral">${oral === 'tdb' ? 'Trou de bite !' : 'Fion !'}</button>` : '';
-  const tdbAct = oral && !virtual ? `<button id="btn-tdb" class="btn btn-secondary" type="button" data-act="game-oral">${g.campaign ? 'Cri de guerre' : 'Règles orales'}</button>` : '';
+  // vrais dés (hors campagne et duel) : le bouton reste toujours là ; la feuille dit ce qui s'applique
+  const realOral = !virtual && !duel && !g.campaign && g.phase === 'playing';
+  const tdbAct = (oral || realOral) && !virtual ? `<button id="btn-tdb" class="btn btn-secondary" type="button" data-act="game-oral">${g.campaign ? 'Cri de guerre' : 'Règles orales'}</button>` : '';
   // campagne : les points frappent l'ennemi (« Frapper », dégâts ou « frapper ou protéger » : js/ui/camp/fight.js)
   const bankT = g.campaign ? { ico: 'sword', ...strikeLabel(g, core, info.valid) } : { ico: 'purse', label: 'Encaisser', sub: info.valid ? `+${core.fmt(pending)}` : 'rien à encaisser' };
 
