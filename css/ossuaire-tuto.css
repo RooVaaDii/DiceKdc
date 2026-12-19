@@ -1,0 +1,145 @@
+/* =============================================================================
+   L'Ossuaire : cartes tuto (js/ui/ossuaire/tuto.js), dans la feuille de l'app (#sheet .oss-sheet.oss-tuto-sheet).
+
+   Une carte à la fois, de haut en bas :
+     .oss-tuto-top     ligne du bouton Fermer : la série et la place de la carte (« Premier combat, carte 2 sur 6 »)
+     .oss-tuto-stage   la vignette, posée sur le tapis du jeu : le cartouche de l'hôte (frameHtml('cartouche') de
+                       js/ui/art.js, dessiné par drawFrames, comme .tray-frame dans css/game.css), cuir rouille cerné
+                       d'encre et de crème, lys aux bosses et aux coins. Dedans (.oss-tuto-scene) :
+                         .oss-tuto-dice   dés d'os du kit (.oss-die), gardés : anneau --sel
+                         .oss-tuto-icons  dessins du mode (art.js) et icônes de l'app, une légende en petites capitales
+                         .oss-tuto-calc   ligne de calcul « 600 × 2 = 1 200 » en Taverne Fraktur, chaque terme nommé
+     .oss-tuto-card    titre (Taverne Fraktur) et texte court (Alegreya)
+     .oss-tuto-pager   lys de la série (rouille : la carte lue), bouton « Carte précédente »
+     .sheet-actions    « Passer » et « Suivant », ou « Compris » ; puis .oss-tuto-off « Ne plus afficher les tutos »
+   La feuille reste sur papier clair à tous les paliers (comme les autres feuilles du mode).
+   Mouvement : la montée de la feuille (app.css) ; le passage d'une carte à l'autre est un glissé de 200 ms joué par
+   tuto.js (Web Animations), absent sous prefers-reduced-motion.
+   ============================================================================= */
+
+.oss-tuto { display: flex; flex-direction: column; }
+
+/* ligne du bouton Fermer : rien ne passe dessous */
+.oss-tuto-top {
+  display: flex; align-items: center;
+  min-height: 40px; margin: -6px 48px 0 0;
+  font: 500 var(--fs-15) / 1.2 var(--font-label);
+  letter-spacing: 0.02em;
+  color: var(--muted);
+}
+
+/* ---------- Vignette sur le tapis ---------- */
+
+.oss-tuto-stage {
+  position: relative;
+  height: clamp(132px, 21vh, 168px);
+  margin: 2px 0 14px;
+  container-type: inline-size;
+  color: var(--on-accent);
+}
+.oss-tuto-frame { position: absolute; inset: 0; z-index: 0; pointer-events: none; }
+.oss-tuto-frame svg { display: block; width: 100%; height: 100%; overflow: visible; }
+.oss-tuto-scene {
+  position: relative; z-index: 1;
+  height: 100%;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px;
+  padding: 34px clamp(16px, 6cqw, 22px) 30px;
+  text-align: center;
+}
+
+/* dés d'os : six tiennent sur un téléphone de 320 px */
+.oss-tuto-dice { display: flex; justify-content: center; align-items: center; gap: clamp(5px, 2.2cqw, 12px); }
+.oss-tuto-dice .oss-die.is-md { --die: clamp(28px, 10.5cqw, 44px); }
+.oss-tuto-dice .oss-die { box-shadow: 0 3px 0 rgba(42, 29, 24, 0.35); }
+.oss-tuto-dice .oss-die.is-held { transform: translateY(-5px); }
+
+/* dessins et icônes, chacun sous sa légende */
+.oss-tuto-icons { display: flex; justify-content: center; align-items: flex-end; gap: clamp(12px, 6cqw, 26px); }
+.oss-tuto-ico { display: grid; justify-items: center; align-content: end; gap: 5px; min-width: 0; }
+.oss-tuto-ico > svg, .oss-tuto-ico > .oss-die, .oss-tuto-ico > .oss-die-set { filter: drop-shadow(0 2px 0 rgba(42, 29, 24, 0.35)); }
+.oss-tuto-ico > .icon { width: 30px; height: 30px; color: var(--on-accent); }
+.oss-tuto-ico > .oss-art-node, .oss-tuto-ico > .oss-art-relic, .oss-tuto-ico > .oss-art-rune { color: var(--on-accent); }
+.oss-tuto-ico > .oss-ico-cendre { width: 30px; height: 30px; color: #f3cf72; }
+.oss-tuto-ico > span:last-child:not(.oss-die):not(.oss-die-set) {
+  font: 600 var(--fs-13) / 1.15 var(--font-label);
+  letter-spacing: 0.02em;
+  color: rgba(253, 246, 234, 0.86);
+  white-space: nowrap;
+}
+.oss-tuto-ico > span:last-child:empty { display: none; }
+.oss-tuto-big { font: 700 34px / 1 var(--font-display); color: var(--on-accent); }
+
+/* ligne de calcul : chaque terme sous son nom ; le résultat à l'or du dé choisi */
+.oss-tuto-calc { display: flex; justify-content: center; align-items: flex-start; gap: clamp(3px, 1.6cqw, 10px); }
+.oss-tuto-term { display: grid; justify-items: center; gap: 4px; min-width: 0; flex: 0 1 auto; }
+.oss-tuto-term > b {
+  font: 700 clamp(20px, 7.6cqw, 36px) / 1 var(--font-display);
+  font-variant-numeric: tabular-nums lining-nums;
+  color: var(--on-accent);
+  text-shadow: 0 2px 0 rgba(42, 29, 24, 0.35);
+}
+.oss-tuto-term.is-hot > b { color: var(--sel); }
+.oss-tuto-term > span {
+  max-width: 10ch;
+  font: 600 12px / 1.1 var(--font-label);
+  letter-spacing: 0.02em;
+  color: rgba(253, 246, 234, 0.84);
+  text-wrap: balance;
+}
+/* série longue (le poison, quatre tours) : légendes sur deux lignes */
+.oss-tuto-calc.is-long .oss-tuto-term > span { max-width: 7ch; }
+.oss-tuto-op {
+  font: 700 clamp(18px, 6cqw, 26px) / 1 var(--font-display);
+  color: rgba(253, 246, 234, 0.7);
+  padding-top: clamp(2px, 1cqw, 6px);
+}
+
+/* ---------- Texte ---------- */
+
+.oss-tuto-title { margin: 0 0 8px; }
+.oss-tuto-text { max-width: 60ch; }
+.oss-tuto-text p { margin: 0 0 8px; font-size: var(--fs-17); line-height: 1.45; color: var(--ink); }
+.oss-tuto-text p + p { color: var(--muted); }
+.oss-tuto-text b { font-weight: 700; color: var(--ink); }
+
+/* ---------- Suite des cartes ---------- */
+
+.oss-tuto-pager {
+  position: relative;
+  display: flex; align-items: center; justify-content: center;
+  min-height: 44px; margin-top: 4px;
+}
+.oss-tuto-prev { position: absolute; left: -8px; top: 0; }
+.oss-tuto-lys { display: flex; gap: 10px; }
+.oss-tuto-dot { width: 15px; height: 15px; color: var(--line-2); transition: color var(--ui) var(--ease); }
+.oss-tuto-dot.is-past { color: color-mix(in srgb, var(--accent) 45%, transparent); }
+.oss-tuto-dot.is-on { color: var(--accent); }
+
+.oss-tuto .sheet-actions { margin-top: 10px; }
+
+/* lien discret, cible pleine hauteur */
+.oss-tuto-off.btn {
+  align-self: center;
+  min-height: 44px;
+  margin-top: 4px;
+  padding: 6px 12px;
+  font: 500 var(--fs-15) / 1.2 var(--font);
+  color: var(--muted);
+  text-decoration: underline dotted;
+  text-underline-offset: 3px;
+}
+.oss-tuto-off.btn:active { color: var(--ink); }
+
+/* ---------- Téléphones courts : la carte tient sans défiler ---------- */
+
+@media (max-height: 700px) {
+  .oss-tuto-top { min-height: 36px; }
+  .oss-tuto-stage { height: clamp(104px, 19vh, 128px); margin-bottom: 10px; }
+  .oss-tuto-scene { padding: 28px clamp(16px, 6cqw, 20px) 24px; }
+  .oss-tuto-dice .oss-die.is-md { --die: clamp(26px, 9.5cqw, 38px); }
+  .oss-tuto-title { font-size: 24px; margin-bottom: 6px; }
+  .oss-tuto-text p { font-size: var(--fs-15); line-height: 1.4; margin-bottom: 6px; }
+  .oss-tuto-pager { margin-top: 0; }
+  .oss-tuto .sheet-actions { margin-top: 6px; }
+  .oss-tuto-off.btn { margin-top: 0; }
+}

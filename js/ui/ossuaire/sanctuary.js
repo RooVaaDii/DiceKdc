@@ -7,6 +7,7 @@
 import * as session from './session.js';
 import { screenHead } from './kit.js';
 import { routeScreen, curseList } from './reward.js';
+import { kwText } from './glossary.js';
 import { run as R, content as C } from '../../ossuaire/index.js';
 
 function options(core, run) {
@@ -60,7 +61,7 @@ export function render(ctx) {
       return `<li><button type="button" class="card oss-rt-choice" data-act="oss-san-choose" data-choice="${o.id}" data-key="san-${o.id}"
         data-state="${chosen ? 'chosen' : used !== null ? 'forgone' : o.blocked ? 'blocked' : 'open'}"${disabled ? ' disabled' : ''}>
         <span class="oss-rt-choice-name">${core.esc(o.name)}</span>
-        <span class="oss-rt-choice-desc">${core.esc(o.effect)}</span>
+        <span class="oss-rt-choice-desc">${kwText(o.effect, { inert: true })}</span>
         ${meta ? `<span class="oss-rt-choice-meta">${core.esc(meta)}</span>` : ''}
       </button></li>`;
     })
@@ -69,7 +70,7 @@ export function render(ctx) {
   const body = `${head}
     ${curses ? `<div class="oss-rt-subsec">${curses}</div>` : ''}
     <section class="oss-rt-sec" aria-label="Un seul choix"><ul class="oss-rt-choices">${items}</ul></section>
-    ${state.result ? `<p class="card oss-rt-result" role="status">${core.esc(state.result)}</p>` : ''}`;
+    ${state.result ? `<p class="card oss-rt-result" role="status">${kwText(state.result)}</p>` : ''}`;
   const bar = used !== null
     ? '<button type="button" class="btn btn-primary btn-lg" data-act="oss-san-leave">Continuer</button>'
     : '<button type="button" class="btn btn-secondary btn-lg" data-act="oss-san-leave">Partir sans prier</button>';

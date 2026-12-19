@@ -7,6 +7,7 @@
 import * as session from './session.js';
 import { cercleBonus, heritageLock, infoAttrs, ossDie, relicChip, runeChip, screenHead } from './kit.js';
 import * as ART from './art.js';
+import { kwText } from './glossary.js';
 import { BIOMES, CERCLES, CURSES, DEFAULT_HERITAGE, HERITAGES, MAX_CERCLE } from '../../ossuaire/content/index.js';
 import { availableHeritages, availableStartBiomes } from '../../ossuaire/core/meta.js';
 import { START_FIOLES, START_GOLD, START_HP } from '../../ossuaire/core/run.js';
@@ -45,7 +46,7 @@ function heritageDetail(core, def) {
     ...def.runes.map((id, i) => runeChip(id, i, { name: true, key: `hu${i}` })),
   ].join('');
   return `<div class="oss-her-detail">
-    <p class="oss-her-desc">${core.esc(def.desc)}</p>
+    <p class="oss-her-desc">${kwText(def.desc)}</p>
     <div class="oss-her-dice" aria-label="Les six dés de départ">${def.dice.map((d, i) => ossDie({ defId: d }, { size: 'sm', tag: 'button', key: `hd${i}`, attrs: infoAttrs('die', d) })).join('')}</div>
     ${kit ? `<div class="oss-her-kit">${kit}</div>` : ''}
     <p class="oss-her-start">Au départ : ${core.esc(start)}${deltas.length ? ` (${core.esc(deltas.join(', '))})` : ''}.</p>
@@ -87,7 +88,7 @@ function cercles(core, ui, cmax) {
   }
   const c = ui.cercle;
   const bonus = cercleBonus(c);
-  const rules = CERCLES.slice(1, c + 1).map((x) => `<li${x.level === c ? ' class="is-now"' : ''}><span class="num">${x.level}</span>${core.esc(x.desc)}</li>`).join('');
+  const rules = CERCLES.slice(1, c + 1).map((x) => `<li${x.level === c ? ' class="is-now"' : ''}><span class="num">${x.level}</span><span>${kwText(x.desc)}</span></li>`).join('');
   const next = cmax < MAX_CERCLE ? `Gagnez au cercle ${cmax} pour ouvrir le cercle ${cmax + 1}.` : 'Tous les cercles sont ouverts.';
   return `<section class="oss-pre-sec" aria-labelledby="oss-pre-cer">
     <h2 id="oss-pre-cer" class="oss-sec-title">Cercle</h2>
@@ -114,8 +115,8 @@ function startBiomes(core, ui, biomes) {
         const tint = draw(ART.biomeTint, id) || b.tint;
         return `<button class="oss-biome${id === ui.startBiome ? ' is-on' : ''}" type="button" data-act="oss-pre-biome" data-id="${core.esc(id)}" aria-pressed="${id === ui.startBiome}" data-key="sb-${core.esc(id)}" style="--oss-tint:${core.esc(tint)}">
           <span class="oss-biome-emb" aria-hidden="true">${draw(ART.biomeEmblem, id, { size: 40 })}</span>
-          <span class="oss-biome-txt"><b>${core.esc(b.name)}</b><span>${core.esc(b.desc)}</span>
-            <span class="oss-biome-rule">${rule ? `<b>${core.esc(rule.name)}.</b> ${core.esc(rule.desc)}${rule.curse ? ` Malédiction permanente : ${core.esc(CURSES[rule.curse]?.name ?? rule.curse)}.` : ''}` : 'Pas de règle particulière.'}</span>
+          <span class="oss-biome-txt"><b>${core.esc(b.name)}</b><span>${kwText(b.desc, { inert: true })}</span>
+            <span class="oss-biome-rule">${rule ? `<b>${core.esc(rule.name)}.</b> ${kwText(rule.desc, { inert: true })}${rule.curse ? ` ${kwText(`Malédiction permanente : ${CURSES[rule.curse]?.name ?? rule.curse}.`, { inert: true })}` : ''}` : 'Pas de règle particulière.'}</span>
           </span>
         </button>`;
       }).join('')}

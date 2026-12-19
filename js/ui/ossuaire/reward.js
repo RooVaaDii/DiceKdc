@@ -24,6 +24,7 @@
 import * as session from './session.js';
 import { hud, screenHead, offerCard, relicChip, ossDie, infoAttrs } from './kit.js';
 import * as ART from './art.js';
+import { kwText } from './glossary.js';
 import { run as R, content as C } from '../../ossuaire/index.js';
 
 // ───────────────────────────── Morceaux partagés ─────────────────────────────
@@ -169,7 +170,7 @@ function loot(ctx, rw) {
     : 'Vous portez 1 cendre : déposez-la chez le Passeur, la mort l’emporte.');
   for (const name of rw.broken ?? []) notes.push(`${name} s’est brisé. Un Dé d’os prend sa place.`);
   return `<ul class="oss-rt-loot">${items.join('')}</ul>
-    ${notes.map((n) => `<p class="oss-rt-note">${core.esc(n)}</p>`).join('')}`;
+    ${notes.map((n) => `<p class="oss-rt-note">${kwText(n)}</p>`).join('')}`;
 }
 
 function choices(ctx, rw, ui) {
@@ -226,7 +227,7 @@ function scrolls(ctx, rw) {
       const read = s.run.scrolls?.[kind] ?? 0;
       return `<li><button type="button" class="card oss-rt-choice" data-act="oss-rew-scroll" data-kind="${core.esc(kind)}" data-key="scroll-${core.esc(kind)}">
         <span class="oss-rt-choice-name">${core.esc(info.name)}</span>
-        <span class="oss-rt-choice-desc">${core.esc(info.desc)}</span>
+        <span class="oss-rt-choice-desc">${kwText(info.desc, { inert: true })}</span>
         ${read > 0 ? `<span class="oss-rt-choice-meta">${core.esc(`Déjà lu ${read} fois`)}</span>` : ''}
       </button></li>`;
     })

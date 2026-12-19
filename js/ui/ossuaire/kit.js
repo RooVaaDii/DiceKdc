@@ -19,7 +19,12 @@
 //                                kinds : die (uid ou defId), relic (uid ou defId), rune, trait, enemy, node, heritage,
 //                                cercle, combo, biome, curse, runcurse, scroll, fiole, cendres
 //   rarityLabel(r)               'Commune' | 'Peu commune' | 'Rare'
-//   actions                      oss-info, oss-bag (Sac), oss-menu (Menu), oss-rules, oss-fiole, oss-quit, oss-abandon
+//   actions                      oss-info, oss-bag (Sac), oss-menu (Menu), oss-rules, oss-fiole, oss-quit, oss-abandon,
+//                                oss-kw / oss-kw-back (lexique, ./glossary.js), oss-tutos (liste des tutos, chaque ligne
+//                                appelle oss-tuto-show de ./tuto.js), oss-tuto-toggle, oss-tuto-reset (./tuto.js à la demande)
+//
+// Feuilles d'info (V2-UX) : toutes les descriptions passent par kwText (mots-clés touchables → feuille du terme) et
+// montrent leur portée (scopeOf : quand et combien de temps l'effet vaut). Dans un bouton, kwText({ inert }).
 //
 // En plus (aides partagées) : NODE_INFO (libellé et phrase par type de nœud), BIOME_COUNT, passiveInfo(p),
 // heritageLock(meta, id), cercleBonus(level), whereText(run), cendreIcon(cls), hpBar(hp, max, cls).
@@ -34,8 +39,13 @@ import {
   AFFIXES, BIOMES, CERCLES, COMBOS, CURSES, DICE, ENEMIES, HERITAGES, RELICS, RUNES, RUN_CURSES, TRAITS, UNLOCKS, MAX_CERCLE,
 } from '../../ossuaire/content/index.js';
 import { currentNode, fioleHeal, fiolesBlocked, offerInfo, reachableNodes, useFiole, SCROLL_INFO } from '../../ossuaire/core/run.js';
-import { intentLabel, POISON_PCT } from '../../ossuaire/core/combat.js';
+import { intentLabel } from '../../ossuaire/core/combat.js';
 import { availableHeritages, isUnlocked } from '../../ossuaire/core/meta.js';
+import {
+  actions as kwActions, bindState, comboPoints, kwText, poisonPerCharge, scopeLine, scopeOf, statusChips, termFor, TERMS,
+} from './glossary.js';
+
+bindState(() => session.state());
 
 /** Biomes d'une descente (tiers 1 à 4). */
 export const BIOME_COUNT = 4;
@@ -310,7 +320,9 @@ export function offerCard(offer, opts = {}) {
   }
   const run = session.state().run;
   const trait = offer.kind === 'die' ? DICE[offer.refId]?.trait : null;
-  const traitLine = trait && TRAITS[trait] ? `<span class="oss-offer-trait">${draw(ART.traitMark, trait, { size: 14 })}<b>${esc(TRAITS[trait].name)}</b> ${esc(TRAITS[trait].desc)}</span>` : '';
+  // une carte-bouton ne peut pas contenir de bouton : mots-clés marqués mais inertes (la feuille d'info les ouvre)
+  const inert = !!opts.act;
+  const traitLine = trait && TRAITS[trait] ? `<span class="oss-offer-trait">${draw(ART.traitMark, trait, { size: 14 })}<b>${esc(TRAITS[trait].name)}</b> <span>${kwText(TRAITS[trait].desc, { inert })}</span></span>` : '';
   const price = opts.price ?? (offer.price > 0 ? offer.price : null);
   const foot =
     offer.sold ? '<span class="oss-offer-price is-sold">Vendu</span>'
@@ -332,7 +344,7 @@ export function offerCard(offer, opts = {}) {
     <span class="oss-offer-body">
       <span class="oss-offer-meta">${esc(offerMeta(offer, info.rarity))}</span>
       <b class="oss-offer-name">${esc(info.name)}</b>
-      <span class="oss-offer-desc">${esc(String(info.desc ?? '').replaceAll('{counter}', '0'))}</span>
+      <span class="oss-offer-desc">${kwText(String(info.desc ?? '').replaceAll('{counter}', '0'), { inert })}</span>
       ${traitLine}
       ${opts.note ? `<span class="oss-offer-note">${esc(opts.note)}</span>` : ''}
     </span>
@@ -352,7 +364,12 @@ const sheetHead = (title, meta = '', art = '') => `
       <h2 class="sheet-title oss-info-title">${esc(title)}</h2>
     </div>
   </div>`;
-const para = (t, cls = '') => (t ? `<p class="oss-info-text${cls ? ` ${cls}` : ''}">${esc(t)}</p>` : '');
+/** Paragraphe d'une feuille : mots-clés touchables (kwText), sauf la couleur locale (is-flavor), en texte simple. */
+const para = (t, cls = '', skip = null) =>
+  t ? `<p class="oss-info-text${cls ? ` ${cls}` : ''}">${cls === 'is-flavor' ? esc(t) : kwText(t, { skip })}</p>` : '';
+/** Nom d'un terme, touchable : ouvre sa feuille. */
+const kwName = (id, label) =>
+  TERMS[id] ? `<button class="oss-kw oss-kw-name" type="button" data-act="oss-kw" data-k="${esc(id)}">${esc(label ?? TERMS[id].name)}</button>` : `<b>${esc(label ?? id)}</b>`;
 const facts = (rows) => {
   const list = rows.filter((r) => r && r[1] !== '' && r[1] != null);
   return list.length ? `<dl class="oss-facts">${list.map(([k, v]) => `<div><dt>${esc(k)}</dt><dd>${v}</dd></div>`).join('')}</dl>` : '';
@@ -364,7 +381,7 @@ function traitBlock(trait) {
   if (!t) return '';
   return `<button class="oss-info-trait" type="button" ${infoAttrs('trait', trait)}>
     <span class="oss-info-trait-mark" aria-hidden="true">${draw(ART.traitMark, trait, { size: 20 })}</span>
-    <span><b>Trait ${esc(t.name.toLowerCase())}</b><span>${esc(t.desc)}</span></span>
+    <span><b>Trait ${esc(t.name.toLowerCase())}</b><span>${kwText(t.desc, { inert: true })}</span></span>
   </button>`;
 }
 
@@ -379,7 +396,8 @@ function dieInfo(s, id) {
     ${facesRow(faces)}
     ${forged ? para('Faces retaillées à la forge.', 'is-note') : ''}
     ${para(def.desc)}
-    ${trait ? traitBlock(trait) : ''}`;
+    ${trait ? traitBlock(trait) : ''}
+    ${scopeLine(scopeOf(inst ? { ...inst, trait } : def))}`;
 }
 
 function relicInfo(s, id) {
@@ -388,26 +406,28 @@ function relicInfo(s, id) {
   if (!def) return null;
   return `${sheetHead(def.name, `Relique ${rarityLabel(def.rarity).toLowerCase()}`, draw(ART.relicIcon, def.id, { size: 56 }))}
     ${para(relicDesc(def, inst?.counter ?? 0))}
-    ${inst && def.desc.includes('{counter}') ? facts([['Compteur', `<span class="num">${fmt(inst.counter ?? 0)}</span>`]]) : ''}`;
+    ${inst && def.desc.includes('{counter}') ? facts([['Compteur', `<span class="num">${fmt(inst.counter ?? 0)}</span>`]]) : ''}
+    ${scopeLine(scopeOf(def))}`;
 }
 
 function runeInfo(_s, id) {
   const def = RUNES[id];
   if (!def) return null;
-  const when = def.usableIn.includes('busted') && def.usableIn.includes('selecting')
-    ? 'En combat, pendant votre tour, et même juste après un Farkle.'
-    : def.usableIn.includes('busted') ? 'En combat, juste après un Farkle.' : 'En combat, pendant votre tour.';
   return `${sheetHead(def.name, `Rune ${rarityLabel(def.rarity).toLowerCase()}`, draw(ART.runeIcon, def.id, { size: 56 }))}
     ${para(def.desc)}
-    ${facts([['Quand', esc(when)], ['Usage', 'Une fois, puis elle disparaît.']])}`;
+    ${para('Elle disparaît après usage.', 'is-note')}
+    ${scopeLine(scopeOf(def))}`;
 }
 
 function traitInfo(s, id) {
   const t = TRAITS[id];
   if (!t) return null;
   const n = (s.run?.dice ?? []).filter((d) => d.trait === id).length;
+  const term = TERMS[termFor('trait', id)];
   return `${sheetHead(`Trait ${t.name.toLowerCase()}`, 'Trait de dé', draw(ART.traitMark, id, { size: 48 }))}
-    ${para(t.desc)}
+    ${para(t.desc, '', termFor('trait', id))}
+    ${term?.long ? para(term.long, '', termFor('trait', id)) : ''}
+    ${scopeLine(scopeOf(id))}
     ${facts([['Incrustation', `<span class="num">${fmt(t.forgePrice)}</span> or à la forge, avant remise`], ['Sur vos dés', s.run ? (n ? plural(n, 'dé') : 'aucun') : '']])}`;
 }
 
@@ -424,22 +444,26 @@ function enemyInfo(s, id) {
   const sigil = draw(ART.enemySigil, id, { size: 64, boss: def.tier === 'boss', elite: def.tier === 'elite' });
   const rows = [
     ['PV', e ? `<span class="num">${fmt(e.hp)}</span> sur <span class="num">${fmt(e.maxHp)}</span>` : `<span class="num">${fmt(def.hp)}</span>`],
-    e && e.shield > 0 ? ['Bouclier', `<span class="num">${fmt(e.shield)}</span>`] : null,
-    e && e.strength > 0 ? ['Force', `+<span class="num">${fmt(e.strength)}</span> par coup`] : null,
-    e && e.poison > 0 ? ['Poison', `<span class="num">${fmt(e.poison)}</span>, perd <span class="num">${fmt(Math.max(1, Math.round(e.maxHp * POISON_PCT)) * e.poison)}</span> PV à son tour`] : null,
+    e && e.shield > 0 ? [kwName('bouclier'), `<span class="num">${fmt(e.shield)}</span>`] : null,
+    e && e.strength > 0 ? [kwName('force'), `+<span class="num">${fmt(e.strength)}</span> par coup`] : null,
+    e && e.poison > 0 ? [kwName('poison'), `<span class="num">${fmt(e.poison)}</span>, perd <span class="num">${fmt(Math.min(e.hp, poisonPerCharge(e.maxHp) * e.poison))}</span> PV à son tour`] : null,
     e?.phase === 2 ? ['Phase', 'seconde'] : null,
   ];
-  const pin = (name, desc) => `<li><b>${esc(name)}</b> ${esc(desc)}</li>`;
+  // chaque ligne : le nom touchable (feuille du terme), l'effet chiffré, sa portée
+  const pin = (id, label, desc) => `<li>${kwName(id, label)}<span class="oss-info-li">${kwText(desc, { skip: id })}</span>${TERMS[id]?.scope ? `<span class="oss-info-when">${esc(TERMS[id].scope)}</span>` : ''}</li>`;
+  const pi = passive ? passiveInfo(passive, c?.banks ?? 0) : null;
   const traits = [
-    passive ? pin(passiveInfo(passive, c?.banks ?? 0).name, passiveInfo(passive, c?.banks ?? 0).desc) : '',
-    affix ? pin(`Affixe : ${affix.name}`, affix.desc) : '',
-    def.phase2 && e?.phase !== 2 ? pin('Seconde phase', `Sous ${fmt(Math.round(def.phase2.atHpPct * 100))} % de ses PV, il change de manière.`) : '',
+    pi ? pin(termFor('passive', passive.kind) ?? '', pi.name, pi.desc) : '',
+    affix ? pin(termFor('affix', affix.id) ?? 'affixe', `Affixe : ${affix.name}`, affix.desc) : '',
+    def.phase2 && e?.phase !== 2 ? pin('phase2', 'Seconde phase', `Sous ${fmt(Math.round(def.phase2.atHpPct * 100))} % de ses PV, il change de manière.`) : '',
+    e?.phase === 2 ? pin('phase2', 'Seconde phase', def.phase2?.text ?? 'Il a changé de manière.') : '',
   ].join('');
   return `${sheetHead(def.name, TIER[def.tier] ?? 'Ennemi', sigil)}
-    ${para(def.desc)}
+    ${para(def.desc, 'is-flavor')}
+    ${e ? statusChips(e, { banks: c?.banks ?? 0 }) : ''}
     ${facts(rows)}
     ${traits ? `<ul class="oss-info-list">${traits}</ul>` : ''}
-    <h3 class="oss-info-h">Intentions, en boucle</h3>
+    <h3 class="oss-info-h">${kwName('intention', 'Intentions')}, en boucle</h3>
     <ol class="oss-intents">${pattern.map((it, i) => `<li${e && i === e.intentIndex % pattern.length ? ' class="is-now"' : ''}>${esc(intentLabel(it))}</li>`).join('')}</ol>`;
 }
 
@@ -455,7 +479,7 @@ function nodeInfo(s, id) {
   return `${sheetHead(info.label, `Salle ${node.row + 1} sur ${run.map.rows}`, draw(ART.nodeIcon, node.kind, { size: 48 }))}
     ${para(info.hint)}
     ${enemy ? `<button class="btn btn-secondary btn-block oss-info-link" type="button" ${infoAttrs('enemy', enemy.id)}>${draw(ART.enemySigil, enemy.id, { size: 28, boss: enemy.tier === 'boss', elite: enemy.tier === 'elite' })}${esc(enemy.name)}</button>` : ''}
-    ${affix ? `<ul class="oss-info-list"><li><b>Affixe : ${esc(affix.name)}</b> ${esc(affix.desc)}</li></ul>` : ''}
+    ${affix ? `<ul class="oss-info-list"><li>${kwName(termFor('affix', affix.id) ?? 'affixe', `Affixe : ${affix.name}`)}<span class="oss-info-li">${kwText(affix.desc)}</span><span class="oss-info-when">Tout le combat contre cette élite.</span></li></ul>` : ''}
     ${para(state, 'is-note')}`;
 }
 
@@ -479,7 +503,7 @@ function cercleInfo(_s, id) {
   const level = Math.max(0, Math.min(MAX_CERCLE, Number(id) || 0));
   const c = CERCLES[level];
   if (!c) return null;
-  const rows = CERCLES.slice(1, level + 1).map((x) => `<li${x.level === level ? ' class="is-now"' : ''}><span class="num">${x.level}</span> ${esc(x.desc)}</li>`).join('');
+  const rows = CERCLES.slice(1, level + 1).map((x) => `<li${x.level === level ? ' class="is-now"' : ''}><span class="num">${x.level}</span> <span>${kwText(x.desc)}</span></li>`).join('');
   const bonus = cercleBonus(level);
   return `${sheetHead(level ? `Cercle ${level}` : 'Sans cercle', level ? c.name : 'La descente, sans contrainte')}
     ${level ? `<ol class="oss-cercle-list">${rows}</ol>` : para(c.desc)}
@@ -493,13 +517,15 @@ function comboInfo(s, id) {
   const gains = [c.perLevelPoints ? `+${fmt(c.perLevelPoints)} points` : '', c.perLevelMult ? `+${fmt(c.perLevelMult)} mult` : ''].filter(Boolean).join(' et ');
   const now = lv > 1 ? [c.perLevelPoints ? `+${fmt(c.perLevelPoints * (lv - 1))} points` : '', c.perLevelMult ? `+${fmt(c.perLevelMult * (lv - 1))} mult` : ''].filter(Boolean).join(' et ') : 'rien de plus';
   return `${sheetHead(c.name, `Combinaison, niveau ${lv}`)}
-    ${para(c.desc)}
+    ${para(c.desc, '', termFor('combo', id))}
     ${facts([
-      ['Mult de base', `+<span class="num">${fmt(c.baseMult)}</span>`],
-      ['Par niveau', esc(gains)],
+      ['Points de base', esc(comboPoints(id))],
+      [kwName('mult', 'Mult de base'), `+<span class="num">${fmt(c.baseMult)}</span>`],
+      [kwName('niveau', 'Par niveau'), esc(gains)],
       s.run ? ['Votre bonus', esc(now)] : null,
     ])}
-    ${para('Les pages de grimoire montent le niveau d’une combinaison.', 'is-note')}`;
+    ${para('Les pages de grimoire montent le niveau d’une combinaison pour toute la descente.', 'is-note')}
+    ${scopeLine(TERMS[termFor('combo', id)]?.scope)}`;
 }
 
 function biomeInfo(_s, id) {
@@ -508,13 +534,13 @@ function biomeInfo(_s, id) {
   const rule = b.rule;
   return `${sheetHead(b.name, `Biome ${b.tier} sur ${BIOME_COUNT}`, draw(ART.biomeEmblem, id, { size: 56 }))}
     ${para(b.desc, 'is-flavor')}
-    ${rule ? `<ul class="oss-info-list"><li><b>${esc(rule.name)}</b> ${esc(rule.desc)}</li></ul>` : para('Pas de règle particulière.', 'is-note')}`;
+    ${rule ? `<ul class="oss-info-list"><li>${kwName('regle-biome', rule.name)}<span class="oss-info-li">${kwText(rule.desc)}</span><span class="oss-info-when">Tous les combats du biome.</span></li></ul>` : para('Pas de règle particulière.', 'is-note')}`;
 }
 
 function curseInfo(_s, id) {
   const c = CURSES[id];
   if (!c) return null;
-  return `${sheetHead(c.name, 'Malédiction')}${para(c.desc)}${para('Active pendant votre prochain tour.', 'is-note')}`;
+  return `${sheetHead(c.name, 'Malédiction')}${para(c.desc, '', termFor('curse', id))}${scopeLine(TERMS[termFor('curse', id)]?.scope ?? 'Votre prochain tour.')}`;
 }
 
 function runCurseInfo(s, id) {
@@ -524,14 +550,15 @@ function runCurseInfo(s, id) {
   const desc = def.desc.replace(/\s*Se lève après [^.]*\.\s*$/u, '').trim();
   const left = live ? live.combatsLeft : def.combats;
   return `${sheetHead(def.name, 'Malédiction de descente')}${para(desc)}
-    ${facts([['Se lève après', `${plural(left, 'combat gagné', 'combats gagnés')}`]])}`;
+    ${facts([['Se lève après', `${plural(left, 'combat gagné', 'combats gagnés')}`]])}
+    ${scopeLine(`Jusqu’à ${plural(left, 'combat gagné', 'combats gagnés')} de plus. Un sanctuaire peut la purifier avant.`)}`;
 }
 
 function scrollInfo(s, id) {
   const sc = SCROLL_INFO[id];
   if (!sc) return null;
   const n = s.run?.scrolls?.[id] ?? 0;
-  return `${sheetHead(sc.name, 'Parchemin', ico('book'))}${para(sc.desc)}${s.run ? facts([['Lus', fmt(n)]]) : ''}`;
+  return `${sheetHead(sc.name, 'Parchemin', ico('book'))}${para(sc.desc, '', termFor('scroll', id))}${s.run ? facts([['Lus', fmt(n)]]) : ''}${scopeLine('Toute la descente. Les parchemins se cumulent.')}`;
 }
 
 /** Pourquoi une fiole ne peut pas se boire maintenant (null : elle peut). */
@@ -553,6 +580,7 @@ function fioleInfo(s) {
   return `${sheetHead('Fioles', `${run.fioles.charges} sur ${run.fioles.max}`, ico('potion'))}
     ${para(`Une fiole soigne ${heal} PV (40 % de vos PV max), en combat comme sur la carte. Le Passeur les remplit entre deux biomes.`)}
     ${why ? para(why, 'is-note') : ''}
+    ${scopeLine('Les charges vous suivent toute la descente. Le Passeur les remplit.')}
     <div class="sheet-actions"><button class="btn btn-primary btn-block" type="button" data-act="oss-fiole" ${why ? 'disabled' : ''}>Boire une fiole<small>+${heal} PV</small></button></div>`;
 }
 
@@ -561,7 +589,8 @@ function cendresInfo(s) {
   const bank = s.meta?.cendresBank ?? 0;
   return `${sheetHead('Cendres', run ? `${plural(run.cendres, 'cendre')} sur vous` : '', cendreIcon())}
     ${para('Les élites et les gardiens laissent des cendres. Vous les portez jusqu’au Passeur, entre deux biomes : déposées, elles sont à vous pour de bon. Si vous mourez avant, celles que vous portez sont perdues.')}
-    ${facts([['Banque de la Chapelle', `<span class="num">${fmt(bank)}</span>`]])}`;
+    ${facts([['Banque de la Chapelle', `<span class="num">${fmt(bank)}</span>`]])}
+    ${scopeLine(TERMS.cendres.scope)}`;
 }
 
 const INFO = {
@@ -639,43 +668,163 @@ function openBag(core) {
 /* Menu, règles, abandon                                               */
 /* ------------------------------------------------------------------ */
 
-function openMenu(core) {
+/* Tutos (./tuto.js, rôle tuto) : chargés à la demande, pour que le menu tienne même si le module manque. */
+let tutoP = null;
+const loadTuto = () => (tutoP ??= import('./tuto.js').catch(() => null));
+
+/** KEYS de tuto.js, sous la forme [{ key, title }] (tableau de clés, de { key, title } ou objet clé → titre). */
+function tutoKeys(mod) {
+  const K = mod?.KEYS;
+  if (!K) return [];
+  const one = (key, v) => ({ key, title: typeof v === 'string' ? v : v?.title ?? v?.name ?? key, group: v?.group ?? '' });
+  if (Array.isArray(K)) return K.map((x) => (typeof x === 'string' ? { key: x, title: x } : one(x?.key ?? x?.id, x))).filter((x) => x.key);
+  return Object.entries(K).map(([key, v]) => one(key, v));
+}
+
+function menuHtml(tuto) {
   const run = session.state().run;
   const live = run && run.phase !== 'victory' && run.phase !== 'defeat';
-  core.openModal(
-    `<h2 class="sheet-title">Menu</h2>
+  const off = tuto?.isOff?.() ?? false;
+  const tutos = tuto
+    ? `<button class="btn btn-secondary btn-block" type="button" data-act="oss-tutos">Revoir les tutos<small>Les cartes d’explication, une par une.</small></button>
+      <button class="btn btn-secondary btn-block oss-menu-toggle" type="button" data-act="oss-tuto-toggle" aria-pressed="${off ? 'false' : 'true'}">Tutos : ${off ? 'coupés' : 'activés'}<small>${off ? 'Touchez pour les remettre à chaque découverte.' : 'Ils s’ouvrent à chaque nouvelle découverte.'}</small></button>`
+    : '';
+  return `<h2 class="sheet-title">Menu</h2>
     <div class="sheet-actions">
       <button class="btn btn-primary btn-block" type="button" data-act="close">Continuer la descente</button>
       <button class="btn btn-secondary btn-block" type="button" data-act="oss-rules">${ico('book')}Règles de l’Ossuaire</button>
+      ${tutos}
       <button class="btn btn-secondary btn-block" type="button" data-act="oss-quit">Reprendre plus tard<small>La descente est gardée, retrouvez-la depuis Jouer.</small></button>
       ${live ? '<button class="btn btn-danger btn-block" type="button" data-act="oss-abandon">Abandonner la descente</button>' : ''}
+    </div>`;
+}
+
+async function openMenu(core, update = false) {
+  const tuto = await loadTuto();
+  core.openModal(menuHtml(tuto), 'oss-sheet oss-menu-sheet', { update });
+}
+
+async function openTutos(core) {
+  const tuto = await loadTuto();
+  const keys = tutoKeys(tuto);
+  if (!tuto || !keys.length) return;
+  const groups = [];
+  for (const k of keys) {
+    const last = groups[groups.length - 1];
+    if (last && last[0] === k.group) last[1].push(k);
+    else groups.push([k.group, [k]]);
+  }
+  core.openModal(
+    `<h2 class="sheet-title">Revoir les tutos</h2>
+    <p class="sheet-text">Touchez une carte pour la relire.</p>
+    ${groups.map(([g, list]) => `<section class="oss-menu-tutos">${g ? `<h3 class="oss-bag-h">${esc(g)}</h3>` : ''}<ul class="oss-menu-tuto-list">${list.map((k) => `<li><button class="oss-menu-tuto" type="button" data-act="oss-tuto-show" data-k="${esc(k.key)}"><span>${esc(k.title)}</span>${ico('chevron')}</button></li>`).join('')}</ul></section>`).join('')}
+    <div class="sheet-actions">
+      <button class="btn btn-secondary btn-block" type="button" data-act="oss-tuto-reset">Tout revoir pendant la descente<small>Chaque carte se rouvrira à sa prochaine découverte.</small></button>
+      <button class="btn btn-ghost btn-block" type="button" data-act="oss-menu">${ico('back')}Retour au menu</button>
     </div>`,
-    'oss-sheet oss-menu-sheet'
+    'oss-sheet oss-tutos-sheet'
   );
 }
 
-/** Points de base par combinaison (avant niveaux), pour le résumé des règles. */
-const BASE_POINTS = {
-  one: '100', five: '50', triple: 'face × 100, d’as : 1 000', quad: 'brelan × 2', quint: 'brelan × 4', sext: 'brelan × 8',
-  threePairs: '750', twoTriples: '2 500', lowStraight: '500', highStraight: '750', fullStraight: '1 500',
-};
+/* ---------- Règles ---------- */
+
+const RULE_SKIP = ['tour', 'points', 'mult', 'combinaison', 'lancer', 'encaisser', 'relancer', 'garder'];
+const li = (t, skip = RULE_SKIP) => `<li>${kwText(t, { skip })}</li>`;
+
+/** Mult de départ de chaque tour pour cette descente (moteur : freshTurn). */
+function startMult(run) {
+  return 1 + 0.5 * (run?.scrolls?.brutalite ?? 0) + (run?.mods?.baseMult ?? 0);
+}
 
 export function rulesHtml() {
-  const rows = COMBO_ORDER.filter((k) => COMBOS[k]).map((k) => `<tr><th scope="row">${esc(COMBOS[k].name)}</th><td>${esc(BASE_POINTS[k])}</td><td class="num">${COMBOS[k].baseMult ? `+${COMBOS[k].baseMult}` : '–'}</td></tr>`).join('');
+  const run = session.state().run;
+  const m0 = startMult(run);
+  const lvCol = !!run;
+  const rows = COMBO_ORDER.filter((k) => COMBOS[k]).map((k) => {
+    const c = COMBOS[k];
+    const lv = run?.comboLevels?.[k] ?? 1;
+    const up = lv - 1;
+    const plusP = up > 0 && c.perLevelPoints ? ` <small class="oss-rt-up">+${fmt(c.perLevelPoints * up)}</small>` : '';
+    const plusM = up > 0 && c.perLevelMult ? ` <small class="oss-rt-up">+${fmt(c.perLevelMult * up)}</small>` : '';
+    return `<tr${up > 0 ? ' class="is-up"' : ''}><th scope="row">${kwName(termFor('combo', k), c.name)}</th><td>${esc(comboPoints(k))}${plusP}</td><td class="num">${c.baseMult ? `+${fmt(c.baseMult)}` : '–'}${plusM}</td>${lvCol ? `<td class="num oss-rt-lv">${lv}</td>` : ''}</tr>`;
+  }).join('');
+  const brut = run?.scrolls?.brutalite ?? 0;
+  const multNow = run && m0 !== 1 ? ` Pour vous, il part de ${fmt(m0)}${brut ? ` (${plural(brut, 'parchemin')} de Brutalité)` : ''}.` : '';
+  const ups = run ? COMBO_ORDER.filter((k) => (run.comboLevels?.[k] ?? 1) > 1).length : 0;
+  const relics = run?.relics?.length ?? 0;
+  const traits = run ? run.dice.filter((d) => d.trait).length : 0;
   return `<h2 class="sheet-title">Règles de l’Ossuaire</h2>
-    <ol class="oss-rules">
-      <li>Vous lancez six dés. Après chaque lancer, mettez de côté au moins un dé qui marque.</li>
-      <li>Relancez le reste pour accumuler, ou encaissez pour frapper : <b>dégâts = points × mult</b>.</li>
-      <li>Rien ne marque : c’est un Farkle. Le tour est perdu et l’ennemi joue.</li>
-      <li>Les six dés mis de côté sont brûlants : vous relancez les six.</li>
-      <li>Un Joker ★ vaut la face qui marque le mieux.</li>
-      <li>L’ennemi annonce son intention avant de jouer. Une fiole soigne 40 % de vos PV.</li>
-      <li>Quatre biomes jusqu’au Puits. Les cendres des élites et des gardiens se déposent chez le Passeur ; si vous mourez, vous perdez celles que vous portez. La Chapelle les échange contre des déblocages.</li>
-    </ol>
-    <table class="oss-rules-table">
-      <thead><tr><th scope="col">Combinaison</th><th scope="col">Points</th><th scope="col">Mult</th></tr></thead>
-      <tbody>${rows}</tbody>
-    </table>`;
+    <p class="sheet-text oss-rules-lead">Touchez un mot souligné pour voir sa règle.</p>
+
+    <section class="oss-rsec">
+      <h3 class="oss-rules-h">Comment on fait des dégâts</h3>
+      <ol class="oss-steps">
+        <li><b>Lancer.</b> ${kwText('Touchez « Lancer » : vos six dés roulent. C’est le début de votre tour.', { skip: ['lancer'] })}</li>
+        <li><b>Mettre de côté.</b> ${kwText('Gardez au moins un dé qui marque. Chaque combinaison ajoute ses points et son mult à ceux du tour.')}</li>
+        <li><b>Relancer ou encaisser.</b> ${kwText('Relancer fait rouler les dés restants : vous gardez ce que le tour a gagné, et vous tentez d’en ajouter. Encaisser arrête le tour et frappe.', { skip: ['tour'] })}</li>
+        <li><b>Frapper.</b> ${kwText('Dégâts = points du tour × mult du tour, puis les multiplicateurs ×. Le bouclier de l’ennemi absorbe d’abord. Ensuite, l’ennemi joue son intention.', { skip: ['points', 'tour'] })}</li>
+        <li><b>Farkle.</b> ${kwText('Un lancer où rien ne marque : les points et le mult du tour sont perdus, et l’ennemi joue.', { skip: ['points', 'mult', 'tour', 'lancer'] })}</li>
+        <li><b>Dés brûlants.</b> ${kwText('Vos six dés sont mis de côté : ils reviennent tous, et le tour continue.', { skip: ['garder', 'tour'] })}</li>
+      </ol>
+      <div class="oss-ledger" role="group" aria-label="Exemple : un brelan de 4 puis un as donnent 500 points, mult 2, soit 1 000 dégâts">
+        <p class="oss-ledger-how">Un brelan de 4 (400 points, +1 mult), puis un as (100 points) :</p>
+        <p class="oss-ledger-sum" aria-hidden="true"><span><b class="num">500</b><i>points</i></span><span class="oss-ledger-op">×</span><span><b class="num">2</b><i>mult</i></span><span class="oss-ledger-op">=</span><span class="is-total"><b class="num">1 000</b><i>dégâts</i></span></p>
+        <p class="oss-ledger-how">Le mult part de 1 ; le brelan lui ajoute 1.</p>
+      </div>
+    </section>
+
+    <section class="oss-rsec">
+      <h3 class="oss-rules-h">Combien de temps ça dure</h3>
+      <ol class="oss-ladder">
+        <li class="oss-rung is-turn">
+          <h4 class="oss-rung-h">Ce qui repart à zéro à chaque tour</h4>
+          <ul class="oss-rung-list">
+            ${li(`Les points du tour : ils partent de 0.`, ['tour'])}
+            ${li(`Le mult du tour : il part de 1 et ne vaut que pour l’encaissement de ce tour. Il n’y a pas de mult de combat ni de mult de descente.${multNow}`, ['tour', 'encaisser'])}
+            ${li('Les multiplicateurs × : ils jouent à l’encaissement, puis s’effacent.')}
+            ${li('Votre Garde : elle retombe à 0 au début de votre tour.')}
+            ${li('Les malédictions posées par l’ennemi : elles ne valent que votre tour suivant.')}
+          </ul>
+        </li>
+        <li class="oss-rung is-combat">
+          <h4 class="oss-rung-h">Ce qui dure le combat</h4>
+          <ul class="oss-rung-list">
+            ${li('Le poison sur l’ennemi : une charge s’en va à chacun de ses tours.')}
+            ${li('La force de l’ennemi, son affixe et sa seconde phase.')}
+            ${li('Vos Grâces : un nombre par combat, au plus une par tour.')}
+            ${li('Les malédictions du biome et des cercles.')}
+          </ul>
+        </li>
+        <li class="oss-rung is-run">
+          <h4 class="oss-rung-h">Ce qui dure toute la descente</h4>
+          <ul class="oss-rung-list">
+            ${li(`Les niveaux des combinaisons (pages de grimoire)${run ? ` : ${ups ? `${plural(ups, 'combinaison montée', 'combinaisons montées')}` : 'aucune montée pour l’instant'}` : ''}.`)}
+            ${li(`Les reliques et leurs compteurs${run ? ` : ${relics ? plural(relics, 'relique') : 'aucune pour l’instant'}` : ''}.`)}
+            ${li(`Les traits gravés sur vos dés${run ? ` : ${traits ? plural(traits, 'dé marqué', 'dés marqués') : 'aucun pour l’instant'}` : ''}, et les faces retaillées à la forge.`)}
+            ${li('Les parchemins : Brutalité, Tactique, Survie.')}
+            ${li('Vos PV, votre or, vos fioles et les malédictions de descente.')}
+          </ul>
+        </li>
+      </ol>
+    </section>
+
+    <section class="oss-rsec">
+      <h3 class="oss-rules-h">Les combinaisons</h3>
+      <table class="oss-rules-table">
+        <thead><tr><th scope="col">Combinaison</th><th scope="col">Points</th><th scope="col">Mult</th>${lvCol ? '<th scope="col">Niveau</th>' : ''}</tr></thead>
+        <tbody>${rows}</tbody>
+      </table>
+      <p class="oss-info-text is-note">${kwText('Un niveau au-delà du premier ajoute des points et du mult à chaque fois que la combinaison est mise de côté. Un Joker ★ vaut la face qui marque le mieux.', { skip: ['points', 'mult', 'combinaison', 'garder'] })}</p>
+    </section>
+
+    <section class="oss-rsec">
+      <h3 class="oss-rules-h">La descente</h3>
+      <ul class="oss-rules">
+        ${li('L’ennemi annonce son intention avant de jouer. Une fiole soigne 40 % de vos PV max.')}
+        ${li('Quatre biomes jusqu’au Puits ; tous sauf les Catacombes ont leur règle. Les élites portent un affixe et donnent un parchemin ; les gardiens ont une seconde phase.')}
+        ${li('Les élites et les gardiens laissent des cendres. Déposez-les chez le Passeur, entre deux biomes : si vous tombez avant, celles que vous portez sont perdues. La Chapelle les échange contre des déblocages.')}
+      </ul>
+    </section>`;
 }
 
 function askAbandon(core) {
@@ -698,6 +847,22 @@ export const actions = {
   'oss-bag': (_el, core) => openBag(core),
   'oss-menu': (_el, core) => openMenu(core),
   'oss-rules': (_el, core) => core.openModal(rulesHtml(), 'oss-sheet oss-rules-sheet'),
+  ...kwActions,
+  'oss-tutos': (_el, core) => openTutos(core),
+  'oss-tuto-toggle': async (_el, core) => {
+    const tuto = await loadTuto();
+    if (!tuto?.setOff) return;
+    tuto.setOff(!tuto.isOff());
+    openMenu(core, true);
+  },
+  'oss-tuto-reset': async (_el, core) => {
+    const tuto = await loadTuto();
+    if (!tuto?.reset) return;
+    tuto.reset();
+    tuto.setOff?.(false);
+    core.closeModal();
+    core.toast?.('Les tutos reviendront', { sub: 'À chaque découverte, pendant la descente.' });
+  },
   'oss-fiole': (_el, core) => {
     const s = session.state();
     if (!s.run || fioleBlock(s.run)) return;

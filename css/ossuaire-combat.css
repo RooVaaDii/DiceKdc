@@ -1,18 +1,20 @@
 /* =============================================================================
    L'Ossuaire : écran de combat (js/ui/ossuaire/combat.js, combat-dice.js, combat-info.js).
-   DA de l'app (css/app.css) ; une seule idée propre : le tapis de suie où roulent les dés d'os, et sa lèvre
-   gravée « points × mult = dégâts » en Taverne Fraktur. Tout le reste reste calme.
+   DA de l'app (css/app.css). Le tapis est celui du jeu principal, décliné par biome (mat.js, css/ossuaire-mat.css) ;
+   la ligne « Points du tour × Mult du tour = Dégâts » est gravée dans son cuir comme le « Ce tour » de l'hôte.
+   Les annonces (combinaisons, étapes, dégâts, tour ennemi) sont celles de fx.js (css/ossuaire-fx.css).
 
    Téléphone d'abord : une colonne sans défilement (375 × 667 au moins), de haut en bas :
      .oss-cb-hud     HUD compact du kit
-     .oss-cb-foe     ennemi (un seul bouton : feuille d'info)
-     .oss-cb-mat     tapis : zone 3D [data-dice-zone], rangée de côté, ligne de calcul, bandeau, surimpression
+     .oss-cb-foe     ennemi : bouton d'info (.oss-cb-foe-hit) puis pastilles d'état (.oss-cb-marks)
+     .oss-cb-table   plateau du biome (.oss-mat de mat.js, classe .oss-cb-mat) : zone 3D [data-dice-zone], rangée de
+                     côté, ligne de calcul ; surimpression du choix de rune après un Farkle
      .oss-cb-band    Garde, Grâce, runes, fiole, reliques (défile de côté)
      .oss-cb-actions barre d'action (un seul .btn-primary)
 
-   Calques : #dice-layer (dice3d.js) est fixe, z-index 1, au-dessus de #app. Bandeau (z 3) et surimpression (z 4)
-   passent devant les cubes : aucun ancêtre de l'écran ne doit créer de contexte d'empilement (pas d'isolation,
-   pas de z-index sur .oss-combat ni sur .oss-cb-mat).
+   Calques : #dice-layer (dice3d.js) est fixe, z-index 1, au-dessus de #app. La surimpression (z 4) passe devant les
+   cubes : aucun ancêtre de l'écran ne doit créer de contexte d'empilement (pas d'isolation, pas de z-index sur
+   .oss-combat, .oss-cb-table ni .oss-mat).
    ============================================================================= */
 
 /* le calque 3D et ses doubles ne s'affichent que pendant le combat du mode (css/app.css les masque hors jeu) */
@@ -38,24 +40,18 @@ body[data-screen="ossuaire"][data-oss="combat"] #dice-layer { display: block; }
 .oss-combat .oss-hud { position: static; margin: -6px -12px 0; }
 .oss-cb-none { padding: 24px; text-align: center; color: var(--muted); }
 
-/* ---------- Ennemi : une plaque, un seul bouton ---------- */
+/* ---------- Ennemi : une plaque (ticket cranté de l'hôte), le bouton d'info, puis les pastilles d'état ---------- */
 
 .oss-cb-foe {
   --fill: var(--zone);
   --n: 7px;
   flex: none;
-  display: grid;
-  grid-template-columns: 56px minmax(0, 1fr) auto;
-  grid-template-areas: "sig main int" "marks marks marks";
-  align-items: center;
-  column-gap: 10px;
-  row-gap: 4px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
   width: 100%;
-  min-height: 84px;
-  padding: 8px 10px 6px;
-  border: 0;
+  padding: 6px 8px 4px;
   color: var(--ink);
-  text-align: left;
   background:
     radial-gradient(circle at 0 0, #0000 var(--n), var(--fill) calc(var(--n) + 0.5px)) 0 0 / var(--n) var(--n) no-repeat,
     radial-gradient(circle at 100% 0, #0000 var(--n), var(--fill) calc(var(--n) + 0.5px)) 100% 0 / var(--n) var(--n) no-repeat,
@@ -64,23 +60,29 @@ body[data-screen="ossuaire"][data-oss="combat"] #dice-layer { display: block; }
     linear-gradient(var(--fill), var(--fill)) 50% 0 / calc(100% - 2 * var(--n)) 100% no-repeat,
     linear-gradient(var(--fill), var(--fill)) 0 50% / var(--n) calc(100% - 2 * var(--n)) no-repeat,
     linear-gradient(var(--fill), var(--fill)) 100% 50% / var(--n) calc(100% - 2 * var(--n)) no-repeat;
+}
+.oss-cb-foe[data-tier="boss"] { --fill: var(--zone-2); }
+.oss-cb-foe-hit {
+  display: grid;
+  grid-template-columns: 56px minmax(0, 1fr) auto;
+  align-items: center;
+  column-gap: 10px;
+  width: 100%;
+  min-height: 60px;
+  padding: 0 2px;
+  border: 0;
+  background: none;
+  color: inherit;
+  text-align: left;
   transition: transform var(--fast) var(--ease);
 }
-.oss-cb-foe:active { transform: scale(0.99); }
-.oss-cb-foe:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-.oss-cb-foe[data-tier="boss"] { --fill: var(--zone-2); }
+.oss-cb-foe-hit:active { transform: scale(0.99); }
+.oss-cb-foe-hit:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 8px; }
 
-.oss-cb-sigil { grid-area: sig; position: relative; display: grid; place-items: center; width: 56px; height: 56px; }
+.oss-cb-sigil { position: relative; display: grid; place-items: center; width: 56px; height: 56px; }
 .oss-cb-sigil > svg { width: 56px; height: 56px; }
-.oss-cb-dmg {
-  position: absolute; left: 50%; top: -6px; transform: translateX(-50%);
-  font: 700 22px / 1 var(--font-display); color: var(--cb-sang); white-space: nowrap;
-  opacity: 0; pointer-events: none;
-}
-.oss-cb-dmg.is-poison { color: var(--cb-venin); }
-.oss-cb-dmg.is-heal { color: var(--good); }
 
-.oss-cb-foe-main { grid-area: main; display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.oss-cb-foe-main { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
 .oss-cb-foe-name {
   display: flex; align-items: baseline; gap: 8px; min-width: 0;
   font: 700 20px / 1.1 var(--font-display); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
@@ -91,10 +93,10 @@ body[data-screen="ossuaire"][data-oss="combat"] #dice-layer { display: block; }
 
 .oss-cb-bar { position: relative; display: block; height: 9px; border-radius: 999px; background: var(--line); overflow: visible; }
 .oss-cb-bar > i { position: absolute; inset-block: 0; inset-inline-start: 0; display: block; border-radius: 999px; }
-.oss-cb-fill { background: var(--cb-sang); transition: inline-size 460ms var(--ease); }
+.oss-cb-fill { background: var(--cb-sang); transition: inline-size 520ms var(--ease); }
 .oss-cb-shieldbar {
   background: repeating-linear-gradient(135deg, var(--cb-givre) 0 4px, color-mix(in srgb, var(--cb-givre) 55%, white) 4px 7px);
-  opacity: 0.9; transition: inline-size 460ms var(--ease);
+  opacity: 0.9; transition: inline-size 520ms var(--ease);
 }
 /* cran de la seconde phase : un trait d'encre qui déborde la barre */
 .oss-cb-notch { inset-block: -4px !important; width: 2px; margin-inline-start: -1px; border-radius: 1px !important; background: var(--ink); }
@@ -107,167 +109,175 @@ body[data-screen="ossuaire"][data-oss="combat"] #dice-layer { display: block; }
 .oss-cb-shield { display: inline-flex; align-items: center; gap: 2px; margin-left: 6px; color: var(--cb-givre); font-weight: 700; }
 .oss-cb-shield .icon { width: 14px; height: 14px; }
 
+/* intention : un écu d'encre, son mot au-dessus (« Intention »), le chiffre en Fraktur */
 .oss-cb-intent {
-  grid-area: int;
   display: flex; flex-direction: column; align-items: center; justify-content: center;
-  min-width: 60px; min-height: 56px; padding: 2px 6px;
-  border-radius: 12px; background: var(--zone-2); box-shadow: inset 0 0 0 1.5px var(--line);
+  min-width: 62px; min-height: 58px; padding: 3px 6px 4px;
+  border-radius: 10px 10px 20px 20px; background: var(--zone-2); box-shadow: inset 0 0 0 1.5px var(--line-2);
   color: var(--cb-sang);
 }
-.oss-cb-intent .icon { width: 18px; height: 18px; }
+.oss-cb-intent .icon { width: 17px; height: 17px; }
 .oss-cb-intent b { font: 700 21px / 1 var(--font-display); }
 .oss-cb-intent small { max-width: 84px; font: 500 12px / 1.1 var(--font-label); color: var(--muted); text-align: center; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.oss-cb-intent .oss-cb-intent-k { font-size: 10.5px; letter-spacing: 0.04em; opacity: 0.85; }
 .oss-cb-intent[data-kind="guard"] { color: var(--cb-givre); }
 .oss-cb-intent[data-kind="heal"] { color: var(--good); }
 .oss-cb-intent[data-kind="curse"] { color: var(--cb-venin); }
 .oss-cb-intent[data-kind="enrage"] { color: var(--accent); }
 .oss-cb-intent.is-wager { color: var(--gold); }
 
+/* pastilles d'état : celles du glossaire (statusChips, toucher = le terme) puis les malédictions du tour */
 .oss-cb-marks {
-  grid-area: marks;
-  display: flex; gap: 5px; min-height: 22px; overflow: hidden; white-space: nowrap;
-  mask-image: linear-gradient(90deg, #000 85%, transparent);
+  display: flex; align-items: center; gap: 6px; min-height: 44px;
+  overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; white-space: nowrap;
 }
+.oss-cb-marks::-webkit-scrollbar { display: none; }
 .oss-cb-marks:empty { display: none; }
+.oss-cb-marks > * { flex: none; }
+.oss-cb-marks > button { min-height: 44px; }
 .oss-cb-mark {
-  flex: none; display: inline-flex; align-items: center; gap: 3px;
-  min-height: 22px; padding: 0 8px; border-radius: 999px;
-  background: var(--zone); box-shadow: inset 0 0 0 1px var(--line);
-  font: 500 12.5px / 1 var(--font-label); color: var(--ink);
+  display: inline-flex; align-items: center;
+  padding: 0; border: 0; background: none; color: var(--ink);
+  font: 500 12.5px / 1 var(--font-label);
+}
+.oss-cb-mark > span {
+  display: inline-flex; align-items: center; gap: 4px;
+  min-height: 26px; padding: 0 9px; border-radius: 999px;
+  background: var(--zone); box-shadow: inset 0 0 0 1px var(--line-2);
 }
 .oss-cb-mark .icon { width: 13px; height: 13px; }
-.oss-cb-mark.is-affix { background: var(--accent); color: var(--on-accent); box-shadow: none; }
-.oss-cb-mark.is-poison { color: var(--cb-venin); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--cb-venin) 50%, transparent); }
-.oss-cb-mark.is-force { color: var(--accent); }
-.oss-cb-mark.is-curse { color: var(--cb-sang); }
-.oss-cb-mark.is-pending { background: transparent; color: var(--muted); box-shadow: inset 0 0 0 1px var(--line); border-style: dashed; }
-.oss-cb-mark.is-spent { opacity: 0.5; text-decoration: line-through; }
+.oss-cb-mark.is-btn { min-width: 44px; }
+.oss-cb-mark.is-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; border-radius: 999px; }
+.oss-cb-mark.is-affix > span { background: var(--accent); color: var(--on-accent); box-shadow: none; }
+.oss-cb-mark.is-poison > span { color: var(--cb-venin); box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--cb-venin) 60%, transparent); }
+.oss-cb-mark.is-force > span { color: var(--accent); }
+.oss-cb-mark.is-curse > span { color: var(--cb-sang); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--cb-sang) 45%, transparent); }
+.oss-cb-mark.is-pending > span { background: transparent; color: var(--muted); box-shadow: inset 0 0 0 1px var(--line-2); }
+.oss-cb-mark.is-spent > span { opacity: 0.5; text-decoration: line-through; }
 
-/* ---------- Tapis de suie ---------- */
+/* ---------- Le plateau du biome (mat.js : cadre et cuir de l'hôte) ---------- */
 
-.oss-cb-mat {
-  position: relative; /* surimpression et bandeau ; surtout pas de z-index ici */
+.oss-cb-table {
+  position: relative; /* surimpression ; surtout pas de z-index ici (les cubes 3D passent dessous) */
   flex: 1 1 auto;
   min-height: 0;
   display: flex;
   flex-direction: column;
-  border-radius: 16px;
-  color: var(--cb-os);
-  background:
-    radial-gradient(120% 70% at 50% 36%, color-mix(in srgb, var(--cb-suie) 78%, #7a5440), transparent 72%),
-    var(--cb-suie);
-  /* filet d'os intérieur, comme le tapis de la table */
-  box-shadow: inset 0 0 0 5px var(--cb-suie), inset 0 0 0 6.5px rgba(234, 223, 198, 0.2), 0 2px 0 rgba(59, 26, 18, 0.25);
-  --drop-k: 1.3;
-  --drop-a: 0.5;
-  --sel-ring: var(--sel);
 }
+.oss-cb-table > .oss-cb-mat {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex; /* aussi assuré par css/ossuaire-mat.css : le tapis doit remplir la place même sans elle */
+  flex-direction: column;
+  --sel-ring: var(--sel);
+  --drop-k: 1.35;
+  --drop-a: 0.5;
+  color: var(--oss-mat-ink, var(--on-accent));
+}
+.oss-cb-mat .oss-mat-in { flex: 1 1 auto; display: flex; flex-direction: column; min-height: 0; }
+/* repli sans mat.js : le tapis rouille de l'hôte, sans cadre dessiné */
+.oss-cb-mat.is-plain {
+  display: flex; flex-direction: column; padding: 14px 12px 8px; border-radius: 22px;
+  background: var(--accent); box-shadow: inset 0 0 0 5px var(--accent), inset 0 0 0 6.5px rgba(253, 246, 234, 0.35);
+}
+.oss-cb-inner { flex: 1 1 auto; min-height: 0; height: 100%; display: flex; flex-direction: column; }
 
 .oss-cb-zone {
-  --die: clamp(38px, min(13vw, 8.2vh), 64px);
+  --die: clamp(44px, min(13vw, 8.2vh), 64px);
   flex: 1 1 auto;
   min-height: 0;
   align-self: stretch;
-  margin: 10px 10px 0;
 }
 /* repli 2D (3D abandonnée) : grille centrée ; posée en 3D, la zone devient un bloc (css/app.css .is-placed) */
 .oss-cb-zone:not(.is-placed) { display: flex; flex-wrap: wrap; justify-content: center; align-content: center; gap: 14px; }
+.oss-cb-zone.is-waiting { display: flex; align-items: center; justify-content: center; }
+.oss-cb-zone.is-waiting > * { margin: auto; }
+.oss-cb-motto { font: 700 34px / 1.05 var(--font-display); color: rgba(70, 16, 6, 0.55); text-align: center; }
 .oss-cb-die { position: relative; }
 .oss-cb-die .oss-cb-star { position: absolute; left: 21%; top: 19%; width: 58%; height: 58%; color: var(--dot); pointer-events: none; }
 
-/* rangée des dés hors table : mis de côté (figés), gardés (dorés, à toucher), scellés (cadenas) */
+.oss-cb-foot { flex: none; display: flex; flex-direction: column; gap: 0; }
+
+/* rangée des dés hors table : mis de côté (figés), gardés (dorés, à toucher), scellés */
 .oss-cb-row {
-  flex: none;
   display: flex; align-items: center; justify-content: center; gap: 2px;
-  min-height: 54px; padding: 4px 10px 2px;
+  min-height: 48px; padding: 0 6px;
 }
-.oss-cb-row-empty { font: 500 var(--fs-13) / 1.2 var(--font); color: rgba(234, 223, 198, 0.45); font-style: italic; }
+.oss-cb-row-empty { font: italic 500 var(--fs-13) / 1.2 var(--font); color: color-mix(in srgb, var(--oss-mat-ink, var(--on-accent)) 62%, transparent); }
 .oss-cb-cell {
   position: relative; display: inline-grid; place-items: center;
   min-width: 46px; min-height: 48px; padding: 0; border: 0; background: none; color: inherit;
   transition: transform var(--fast) var(--ease), opacity var(--fast);
 }
-.oss-cb-cell.is-set { opacity: 0.66; }
-.oss-cb-cell.is-dead .oss-die { outline-color: #e8846f; } /* le kit (.oss-die.is-held) pose l'anneau doré */
+.oss-cb-cell.is-set { opacity: 0.7; }
+.oss-cb-cell.is-dead .oss-die { outline-color: #ffab95; } /* le kit (.oss-die.is-held) pose l'anneau doré */
 .oss-cb-cell.is-dead::after {
   content: ""; position: absolute; left: 50%; bottom: 1px; width: 14px; height: 3px; margin-left: -7px;
-  border-radius: 2px; background: #e8846f;
+  border-radius: 2px; background: #ffab95;
 }
 .oss-cb-cell:active:not(:disabled) { transform: scale(0.94); }
 .oss-cb-cell:focus-visible { outline: 2px solid var(--sel); outline-offset: 1px; border-radius: 8px; }
 
-/* ---------- La lèvre gravée : points × mult = dégâts ---------- */
+/* ---------- La ligne gravée dans le cuir : Points du tour × Mult du tour = Dégâts ---------- */
 
 .oss-cb-tally {
-  flex: none;
-  display: flex; flex-direction: column; align-items: center; gap: 2px;
-  width: 100%; min-height: 64px; padding: 8px 14px 10px;
-  border: 0; border-radius: 0 0 16px 16px;
-  background: linear-gradient(rgba(0, 0, 0, 0.28), rgba(0, 0, 0, 0.42));
-  box-shadow: inset 0 1.5px 0 rgba(234, 223, 198, 0.16);
-  color: var(--cb-os);
+  display: flex; flex-direction: column; align-items: center; gap: 0;
+  padding: 2px 0 0;
+  border-top: 1.5px solid color-mix(in srgb, var(--oss-mat-ink, var(--on-accent)) 22%, transparent);
+  color: var(--oss-mat-ink, var(--on-accent));
 }
-.oss-cb-tally:focus-visible { outline: 2px solid var(--sel); outline-offset: -4px; }
-.oss-cb-line {
-  display: flex; align-items: baseline; justify-content: center; gap: 7px;
-  font: 700 clamp(22px, 7.4vw, 28px) / 1 var(--font-display); letter-spacing: 0.01em; white-space: nowrap;
+.oss-cb-line { display: flex; align-items: stretch; justify-content: center; gap: 2px; width: 100%; }
+.oss-cb-term {
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px;
+  min-width: 64px; min-height: 48px; padding: 2px 6px; border: 0; border-radius: 10px;
+  background: none; color: inherit;
 }
-.oss-cb-line > span { display: inline-block; }
-.oss-cb-op { font-size: 20px; color: rgba(234, 223, 198, 0.45); }
-.oss-cb-mult, .oss-cb-x { color: var(--cb-gold); }
-.oss-cb-x { font-size: 21px; }
-.oss-cb-total { font-size: clamp(26px, 9vw, 34px); color: #fff4e0; text-decoration: underline 2px var(--accent); text-underline-offset: 5px; }
-.oss-cb-tally.is-lost .oss-cb-line { opacity: 0.45; text-decoration: line-through 2px var(--cb-sang); }
+.oss-cb-term b { display: flex; align-items: baseline; gap: 3px; font: 700 clamp(22px, 7vw, 28px) / 1 var(--font-display); letter-spacing: 0.01em; white-space: nowrap; }
+.oss-cb-term small {
+  font: 500 11.5px / 1.1 var(--font-label); letter-spacing: 0.03em; white-space: nowrap;
+  color: color-mix(in srgb, var(--oss-mat-ink, var(--on-accent)) 78%, transparent);
+  text-decoration: underline dotted 1px; text-underline-offset: 3px;
+}
+.oss-cb-term:active { transform: scale(0.97); }
+.oss-cb-term:focus-visible { outline: 2px solid var(--sel); outline-offset: -2px; }
+.oss-cb-term.is-mult b { color: var(--sel); }
+.oss-cb-x { font-size: 0.78em; }
+.oss-cb-term.is-total b { font-size: clamp(26px, 8.4vw, 33px); text-shadow: 0 1.5px 0 rgba(30, 6, 2, 0.35); }
+.oss-cb-op { align-self: center; padding-bottom: 14px; font: 700 20px / 1 var(--font-display); color: color-mix(in srgb, var(--oss-mat-ink, var(--on-accent)) 55%, transparent); }
+.oss-cb-tally.is-lost .oss-cb-line b { opacity: 0.5; text-decoration: line-through 2px; }
 .oss-cb-cap {
-  max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
-  font: 500 var(--fs-13) / 1.3 var(--font); color: rgba(234, 223, 198, 0.78);
+  max-width: 100%; min-height: 20px; padding: 0 8px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  font: italic 500 var(--fs-13) / 1.5 var(--font); color: color-mix(in srgb, var(--oss-mat-ink, var(--on-accent)) 88%, transparent);
 }
-.oss-cb-cap.is-bad { color: #f0a08c; }
+.oss-cb-cap.is-bad { color: #ffcdbd; font-style: normal; font-weight: 700; }
 .oss-cb-srcs {
-  display: flex; gap: 5px; max-width: 100%; overflow: hidden; white-space: nowrap;
+  display: flex; gap: 5px; max-width: 100%; min-height: 20px; overflow: hidden; white-space: nowrap;
   mask-image: linear-gradient(90deg, #000 80%, transparent);
 }
-.oss-cb-src { flex: none; padding: 2px 8px; border-radius: 999px; background: rgba(234, 223, 198, 0.1); font: 500 12.5px / 1.3 var(--font-label); }
-.oss-cb-src i { font-style: normal; color: var(--cb-gold); }
+.oss-cb-src { flex: none; padding: 1px 8px; border-radius: 999px; background: rgba(30, 6, 2, 0.18); font: 500 12px / 1.4 var(--font-label); }
+.oss-cb-src i { font-style: normal; color: var(--sel); }
 
-/* ---------- Bandeau et surimpression (devant les cubes 3D) ---------- */
-
-.oss-cb-stamp {
-  position: absolute; z-index: 3; top: 12px; left: 50%; transform: translateX(-50%);
-  display: flex; flex-direction: column; align-items: center; gap: 1px;
-  max-width: calc(100% - 32px); padding: 6px 16px 7px; border-radius: 12px;
-  background: var(--ink); color: var(--on-accent); text-align: center; pointer-events: none;
-  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35);
-  animation: oss-cb-stamp-in 200ms var(--ease) both;
-}
-.oss-cb-stamp b { font: 700 22px / 1.05 var(--font-display); }
-.oss-cb-stamp span { font: 500 var(--fs-13) / 1.25 var(--font); opacity: 0.88; }
-.oss-cb-stamp.is-bad { background: var(--cb-sang); }
-.oss-cb-stamp.is-good { background: var(--good); }
-.oss-cb-stamp.is-hot { background: var(--gold); color: var(--ink); }
-.oss-cb-stamp.is-enemy { background: var(--ink); box-shadow: inset 0 0 0 1.5px var(--cb-sang), 0 6px 18px rgba(0, 0, 0, 0.35); }
-@keyframes oss-cb-stamp-in { from { opacity: 0; transform: translate(-50%, -8px); } }
+/* ---------- Farkle avec une rune salvatrice : le choix, sur un cartouche de parchemin ---------- */
 
 .oss-cb-over {
   position: absolute; z-index: 4; inset: 0;
-  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px;
-  padding: 20px 22px; border-radius: 16px;
-  background: rgba(24, 15, 11, 0.84); color: var(--cb-os); text-align: center;
+  display: grid; place-items: center; padding: 14px;
+  background: color-mix(in srgb, var(--ink) 38%, transparent);
   animation: oss-cb-over-in 220ms var(--ease) both;
 }
-.oss-cb-over[data-act] { cursor: pointer; }
-.oss-cb-over-t { font: 700 46px / 1 var(--font-display); letter-spacing: 0.01em; }
-.oss-cb-over p { max-width: 30ch; font: 500 var(--fs-15) / 1.4 var(--font); }
-.oss-cb-over p.is-bad { color: #f0a08c; }
-.oss-cb-over.is-bust .oss-cb-over-t { color: #e8846f; }
-.oss-cb-over.is-won .oss-cb-over-t { color: var(--cb-gold); }
-.oss-cb-over.is-lost .oss-cb-over-t { color: #e8846f; }
-.oss-cb-over.is-phase { box-shadow: inset 0 0 0 2px var(--accent); }
-.oss-cb-over.is-phase .oss-cb-over-t { color: #f3c6a6; }
-.oss-cb-saves { display: flex; flex-direction: column; gap: 8px; width: min(100%, 320px); margin-top: 4px; }
-.oss-cb-save { --fill: rgba(234, 223, 198, 0.14); color: var(--cb-os); font-size: 17px; }
+.oss-cb-over-card {
+  display: flex; flex-direction: column; align-items: center; gap: 8px;
+  width: min(100%, 340px); padding: 18px 16px 14px;
+  border-radius: 14px; background: var(--surface); color: var(--ink); text-align: center;
+  box-shadow: inset 0 0 0 2px var(--ink), inset 0 0 0 5px var(--surface), inset 0 0 0 6px var(--line-2), 0 10px 26px rgba(30, 6, 2, 0.35);
+}
+.oss-cb-over-card::before { content: ""; width: 26px; height: 26px; background: var(--lys-rust) center / contain no-repeat; }
+.oss-cb-over-t { font: 700 34px / 1 var(--font-display); color: var(--accent); }
+.oss-cb-over p { max-width: 32ch; font: 500 var(--fs-15) / 1.4 var(--font); }
+.oss-cb-saves { display: flex; flex-direction: column; gap: 8px; width: 100%; margin-top: 4px; }
+.oss-cb-save { font-size: 17px; }
 .oss-cb-save small { max-width: 32ch; white-space: normal; }
-@keyframes oss-cb-over-in { from { opacity: 0; transform: scale(0.97); } }
+@keyframes oss-cb-over-in { from { opacity: 0; } }
 
 /* ---------- Bande : Garde, Grâce, runes, fiole, reliques ---------- */
 
@@ -304,7 +314,7 @@ body[data-screen="ossuaire"][data-oss="combat"] #dice-layer { display: block; }
 .oss-cb-sep { flex: none; width: 1.5px; height: 26px; margin: 0 2px; background: var(--line); }
 .oss-cb-relic { flex: none; display: inline-flex; }
 
-/* ---------- Barre d'action ---------- */
+/* ---------- Barre d'action : [Garder le meilleur] [Encaisser] [Relancer], ou « Lancer » seul ---------- */
 
 .oss-combat .oss-cb-actions {
   position: static;
@@ -323,13 +333,16 @@ body[data-screen="ossuaire"][data-oss="combat"] #dice-layer { display: block; }
 }
 .oss-cb-actions > .oss-cb-best.btn { flex-direction: column; }
 .oss-cb-actions > .oss-cb-best .icon { width: 18px; height: 18px; }
+.oss-cb-actions > .oss-cb-bank { flex: 1.45 1 0; font-size: clamp(15px, 4.6vw, 19px); white-space: nowrap; overflow: hidden; }
 .oss-cb-actions > .oss-cb-reroll { flex: 1 1 0; }
 .oss-cb-actions > .oss-cb-reroll.is-hot:not(:disabled) { --fill: color-mix(in srgb, var(--gold) 30%, transparent); }
-.oss-cb-actions > .oss-cb-bank { flex: 1.45 1 0; font-size: clamp(15px, 4.6vw, 19px); white-space: nowrap; }
-.oss-cb-actions > .oss-cb-bank { overflow: hidden; } /* un très grand nombre se coupe au lieu de déborder de l'écran */
 .oss-cb-actions .btn small { max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* « Lancer » : le bouton de l'hôte (game-roll), icône des dés à gauche, nombre de dés dessous */
+.oss-cb-actions > .oss-cb-roll { flex: 1 1 auto; min-height: 58px; flex-direction: row; justify-content: center; gap: 10px; text-align: left; }
+.oss-cb-roll > .icon { width: 26px; height: 26px; }
+.oss-cb-roll .btn-t small { font-size: 13.5px; }
 .oss-cb-actions.is-wait { justify-content: center; }
-.oss-cb-wait { display: grid; place-items: center; min-height: 54px; font: 500 var(--fs-15) / 1.3 var(--font); font-style: italic; color: var(--muted); }
+.oss-cb-wait { display: grid; place-items: center; min-height: 54px; font: italic 500 var(--fs-15) / 1.3 var(--font); color: var(--muted); }
 
 /* ---------- Feuilles d'info (core.openModal, classe oss-cb-sheet) ---------- */
 
@@ -344,6 +357,10 @@ body[data-screen="ossuaire"][data-oss="combat"] #dice-layer { display: block; }
 .oss-cb-list li.is-pending { opacity: 0.8; }
 .oss-cb-list p { margin-top: 2px; color: var(--muted); font-size: var(--fs-15); }
 .oss-cb-kind { font: 500 12.5px / 1 var(--font-label); color: var(--muted); }
+.oss-cb-formula-k { display: flex; gap: 14px; margin: -6px 0 10px; font: 500 12px / 1.2 var(--font-label); color: var(--muted); }
+.oss-cb-scope li { display: grid; gap: 1px; padding: 7px 0; border-top: 1px solid var(--line); }
+.oss-cb-scope b { font: 600 var(--fs-15) / 1.2 var(--font-label); color: var(--accent); }
+.oss-cb-scope span { font-size: var(--fs-15); line-height: 1.4; }
 .oss-cb-gain { float: right; margin-left: 8px; font-weight: 700; color: var(--gold); font-variant-numeric: tabular-nums lining-nums; }
 .oss-cb-formula { margin: 2px 0 8px; font: 700 30px / 1.1 var(--font-display); }
 .oss-cb-note { margin: 8px 0; font-size: var(--fs-15); color: var(--muted); }
@@ -354,22 +371,33 @@ body[data-screen="ossuaire"][data-oss="combat"] #dice-layer { display: block; }
 
 /* ---------- Petits écrans en hauteur, grand écran, mouvement réduit ---------- */
 
-@media (max-height: 620px) {
-  .oss-cb-foe { min-height: 72px; padding-block: 6px 4px; }
+@media (max-height: 700px) {
+  .oss-combat { gap: 6px; }
+  .oss-cb-foe-hit { grid-template-columns: 44px minmax(0, 1fr) auto; min-height: 50px; }
   .oss-cb-sigil, .oss-cb-sigil > svg { width: 44px; height: 44px; }
-  .oss-cb-foe { grid-template-columns: 44px minmax(0, 1fr) auto; }
   .oss-cb-intent { min-height: 48px; }
-  .oss-cb-line { font-size: 24px; }
-  .oss-cb-total { font-size: 28px; }
-  .oss-cb-tally { min-height: 56px; padding-block: 6px 8px; }
+  .oss-cb-intent .oss-cb-intent-k { display: none; }
+  .oss-cb-term b { font-size: 22px; }
+  .oss-cb-term.is-total b { font-size: 26px; }
+  .oss-cb-row { min-height: 44px; }
+}
+/* très petit téléphone (320 × 568) : le cuir garde ses dés ; marges du plateau resserrées au plus près des bosses */
+@media (max-height: 620px) {
+  .oss-cb-table .oss-mat-in { padding: 31px 18px 27px; gap: 2px; }
+  .oss-cb-foe { padding-block: 4px 2px; gap: 0; }
+  .oss-cb-foe-hit { min-height: 46px; }
+  .oss-cb-intent { min-height: 44px; padding-block: 2px; }
+  .oss-cb-term { min-height: 44px; padding-block: 0; }
+  .oss-cb-cap, .oss-cb-srcs { min-height: 18px; line-height: 1.35; }
+  .oss-combat .oss-cb-actions { padding-block: 6px 8px; }
 }
 @media (min-width: 700px) {
   .oss-combat { max-width: 620px; padding-inline: 16px; }
   .oss-combat .oss-cb-actions { margin-inline: -16px; padding-inline: 16px; }
   .oss-combat .oss-hud { margin-inline: -16px; }
   .oss-cb-zone { --die: clamp(44px, 8.5vh, 72px); }
-  .oss-cb-line { font-size: 32px; }
-  .oss-cb-total { font-size: 40px; }
+  .oss-cb-term b { font-size: 32px; }
+  .oss-cb-term.is-total b { font-size: 40px; }
 }
 /* téléphone couché : deux colonnes, le tapis à droite sur toute la hauteur, tout le reste à gauche */
 @media (orientation: landscape) and (max-height: 520px) {
@@ -383,13 +411,13 @@ body[data-screen="ossuaire"][data-oss="combat"] #dice-layer { display: block; }
   }
   .oss-cb-hud { grid-column: 1; grid-row: 1; }
   .oss-cb-foe { grid-column: 1; grid-row: 2; }
-  .oss-cb-mat { grid-column: 2; grid-row: 1 / -1; margin: 6px 0 8px; }
+  .oss-cb-table { grid-column: 2; grid-row: 1 / -1; margin: 6px 0 8px; }
   .oss-cb-band { grid-column: 1; grid-row: 4; }
   .oss-combat .oss-cb-actions { grid-column: 1; grid-row: 5; margin: 0 0 0 -12px; padding-right: 0; box-shadow: none; }
-  .oss-cb-zone { --die: clamp(34px, 11vh, 52px); }
+  .oss-cb-zone { --die: clamp(44px, 11vh, 52px); }
 }
 @media (prefers-reduced-motion: reduce) {
   .oss-cb-fill, .oss-cb-shieldbar { transition: none; }
-  .oss-cb-stamp, .oss-cb-over { animation: none; }
-  .oss-cb-foe, .oss-cb-cell, .oss-cb-tok { transition: none; }
+  .oss-cb-over { animation: none; }
+  .oss-cb-foe-hit, .oss-cb-cell, .oss-cb-tok { transition: none; }
 }

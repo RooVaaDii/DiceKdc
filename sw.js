@@ -1,5 +1,5 @@
 // Service worker : tout est mis en cache pour jouer hors ligne.
-const CACHE = 'des-de-taverne-v95-ossuaire';
+const CACHE = 'des-de-taverne-v95-ossuaire-2';
 // Liste générée depuis le disque par tools/assets/gen-precache.cjs : ne pas éditer à la main.
 // precache:start
 const ASSETS = [
@@ -16,9 +16,12 @@ const ASSETS = [
   'css/keys.css',
   'css/online.css',
   'css/ossuaire-combat.css',
+  'css/ossuaire-fx.css',
   'css/ossuaire-home.css',
   'css/ossuaire-kit.css',
+  'css/ossuaire-mat.css',
   'css/ossuaire-route.css',
+  'css/ossuaire-tuto.css',
   'css/panes.css',
   'css/pointer.css',
   'css/profile.css',
@@ -113,10 +116,13 @@ const ASSETS = [
   'js/ui/ossuaire/end.js',
   'js/ui/ossuaire/event.js',
   'js/ui/ossuaire/forge.js',
+  'js/ui/ossuaire/fx.js',
   'js/ui/ossuaire/gamble.js',
+  'js/ui/ossuaire/glossary.js',
   'js/ui/ossuaire/home.js',
   'js/ui/ossuaire/kit.js',
   'js/ui/ossuaire/map.js',
+  'js/ui/ossuaire/mat.js',
   'js/ui/ossuaire/passeur.js',
   'js/ui/ossuaire/prerun.js',
   'js/ui/ossuaire/reward.js',
@@ -124,6 +130,7 @@ const ASSETS = [
   'js/ui/ossuaire/session.js',
   'js/ui/ossuaire/shop.js',
   'js/ui/ossuaire/treasure.js',
+  'js/ui/ossuaire/tuto.js',
   'js/ui/over.js',
   'js/ui/plate.js',
   'js/ui/power-icons.js',

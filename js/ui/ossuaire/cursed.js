@@ -9,6 +9,7 @@
 import * as session from './session.js';
 import { screenHead, offerCard } from './kit.js';
 import { routeScreen, routeUi, offerBlocker, relicRows, curseList } from './reward.js';
+import { kwText } from './glossary.js';
 import { run as R, content as C } from '../../ossuaire/index.js';
 
 const st = () => session.state();
@@ -37,7 +38,7 @@ export function render(ctx) {
     ? `<section class="card oss-rt-curse-card" aria-labelledby="oss-cur-name">
         <span class="oss-rt-curse-kind">Malédiction de descente</span>
         <h2 class="oss-rt-curse-name" id="oss-cur-name">${core.esc(curse.name)}</h2>
-        <p class="oss-rt-curse-desc">${core.esc(curse.desc)}</p>
+        <p class="oss-rt-curse-desc">${kwText(curse.desc)}</p>
       </section>`
     : '';
   const stage = `<div class="oss-rt-cursed-stage" data-decided="${decided ? String(state.taken) : 'pending'}">

@@ -7,6 +7,7 @@
 import * as session from './session.js';
 import { screenHead } from './kit.js';
 import { routeScreen } from './reward.js';
+import { kwText } from './glossary.js';
 import { run as R, content as C } from '../../ossuaire/index.js';
 
 export function render(ctx) {
@@ -17,10 +18,10 @@ export function render(ctx) {
   const leave = '<button type="button" class="btn btn-primary btn-lg" data-act="oss-ev-leave">Continuer</button>';
   if (!state || !def) return routeScreen(ctx, 'event', screenHead('Un autel', ''), leave);
 
-  const text = `<p class="oss-rt-lede">${core.esc(def.text ?? '')}</p>`;
+  const text = `<p class="oss-rt-lede">${kwText(def.text ?? '')}</p>`;
   if (state.result !== null) {
     const body = `${screenHead(def.title, '')}${text}
-      <p class="card oss-rt-result" role="status">${core.esc(state.result)}</p>`;
+      <p class="card oss-rt-result" role="status">${kwText(state.result)}</p>`;
     return routeScreen(ctx, 'event', body, leave);
   }
   const choices = def.choices
@@ -33,7 +34,7 @@ export function render(ctx) {
       }
       return `<li><button type="button" class="card oss-rt-choice" data-act="oss-ev-choose" data-i="${i}" data-key="ev-${i}"${ok ? '' : ' disabled'}>
         <span class="oss-rt-choice-name">${core.esc(c.label)}</span>
-        <span class="oss-rt-choice-desc">${core.esc(c.hint ?? '')}</span>
+        <span class="oss-rt-choice-desc">${kwText(c.hint ?? '', { inert: true })}</span>
         ${ok ? '' : '<span class="oss-rt-choice-meta">Impossible pour l’instant.</span>'}
       </button></li>`;
     })

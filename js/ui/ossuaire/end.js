@@ -5,6 +5,7 @@
 // Actions : oss-end-new, oss-end-home. Quitter l'écran oublie la run finie (session.go).
 import * as session from './session.js';
 import { BIOME_COUNT, cendreIcon, roman } from './kit.js';
+import { kwText } from './glossary.js';
 import { BIOMES, CERCLES, ENEMIES, HERITAGES, MAX_CERCLE } from '../../ossuaire/content/index.js';
 import { currentNode } from '../../ossuaire/core/run.js';
 
@@ -83,7 +84,7 @@ export function render({ core, s }) {
       <p class="oss-end-sub">${core.esc(sub)}</p>
     </header>
     ${path(core, run, won)}
-    <ul class="oss-end-record">${record.map((r) => `<li>${core.esc(r)}</li>`).join('')}</ul>
+    <ul class="oss-end-record">${record.map((r) => `<li>${kwText(r)}</li>`).join('')}</ul>
     ${stats(core, run)}
     ${ashes(core, s, run, won)}
     <div class="action-bar oss-foot">

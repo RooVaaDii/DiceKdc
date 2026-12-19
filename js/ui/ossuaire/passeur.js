@@ -7,6 +7,7 @@
 import * as session from './session.js';
 import { BIOME_COUNT, cendreIcon, hud, infoAttrs, roman, screenHead } from './kit.js';
 import * as ART from './art.js';
+import { kwText } from './glossary.js';
 import { BIOMES, CURSES } from '../../ossuaire/content/index.js';
 import { chooseNextBiome, depositCendres } from '../../ossuaire/core/run.js';
 
@@ -56,8 +57,8 @@ function biomeCard(core, run, id, on) {
       <span class="oss-biome-emb" aria-hidden="true">${draw(ART.biomeEmblem, id, { size: 40 })}</span>
       <span class="oss-biome-txt">
         <span class="oss-biome-k">${roman(b.tier)}, biome ${run.biomeIndex + 2} sur ${BIOME_COUNT}</span>
-        <b>${core.esc(b.name)}</b><span>${core.esc(b.desc)}</span>
-        <span class="oss-biome-rule">${rule ? `<b>${core.esc(rule.name)}.</b> ${core.esc(rule.desc)}${rule.curse ? ` Malédiction permanente : ${core.esc(CURSES[rule.curse]?.name ?? rule.curse)}.` : ''}` : 'Pas de règle particulière.'}</span>
+        <b>${core.esc(b.name)}</b><span>${kwText(b.desc, { inert: true })}</span>
+        <span class="oss-biome-rule">${rule ? `<b>${core.esc(rule.name)}.</b> ${kwText(rule.desc, { inert: true })}${rule.curse ? ` ${kwText(`Malédiction permanente : ${CURSES[rule.curse]?.name ?? rule.curse}.`, { inert: true })}` : ''}` : 'Pas de règle particulière.'}</span>
       </span>
     </button>
     <button class="oss-biome-more" type="button" ${infoAttrs('biome', id)} aria-label="Détail de ${core.esc(b.name)}">${core.ico('info')}</button>

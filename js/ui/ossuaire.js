@@ -13,6 +13,9 @@
 // after() pose sur <body> : data-oss = nom de l'écran (le CSS rouvre #dice-layer en combat), data-oss-tier
 // (1 à 4, biome de la run ; 0 hors run) et --oss-depth (0 → 1), qui assombrit le papier avec la profondeur.
 // Changement d'écran interne : fondu d'entrée et défilement remis en haut (app.js ne le fait qu'entre écrans hôtes).
+// Tutos (./ossuaire/tuto.js) : au premier passage sur un écran, after() attend la fin de ses animations d'entrée
+// (fondu, strates de l'accueil), puis montre la carte de cet écran si personne n'a changé d'écran ni ouvert de feuille
+// entre-temps. L'onglet Codex de la Chapelle a sa propre clé ('codex'). Le combat déclenche lui-même ses tutos.
 // Mode test (?test=1) : window.__oss = { session, run, combat, meta, content }.
 import { testMode } from '../core.js';
 import * as session from './ossuaire/session.js';
@@ -32,6 +35,7 @@ import * as treasure from './ossuaire/treasure.js';
 import * as cursed from './ossuaire/cursed.js';
 import * as sanctuary from './ossuaire/sanctuary.js';
 import * as gamble from './ossuaire/gamble.js';
+import * as tuto from './ossuaire/tuto.js';
 import * as RUN from '../ossuaire/core/run.js';
 import * as COMBAT from '../ossuaire/core/combat.js';
 import * as META from '../ossuaire/core/meta.js';
@@ -86,6 +90,51 @@ export function after(_g, core) {
     shown = name;
   }
   mod.after?.(ctxOf(core));
+  queueTuto(core, tutoKey(name, s));
+}
+
+/* ---------- Tutos d'écran ---------- */
+
+/** Écrans qui ont leur tuto ; le combat appelle les siens (combat, farkle, poison…) à ses moments calmes. */
+const SCREEN_TUTOS = new Set(['home', 'prerun', 'map', 'reward', 'shop', 'forge', 'event', 'treasure', 'cursed', 'sanctuary', 'gamble', 'passeur', 'chapel', 'end']);
+/** Au plus, attente des animations d'entrée (les strates de l'accueil durent ≈ 660 ms). */
+const ENTRY_WAIT_MAX = 1500;
+/** Un temps pour voir l'écran avant que la carte monte. */
+const ENTRY_PAUSE = 250;
+
+function tutoKey(name, s) {
+  if (name === 'chapel' && s.ui?.chapel?.tab === 'codex') return 'codex';
+  return SCREEN_TUTOS.has(name) ? name : null;
+}
+
+let tutoTimer = 0;
+let tutoFor = null;
+
+/** Fin des animations d'entrée de l'écran (les animations sans fin, comme la pulsation des salles, ne comptent pas). */
+function entrySettled(root) {
+  const anims = (root?.getAnimations?.({ subtree: true }) ?? []).filter((a) => {
+    const t = a.effect?.getComputedTiming?.();
+    return t && Number.isFinite(t.endTime) && a.playState !== 'finished';
+  });
+  if (!anims.length) return Promise.resolve();
+  return Promise.race([
+    Promise.allSettled(anims.map((a) => a.finished)),
+    new Promise((r) => setTimeout(r, ENTRY_WAIT_MAX)),
+  ]);
+}
+
+function queueTuto(core, key) {
+  if (!key || tutoFor === key || tuto.isOff() || tuto.isSeen(key)) return;
+  clearTimeout(tutoTimer);
+  tutoFor = key;
+  tutoTimer = setTimeout(async () => {
+    await entrySettled(document.querySelector('#app > .oss'));
+    const still = () => session.active() && tutoKey(current()[0], session.state()) === key;
+    if (still()) await new Promise((r) => setTimeout(r, ENTRY_PAUSE));
+    tutoTimer = 0;
+    tutoFor = null;
+    if (still()) tuto.maybe(core, key);
+  }, 0);
 }
 
 /** Ligne de la bannière de l'écran Jouer. */
@@ -106,6 +155,7 @@ export function bannerMeta() {
 export const actions = Object.assign(
   {},
   kit.actions,
+  tuto.actions,
   ...[home, prerun, chapel, end, passeur, map, combat, reward, shop, forge, event, treasure, cursed, sanctuary, gamble].map((m) => m.actions ?? {})
 );
 

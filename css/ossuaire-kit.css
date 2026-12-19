@@ -15,6 +15,11 @@
    KIT          .oss-die (dé : .is-xs|sm|md|lg, .is-held|set|sealed, .is-joker, .r-<rareté>, .oss-die-mark)
                 .oss-die-set (dé + bande de faces) ; .oss-chip (.oss-relic, .oss-rune) ; .oss-hud ; .oss-head
                 .oss-hpbar (barre de PV, --v) ; .oss-foot (barre d'action du bas) ; .oss-offer ; feuilles .oss-sheet (.oss-info, sac, menu, règles)
+   LEXIQUE      (js/ui/ossuaire/glossary.js) .oss-kw (mot-clé souligné de pointillés, touchable ; .is-inert dans un bouton)
+                .oss-scope (ligne « Portée ») ; .oss-term (feuille d'un terme) ; .oss-sts > .oss-st.is-<venin|givre|sang|or>
+                (pastilles d'état : la cible fait 44 px, la plaque visible .oss-st-in est plus basse)
+   RÈGLES       .oss-rules-h (titre au lys) ; .oss-steps (étapes scellées) ; .oss-ledger (exemple chiffré) ;
+                .oss-ladder > .oss-rung.is-turn|is-combat|is-run (du tour à la descente : le fond descend vers la suie)
    ============================================================================= */
 
 body[data-screen="ossuaire"], .oss, .oss-sheet {
@@ -253,6 +258,13 @@ button.oss-offer:active:not(:disabled) { transform: scale(0.985); }
 .oss-offer-vis { grid-area: vis; display: grid; place-items: center; min-height: 64px; }
 .oss-offer-vis .oss-die-set { padding: 0; gap: 6px; }
 .oss-offer-vis .oss-faces { gap: 2px; }
+/* Dé offert : la bande des six faces (6 × 18 px) ne tient pas dans la colonne de 76 px et passait sous la description.
+   Le dé reste dans sa colonne, la bande prend sa propre ligne dans la colonne du texte, sous la description. */
+.oss-offer[data-kind="die"] { grid-template-areas: "vis body" "vis faces" "vis foot"; }
+.oss-offer[data-kind="die"] .oss-offer-vis,
+.oss-offer[data-kind="die"] .oss-offer-vis > .oss-die-set { display: contents; }
+.oss-offer[data-kind="die"] .oss-offer-vis > .oss-die-set > :first-child { grid-area: vis; justify-self: center; align-self: start; margin-top: 4px; }
+.oss-offer[data-kind="die"] .oss-faces { grid-area: faces; justify-self: start; flex-wrap: wrap; }
 .oss-offer-ico { display: grid; place-items: center; width: 48px; height: 48px; color: var(--ink); }
 .oss-offer-ico svg { width: 100%; height: 100%; }
 .oss-offer-ico .icon { width: 36px; height: 36px; }
@@ -344,16 +356,189 @@ button.oss-offer:active:not(:disabled) { transform: scale(0.985); }
 .oss-bag-combo.is-up { color: var(--ink); font-weight: 600; }
 .oss-bag-combo.is-up b { color: var(--accent); }
 
-/* règles */
+/* ---------- Plaques à coins creusés (langue de l'hôte, css/app.css §Plaques) ---------- */
+
+.oss-scope, .oss-st-in, .oss-ledger, .oss-menu-tuto, .oss-term-live {
+  --fill: var(--zone);
+  background:
+    radial-gradient(circle at 0 0, #0000 var(--n), var(--fill) calc(var(--n) + 0.5px)) 0 0 / var(--n) var(--n) no-repeat,
+    radial-gradient(circle at 100% 0, #0000 var(--n), var(--fill) calc(var(--n) + 0.5px)) 100% 0 / var(--n) var(--n) no-repeat,
+    radial-gradient(circle at 0 100%, #0000 var(--n), var(--fill) calc(var(--n) + 0.5px)) 0 100% / var(--n) var(--n) no-repeat,
+    radial-gradient(circle at 100% 100%, #0000 var(--n), var(--fill) calc(var(--n) + 0.5px)) 100% 100% / var(--n) var(--n) no-repeat,
+    linear-gradient(var(--fill), var(--fill)) 50% 0 / calc(100% - 2 * var(--n)) 100% no-repeat,
+    linear-gradient(var(--fill), var(--fill)) 0 50% / var(--n) calc(100% - 2 * var(--n)) no-repeat,
+    linear-gradient(var(--fill), var(--fill)) 100% 50% / var(--n) calc(100% - 2 * var(--n)) no-repeat;
+}
+
+/* ---------- Mots-clés (kwText) ---------- */
+
+/* Un mot du texte, souligné de pointillés rouille : un lien dans la phrase (exception des cibles en ligne), haut
+   d'une ligne. Agrandie en hauteur, sa zone recouvrait le mot-clé de la ligne voisine : toucher « mult » ouvrait
+   « bouclier » (feuille Règles). Seuls les noms en tête de ligne (.oss-kw-name) gardent leur cible de 46 px. */
+.oss-kw {
+  display: inline; padding: 0; margin: 0;
+  border: 0; border-radius: 3px; background: none;
+  color: inherit; font: inherit; letter-spacing: inherit; text-align: inherit;
+  text-decoration: underline dotted; text-decoration-thickness: 1.5px; text-underline-offset: 0.22em;
+  text-decoration-color: color-mix(in oklab, var(--oss-accent-ink, var(--accent)) 75%, transparent);
+  cursor: pointer;
+}
+.oss-kw.is-inert { padding: 0; margin: 0; cursor: inherit; }
+button.oss-kw:active { color: var(--oss-accent-ink, var(--accent)); }
+button.oss-kw:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.oss-kw-name {
+  min-width: 44px; font-weight: 700; text-align: left;
+  padding-block: calc((46px - 1lh) / 2); margin-block: calc((1lh - 46px) / 2);
+}
+button.oss-kw-name:focus-visible { outline-offset: -8px; }
+
+/* ---------- Portée ---------- */
+
+.oss-scope {
+  display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: baseline; column-gap: 10px;
+  margin: 12px 0 6px; padding: 10px 14px 10px 12px;
+  font-size: var(--fs-15); line-height: 1.4;
+}
+.oss-scope-k {
+  display: inline-flex; align-items: center; gap: 6px;
+  font: 700 var(--fs-15) / 1.2 var(--font-label); letter-spacing: 0.03em; color: var(--oss-accent-ink, var(--accent));
+}
+.oss-scope-k::before { content: ""; width: 13px; height: 13px; flex: none; background: var(--lys-rust) center / contain no-repeat; }
+.oss-scope-v { min-width: 0; }
+
+/* ---------- Feuille d'un terme ---------- */
+
+.oss-term-art > .icon { width: 34px; height: 34px; color: var(--oss-accent-ink, var(--accent)); }
+.oss-term-art > svg:not(.icon) { width: 44px; height: 44px; }
+.oss-term-short { margin: 0 0 10px; max-width: 42ch; font: 600 var(--fs-17) / 1.4 var(--font); }
+.oss-term-live {
+  --fill: color-mix(in oklab, var(--accent) 10%, transparent);
+  margin: 4px 0 8px; padding: 8px 12px; font-size: var(--fs-15); line-height: 1.4; font-weight: 600;
+}
+
+/* listes d'info : le nom (touchable), l'effet, puis quand il joue */
+.oss-info-list .oss-kw-name { display: block; width: fit-content; text-align: left; }
+.oss-info-li { display: block; }
+.oss-info-when { display: block; margin-top: 2px; font-size: var(--fs-13); font-style: italic; color: var(--muted); }
+.oss-info-h .oss-kw { font-weight: inherit; }
+.oss-facts dt .oss-kw { color: var(--muted); }
+
+/* ---------- Pastilles d'état (statusChips) ---------- */
+
+.oss-sts { display: flex; flex-wrap: wrap; align-items: center; column-gap: 4px; margin: 0 0 6px; }
+.oss-st {
+  --tone: var(--oss-cendre);
+  display: inline-flex; align-items: center; min-height: 44px; padding: 0; border: 0; background: none;
+  color: var(--ink); cursor: pointer;
+}
+.oss-st.is-venin { --tone: var(--oss-venin); }
+.oss-st.is-givre { --tone: var(--oss-givre); }
+.oss-st.is-sang { --tone: var(--oss-sang); }
+.oss-st.is-or { --tone: var(--gold); }
+.oss-st-in {
+  --fill: color-mix(in oklab, var(--tone) 17%, transparent);
+  --n: 6px;
+  display: inline-flex; align-items: center; gap: 5px; height: 30px; padding: 0 10px 0 8px;
+  font: 700 var(--fs-13) / 1 var(--font-label); letter-spacing: 0.02em; white-space: nowrap;
+  box-shadow: inset 2px 0 0 var(--tone);
+  transition: transform var(--fast) var(--ease);
+}
+.oss-st-in > svg { width: 16px; height: 16px; flex: none; color: var(--tone); }
+.oss-st-in > b { font: 700 var(--fs-17) / 1 var(--font-display); }
+.oss-st:active .oss-st-in { transform: scale(0.96); }
+.oss-st:focus-visible { outline: none; }
+.oss-st:focus-visible .oss-st-in { outline: 2px solid var(--accent); outline-offset: 2px; }
+body[data-oss-tier="3"] .oss .oss-st-in, body[data-oss-tier="4"] .oss .oss-st-in { --fill: color-mix(in oklab, var(--tone) 34%, transparent); }
+body[data-oss-tier="3"] .oss .oss-st-in > svg, body[data-oss-tier="4"] .oss .oss-st-in > svg { color: var(--ink); }
+
+/* ---------- Règles ---------- */
+
+.oss-rules-lead { margin: 0 0 4px; }
+.oss-rsec { margin-top: 18px; }
+.oss-rules-h {
+  display: flex; align-items: center; gap: 8px; margin: 0 0 10px;
+  font: 700 var(--fs-22) / 1.15 var(--font-display); color: var(--ink);
+}
+.oss-rules-h::before { content: ""; width: 16px; height: 16px; flex: none; background: var(--lys-rust) center / contain no-repeat; }
+.oss-rules-h::after { content: ""; flex: 1 1 auto; height: 2px; border-radius: 2px; background: var(--line); }
+
+/* les étapes du tour : une vraie suite, numérotée en sceaux de cire */
+.oss-steps { display: grid; gap: 10px; margin: 0 0 14px; counter-reset: oss-step; }
+.oss-steps > li { position: relative; padding-left: 38px; line-height: 1.45; counter-increment: oss-step; max-width: 52ch; }
+.oss-steps > li::before {
+  content: counter(oss-step);
+  position: absolute; left: 0; top: -1px; display: grid; place-items: center; width: 27px; height: 27px; border-radius: 50%;
+  background: var(--accent); color: var(--on-accent); font: 700 16px / 1 var(--font-display);
+  box-shadow: 0 0 0 2px var(--surface), 0 0 0 3px color-mix(in oklab, var(--accent) 45%, transparent);
+}
+.oss-steps b { font-weight: 700; }
+
+/* l'exemple chiffré : la même ligne que le combat, Points × Mult = Dégâts */
+.oss-ledger {
+  --fill: var(--surface);
+  margin: 4px 0 0; padding: 12px 14px;
+  box-shadow: inset 0 0 0 1px var(--gold-line);
+}
+.oss-ledger-how { font-size: var(--fs-13); line-height: 1.4; color: var(--muted); }
+.oss-ledger-sum {
+  display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: center; gap: 4px 12px; margin: 8px 0 6px;
+}
+.oss-ledger-sum > span:not(.oss-ledger-op) { display: grid; justify-items: center; }
+.oss-ledger-sum b { font: 700 30px / 1 var(--font-display); }
+.oss-ledger-sum i { font: 600 var(--fs-13) / 1.2 var(--font-label); font-style: normal; letter-spacing: 0.03em; color: var(--muted); }
+.oss-ledger-sum .is-total b { color: var(--accent); }
+.oss-ledger-op { align-self: center; padding-bottom: 14px; font: 700 22px / 1 var(--font-display); color: var(--muted); }
+
+/* l'échelle du temps : du tour à la descente, le fond descend vers la suie */
+.oss-ladder { display: grid; gap: 0; margin: 0; }
+.oss-rung {
+  --d: 0%;
+  --spine: var(--gold);
+  position: relative; padding: 12px 14px 12px 22px;
+  background: color-mix(in oklab, var(--surface), var(--oss-suie) var(--d));
+}
+.oss-rung::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 5px; background: var(--spine); }
+.oss-rung.is-turn { --d: 3%; --spine: var(--gold); border-radius: 0 var(--n) 0 0; }
+.oss-rung.is-combat { --d: 9%; --spine: var(--accent); }
+.oss-rung.is-run { --d: 17%; --spine: var(--oss-suie); border-radius: 0 0 var(--n) 0; }
+.oss-rung + .oss-rung { box-shadow: inset 0 1px 0 var(--line); }
+.oss-rung-h { margin: 0 0 6px; font: 700 var(--fs-17) / 1.2 var(--font-display); font-size: 19px; }
+.oss-rung-list { display: grid; gap: 6px; }
+.oss-rung-list li { position: relative; padding-left: 20px; line-height: 1.4; max-width: 52ch; }
+.oss-rung-list li::before {
+  content: ""; position: absolute; left: 1px; top: 0.32em; width: 12px; height: 12px; background: var(--lys-rust) center / contain no-repeat;
+}
+
 .oss-rules { display: grid; gap: 8px; margin: 4px 0 16px; }
-.oss-rules li { position: relative; padding-left: 22px; line-height: 1.45; }
-.oss-rules-table { width: 100%; border-collapse: collapse; font-size: var(--fs-15); }
-.oss-rules-table th, .oss-rules-table td { padding: 7px 4px; border-top: 1px solid var(--line); text-align: left; vertical-align: top; }
-.oss-rules-table thead th { border-top: 0; font: 700 var(--fs-13) / 1.2 var(--font-label); letter-spacing: 0.04em; color: var(--muted); }
+.oss-rules li { position: relative; padding-left: 22px; line-height: 1.45; max-width: 52ch; }
+
+/* tableau des combinaisons, comme le barème de l'hôte (lignes alternées) */
+.oss-rules-table { width: 100%; border-collapse: collapse; font-size: var(--fs-15); margin-bottom: 6px; }
+.oss-rules-table th, .oss-rules-table td { padding: 8px 6px; text-align: left; vertical-align: top; }
+.oss-rules-table tbody tr:nth-child(odd) > * { background: var(--zone); }
+.oss-rules-table thead th { font: 700 var(--fs-13) / 1.2 var(--font-label); letter-spacing: 0.04em; color: var(--muted); }
 .oss-rules-table tbody th { font-weight: 700; }
-.oss-rules-table td:last-child, .oss-rules-table th:last-child { text-align: right; }
+.oss-rules-table td.num, .oss-rules-table thead th:nth-child(n + 3) { text-align: right; white-space: nowrap; }
+.oss-rt-up { font: 700 var(--fs-13) / 1 var(--font); color: var(--accent); }
+.oss-rt-lv { font: 700 var(--fs-17) / 1 var(--font-display); color: var(--muted); }
+.oss-rules-table tr.is-up .oss-rt-lv { color: var(--accent); }
+
+/* ---------- Menu : tutos ---------- */
+
+.oss-menu-toggle[aria-pressed="false"] { color: var(--muted); }
+.oss-menu-tutos + .oss-menu-tutos { margin-top: 14px; }
+.oss-menu-tuto-list { display: grid; gap: 4px; }
+.oss-menu-tuto {
+  --fill: var(--surface-2);
+  display: flex; align-items: center; justify-content: space-between; gap: 10px; width: 100%; min-height: 52px; padding: 8px 14px;
+  border: 0; color: var(--ink); font: 600 var(--fs-17) / 1.25 var(--font); text-align: left;
+  transition: transform var(--fast) var(--ease);
+}
+.oss-menu-tuto > .icon { width: 18px; height: 18px; flex: none; color: var(--muted); }
+.oss-menu-tuto:active { transform: scale(0.99); }
 
 @media (prefers-reduced-motion: reduce) {
   .oss-die.is-held { transform: none; }
+  .oss-st:active .oss-st-in, .oss-menu-tuto:active { transform: none; }
   .oss-hpbar > i { transition: none; }
 }

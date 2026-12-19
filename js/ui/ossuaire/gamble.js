@@ -10,6 +10,7 @@
 import * as session from './session.js';
 import { screenHead } from './kit.js';
 import { routeScreen, routeUi } from './reward.js';
+import { kwText } from './glossary.js';
 import { run as R } from '../../ossuaire/index.js';
 
 const st = () => session.state();
@@ -59,7 +60,7 @@ export function render(ctx) {
       <span class="oss-rt-target-n num">${core.fmt(target)}</span>
       <span class="oss-rt-target-l">points × mult, en un seul encaissement</span>
     </section>
-    <p class="oss-rt-lede">Un seul tour de dés. Encaissez au moins la cible et le Tenancier vous rend le double de la mise. Un Farkle ou un encaissement trop faible, et la mise est perdue. Vous ne subissez aucun dégât.</p>
+    <p class="oss-rt-lede">${kwText('Un seul tour de dés. Encaissez au moins la cible et le Tenancier vous rend le double de la mise. Un Farkle ou un encaissement trop faible, et la mise est perdue. Vous ne subissez aucun dégât.')}</p>
     <section class="oss-rt-sec" aria-labelledby="oss-gam-stakes">
       <h2 class="oss-rt-sec-title" id="oss-gam-stakes">Votre mise</h2>
       ${affordable ? '' : '<p class="oss-rt-sec-hint">Vous n’avez pas assez d’or pour miser.</p>'}

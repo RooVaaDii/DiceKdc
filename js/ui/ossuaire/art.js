@@ -6,7 +6,8 @@
 //                                opts = { size, boss, elite } (boss/elite absents : pris du registre ENEMIES)
 //   biomeEmblem(biomeId, opts)   ogive teintée du biome, meuble en os, bandeau d'encre marqué du palier (1 à 4 points)
 //   biomeTint(biomeId)           couleur d'accent du biome (hex), d'après les teintes du prototype, plus franches
-//   nodeIcon(kind, opts)         icône d'un type de nœud de carte (trait, couleur du texte, grille 24)
+//   nodeIcon(kind, opts)         charge gravée d'un type de salle (aplats ajourés et traits, couleur du texte, grille 24) :
+//                                combat, elite, boss, shop, forge, event, treasure, rest, cursed, sanctuary, gamble, passeur
 //   relicIcon(relicId, opts)     l'objet de la relique (trait, couleur du texte, grille 24) ; repli par famille d'effet
 //   runeIcon(runeId, opts)       pierre gravée de son signe (trait, couleur du texte, grille 24)
 //   traitMark(traitId, opts)     petite marque colorée du trait (grille 16), lisible à 14 px sur un dé
@@ -505,29 +506,42 @@ const PURSE = `<path d="M9 7.5h6"/><path d="M9.5 7.5L7.5 4h9l-2 3.5"/><path d="M
 const EYE = '<path d="M3 12c2.5-4 5.6-6 9-6s6.5 2 9 6c-2.5 4-5.6 6-9 6s-6.5-2-9-6z"/>';
 const SMALL_FLAME = (cx, cy) => `<path d="M${cx} ${cy}c1.3 1.5 2 2.6 2 3.6a2 2 0 0 1-4 0c0-1 .7-2.1 2-3.6z" ${FC}/>`;
 
+/*
+ * Icônes des salles : des charges gravées, comme un bois d'imprimeur ou un meuble d'armoiries. Aplats d'encre
+ * (currentColor) ajourés en evenodd (orbites, fente du heaume, porte, serrure), traits de 2,1 pour les fûts et les
+ * fils. Même grille et même couleur que js/ui/icons.js ; les jours font 0,9 au moins, lisibles à 22 px.
+ */
+const EO = `fill-rule="evenodd" ${FC}`;
+/** Épée posée en barre : lame pleine de la garde (8, 16) à la pointe (20,3 ; 3,7), garde, fusée, pommeau. */
+const SWORD = `<path d="M7.65 14.65L17.15 5.15L20.3 3.7L18.85 6.85L9.35 16.35z" ${FC}/><path d="M5.9 13.9l4.2 4.2M7.6 16.4l-2.3 2.3"/>${dot(4.6, 19.4, 1.7)}`;
+/** Petite flamme de cierge, pleine, centrée en x (pied en y + 4,3). */
+const TAPER = (x, y) => `<path d="M${x} ${y}c1 1.2 1.5 2 1.5 2.8a1.5 1.5 0 0 1-3 0c0-.8.5-1.6 1.5-2.8z" ${FC}/>`;
+
 const NODE_ICONS = {
-  // combat : deux os croisés
-  combat: `<path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/>${dot(4.4, 6.6, 1.9)}${dot(6.6, 4.4, 1.9)}${dot(17.4, 19.6, 1.9)}${dot(19.6, 17.4, 1.9)}${dot(19.6, 6.6, 1.9)}${dot(17.4, 4.4, 1.9)}${dot(6.6, 19.6, 1.9)}${dot(4.4, 17.4, 1.9)}`,
-  // élite : crâne cornu
-  elite: `<path d="M6.2 9.2C4.2 8.2 3.3 6.2 3.6 3.8c1.3 1.6 2.8 2.3 4.6 2.4M17.8 9.2c2-1 2.9-3 2.6-5.4-1.3 1.6-2.8 2.3-4.6 2.4"/><path d="M12 5.5c-4 0-6.7 2.8-6.7 6.4 0 2.2.9 3.8 2.4 4.7v3.9h8.6v-3.9c1.5-.9 2.4-2.5 2.4-4.7 0-3.6-2.7-6.4-6.7-6.4z"/>${dot(9.3, 12.4, 1.5)}${dot(14.7, 12.4, 1.5)}<path d="M10.5 20.5v-2M13.5 20.5v-2"/>`,
-  // boss : crâne couronné
-  boss: `<path d="M6.5 8.5L5.5 3.5l3.4 2.5L12 3l3.1 3 3.4-2.5-1 5z"/><path d="M6.8 10.5c-.9 1-1.5 2.3-1.5 3.9 0 2 .9 3.5 2.4 4.3v1.8h8.6v-1.8c1.5-.8 2.4-2.3 2.4-4.3 0-1.6-.6-2.9-1.5-3.9"/>${dot(9.4, 14.2, 1.5)}${dot(14.6, 14.2, 1.5)}<path d="M10.5 20.5v-1.6M13.5 20.5v-1.6"/>`,
-  // boutique : bourse nouée
-  shop: `${PURSE}${dot(12, 15.2, 1.6)}`,
-  // forge : enclume
-  forge: '<path d="M3.5 6.5h15a2 2 0 0 1 2 2V11h-3c-1 0-2.25 1.3-2.25 3v2.5h3.25v4h-11v-4h3.25V14c0-2-3.5-3-7.25-7.5z"/>',
-  // rencontre : point d'interrogation
-  event: `<path d="M8.8 8.6a3.4 3.4 0 1 1 4.9 3.1c-1 .5-1.7 1.4-1.7 2.6v1"/>${dot(12, 19.3, 1.5)}`,
-  // trésor : reliquaire à toit, croix sur la face
-  treasure: '<path d="M4 10.5L6.5 5h11l2.5 5.5z"/><path d="M4 10.5h16v10H4z"/><path d="M12 12.8v5.4M9.8 15h4.4"/>',
-  // repos : chandelle
-  rest: `<path d="M9.5 10.5h5v10h-5z"/><path d="M6.5 20.5h11"/>${SMALL_FLAME(12, 3.5)}`,
-  // salle maudite : mauvais œil
-  cursed: `${EYE}${dot(12, 12, 2.6)}<path d="M12 2.8v1.8M6.4 4.4l1 1.6M17.6 4.4l-1 1.6"/>`,
-  // sanctuaire : niche en ogive, croix
-  sanctuary: '<path d="M5.5 20.5V11a6.5 6.5 0 0 1 13 0v9.5"/><path d="M3.5 20.5h17"/><path d="M12 9.5v7M9.5 12h5"/>',
-  // tripot : un dé penché
-  gamble: `<g transform="rotate(-12 12 12)"><rect x="4.5" y="4.5" width="15" height="15" rx="3.5"/>${dot(8.6, 8.6, 1.5)}${dot(12, 12, 1.5)}${dot(15.4, 15.4, 1.5)}</g>`,
+  // combat : deux épées en sautoir
+  combat: `${SWORD}<g transform="matrix(-1 0 0 1 24 0)">${SWORD}</g>`,
+  // élite : heaume cornu, fente de vue et ventail ajourés
+  elite: `<path d="M6 21V11.5a6 6 0 0 1 12 0V21zM7.9 12.2h8.2v1.9H7.9zM11.05 15.6h1.9v3.6h-1.9z" ${EO}/><path d="M6.4 10.4C4.3 9.4 3.4 7 3.9 4.2M17.6 10.4c2.1-1 3-3.4 2.5-6.2"/>`,
+  // gardien : crâne plein couronné, orbites et nez ajourés
+  boss: `<path d="M5.6 8.8L4.6 3.4l3.7 2.6L12 2.4l3.7 3.6 3.7-2.6-1 5.4z" ${FC}/><path d="M12 10.2c-3.9 0-6.5 2.4-6.5 5.5 0 2 .9 3.4 2.3 4.2v1.6h8.4v-1.6c1.4-.8 2.3-2.2 2.3-4.2 0-3.1-2.6-5.5-6.5-5.5zM7.9 15.3a1.7 1.7 0 1 0 3.4 0a1.7 1.7 0 1 0-3.4 0zM12.7 15.3a1.7 1.7 0 1 0 3.4 0a1.7 1.7 0 1 0-3.4 0zM12 17.3l-.9 1.6h1.8z" ${EO}/>`,
+  // marchand : la balance, fléau, cordons et plateaux
+  shop: `<path d="M12 4.6V20M8 20.5h8M4 7.5h16"/>${dot(12, 3.5, 1.5)}<path d="M4 7.5L2 13M4 7.5L6 13M20 7.5L18 13M20 7.5L22 13" stroke-width="1.3"/><path d="M1.5 13h5a2.5 2.5 0 0 1-5 0zM17.5 13h5a2.5 2.5 0 0 1-5 0z" ${FC}/>`,
+  // forge : enclume pleine, marteau levé
+  forge: `<path d="M3 11.5h13.5a3 3 0 0 1 3 3v.5h-3.3c-.9 0-1.7.8-1.7 2V18h2.5v3H7v-3h2.5v-1c0-1.5-3.3-2.2-6.5-5.5z" ${FC}/><path d="M13.4 1.9l4.6 4.6-1.6 1.6-4.6-4.6z" ${FC}/><path d="M14.6 5.3l-4.4 4.4"/>`,
+  // autel : table de pierre à panneau, croix, deux cierges allumés
+  event: `<path d="M12 3v8.5M9.3 5.8h5.4"/><path d="M5 9.5h2v4H5zM17 9.5h2v4h-2z" ${FC}/>${TAPER(6, 4.4)}${TAPER(18, 4.4)}<path d="M3 13.5h18v2.2H3zM5 15.7h14v5H5zM7.2 17.2h9.6v2H7.2z" ${EO}/>`,
+  // coffre : couvercle bombé cerclé, caisse, serrure ajourée
+  treasure: `<path d="M3.5 10.5v-1a5 5 0 0 1 5-5h7a5 5 0 0 1 5 5v1zM7.2 6h1.4v4.5H7.2zM15.4 6h1.4v4.5h-1.4z" ${EO}/><path d="M3.5 12h17v7a1.5 1.5 0 0 1-1.5 1.5H5A1.5 1.5 0 0 1 3.5 19zM10.4 13.4h3.2v3.8h-3.2z" ${EO}/>`,
+  // repos : chandelle sur son bougeoir
+  rest: `<path d="M9.5 9.5h5v9h-5z" ${FC}/><path d="M7.5 18.5h9M5.5 20.5h13"/><path d="M12 2.2c1.6 1.9 2.4 3.2 2.4 4.3a2.4 2.4 0 0 1-4.8 0c0-1.1.8-2.4 2.4-4.3z" ${FC}/>`,
+  // coffre maudit : coffre au trait, tête de mort sur la face, fumées
+  cursed: `<path d="M3.5 12v-1a4 4 0 0 1 4-4h9a4 4 0 0 1 4 4v1z"/><path d="M3.5 12h17v7a1.5 1.5 0 0 1-1.5 1.5H5A1.5 1.5 0 0 1 3.5 19z"/><path d="M12 13.7c-1.8 0-3 1.1-3 2.5 0 .9.4 1.5 1.1 1.9V19h3.8v-.9c.7-.4 1.1-1 1.1-1.9 0-1.4-1.2-2.5-3-2.5zM10 16.2a.8.8 0 1 0 1.6 0a.8.8 0 1 0-1.6 0zM12.4 16.2a.8.8 0 1 0 1.6 0a.8.8 0 1 0-1.6 0z" ${EO}/><path d="M9 1.8c-1.2 1.2 1 2 0 3.4M15 1.8c1.2 1.2-1 2 0 3.4" stroke-width="1.5"/>`,
+  // sanctuaire : chapelle pleine, croix au faîte, porte et oculus ajourés
+  sanctuary: `<path d="M12 1.8v4M10.2 3.6h3.6"/><path d="M4.5 21v-9.2L12 7l7.5 4.8V21zM10 21v-3.6a2 2 0 0 1 4 0V21zM10.7 12.6a1.3 1.3 0 1 0 2.6 0a1.3 1.3 0 1 0-2.6 0z" ${EO}/>`,
+  // tripot : cornet de cuir cerclé, deux dés qui roulent
+  gamble: `<path d="M3.5 7.5h8l-1.3 13H4.8zM4.6 11h6.2v1H4.6zM5 16h5v1H5z" ${EO}/><path d="M2.8 7.5h9.4"/><g transform="rotate(18 17 15.5)"><path d="M13.6 12.1h6.8v6.8h-6.8zM14.35 13.7a.85.85 0 1 0 1.7 0a.85.85 0 1 0-1.7 0zM16.15 15.5a.85.85 0 1 0 1.7 0a.85.85 0 1 0-1.7 0zM17.95 17.3a.85.85 0 1 0 1.7 0a.85.85 0 1 0-1.7 0z" ${EO}/></g><g transform="rotate(-20 18 5.5)"><path d="M15.7 3.2h4.6v4.6h-4.6zM16.4 4.6a.7.7 0 1 0 1.4 0a.7.7 0 1 0-1.4 0zM18.2 6.4a.7.7 0 1 0 1.4 0a.7.7 0 1 0-1.4 0z" ${EO}/></g>`,
+  // le Passeur : barque, lanterne pendue à sa potence, gaffe, eau noire
+  passeur: `<path d="M2.5 14.5h19l-3.2 4.5H5.7z" ${FC}/><path d="M6.5 14.5v-10h3v2.2M17.8 3.2l-2.6 11.3"/><path d="M8.2 6.7h2.6v3.8H8.2zM8.9 7.6h1.2v2H8.9z" ${EO}/><path d="M3 21.6c1.5-.9 3-.9 4.5 0s3 .9 4.5 0 3-.9 4.5 0 3 .9 4.5 0" stroke-width="1.5"/>`,
 };
 
 export function nodeIcon(kind, opts = {}) {

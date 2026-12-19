@@ -3,7 +3,7 @@
 // téléphone, puis une descente jouée de bout en bout par les gestes de l'interface.
 //
 //   NODE_PATH=…/node_modules PW_CHROME=…/chrome-headless-shell node tools/check/ossuaire.cjs http://127.0.0.1:8871 [--json=sortie.json]
-//     [--sans-descente | --descente-seule] [--320]
+//     [--sans-descente | --descente-seule] [--320] [--sans-tutos]
 //
 // Entrée : ?test=1, écran Jouer, toucher de la bannière « L’Ossuaire » (setup-opt). Les états sont ensuite préparés
 // par window.__oss (session, run, combat, meta, content) et par des touchers réels (data-act) : accueil, préparation,
@@ -24,7 +24,21 @@
 //               dans le texte affiché ni dans les aria-label ;
 //   actions     chaque data-act affiché a un gestionnaire (actions du mode, ou close) ;
 //   combat      l'écran de combat tient sans défilement vertical ;
+//   recouvrement deux éléments feuilles qui portent du texte (ses propres nœuds texte, mesurés glyphe par ligne) ou un
+//               dé ne se recouvrent pas (intersection > 2 px, et > 30 % de la hauteur du plus petit) ; on compare dans
+//               la feuille ouverte (sinon #app), au sein d'un même calque (barre fixe ou collante à part) ;
 //   console     aucune erreur ni avertissement « [ossuaire] » (API bloquée : 503 ignorés).
+// Combat (passe UX 2, CONTRAT-V2-UX.md) :
+//   Lancer      au début de chaque tour, le tapis attend « Lancer » : aucune valeur de dé dans le DOM (#app et
+//               #die-ghosts) et la barre ne porte que ce bouton ; le contrôle le touche ensuite ;
+//   boutons     après un lancer, la barre se lit [Garder le meilleur] [Encaisser*] [Relancer] ;
+//   atterrissage aucun effet (annonce, Farkle, tuto) pendant qu'un lancer roule, et le premier effet après un lancer
+//               suit son atterrissage (window.__oss.combat.debug()) : relevé sur tout le passage et sur la descente ;
+//   annonces    fx.js joue une annonce à la fois ; le contrôle attend la fin d'une séquence, ou la raccourcit par un
+//               toucher (pointerdown) là où il n'a rien à mesurer.
+// Tutos (sauf --sans-tutos), à chaque taille : ?test=1&tuto=1, la carte d'accueil apparaît puis se passe, la série
+//   « combat » monte avant « Lancer » sans le débloquer, chaque carte des 24 tutos (tuto.show) est mesurée comme une
+//   feuille ; la descente jouée l'est avec les tutos (le joueur les feuillette par leur bouton principal).
 // Descente (393 × 852) : un joueur automatique ne touche que des boutons (data-act) jusqu'à la fin de la run ;
 // défaut si un écran reste sans geste utile (« sans issue »), si la run n'atteint pas sa fin en 12 minutes ou si la
 // console sort une erreur. Ses PV sont relevés à 1500 au départ (triche de test) pour qu'il traverse plusieurs
@@ -48,6 +62,7 @@ const SIZES = [
 // --320 : en plus, le plus petit téléphone courant (iPhone SE 1re génération)
 if (process.argv.includes('--320')) SIZES.push({ name: '320x568', width: 320, height: 568, safeT: 20, safeB: 0 });
 const MIN = 44;
+const TUTOS = !process.argv.includes('--sans-tutos');
 
 /** Dans la page : contrôles de l'écran affiché. */
 function measure({ min, safeT, safeB, known }) {
@@ -105,6 +120,9 @@ function measure({ min, safeT, safeB, known }) {
       seen.add(t);
       const r = rendered(t);
       if (!r) continue;
+      // mot-clé de règle dans une phrase (.oss-kw en ligne, haut d'une ligne) : exception des cibles en ligne ; une
+      // cible plus haute recouvrirait le mot-clé de la ligne voisine (contrôle « mots-clés » ci-dessous)
+      if (t.matches('.oss-kw:not(.oss-kw-name)')) continue;
       if (r.width < min - 0.5 || r.height < min - 0.5) small.push(`${name(t)} ${Math.round(r.width)}×${Math.round(r.height)}`);
     }
   // texte affiché : ni identifiant brut (snake_case, camelCase), ni valeur perdue (undefined, NaN, null, [object…]),
@@ -146,6 +164,96 @@ function measure({ min, safeT, safeB, known }) {
   // gestionnaires : chaque data-act affiché doit être connu
   const unknown = new Set();
   for (const root of roots) for (const el of root.querySelectorAll('[data-act]')) if (!known.includes(el.dataset.act)) unknown.add(el.dataset.act);
+  // mots-clés : le centre de chaque fragment de ligne d'un .oss-kw touchable se touche lui-même (pas un voisin)
+  for (const el of (sheet ?? document.querySelector('#app')).querySelectorAll('button.oss-kw')) {
+    for (const r of el.getClientRects()) {
+      const cx = r.left + r.width / 2;
+      const cy = r.top + r.height / 2;
+      if (r.width < 1 || cy < 0 || cy > H || cx < 0 || cx > W) continue;
+      const hit = document.elementFromPoint(cx, cy);
+      const other = hit && hit !== el && !el.contains(hit) ? hit.closest('button.oss-kw') : null;
+      if (other && small.length < 12) small.push(`mot-clé « ${el.textContent.trim()} » couvert par « ${other.textContent.trim()} »`);
+    }
+  }
+  // recouvrement : deux éléments feuilles qui portent du texte ou un dé ne se recouvrent pas
+  const overlap = [];
+  {
+    const drawn = (el) => {
+      for (let p = el; p && p !== document.body; p = p.parentElement) {
+        const cs = getComputedStyle(p);
+        if (cs.display === 'none' || Number(cs.opacity) === 0) return false;
+        if (p === el && cs.visibility === 'hidden') return false;
+      }
+      return !el.closest('[hidden]');
+    };
+    const DIE = '.die, .oss-die';
+    const layerOf = (el) => {
+      for (let p = el; p; p = p.parentElement) {
+        const pos = getComputedStyle(p).position;
+        if (pos === 'fixed' || pos === 'sticky') return p;
+      }
+      return null;
+    };
+    const root = sheet ?? document.querySelector('#app');
+    const items = [];
+    for (const el of root.querySelectorAll('*')) {
+      if (el.closest('svg, style, script, .sheet-ghost')) continue;
+      const isDie = el.matches(DIE);
+      if (!isDie && el.parentElement?.closest(DIE)) continue; // le contenu d'un dé (points, marque) fait corps avec lui
+      const own = [...el.childNodes].filter((n) => n.nodeType === 3 && n.textContent.trim());
+      if (!isDie && !own.length) continue;
+      if (!drawn(el)) continue;
+      let rects = [];
+      if (isDie) rects = [el.getBoundingClientRect()];
+      else {
+        // la boîte d'un glyphe (zone de contenu de la police) déborde de sa ligne quand l'interligne est serré (chiffre
+        // en Fraktur sur son étiquette) : on la ramène à la hauteur de ligne, ce que la mise en page réserve vraiment
+        const lh = parseFloat(getComputedStyle(el).lineHeight);
+        for (const n of own) {
+          const r = document.createRange();
+          r.selectNodeContents(n);
+          for (const b of r.getClientRects()) {
+            const cut = Number.isFinite(lh) && b.height > lh ? (b.height - lh) / 2 : 0;
+            rects.push({ left: b.left, right: b.right, top: b.top + cut, bottom: b.bottom - cut, width: b.width, height: b.height - 2 * cut });
+          }
+        }
+      }
+      // texte rogné (overflow hidden, points de suspension) : seule la partie visible compte
+      for (let p = el.parentElement === root ? null : el; p && p !== root; p = p.parentElement) {
+        const cs = getComputedStyle(p);
+        // seul ce qui rogne pour de bon (hidden, clip) ; une zone qui défile garde tout son contenu mesuré
+        if (!/hidden|clip/.test(`${cs.overflowX} ${cs.overflowY}`)) continue;
+        const c = p.getBoundingClientRect();
+        rects = rects.map((r) => {
+          const left = Math.max(r.left, c.left);
+          const right = Math.min(r.right, c.right);
+          const top = Math.max(r.top, c.top);
+          const bottom = Math.min(r.bottom, c.bottom);
+          return { left, right, top, bottom, width: right - left, height: bottom - top };
+        });
+      }
+      rects = rects.filter((r) => r.width > 2 && r.height > 2);
+      if (rects.length) items.push({ el, rects, layer: layerOf(el) });
+    }
+    const label = (el) => `${el.tagName.toLowerCase()}.${[...el.classList].slice(0, 2).join('.')}${el.matches(DIE) ? '' : ` « ${el.textContent.trim().replace(/\s+/g, ' ').slice(0, 24)} »`}`;
+    for (let i = 0; i < items.length && overlap.length < 8; i++)
+      for (let j = i + 1; j < items.length && overlap.length < 8; j++) {
+        const a = items[i];
+        const b = items[j];
+        if (a.layer !== b.layer || a.el.contains(b.el) || b.el.contains(a.el)) continue;
+        let hit = null;
+        for (const ra of a.rects) {
+          for (const rb of b.rects) {
+            const w = Math.min(ra.right, rb.right) - Math.max(ra.left, rb.left);
+            const h = Math.min(ra.bottom, rb.bottom) - Math.max(ra.top, rb.top);
+            if (w > 2 && h > 2 && h > 0.3 * Math.min(ra.height, rb.height)) hit = `${Math.round(w)}×${Math.round(h)}`;
+            if (hit) break;
+          }
+          if (hit) break;
+        }
+        if (hit) overlap.push(`${label(a.el)} / ${label(b.el)} (${hit} px)`);
+      }
+  }
   // combat : l'écran tient sans défilement vertical
   let vscroll = null;
   const cb = document.querySelector('#app .oss-combat');
@@ -169,7 +277,30 @@ function measure({ min, safeT, safeB, known }) {
     rawText: [...rawText].slice(0, 8),
     unknown: [...unknown],
     vscroll,
+    overlap,
   };
+}
+
+/** Verdict d'une mesure : conforme, et la liste lisible de ce qui ne l'est pas. */
+function verdict(m, expect) {
+  const wrong = expect && expect !== `${m.oss}${m.sheet ? '+feuille' : ''}`;
+  const errors = m.errors ?? [];
+  const ok = !m.hscroll.length && !m.small.length && !m.safeN && m.primary <= 1 && !m.offBar.length && !m.rawText.length && !m.unknown.length && !m.vscroll && !m.overlap.length && !m.combat.length && !errors.length && !wrong;
+  const flags = [
+    wrong ? `écran attendu ${expect}` : '',
+    m.hscroll.length ? `défilement ${m.hscroll.join(', ')}` : '',
+    m.small.length ? `cibles < 44 : ${m.small.join(', ')}` : '',
+    m.safeN ? `zones sûres : ${m.safe.join(', ')}` : '',
+    m.primary > 1 ? `principal : ${m.primaryList.join(', ')}` : '',
+    m.offBar.length ? `principal hors de la barre du bas : ${m.offBar.join(', ')}` : '',
+    m.rawText.length ? `texte brut : ${m.rawText.join(' ; ')}` : '',
+    m.unknown.length ? `actions inconnues : ${m.unknown.join(', ')}` : '',
+    m.vscroll ? `combat défile : ${m.vscroll}` : '',
+    m.overlap.length ? `recouvrement : ${m.overlap.join(' ; ')}` : '',
+    m.combat.length ? `combat : ${m.combat.join(' ; ')}` : '',
+    errors.length ? `console : ${errors.join(' | ')}` : '',
+  ].filter(Boolean);
+  return { ok, flags };
 }
 
 /** Dans la page : aides de préparation (window.__ok). */
@@ -210,11 +341,88 @@ function installHelpers() {
     async d3() {
       return import(new URL('js/ui/dice3d.js', document.baseURI).href);
     },
-    /** Les dés du combat sont posés (lancer 3D fini). */
-    async landed(ms = 8000) {
+    /** fx.js (annonces), même instance que celle de l'écran de combat. */
+    fxm: null,
+    async fx() {
+      return (this.fxm ??= await import(new URL('js/ui/ossuaire/fx.js', document.baseURI).href));
+    },
+    /** Relevé de l'écran de combat (window.__oss.combat.debug, mode test). */
+    dbg() {
+      return window.__oss.combat.debug?.() ?? null;
+    },
+    /** Relevés de la passe UX 2 : valeurs avant Lancer, effet avant l'atterrissage, ordre des boutons. */
+    viol: [],
+    note(msg) {
+      if (!this.viol.includes(msg)) this.viol.push(msg);
+    },
+    /** Valeurs de dés présentes dans le DOM (#app et doubles de dés). Un dé scellé (malédiction) ne montre que son
+     *  type sous le cadenas, pas une valeur tirée : il n'est pas compté. */
+    diceInDom() {
+      return [...document.querySelectorAll('#app .oss-combat [data-v], #app .oss-combat .die[data-slot], #die-ghosts [data-v]')].filter((e) => !e.closest('.is-sealed')).length;
+    },
+    bar() {
+      return [...document.querySelectorAll('#app .oss-cb-actions [data-act]')].map((b) => `${b.dataset.act}${b.classList.contains('btn-primary') ? '*' : ''}`);
+    },
+    /** Aucun effet pendant un lancer, et le premier effet d'un lancer après son atterrissage. */
+    checkEffects(where) {
+      const d = this.dbg();
+      if (!d) return;
+      if (d.early.length) this.note(`${where} : effet pendant le lancer (${d.early.join(', ')})`);
+      if (d.landed && d.firstEffectAt != null && d.landedAt > 0 && d.firstEffectAt < d.landedAt) this.note(`${where} : ${d.firstEffect} ${d.landedAt - d.firstEffectAt} ms avant l'atterrissage`);
+    },
+    /** Le tour attend « Lancer » : rien dans le DOM, un seul bouton. */
+    checkGate(where) {
+      const d = this.dbg();
+      if (!d?.gated) return false;
+      const n = this.diceInDom();
+      if (n) this.note(`${where} : ${n} valeur(s) de dé dans le DOM avant Lancer`);
+      const bar = this.bar();
+      if (bar.join() !== 'oss-cb-roll*') this.note(`${where} : barre avant Lancer ${bar.join(',') || '(vide)'}`);
+      return true;
+    },
+    /** Un toucher sur l'écran : abrège l'annonce en cours et accélère la suite (fx.js et combat l'écoutent). */
+    tapSkip() {
+      document.body.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, cancelable: true, pointerType: 'touch' }));
+    },
+    /** Attend la fin des séquences du combat (annonces comprises), en les abrégeant si `skip`. */
+    async settle(ms = 30000, skip = true) {
+      const F = await this.fx();
+      return this.until(() => {
+        const d = this.dbg();
+        const busy = (d && (d.busy || !d.landed)) || F.fxBusy();
+        if (busy && skip) this.tapSkip();
+        return !busy;
+      }, ms, 120);
+    },
+    /** Les dés du combat sont posés (promesse d'atterrissage du combat ; repli : le moteur 3D). */
+    async landed(ms = 12000) {
       const D = await this.d3();
       await sleep(120);
-      return this.until(() => !D.rolling(), ms);
+      const ok = await this.until(() => {
+        const d = this.dbg();
+        return d ? d.landed : !D.rolling();
+      }, ms);
+      this.checkEffects('atterrissage');
+      return ok;
+    },
+    /** Début de tour : attend « Lancer », relève l'état du verrou, touche « Lancer », attend l'atterrissage. */
+    async roll(where = 'combat', ms = 30000) {
+      await this.until(() => {
+        const d = this.dbg();
+        const c = this.s().run?.combat;
+        return !c || (d && !d.busy && (d.gated || (d.landed && c.phase === 'selecting')));
+      }, ms, 80);
+      await sleep(80);
+      if (this.checkGate(where)) {
+        this.click('#app [data-act="oss-cb-roll"]');
+        await this.landed();
+        await this.until(() => !this.dbg()?.busy, 8000);
+        const c = this.s().run?.combat;
+        if (c?.phase === 'selecting') {
+          const bar = this.bar();
+          if (bar.join() !== 'oss-cb-best,oss-cb-bank*,oss-cb-reroll') this.note(`${where} : barre après le lancer ${bar.join(',')}`);
+        }
+      }
     },
     /** Run remise sur la carte, première rangée atteignable. */
     toMap() {
@@ -254,8 +462,9 @@ function installHelpers() {
     },
     /** Combat en cours : garde un 1 et encaisse par l'interface (ennemi à `hp` PV, sans bouclier). */
     async bankOne(hp) {
+      await this.roll('encaissement');
       await this.landed();
-      await this.until(() => document.querySelector('[data-act="oss-cb-bank"]') && this.s().run.combat.phase === 'selecting', 6000);
+      await this.until(() => document.querySelector('[data-act="oss-cb-bank"]') && this.s().run.combat.phase === 'selecting' && !this.dbg()?.busy, 8000);
       if (hp != null) this.act((run) => Object.assign(run.combat.enemy, { hp, shield: 0 }));
       this.setTable([1, 2, 3, 4, 6, 2]);
       await this.landed();
@@ -264,14 +473,21 @@ function installHelpers() {
       this.act(this.o.combat.toggleHold, slot);
       await sleep(80);
       this.click('[data-act="oss-cb-bank"]');
+      return Date.now();
+    },
+    /** Un effet de ce genre (fxFarkle, fxEnemy, fxBanner…) s'est montré depuis `t`. */
+    async effect(kind, t, ms = 15000) {
+      return this.until(() => (this.dbg()?.effects ?? []).some((e) => e.kind === kind && e.t >= t), ms, 60);
     },
     /** Combat en cours : Farkle (aucune grâce, table sans combinaison). */
     async farkle() {
+      await this.roll('Farkle');
       await this.landed();
-      await this.until(() => this.s().run.combat.phase === 'selecting', 6000);
+      await this.until(() => this.s().run.combat.phase === 'selecting' && !this.dbg()?.busy, 8000);
       this.act((run) => (run.combat.grace = 0));
       this.setTable([2, 3, 4, 6, 2, 3]);
       this.act(this.o.combat.checkFarkle);
+      return Date.now();
     },
   };
 }
@@ -282,7 +498,7 @@ function installHelpers() {
   const report = [];
   let fails = 0;
 
-  async function openPage(size) {
+  async function openPage(size, query = '') {
     const ctx = await browser.newContext({ viewport: { width: size.width, height: size.height }, deviceScaleFactor: 2, isMobile: true, hasTouch: true, serviceWorkers: 'block' });
     await ctx.route('**/api/**', (r) => r.fulfill({ status: 503, body: '' }));
     await ctx.addInitScript(({ t, b }) => {
@@ -300,10 +516,11 @@ function installHelpers() {
       errors.push(m.text());
     });
     page.on('pageerror', (e) => errors.push(`pageerror: ${e.message}`));
-    await page.goto(`${BASE}?test=1`);
+    await page.goto(`${BASE}?test=1${query}`);
     await page.waitForFunction(() => window.__dk && window.__oss && document.body.dataset.screen, null, { timeout: 15000 });
     await page.evaluate(() => document.fonts.ready);
     await page.evaluate(installHelpers);
+    await page.evaluate(() => window.__ok.fx());
     // entrée par la bannière de l'écran Jouer
     await page.click('[data-act="setup-opt"][data-v="ossuaire"]');
     await page.waitForFunction(() => document.body.dataset.screen === 'ossuaire' && document.body.dataset.oss === 'home', null, { timeout: 5000 });
@@ -312,7 +529,7 @@ function installHelpers() {
   }
 
   for (const size of SCREENS ? SIZES : []) {
-    const { ctx, page, errors, known } = await openPage(size);
+    let { ctx, page, errors, known } = await openPage(size);
     const check = async (label, prep, wait = 500, opts = {}) => {
       const before = errors.length;
       let prepErr = null;
@@ -331,24 +548,26 @@ function installHelpers() {
       const m = await page.evaluate(measure, { min: MIN, safeT: size.safeT, safeB: size.safeB, known });
       m.errors = errors.slice(before);
       if (prepErr) m.errors.unshift(`préparation : ${prepErr}`);
-      const wrong = opts.expect && opts.expect !== `${m.oss}${m.sheet ? '+feuille' : ''}`;
-      const ok = !m.hscroll.length && !m.small.length && !m.safeN && m.primary <= 1 && !m.offBar.length && !m.rawText.length && !m.unknown.length && !m.vscroll && !m.errors.length && !wrong;
+      // relevés du combat (verrou Lancer, ordre des boutons, effets avant l'atterrissage) faits pendant la préparation
+      m.combat = await page.evaluate(() => {
+        window.__ok.checkEffects('mesure');
+        return window.__ok.viol.splice(0);
+      });
+      const { ok, flags } = verdict(m, opts.expect);
       if (!ok) fails++;
       report.push({ size: size.name, label, ok, ...m });
-      const flags = [
-        wrong ? `écran attendu ${opts.expect}` : '',
-        m.hscroll.length ? `défilement ${m.hscroll.join(', ')}` : '',
-        m.small.length ? `cibles < 44 : ${m.small.join(', ')}` : '',
-        m.safeN ? `zones sûres : ${m.safe.join(', ')}` : '',
-        m.primary > 1 ? `principal : ${m.primaryList.join(', ')}` : '',
-        m.offBar.length ? `principal hors de la barre du bas : ${m.offBar.join(', ')}` : '',
-        m.rawText.length ? `texte brut : ${m.rawText.join(' ; ')}` : '',
-        m.unknown.length ? `actions inconnues : ${m.unknown.join(', ')}` : '',
-        m.vscroll ? `combat défile : ${m.vscroll}` : '',
-        m.errors.length ? `console : ${m.errors.join(' | ')}` : '',
-      ].filter(Boolean);
       const note = m.primary === 0 ? ' (aucun principal)' : '';
       console.log(`${size.name}  ${label.padEnd(24)} [${m.oss}/${m.phase}${m.sheet ? '+feuille' : ''}]  ${flags.length ? flags.join(' · ') : 'ok'}${note}`);
+    };
+    /** Mesure de l'écran courant (entrées finies), sans préparation : pour les boucles (cartes de tuto). */
+    const measureNow = async () => {
+      await page.evaluate(() => Promise.race([
+        Promise.all(document.getAnimations().filter((a) => a.effect?.getTiming?.().iterations !== Infinity).map((a) => a.finished.catch(() => {}))),
+        new Promise((r) => setTimeout(r, 1500)),
+      ]));
+      const m = await page.evaluate(measure, { min: MIN, safeT: size.safeT, safeB: size.safeB, known });
+      m.combat = await page.evaluate(() => window.__ok.viol.splice(0));
+      return m;
     };
     const closeSheet = () => page.evaluate(() => window.__dk.core.closeModal());
 
@@ -362,7 +581,28 @@ function installHelpers() {
     await check('feuille Sac', () => window.__ok.click('#app [data-act="oss-bag"]'), 450, { expect: 'map+feuille' });
     await check('feuille Info (dé)', () => window.__ok.click('#sheet [data-act="oss-info"][data-kind="die"]'), 450, { expect: 'map+feuille' });
     await closeSheet();
+    // feuilles d'info ouvertes par l'action du kit (recouvrements : le Dé de braise du retour de Romain compris)
+    const info = (kind, id) => () => import(new URL('js/ui/ossuaire/kit.js', document.baseURI).href).then((k) => k.actions['oss-info']({ dataset: { kind: window.__ok.arg[0], id: window.__ok.arg[1] } }, window.__dk.core));
+    for (const [label, kind, id] of [
+      ['feuille Info (Dé de braise)', 'die', 'braise'],
+      ['feuille Info (relique)', 'relic', null],
+      ['feuille Info (trait)', 'trait', 'ardent'],
+      ['feuille Info (rune, carte)', 'rune', null],
+      ['feuille Info (combinaison)', 'combo', 'fullStraight'],
+    ]) {
+      await page.evaluate(({ kind, id }) => {
+        const C = window.__oss.content;
+        const pick = id ?? Object.keys(kind === 'relic' ? C.RELICS : C.RUNES)[0];
+        window.__ok.arg = [kind, pick];
+      }, { kind, id });
+      await check(label, info(), 450, { expect: 'map+feuille' });
+      await closeSheet();
+    }
+    await check('feuille terme (poison)', () => import(new URL('js/ui/ossuaire/glossary.js', document.baseURI).href).then((g) => g.actions['oss-kw']({ dataset: { k: 'poison' } }, window.__dk.core)), 450, { expect: 'map+feuille' });
+    await check('feuille terme (mult)', () => window.__ok.click('#sheet [data-act="oss-kw"][data-k="mult"], #sheet [data-act="oss-kw"]'), 450, { expect: 'map+feuille' });
+    await closeSheet();
     await check('feuille Menu', () => window.__ok.click('#app [data-act="oss-menu"]'), 450, { expect: 'map+feuille' });
+    await check('feuille Règles', () => window.__ok.click('#sheet [data-act="oss-rules"]'), 450, { expect: 'map+feuille' });
     await closeSheet();
     await check('feuille Info (nœud)', async () => {
       const el = document.querySelector('#app [data-act="oss-info"]');
@@ -370,31 +610,40 @@ function installHelpers() {
       el.click();
     }, 450);
     await closeSheet();
+    await check('carte (salle choisie)', async () => {
+      const ok = window.__ok;
+      ok.toMap();
+      ok.click('#app [data-act="oss-map-sel"][data-state="reachable"]');
+    }, 450, { expect: 'map' });
 
-    // combat : dés lancés et posés
-    await check('combat (dés posés)', async () => {
+    // combat : le tapis attend « Lancer » (aucune valeur dans le DOM), puis dés lancés et posés
+    await check('combat (avant Lancer)', async () => {
       const ok = window.__ok;
       ok.act((run) => (run.hp = run.maxHp));
       await ok.enter('combat');
-      await ok.landed();
-    }, 600, { expect: 'combat' });
+      if (!(await ok.until(() => ok.dbg()?.gated && !ok.dbg()?.busy, 8000))) throw new Error('pas de verrou « Lancer » au début du combat');
+      ok.checkGate('début de combat');
+    }, 400, { expect: 'combat' });
+    await check('combat (dés posés)', () => window.__ok.roll('premier lancer'), 600, { expect: 'combat' });
     await check('feuille Info (ennemi)', () => window.__ok.click('#app [data-act="oss-cb-foe"]'), 450, { expect: 'combat+feuille' });
+    await closeSheet();
+    await check('feuille Ce tour', () => window.__ok.click('#app [data-act="oss-cb-tally"]'), 450, { expect: 'combat+feuille' });
     await closeSheet();
     await check('combat Farkle', async () => {
       const ok = window.__ok;
-      await ok.farkle();
-      await ok.landed();
-      await ok.until(() => document.querySelector('.oss-cb-over.is-bust'), 6000);
+      const t = await ok.farkle();
+      if (!(await ok.effect('fxFarkle', t, 10000))) throw new Error('pas d’annonce de Farkle');
     }, 200, { expect: 'combat' });
     await check('tour ennemi', async () => {
       const ok = window.__ok;
-      if (!(await ok.until(() => ok.s().run.combat?.phase === 'enemyTurn', 6000))) throw new Error('pas de tour ennemi');
-      await ok.until(() => ok.s().run.combat?.turnNumber > 1 || document.querySelector('.oss-cb-stamp:not(:empty), [data-cb-stamp]'), 3000);
-    }, 300, { expect: 'combat' });
+      const t = Date.now() - 4000;
+      if (!(await ok.effect('fxEnemy', t, 20000))) throw new Error('pas de tour ennemi annoncé');
+    }, 200, { expect: 'combat' });
     await check('combat (nouveau tour)', async () => {
       const ok = window.__ok;
-      await ok.until(() => ok.s().run.combat?.phase === 'selecting', 8000);
-      await ok.landed();
+      if (!(await ok.until(() => ok.dbg()?.gated && !ok.dbg()?.busy, 20000))) throw new Error('le nouveau tour n’attend pas « Lancer »');
+      ok.checkGate('nouveau tour');
+      await ok.roll('nouveau tour');
     }, 1200, { expect: 'combat' });
     await check('feuille Info (rune)', async () => {
       const el = document.querySelector('#app [data-act="oss-cb-rune"], #app [data-act="oss-cb-fiole"]');
@@ -402,20 +651,27 @@ function installHelpers() {
       el.click();
     }, 450, { expect: 'combat+feuille' });
     await closeSheet();
+    await check('combat encaissement', async () => {
+      const ok = window.__ok;
+      // un ennemi solide : la séquence va jusqu'au tour ennemi ; mesure pendant les annonces (combinaison, calcul)
+      const t = await ok.bankOne(1e6);
+      if (!(await ok.effect('fxBank', t, 15000))) throw new Error('pas d’annonce « points × mult »');
+    }, 100, { expect: 'combat' });
     await check('combat victoire', async () => {
       const ok = window.__ok;
-      await ok.bankOne(1);
-      await ok.until(() => document.querySelector('.oss-cb-over.is-won'), 8000);
+      await ok.settle(40000);
+      const t = await ok.bankOne(1);
+      if (!(await ok.effect('fxBanner', t, 15000))) throw new Error('pas de bannière de victoire');
     }, 200, { expect: 'combat' });
     await check('butin', async () => {
       const ok = window.__ok;
-      await ok.until(() => ok.s().run.phase === 'reward', 8000);
+      await ok.until(() => ok.s().run.phase === 'reward', 12000);
     }, 500, { expect: 'reward' });
     await check('butin (élite)', async () => {
       const ok = window.__ok;
       await ok.enter('elite');
       await ok.bankOne(1);
-      await ok.until(() => ok.s().run.phase === 'reward', 12000);
+      await ok.until(() => ok.s().run.phase === 'reward', 15000);
     }, 500, { expect: 'reward' });
 
     // boss : seconde phase
@@ -425,15 +681,15 @@ function installHelpers() {
       const e = ok.s().run.combat.enemy;
       const def = ok.o.content.ENEMIES[e.defId];
       if (!def.phase2) throw new Error(`boss sans phase 2 : ${e.defId}`);
-      await ok.bankOne(Math.floor(e.maxHp * def.phase2.atHpPct) + 1);
-      if (!(await ok.until(() => document.querySelector('.oss-cb-over.is-phase'), 8000))) throw new Error('pas de surimpression de phase');
+      const t = await ok.bankOne(Math.floor(e.maxHp * def.phase2.atHpPct) + 1);
+      if (!(await ok.until(() => ok.s().run.combat?.enemy.phase === 2, 15000))) throw new Error('pas de seconde phase');
+      if (!(await ok.effect('fxBanner', t, 15000))) throw new Error('pas de bannière de seconde phase');
     }, 200, { expect: 'combat' });
     await check('Passeur', async () => {
       const ok = window.__ok;
-      await ok.until(() => !document.querySelector('.oss-cb-over.is-phase'), 6000);
-      await ok.until(() => ok.s().run.combat?.phase === 'selecting', 8000);
+      await ok.settle(40000);
       await ok.bankOne(1);
-      await ok.until(() => ok.s().run.phase === 'reward', 12000);
+      await ok.until(() => ok.s().run.phase === 'reward', 15000);
       ok.click('[data-act="oss-rew-leave"]');
       // butin laissé : la confirmation « Partir sans rien prendre ? »
       await ok.until(() => document.querySelector('#sheet:not([hidden]) [data-act="oss-rew-leave"][data-sure]'), 2000);
@@ -441,19 +697,21 @@ function installHelpers() {
       await ok.until(() => ok.s().run.phase === 'passeur', 2000);
     }, 500, { expect: 'passeur' });
 
-    // tripot : la mise, puis la partie
+    // tripot : la mise, puis la partie (elle commence aussi par « Lancer »)
     await check('tripot (mise)', async () => {
       const ok = window.__ok;
       ok.act((run) => (run.gold = 80));
       await ok.enter('gamble');
       ok.click('[data-act="oss-gam-stake"]');
     }, 400, { expect: 'gamble' });
-    await check('tripot (partie)', async () => {
+    await check('tripot (avant Lancer)', async () => {
       const ok = window.__ok;
       ok.click('[data-act="oss-gam-play"]');
       await ok.until(() => ok.s().run.phase === 'combat', 2000);
-      await ok.landed();
-    }, 800, { expect: 'combat' });
+      if (!(await ok.until(() => ok.dbg()?.gated, 6000))) throw new Error('la partie de tripot n’attend pas « Lancer »');
+      ok.checkGate('tripot');
+    }, 400, { expect: 'combat' });
+    await check('tripot (partie)', () => window.__ok.roll('tripot'), 800, { expect: 'combat' });
 
     for (const [label, kind] of [
       ['marchand', 'shop'],
@@ -465,6 +723,7 @@ function installHelpers() {
     ])
       await check(label, async (kind) => {
         const ok = window.__ok;
+        await ok.settle(20000);
         ok.act((run) => (run.gold = 300));
         await ok.enter(kind);
       }, 450, { expect: kind, arg: kind });
@@ -481,6 +740,10 @@ function installHelpers() {
       await ok.enter('forge');
       ok.click('[data-act="oss-forge-face"]');
     }, 400, { expect: 'forge' });
+    await check('forge (incrustation)', async () => {
+      const ok = window.__ok;
+      ok.click('[data-act="oss-forge-tab"][data-tab="trait"], [data-act="oss-forge-tab"]:not([aria-selected="true"])');
+    }, 400, { expect: 'forge' });
 
     // défaite (un vrai coup de l'ennemi à 1 PV), puis fin
     await check('fin défaite', async () => {
@@ -492,14 +755,17 @@ function installHelpers() {
       });
       // Farkle puis tour ennemi, jusqu'à ce qu'une intention frappe (une intention peut ne pas attaquer)
       for (let k = 0; k < 6 && ok.s().view !== 'end'; k++) {
-        await ok.until(() => ok.s().run.combat?.phase === 'selecting' || ok.s().view === 'end', 12000);
+        await ok.until(() => ok.s().view === 'end' || (ok.dbg()?.gated && !ok.dbg()?.busy), 20000);
         if (ok.s().view === 'end') break;
         ok.act((run) => {
           run.hp = 1;
           run.combat.playerGuard = 0;
         });
         await ok.farkle();
-        await ok.until(() => ok.s().view === 'end' || ok.s().run.combat?.phase === 'selecting', 15000);
+        await ok.until(() => {
+          ok.tapSkip();
+          return ok.s().view === 'end' || (ok.dbg()?.gated && !ok.dbg()?.busy);
+        }, 25000, 150);
       }
     }, 500, { expect: 'end' });
     await check('chapelle', async () => {
@@ -528,11 +794,120 @@ function installHelpers() {
       await ok.enter('boss');
       ok.act((run) => (run.combat.enemy.phase = 2));
       await ok.bankOne(1);
-      await ok.until(() => ok.s().view === 'end', 15000);
+      await ok.until(() => ok.s().view === 'end', 20000);
     }, 500, { expect: 'end' });
 
     report.push({ size: size.name, label: '(console, tout le passage)', errors });
     await ctx.close();
+
+    /* ---------------- Tutos (?tuto=1) : ils apparaissent, se passent, ne bloquent rien ---------------- */
+    if (TUTOS) {
+      ({ ctx, page, errors, known } = await openPage(size, '&tuto=1'));
+      const tutoOpen = () => page.evaluate(() => window.__ok.until(() => document.querySelector('#sheet:not([hidden]) .sheet.oss-tuto-sheet'), 6000));
+      const finishTuto = () => page.evaluate(async () => {
+        const ok = window.__ok;
+        for (let k = 0; k < 12 && document.querySelector('#sheet:not([hidden]) .oss-tuto-sheet'); k++) {
+          const b = document.querySelector('#sheet [data-act="oss-tuto-next"]') ?? document.querySelector('#sheet [data-act="oss-tuto-done"]');
+          if (!b) break;
+          b.click();
+          await ok.sleep(260);
+        }
+        return !document.querySelector('#sheet:not([hidden]) .oss-tuto-sheet');
+      });
+      await check('tuto accueil', async () => {
+        if (!(await window.__ok.until(() => document.querySelector('#sheet:not([hidden]) .sheet.oss-tuto-sheet'), 6000))) throw new Error('pas de tuto à la première ouverture');
+      }, 300, { expect: 'home+feuille' });
+      await check('tuto accueil passé', async () => {
+        const ok = window.__ok;
+        ok.click('#sheet [data-act="oss-tuto-done"]');
+        await ok.sleep(400);
+        const T = await import(new URL('js/ui/ossuaire/tuto.js', document.baseURI).href);
+        if (!T.isSeen('home')) throw new Error('« Passer » ne marque pas le tuto vu');
+      }, 300, { expect: 'home' });
+      await check('tuto préparation', async () => {
+        const ok = window.__ok;
+        ok.click('[data-act="oss-home-new"]');
+        if (!(await ok.until(() => document.querySelector('#sheet:not([hidden]) .oss-tuto-sheet'), 6000))) throw new Error('pas de tuto de préparation');
+      }, 300, { expect: 'prerun+feuille' });
+      if (!(await finishTuto())) console.log(`${size.name}  tuto préparation : la feuille ne se ferme pas`);
+      await check('tuto carte', async () => {
+        const ok = window.__ok;
+        ok.click('[data-act="oss-pre-go"]');
+        await ok.sleep(60);
+        document.querySelector('#sheet [data-act="oss-pre-go-yes"]')?.click();
+        if (!(await ok.until(() => document.querySelector('#sheet:not([hidden]) .oss-tuto-sheet'), 6000))) throw new Error('pas de tuto de carte');
+      }, 300, { expect: 'map+feuille' });
+      await finishTuto();
+      // premier combat : la série « combat » monte avant « Lancer » et ne le débloque pas
+      await check('tuto combat (carte 1)', async () => {
+        const ok = window.__ok;
+        ok.act((run) => (run.hp = run.maxHp));
+        await ok.enter('combat');
+        if (!(await ok.until(() => document.querySelector('#sheet:not([hidden]) .oss-tuto-sheet'), 8000))) throw new Error('pas de tuto au premier combat');
+        if (!ok.dbg()?.gated) throw new Error('le tuto de combat est passé après « Lancer »');
+        if (ok.diceInDom()) throw new Error('valeurs de dés dans le DOM sous le tuto');
+      }, 300, { expect: 'combat+feuille' });
+      for (let k = 2; k <= 8; k++) {
+        const more = await page.evaluate(() => !!document.querySelector('#sheet [data-act="oss-tuto-next"]'));
+        if (!more) break;
+        await check(`tuto combat (carte ${k})`, () => window.__ok.click('#sheet [data-act="oss-tuto-next"]'), 350, { expect: 'combat+feuille' });
+      }
+      await check('combat après le tuto', async () => {
+        const ok = window.__ok;
+        ok.click('#sheet [data-act="oss-tuto-done"]');
+        await ok.sleep(300);
+        if (document.querySelector('#sheet:not([hidden]) .oss-tuto-sheet')) await ok.sleep(600); // un tuto suivant en file (élite, rune…)
+        for (let k = 0; k < 6 && document.querySelector('#sheet:not([hidden]) .oss-tuto-sheet'); k++) {
+          (document.querySelector('#sheet [data-act="oss-tuto-done"]') ?? document.querySelector('#sheet [data-act="oss-tuto-next"]'))?.click();
+          await ok.sleep(300);
+        }
+        if (!ok.dbg()?.gated) throw new Error('après le tuto, le tapis n’attend plus « Lancer »');
+        await ok.roll('après le tuto');
+        if (ok.s().run.combat?.phase !== 'selecting' && ok.s().run.combat?.phase !== 'busted') throw new Error(`après Lancer : phase ${ok.s().run.combat?.phase}`);
+        // un tuto de moment calme peut suivre l'atterrissage (Farkle, dés brûlants…) : il se ferme, rien n'est bloqué
+        await ok.sleep(900);
+        for (let k = 0; k < 6 && document.querySelector('#sheet:not([hidden]) .oss-tuto-sheet'); k++) {
+          (document.querySelector('#sheet [data-act="oss-tuto-done"]') ?? document.querySelector('#sheet [data-act="oss-tuto-next"]'))?.click();
+          await ok.sleep(300);
+        }
+      }, 600, { expect: 'combat' });
+      // chacune des cartes des tutos (tuto.show), mesurée comme une feuille, sur l'écran de combat
+      const keys = await page.evaluate(async () => (await import(new URL('js/ui/ossuaire/tuto.js', document.baseURI).href)).KEYS.map((k) => k.key));
+      let cards = 0;
+      const bad = [];
+      for (const key of keys) {
+        const before = errors.length;
+        await page.evaluate(async (key) => {
+          const T = await import(new URL('js/ui/ossuaire/tuto.js', document.baseURI).href);
+          await window.__ok.settle(20000);
+          T.show(window.__dk.core, key);
+        }, key);
+        for (let n = 1; n <= 8; n++) {
+          await page.waitForTimeout(260);
+          const m = await measureNow();
+          m.errors = errors.slice(before);
+          if (!m.sheet) {
+            bad.push(`${key} : pas de feuille`);
+            break;
+          }
+          cards++;
+          const v = verdict(m, null);
+          if (!v.ok) bad.push(`${key} carte ${n} : ${v.flags.join(' · ')}`);
+          const next = await page.evaluate(() => {
+            const b = document.querySelector('#sheet [data-act="oss-tuto-next"]');
+            if (b) b.click();
+            return !!b;
+          });
+          if (!next) break;
+        }
+        await page.evaluate(() => (document.querySelector('#sheet [data-act="oss-tuto-done"]') ?? document.querySelector('#sheet [data-act="close"]'))?.click());
+      }
+      if (bad.length) fails++;
+      report.push({ size: size.name, label: 'tutos (toutes les cartes)', ok: !bad.length, cards, bad });
+      console.log(`${size.name}  ${'tutos (24, carte à carte)'.padEnd(24)} ${keys.length} tutos, ${cards} cartes  ${bad.length ? bad.join(' | ') : 'ok'}`);
+      report.push({ size: size.name, label: '(console, passage tutos)', errors });
+      await ctx.close();
+    }
   }
 
   /* ---------------------------------------------------------------- */
@@ -540,7 +915,8 @@ function installHelpers() {
   /* ---------------------------------------------------------------- */
   if (DESCENT) {
     const size = SIZES[0];
-    const { ctx, page, errors, known } = await openPage(size);
+    // avec les tutos (sauf --sans-tutos) : le joueur les feuillette par leur bouton principal, ils ne bloquent rien
+    const { ctx, page, errors, known } = await openPage(size, TUTOS ? '&tuto=1' : '');
     const out = await page.evaluate(async (known) => {
       const ok = window.__ok;
       const log = [];
@@ -578,6 +954,8 @@ function installHelpers() {
         run.hp = 1500;
       });
       let stuck = 0;
+      let waited = 0;
+      let gates = 0;
       let lastSig = '';
       let combats = 0;
       let fullCombat = false;
@@ -597,10 +975,21 @@ function installHelpers() {
         const run = s.run;
         const c = run?.combat;
         const sig = JSON.stringify([screen, run?.phase, run?.hp, run?.gold, run?.currentNodeId, c?.phase, c?.turnNumber, c?.enemy?.hp, c?.dice?.map((d) => d.state + d.rollId), document.querySelector('#sheet:not([hidden])') ? 1 : 0, document.querySelector('#app')?.innerHTML.length]);
+        // une séquence du combat (dés en vol, annonces, tour ennemi) : on attend en touchant l'écran pour l'abréger,
+        // sans compter ces relevés comme « sans issue » (au plus 60 s d'affilée)
+        const dbg = screen === 'combat' ? ok.dbg() : null;
+        if (dbg) ok.checkEffects('descente');
+        if (dbg && (dbg.busy || !dbg.landed)) {
+          if (++waited > 400) return { error: `séquence de combat sans fin : ${c?.phase ?? ''}`, log: log.slice(-25), seenScreens, kinds, combats, fullCombat, unknown: [...unknown], viol: ok.viol.slice() };
+          ok.tapSkip();
+          await ok.sleep(150);
+          continue;
+        }
+        waited = 0;
         if (sig === lastSig) stuck++;
         else stuck = 0;
         lastSig = sig;
-        if (stuck > 120) return { error: `sans issue : ${screen}/${run?.phase}/${c?.phase ?? ''}`, log: log.slice(-25), seenScreens, kinds, combats, fullCombat, unknown: [...unknown] };
+        if (stuck > 120) return { error: `sans issue : ${screen}/${run?.phase}/${c?.phase ?? ''}`, log: log.slice(-25), seenScreens, kinds, combats, fullCombat, unknown: [...unknown], viol: ok.viol.slice() };
         // une feuille ouverte (confirmation…) : son bouton principal, sinon on la ferme
         const sheet = document.querySelector('#sheet:not([hidden]) .sheet');
         if (sheet) {
@@ -630,14 +1019,21 @@ function installHelpers() {
               acted = true;
               break;
             }
+            // début de tour : le tapis attend « Lancer » (aucune valeur dans le DOM, un seul bouton)
+            if (dbg?.gated) {
+              ok.checkGate('descente');
+              gates++;
+              acted = first('#app [data-act="oss-cb-roll"]');
+              break;
+            }
             if (c?.phase !== 'selecting') break;
+            const bar = ok.bar();
+            if (bar.length === 3 && bar.join() !== 'oss-cb-best,oss-cb-bank*,oss-cb-reroll') ok.note(`descente : barre ${bar.join(',')}`);
             // on garde par le bouton « garder le meilleur », puis on encaisse ; au premier combat, on garde un dé
-            // à la main et on relance une fois pour jouer chaque geste
-            const D = await ok.d3();
-            if (D.rolling()) break;
+            // à la main et on relance une fois pour jouer chaque geste (premier lancer du tour : rolls vaut 1)
             const held = c.dice.some((d) => d.state === 'held');
             if (!held) {
-              if (combats === 0 && c.turn.rolls === 0) {
+              if (combats === 0 && c.turn.rolls === 1) {
                 const die = q('#app [data-act="oss-cb-hold"]')[0];
                 if (die) {
                   tap(die);
@@ -651,7 +1047,7 @@ function installHelpers() {
               break;
             }
             const table = c.dice.filter((d) => d.state === 'table').length;
-            if (combats === 0 && c.turn.rolls === 0 && table >= 3) acted = first('#app [data-act="oss-cb-reroll"]:not([disabled])');
+            if (combats === 0 && c.turn.rolls === 1 && table >= 3) acted = first('#app [data-act="oss-cb-reroll"]:not([disabled])');
             if (!acted) acted = first('#app [data-act="oss-cb-bank"]:not([disabled])');
             if (!acted) acted = first('#app [data-act="oss-cb-best"]');
             break;
@@ -716,7 +1112,16 @@ function installHelpers() {
         await ok.sleep(acted ? 120 : 150);
       }
       const s = ok.s();
+      let tutos = [];
+      try {
+        tutos = Object.keys(JSON.parse(localStorage.getItem('des-de-taverne.ossuaire.tuto.v1') ?? '{}').seen ?? {});
+      } catch {
+        /* stockage illisible : relevé vide */
+      }
       return {
+        viol: ok.viol.slice(),
+        gates,
+        tutos,
         error: document.body.dataset.oss === 'end' ? null : `pas de fin : ${document.body.dataset.oss}/${s.run?.phase}`,
         end: s.run?.phase ?? null,
         biomes: s.run?.biomePath ?? [],
@@ -731,12 +1136,14 @@ function installHelpers() {
         log: log.slice(-12),
       };
     }, known);
-    const okD = !out.error && !errors.length && !out.unknown.length;
+    const okD = !out.error && !errors.length && !out.unknown.length && !(out.viol ?? []).length;
     if (!okD) fails++;
     report.push({ size: size.name, label: 'descente', ok: okD, ...out, errors });
     console.log(`\ndescente : ${okD ? 'ok' : 'DÉFAUT'}${out.error ? ` · ${out.error}` : ''}${errors.length ? ` · console : ${errors.join(' | ')}` : ''}${out.unknown.length ? ` · actions inconnues : ${out.unknown.join(', ')}` : ''}`);
     console.log(`  fin ${out.end}, biomes ${(out.biomes ?? []).join(' → ')}, ${out.steps} gestes${out.lastStand ? ' (menée à sa fin à 9 min : 1 PV)' : ''}`);
     console.log(`  écrans vus : ${Object.entries(out.seenScreens).map(([k, v]) => `${k}×${v}`).join(', ')}`);
+    console.log(`  « Lancer » touché ${out.gates ?? 0} fois ; tutos vus : ${(out.tutos ?? []).join(', ') || 'aucun'}`);
+    if ((out.viol ?? []).length) console.log(`  combat : ${out.viol.join(' ; ')}`);
     console.log(`  salles entrées : ${Object.entries(out.kinds).map(([k, v]) => `${k}×${v}`).join(', ')}`);
     if (out.stats) console.log(`  stats : ${JSON.stringify(out.stats)}`);
     if (out.error) console.log(`  derniers gestes : ${out.log.join(' ; ')}`);

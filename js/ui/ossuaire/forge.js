@@ -12,6 +12,7 @@
 import * as session from './session.js';
 import { screenHead, infoAttrs, ossDie } from './kit.js';
 import { routeScreen, routeUi, dieFaces, dieName, traitName, art } from './reward.js';
+import { kwText } from './glossary.js';
 import { run as R, content as C } from '../../ossuaire/index.js';
 
 const st = () => session.state();
@@ -89,7 +90,7 @@ function traitShop(ctx, ui) {
       const on = ui.trait === t;
       return `<li><button type="button" class="card oss-rt-choice oss-rt-trait-offer" data-act="oss-forge-trait" data-trait="${core.esc(t)}" aria-pressed="${on ? 'true' : 'false'}" data-key="to-${core.esc(t)}">
         <span class="oss-rt-choice-name"><span class="oss-rt-trait-mark" aria-hidden="true">${art('traitMark', t, { size: 20 })}</span>${core.esc(def?.name ?? t)}</span>
-        <span class="oss-rt-choice-desc">${core.esc(def?.desc ?? '')}</span>
+        <span class="oss-rt-choice-desc">${kwText(def?.desc ?? '', { inert: true })}</span>
         <span class="oss-rt-choice-meta num">${core.esc(`${R.forgeTraitPrice(run, t)} or`)}</span>
       </button></li>`;
     })

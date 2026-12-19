@@ -20,9 +20,31 @@
 //   runeSheet(core, run, c, i)     une rune : effet, quand l'utiliser, bouton « Utiliser » (oss-cb-rune-use)
 //   fioleSheet(core, run)          fiole : soin, charges, bouton « Boire » (oss-cb-fiole-use)
 //   noteSheet(core, run, c, k)     Garde ou Grâce : ce que c'est, combien
+//
+// Modules des autres rôles (docs/ossuaire/CONTRAT-V2-UX.md, API figées) chargés ici une fois, sans faire tomber
+// l'écran s'il en manque un (EXT.x vaut alors null et l'écran garde un repli sobre) :
+//   EXT.mat   ./mat.js       matHtml, mattoHtml, mountMat
+//   EXT.fx    ./fx.js        fxCombo, fxStep, fxBank, fxDamage, fxFarkle, fxEnemy, fxStatus, fxBanner, fxSkip, FX_PACE
+//   EXT.gl    ./glossary.js  kwText, statusChips, TERMS
+//   EXT.tuto  ./tuto.js      maybe(core, key)
+//   kw(core, text)           texte échappé, mots-clés de règle cliquables (kwText) ; échappé seul sans glossaire
+//   baseMult(run)            mult de départ d'un tour (1 + 0,5 par parchemin de Brutalité + bonus de run)
 import { AFFIXES, BIOMES, COMBOS, CURSES, DICE, RELICS, RUNES, RUN_CURSES, TRAITS, getEnemy } from '../../ossuaire/content/index.js';
 import { POISON_PCT, currentIntent, intentLabel } from '../../ossuaire/core/combat.js';
 import { fioleHeal, fiolesBlocked } from '../../ossuaire/core/run.js';
+
+const optional = (p) => import(p).catch(() => null);
+const [mat, fx, gl, tuto] = await Promise.all([optional('./mat.js'), optional('./fx.js'), optional('./glossary.js'), optional('./tuto.js')]);
+export const EXT = { mat, fx, gl, tuto };
+
+/** Texte de règle : échappé, mots-clés cliquables (feuille du terme) quand le glossaire est là. */
+export const kw = (core, text) => (gl?.kwText ? gl.kwText(String(text ?? '')) : core.esc(text));
+
+/** Un terme du glossaire existe (sinon on ne pose pas de lien vers sa feuille). */
+export const hasTerm = (id) => !!gl?.TERMS?.[id];
+
+/** Mult de départ d'un tour (lecture de freshTurn du moteur : 1 + 0,5 × Brutalité + bonus de la run). */
+export const baseMult = (run) => 1 + 0.5 * (run.scrolls?.brutalite ?? 0) + (run.mods?.baseMult ?? 0);
 
 /* ------------------------------------------------------------------ */
 /* Dés                                                                 */
@@ -213,8 +235,9 @@ export function sourceInfo(ev, run) {
 /* Feuilles                                                            */
 /* ------------------------------------------------------------------ */
 
+/** Ligne de feuille ; `sub` est un texte de règle (passé par kw). */
 const row = (core, k, v, sub = '') =>
-  `<div class="oss-cb-dl-row"><dt>${core.esc(k)}</dt><dd>${v}${sub ? `<small>${core.esc(sub)}</small>` : ''}</dd></div>`;
+  `<div class="oss-cb-dl-row"><dt>${core.esc(k)}</dt><dd>${v}${sub ? `<small>${kw(core, sub)}</small>` : ''}</dd></div>`;
 
 function intentNext(def, c, run) {
   const pattern = c.enemy.phase === 2 && def.phase2 ? def.phase2.pattern : def.pattern;
@@ -266,34 +289,34 @@ export function foeSheet(core, run, c) {
     row(core, 'PV', `${fmt(e.hp)} / ${fmt(e.maxHp)}`, mark !== null ? `Change de phase sous ${Math.round(mark * 100)} % de ses PV.` : ''),
     e.shield > 0 ? row(core, 'Bouclier', fmt(e.shield), 'Absorbe vos dégâts, tombe au début de son tour.') : '',
     e.strength > 0 ? row(core, 'Force', `+${fmt(e.strength)}`, 'Ajoutée à chacun de ses coups.') : '',
-    e.poison > 0 ? row(core, 'Poison', fmt(e.poison), `Au début de son tour : −${fmt(poisonLoss(e.maxHp, e.poison, e.hp))} PV, puis le poison baisse de 1.`) : '',
+    e.poison > 0 ? row(core, 'Poison', `${fmt(e.poison)} ${e.poison > 1 ? 'charges' : 'charge'}`, `Au début de son tour, il perd ${String(POISON_PCT * 100).replace('.', ',')} % de ses PV max par charge : −${fmt(poisonLoss(e.maxHp, e.poison, e.hp))} PV au prochain tour. Puis le poison perd une charge.`) : '',
     row(core, 'Intention', esc(intentLabel(intent)), intentExplain(intent, c)),
     next.length ? row(core, 'Ensuite', esc(next.join(', puis '))) : '',
   ].join('');
   const traits = [];
   if (e.affix) {
     const a = AFFIXES[e.affix];
-    traits.push(`<li><b>${esc(a?.name ?? e.affix)}</b> <span class="oss-cb-kind">affixe d’élite</span><p>${esc(a?.desc ?? '')}</p></li>`);
+    traits.push(`<li><b>${esc(a?.name ?? e.affix)}</b> <span class="oss-cb-kind">affixe d’élite</span><p>${kw(core, a?.desc ?? '')}</p></li>`);
   }
   if (e.passive) {
     const p = passiveInfo(e.passive, c.banks ?? 0, e.turnsPlayed ?? 0);
-    traits.push(`<li><b>${esc(p.name)}</b> <span class="oss-cb-kind">passif</span><p>${esc(p.desc)}</p></li>`);
+    traits.push(`<li><b>${esc(p.name)}</b> <span class="oss-cb-kind">passif</span><p>${kw(core, p.desc)}</p></li>`);
   }
-  if (def?.phase2 && e.phase === 2) traits.push(`<li><b>Seconde phase</b><p>${esc(def.phase2.text)}</p></li>`);
+  if (def?.phase2 && e.phase === 2) traits.push(`<li><b>Seconde phase</b><p>${kw(core, def.phase2.text)}</p></li>`);
   const curses = [];
   const rule = BIOMES[run.map?.biome]?.rule;
-  for (const id of c.activeCurses) curses.push(`<li><b>${esc(CURSES[id]?.name ?? id)}</b> <span class="oss-cb-kind">${id === rule?.curse ? 'règle du biome' : 'ce tour'}</span><p>${esc(CURSES[id]?.desc ?? '')}</p></li>`);
-  for (const id of c.pendingCurses) curses.push(`<li class="is-pending"><b>${esc(CURSES[id]?.name ?? id)}</b> <span class="oss-cb-kind">au prochain tour</span><p>${esc(CURSES[id]?.desc ?? '')}</p></li>`);
-  if (rule && !rule.curse) curses.push(`<li><b>${esc(rule.name)}</b> <span class="oss-cb-kind">règle du biome</span><p>${esc(rule.desc)}</p></li>`);
+  for (const id of c.activeCurses) curses.push(`<li><b>${esc(CURSES[id]?.name ?? id)}</b> <span class="oss-cb-kind">${id === rule?.curse ? 'règle du biome' : 'ce tour'}</span><p>${kw(core, CURSES[id]?.desc ?? '')}</p></li>`);
+  for (const id of c.pendingCurses) curses.push(`<li class="is-pending"><b>${esc(CURSES[id]?.name ?? id)}</b> <span class="oss-cb-kind">au prochain tour</span><p>${kw(core, CURSES[id]?.desc ?? '')}</p></li>`);
+  if (rule && !rule.curse) curses.push(`<li><b>${esc(rule.name)}</b> <span class="oss-cb-kind">règle du biome</span><p>${kw(core, rule.desc)}</p></li>`);
   for (const rc of run.runCurses ?? []) {
     if (rc.combatsLeft <= 0) continue;
     const d = RUN_CURSES[rc.defId];
-    curses.push(`<li><b>${esc(d?.name ?? 'Malédiction de descente')}</b> <span class="oss-cb-kind">malédiction de descente</span><p>${esc(d?.desc ?? '')} ${rc.combatsLeft > 1 ? `Encore ${rc.combatsLeft} combats gagnés.` : 'Se lève au prochain combat gagné.'}</p></li>`);
+    curses.push(`<li><b>${esc(d?.name ?? 'Malédiction de descente')}</b> <span class="oss-cb-kind">malédiction de descente</span><p>${kw(core, `${d?.desc ?? ''} ${rc.combatsLeft > 1 ? `Encore ${rc.combatsLeft} combats gagnés.` : 'Se lève au prochain combat gagné.'}`)}</p></li>`);
   }
   const log = c.log.slice(-6).reverse();
   return `<h2 class="sheet-title">${esc(name)}</h2>
     <p class="oss-cb-sub">${esc(tier)}</p>
-    ${def?.desc ? `<p class="sheet-text">${esc(def.desc)}</p>` : ''}
+    ${def?.desc ? `<p class="sheet-text">${kw(core, def.desc)}</p>` : ''}
     <dl class="oss-cb-dl">${rows}</dl>
     ${traits.length ? `<h3 class="oss-cb-h">Ce qui le rend dangereux</h3><ul class="oss-cb-list">${traits.join('')}</ul>` : ''}
     ${curses.length ? `<h3 class="oss-cb-h">Malédictions et règles</h3><ul class="oss-cb-list">${curses.join('')}</ul>` : ''}
@@ -308,7 +331,7 @@ export function tallySheet(core, run, c, list) {
   const formula = `${num(t.points)} × ${num(t.mult)}${Math.abs(t.xmult - 1) > 1e-9 ? ` × ${num(t.xmult)}` : ''} = ${num(product(t))}`;
   const items = list.map((ev) => {
     const info = sourceInfo(ev, run);
-    return `<li><b>${esc(ev.source)}</b>${info.kind ? ` <span class="oss-cb-kind">${esc(info.kind)}</span>` : ''}<span class="oss-cb-gain">${esc(ev.text)}</span>${info.desc ? `<p>${esc(info.desc)}</p>` : ''}</li>`;
+    return `<li><b>${esc(ev.source)}</b>${info.kind ? ` <span class="oss-cb-kind">${esc(info.kind)}</span>` : ''}<span class="oss-cb-gain">${esc(ev.text)}</span>${info.desc ? `<p>${kw(core, info.desc)}</p>` : ''}</li>`;
   });
   const later = [];
   const vitrail = t.vitrailScored.length;
@@ -317,23 +340,32 @@ export function tallySheet(core, run, c, list) {
   const f = c.wager ? 1 : damageFactor(c.enemy.passive, c.banks ?? 0);
   if (f < 1) later.push(`${c.enemy.passive?.kind === 'evasive' ? 'Esquive' : 'Cuirasse'} de l’ennemi : −${Math.round((1 - f) * 100)} % de dégâts.`);
   if (run.relics.length) later.push('Vos reliques peuvent encore ajouter des bonus.');
+  const base = num(baseMult(run));
   return `<h2 class="sheet-title">Ce tour</h2>
-    <p class="oss-cb-formula num">${esc(formula)}</p>
-    <p class="sheet-text">Dégâts = points × mult. Chaque combinaison mise de côté ajoute ses points et son mult, puis les traits des dés et les reliques.</p>
+    <p class="oss-cb-formula num" aria-label="${esc(`Points du tour ${formula.replace('=', 'égale')}`)}">${esc(formula)}</p>
+    <p class="oss-cb-formula-k"><span>Points du tour</span><span>Mult du tour</span><span>Dégâts</span></p>
+    <p class="sheet-text">${kw(core, `Les dégâts d’un encaissement valent points × mult. Chaque combinaison mise de côté ajoute ses points et son mult, puis les traits des dés et les reliques ajoutent les leurs.`)}</p>
+    <h3 class="oss-cb-h">Combien de temps ça compte</h3>
+    <ul class="oss-cb-scope">
+      <li><b>Ce tour seulement</b><span>${kw(core, `Les points et le mult. Un tour va du lancer à l’encaissement ou au Farkle. Au tour suivant, les points repartent de 0 et le mult de ${base}.`)}</span></li>
+      <li><b>Perdu sur un Farkle</b><span>${kw(core, 'Si aucun dé ne marque, les points et le mult du tour sont perdus, sans dégâts.')}</span></li>
+      <li><b>Toute la descente</b><span>${kw(core, 'Les niveaux des combinaisons (grimoires), les reliques, les traits gravés sur les dés et les parchemins. Chaque parchemin de Brutalité ajoute 0,5 au mult de départ de chaque tour.')}</span></li>
+    </ul>
+    <h3 class="oss-cb-h">Ce tour, déjà compté</h3>
     ${items.length ? `<ul class="oss-cb-list">${items.join('')}</ul>` : '<p class="oss-cb-note">Rien de mis de côté pour l’instant. Touchez les dés qui marquent.</p>'}
-    ${later.length ? `<h3 class="oss-cb-h">À l’encaissement</h3><ul class="oss-cb-plain">${later.map((l) => `<li>${esc(l)}</li>`).join('')}</ul>` : ''}`;
+    ${later.length ? `<h3 class="oss-cb-h">À l’encaissement</h3><ul class="oss-cb-plain">${later.map((l) => `<li>${kw(core, l)}</li>`).join('')}</ul>` : ''}`;
 }
 
-/** Une rune : effet et bouton d'usage (actif seulement si la phase le permet). */
-export function runeSheet(core, run, c, i) {
+/** Une rune : effet et bouton d'usage (actif seulement si la phase le permet et les dés sont lancés). */
+export function runeSheet(core, run, c, i, { locked = false } = {}) {
   const esc = core.esc;
   const def = RUNES[run.runes[i]];
   if (!def) return '<h2 class="sheet-title">Rune</h2><p class="sheet-text">Cette rune n’est plus là.</p>';
-  const ok = def.usableIn.includes(c.phase);
+  const ok = def.usableIn.includes(c.phase) && !locked;
   const when = def.usableIn.includes('busted') && !def.usableIn.includes('selecting') ? 'Seulement juste après un Farkle.' : def.usableIn.includes('busted') ? 'Pendant votre tour, ou juste après un Farkle.' : 'Pendant votre tour, avant d’encaisser.';
   return `<h2 class="sheet-title">${esc(def.name)}</h2>
-    <p class="sheet-text">${esc(def.desc)}</p>
-    <p class="oss-cb-note">${esc(when)} Elle disparaît une fois utilisée.</p>
+    <p class="sheet-text">${kw(core, def.desc)}</p>
+    <p class="oss-cb-note">${kw(core, `${when} Elle disparaît une fois utilisée.`)}${locked ? ' Lancez d’abord les dés.' : ''}</p>
     <div class="sheet-actions">
       <button class="btn btn-primary btn-block" type="button" data-act="oss-cb-rune-use" data-i="${i}"${ok ? '' : ' disabled'}>${ok ? 'Utiliser la rune' : 'Pas maintenant'}</button>
     </div>`;
@@ -357,10 +389,10 @@ export function fioleSheet(core, run) {
 export function noteSheet(core, run, c, k) {
   if (k === 'grace') {
     return `<h2 class="sheet-title">Grâce</h2>
-      <p class="sheet-text">Au premier Farkle d’un tour, une Grâce est dépensée d’office : les dés de la table sont relancés au lieu de perdre le tour.</p>
+      <p class="sheet-text">${kw(core, 'Au premier Farkle d’un tour, une Grâce est dépensée d’office : les dés de la table sont relancés au lieu de perdre le tour.')}</p>
       <dl class="oss-cb-dl">${row(core, 'Restantes', String(c.grace), 'Pour ce combat. Chaque parchemin de Tactique en donne une.')}</dl>`;
   }
   return `<h2 class="sheet-title">Garde</h2>
-    <p class="sheet-text">La Garde absorbe les coups de l’ennemi avant vos PV. Elle retombe à zéro au début de votre tour.</p>
+    <p class="sheet-text">${kw(core, 'La Garde absorbe les coups de l’ennemi avant vos PV. Elle retombe à zéro au début de votre tour.')}</p>
     <dl class="oss-cb-dl">${row(core, 'Garde', String(c.playerGuard))}</dl>`;
 }

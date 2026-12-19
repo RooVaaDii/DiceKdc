@@ -6,6 +6,7 @@
 import * as session from './session.js';
 import { cendreIcon, infoAttrs, ossDie, screenHead } from './kit.js';
 import * as ART from './art.js';
+import { kwText } from './glossary.js';
 import { BIOMES, DICE, ENEMIES, RELICS, UNLOCKS } from '../../ossuaire/content/index.js';
 import { buyUnlock, canBuyUnlock, isUnlocked } from '../../ossuaire/core/meta.js';
 
@@ -55,7 +56,7 @@ function unlockRow(core, meta, u) {
     : st === 'poor' ? `<span class="oss-unlock-note">Il manque <span class="num">${core.fmt(u.cost - meta.cendresBank)}</span> cendres</span>`
     : '';
   return `<li class="oss-unlock is-${st}" data-key="u-${core.esc(u.id)}">
-    <span class="oss-unlock-txt"><b>${core.esc(u.name)}</b><span>${core.esc(u.desc)}</span>${note}</span>
+    <span class="oss-unlock-txt"><b>${core.esc(u.name)}</b><span>${kwText(u.desc)}</span>${note}</span>
     ${side}
   </li>`;
 }
