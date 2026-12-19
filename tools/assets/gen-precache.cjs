@@ -8,6 +8,8 @@
  *       - le précache dépasse 4,5 Mo (installation hors ligne complète).
  *
  * Contenu : page, manifeste, css/**.css, js/**.js|mjs (dont js/vendor et js/ui), icons/*, fonts/*.woff2.
+ * Hors précache : img/ossuaire/** (portraits de l'Ossuaire), chargés à la demande et mis en cache au premier
+ *   affichage par sw.js (cachedApp) ; hors ligne avant ce premier affichage, le mode retombe sur ses sceaux SVG.
  * Branche minimale : ni sprites ni images ; deux polices (titres, boutons) en woff2.
  */
 'use strict';
@@ -17,6 +19,8 @@ const path = require('path');
 const ROOT = path.resolve(__dirname, '..', '..');
 const SW = path.join(ROOT, 'sw.js');
 const OFFLINE_BUDGET = 4.5 * 1024 * 1024;
+// Images chargées à la demande (pas d'installation hors ligne) : voir l'en-tête.
+const LAZY = /^img\/ossuaire\//;
 
 function walk(dir, filter) {
   const abs = path.join(ROOT, dir);
@@ -39,7 +43,7 @@ function collect() {
     walk('js', (f) => /\.(m?js)$/.test(f) && !/\.test\.m?js$/.test(f)),
     flat('icons', /\.(png|svg|webp|ico)$/),
     flat('fonts', /\.woff2$/),
-    walk('img', (f) => /\.(webp|svg|png)$/.test(f)),
+    walk('img', (f) => /\.(webp|svg|png)$/.test(f) && !LAZY.test(f)),
   ];
   return ['./', ...groups.flat()];
 }
@@ -72,7 +76,7 @@ function strayRefs(list) {
     let m;
     while ((m = re.exec(txt))) {
       const ref = m[1];
-      if (set.has(ref)) continue;
+      if (set.has(ref) || LAZY.test(ref)) continue;
       const exists = fs.existsSync(path.join(ROOT, ref));
       warn.push(`${f} -> ${ref}${exists ? ' (présent, non précaché)' : ' (ABSENT du disque)'}`);
     }

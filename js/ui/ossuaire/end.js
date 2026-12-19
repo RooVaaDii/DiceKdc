@@ -8,6 +8,16 @@ import { BIOME_COUNT, cendreIcon, roman } from './kit.js';
 import { kwText } from './glossary.js';
 import { BIOMES, CERCLES, ENEMIES, HERITAGES, MAX_CERCLE } from '../../ossuaire/content/index.js';
 import { currentNode } from '../../ossuaire/core/run.js';
+import * as ART from './art.js';
+
+/** Dessin de ./art.js protégé : un dessin en erreur donne '', jamais un écran cassé. */
+const portrait = (fn, ...args) => {
+  try {
+    return typeof fn === 'function' ? fn(...args) ?? '' : '';
+  } catch {
+    return '';
+  }
+};
 
 function path(core, run, won) {
   const last = run.biomePath.length - 1;
@@ -66,6 +76,10 @@ export function render({ core, s }) {
   const biome = BIOMES[run.map.biome];
   const killerId = currentNode(run)?.enemyId;
   const killer = !won && killerId ? ENEMIES[killerId]?.name : null;
+  // le portrait de qui vous a tué : seulement si la run le dit (salle de combat où l'on est tombé)
+  const killerNode = killer ? currentNode(run) : null;
+  const killerRank = killerNode?.kind === 'boss' ? 'boss' : killerNode?.kind === 'elite' ? 'elite' : 'normal';
+  const killerPic = killer ? portrait(ART.enemyPortrait, killerId, { size: 96, rank: killerRank, ribbon: false }) : '';
   const cercle = run.cercle ?? 0;
   const her = HERITAGES[run.heritage]?.name ?? 'Sans héritage';
   const sub = won
@@ -81,6 +95,7 @@ export function render({ core, s }) {
   return `<main class="screen oss oss-end ${won ? 'is-victory' : 'is-defeat'}" data-oss-screen="end" data-key="oss-end">
     <header class="oss-end-head">
       <h1 class="oss-end-title">${won ? 'Victoire' : 'Mort'}</h1>
+      ${killerPic ? `<span class="oss-end-killer is-${killerRank}" aria-hidden="true">${killerPic}</span>` : ''}
       <p class="oss-end-sub">${core.esc(sub)}</p>
     </header>
     ${path(core, run, won)}

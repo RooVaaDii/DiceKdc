@@ -77,6 +77,12 @@ function unlocks(core, meta) {
   }).join('');
 }
 
+/** Portrait d'un ennemi du codex sur son médaillon de rang ; repli : le sceau. */
+const foePic = (e, unknown = false) =>
+  draw(ART.enemyPortrait, e.id, { size: 52, rank: e.tier, unknown }) ||
+  (unknown ? '?' : draw(ART.enemySigil, e.id, { size: 36, boss: e.tier === 'boss', elite: e.tier === 'elite' }));
+/** Ennemi pas encore rencontré : sa silhouette (rang compris), un « ? », aucun nom. */
+const unknownFoe = (e) => `<li class="oss-codex-entry is-unknown is-foe t-${e.tier}" data-key="ce-${e.id}"><span class="oss-codex-vis" aria-hidden="true">${foePic(e, true)}</span><span class="oss-codex-name">Pas encore rencontré</span></li>`;
 const unknown = (key) => `<li class="oss-codex-entry is-unknown" data-key="${key}"><span class="oss-codex-vis" aria-hidden="true">?</span><span class="oss-codex-name">Pas encore rencontré</span></li>`;
 
 function codex(core, meta, tab) {
@@ -119,9 +125,9 @@ function codex(core, meta, tab) {
   } else {
     body = groups.map((g, k) => `<section class="oss-codex-biome" data-key="cb-${k}">
       <h3 class="oss-codex-h">${core.esc(g.title)}<span class="oss-count num">${count(g.list, seen.enemies)} sur ${g.list.length}</span></h3>
-      <ul class="oss-codex">${g.list.map((e) => (seen.enemies.has(e.id)
-        ? `<li class="oss-codex-entry t-${e.tier}" data-key="ce-${e.id}"><button type="button" ${infoAttrs('enemy', e.id)}><span class="oss-codex-vis" aria-hidden="true">${draw(ART.enemySigil, e.id, { size: 36, boss: e.tier === 'boss', elite: e.tier === 'elite' })}</span><span class="oss-codex-name">${core.esc(e.name)}</span></button></li>`
-        : unknown(`ce-${e.id}`))).join('')}</ul>
+      <ul class="oss-codex is-foes">${g.list.map((e) => (seen.enemies.has(e.id)
+        ? `<li class="oss-codex-entry t-${e.tier}" data-key="ce-${e.id}"><button type="button" ${infoAttrs('enemy', e.id)}><span class="oss-codex-vis" aria-hidden="true">${foePic(e)}</span><span class="oss-codex-name">${ART.rankBanner?.(core.esc(e.name), e.tier) ?? core.esc(e.name)}</span></button></li>`
+        : unknownFoe(e))).join('')}</ul>
     </section>`).join('');
   }
   return `${tabs}<p class="oss-sec-hint">Tout ce que vous avez croisé en descente. Le reste apparaîtra ici quand vous l’aurez rencontré.</p>${body}`;

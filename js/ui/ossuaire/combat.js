@@ -27,7 +27,7 @@
 // Date.now ; `early` liste les effets montrés pendant qu'un lancer roulait : doit rester vide).
 import * as session from './session.js';
 import { hud, relicChip } from './kit.js';
-import { enemySigil, runeIcon } from './art.js';
+import { enemyPortrait, rankBanner, runeIcon } from './art.js';
 import { drawFrames } from '../art.js';
 import * as dice from './combat-dice.js';
 import {
@@ -274,7 +274,9 @@ function foeHtml(core, run, c, preview) {
   const name = def?.name ?? 'L’ennemi';
   const hp = disp?.foeHp ?? e.hp;
   const shield = disp?.foeShield ?? e.shield;
-  const sigil = enemySigil(e.defId, { size: 56, boss: def?.tier === 'boss', elite: def?.tier === 'elite' });
+  // portrait peint sur son médaillon de rang (taille : --oss-pt de .oss-cb-sigil, selon l'écran) ; repli : le sceau
+  const rank = def?.tier === 'boss' ? 'boss' : def?.tier === 'elite' ? 'elite' : 'normal';
+  const sigil = enemyPortrait(e.defId, { rank, lazy: false, ribbon: rank === 'elite' ? (AFFIXES[e.affix]?.name ?? 'Élite') : false });
   if (c.wager) {
     const done = product(disp ?? tallyOf(c));
     const ghost = preview?.valid ? bankEstimate(run, c, preview) : null;
@@ -301,7 +303,7 @@ function foeHtml(core, run, c, preview) {
     <button class="oss-cb-foe-hit" type="button" data-act="oss-cb-foe" aria-label="${core.esc(`${name}, ${Math.round(hp)} PV sur ${e.maxHp}. Intention : ${intentLabel(intent)}. Toucher pour le détail.`)}">
       <span class="oss-cb-sigil" aria-hidden="true" data-cb-sigil>${sigil}</span>
       <span class="oss-cb-foe-main">
-        <span class="oss-cb-foe-name"><span class="oss-cb-nm">${core.esc(name)}</span>${tier ? `<small>${tier}</small>` : ''}</span>
+        <span class="oss-cb-foe-name"><span class="oss-cb-nm">${rankBanner(core.esc(name), rank)}</span>${tier ? `<small>${tier}</small>` : ''}</span>
         <span class="oss-cb-bar" aria-hidden="true"><i class="oss-cb-fill" data-cb-hpfill style="inline-size:${pct(hp, e.maxHp)}"></i><i class="oss-cb-shieldbar" data-cb-shieldfill style="inline-size:${pct(shield, e.maxHp)}"></i>${mark !== null ? `<i class="oss-cb-notch" style="inset-inline-start:${(mark * 100).toFixed(1)}%"></i>` : ''}</span>
         <span class="oss-cb-foe-hp" data-cb-hptext>${hpText(core, c, hp, shield)}</span>
       </span>

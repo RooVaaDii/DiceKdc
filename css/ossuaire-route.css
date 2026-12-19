@@ -385,6 +385,10 @@
 }
 .oss-route .oss-rt-room-art { display: grid; place-items: center; flex: none; width: 48px; height: 48px; }
 .oss-route .oss-rt-room-art > svg { width: 48px; height: 48px; }
+/* salle avec un ennemi : son portrait (art.js enemyPortrait) ; le ruban de l'élite déborde sous le médaillon */
+.oss-route .oss-rt-room.has-foe .oss-rt-room-art { width: auto; height: auto; }
+.oss-route .oss-rt-room[data-kind="elite"] .oss-rt-room-art { margin-bottom: 6px; }
+.oss-route .oss-rt-room-foe > .oss-pt-banner { margin-inline-end: 2px; }
 .oss-route .oss-rt-room-text { display: grid; flex: 1 1 auto; min-width: 0; gap: 2px; font-size: var(--fs-15); line-height: 1.35; }
 .oss-route .oss-rt-room-text p { margin: 0; }
 .oss-route .oss-rt-room-name { margin: 0; color: var(--ink); font: 700 var(--fs-22) / 1.1 var(--font-display); }

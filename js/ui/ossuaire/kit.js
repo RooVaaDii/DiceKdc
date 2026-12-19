@@ -441,7 +441,10 @@ function enemyInfo(s, id) {
   const passive = e ? e.passive : def.passive;
   const affix = e?.affix ? AFFIXES[e.affix] : null;
   const pattern = e?.phase === 2 && def.phase2 ? def.phase2.pattern : def.pattern;
-  const sigil = draw(ART.enemySigil, id, { size: 64, boss: def.tier === 'boss', elite: def.tier === 'elite' });
+  const rank = def.tier === 'boss' ? 'boss' : def.tier === 'elite' ? 'elite' : 'normal';
+  // grand portrait en tête, sur son médaillon de rang (élite : ruban de l'affixe ; boss : couronne, nom en banderole)
+  const pic = draw(ART.enemyPortrait, id, { size: 112, rank, ribbon: affix?.name ?? (rank === 'elite' ? 'Élite' : false) })
+    || draw(ART.enemySigil, id, { size: 64, boss: rank === 'boss', elite: rank === 'elite' });
   const rows = [
     ['PV', e ? `<span class="num">${fmt(e.hp)}</span> sur <span class="num">${fmt(e.maxHp)}</span>` : `<span class="num">${fmt(def.hp)}</span>`],
     e && e.shield > 0 ? [kwName('bouclier'), `<span class="num">${fmt(e.shield)}</span>`] : null,
@@ -458,7 +461,14 @@ function enemyInfo(s, id) {
     def.phase2 && e?.phase !== 2 ? pin('phase2', 'Seconde phase', `Sous ${fmt(Math.round(def.phase2.atHpPct * 100))} % de ses PV, il change de manière.`) : '',
     e?.phase === 2 ? pin('phase2', 'Seconde phase', def.phase2?.text ?? 'Il a changé de manière.') : '',
   ].join('');
-  return `${sheetHead(def.name, TIER[def.tier] ?? 'Ennemi', sigil)}
+  const title = typeof ART.rankBanner === 'function' ? ART.rankBanner(esc(def.name), rank) : esc(def.name);
+  return `<div class="oss-info-head is-portrait is-${rank}">
+      <span class="oss-info-art" aria-hidden="true">${pic}</span>
+      <div class="oss-info-titles">
+        <p class="oss-info-meta">${esc(TIER[def.tier] ?? 'Ennemi')}</p>
+        <h2 class="sheet-title oss-info-title">${title}</h2>
+      </div>
+    </div>
     ${para(def.desc, 'is-flavor')}
     ${e ? statusChips(e, { banks: c?.banks ?? 0 }) : ''}
     ${facts(rows)}
@@ -478,7 +488,7 @@ function nodeInfo(s, id) {
   const state = node.id === run.currentNodeId ? 'Vous y êtes.' : node.visited ? 'Déjà visité.' : reach ? 'Atteignable maintenant.' : 'Pas encore atteignable.';
   return `${sheetHead(info.label, `Salle ${node.row + 1} sur ${run.map.rows}`, draw(ART.nodeIcon, node.kind, { size: 48 }))}
     ${para(info.hint)}
-    ${enemy ? `<button class="btn btn-secondary btn-block oss-info-link" type="button" ${infoAttrs('enemy', enemy.id)}>${draw(ART.enemySigil, enemy.id, { size: 28, boss: enemy.tier === 'boss', elite: enemy.tier === 'elite' })}${esc(enemy.name)}</button>` : ''}
+    ${enemy ? `<button class="btn btn-secondary btn-block oss-info-link" type="button" ${infoAttrs('enemy', enemy.id)}>${draw(ART.enemyPortrait, enemy.id, { size: 36, rank: node.kind === 'boss' ? 'boss' : node.kind === 'elite' ? 'elite' : 'normal', ribbon: false }) || draw(ART.enemySigil, enemy.id, { size: 28, boss: enemy.tier === 'boss', elite: enemy.tier === 'elite' })}${esc(enemy.name)}</button>` : ''}
     ${affix ? `<ul class="oss-info-list"><li>${kwName(termFor('affix', affix.id) ?? 'affixe', `Affixe : ${affix.name}`)}<span class="oss-info-li">${kwText(affix.desc)}</span><span class="oss-info-when">Tout le combat contre cette élite.</span></li></ul>` : ''}
     ${para(state, 'is-note')}`;
 }
@@ -489,7 +499,8 @@ function heritageInfo(s, id) {
   const meta = s.meta;
   const open = meta ? availableHeritages(meta).some((h) => h.id === id) : def.unlockedByDefault;
   const wins = meta?.heritageWins?.[id] ?? 0;
-  return `${sheetHead(def.name, open ? 'Héritage' : 'Héritage verrouillé', draw(ART.heritageCrest, id, { size: 56 }))}
+  const pic = draw(ART.heritagePortrait, id, { size: 88, unknown: !open }) || draw(ART.heritageCrest, id, { size: 56 });
+  return `${sheetHead(def.name, open ? 'Héritage' : 'Héritage verrouillé', pic)}
     ${para(def.flavor, 'is-flavor')}
     ${para(def.desc)}
     <div class="oss-info-dice">${def.dice.map((d, i) => ossDie({ defId: d }, { size: 'sm', key: `h${i}` })).join('')}</div>

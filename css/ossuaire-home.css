@@ -102,7 +102,7 @@
 .oss-her { border-radius: var(--radius); background: var(--zone); }
 .oss-her.is-on { background: color-mix(in oklab, var(--accent) 13%, #0000); box-shadow: inset 3px 0 0 var(--accent); }
 .oss-her-btn {
-  display: grid; grid-template-columns: 44px minmax(0, 1fr) auto; align-items: center; gap: 10px;
+  display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 10px;
   width: 100%; min-height: 64px; padding: 8px 12px 8px 8px;
   border: 0; background: none; color: var(--ink); text-align: left;
 }
@@ -111,7 +111,9 @@
 .oss-her-txt { display: grid; gap: 2px; min-width: 0; }
 .oss-her-txt b { font: 700 21px / 1.1 var(--font-display); }
 .oss-her-txt span { font-size: var(--fs-13); line-height: 1.35; color: var(--muted); }
-.oss-her.is-locked .oss-her-crest, .oss-her.is-locked .oss-her-txt b { opacity: 0.55; }
+/* portrait peint sur l'écu (art.js heritagePortrait) ; verrouillé : en silhouette, l'écu terni */
+.oss-her-crest:has(> .oss-pt) { width: auto; height: auto; min-width: 44px; }
+.oss-her.is-locked .oss-her-crest > svg, .oss-her.is-locked .oss-her-txt b { opacity: 0.55; }
 .oss-her-lock { width: 18px; height: 18px; color: var(--muted); }
 .oss-her-wins { display: inline-flex; align-items: center; gap: 3px; font: 700 var(--fs-17) / 1 var(--font-display); color: var(--gold); }
 .oss-her-wins .icon { width: 16px; height: 16px; }
@@ -207,11 +209,23 @@
 .oss-codex-entry.r-rare > button { box-shadow: inset 0 -3px 0 var(--oss-r-rare); }
 .oss-codex-entry.t-elite > button { box-shadow: inset 0 -3px 0 var(--oss-r-rare); }
 .oss-codex-entry.t-boss > button { box-shadow: inset 0 -3px 0 var(--oss-r-uncommon); }
+/* ennemis : portrait peint sur son médaillon de rang (élite : ruban ; gardien : couronne, nom en banderole) ;
+   pas encore rencontré : sa silhouette et un « ? » */
+.oss-codex.is-foes { grid-template-columns: repeat(auto-fill, minmax(100px, 1fr)); }
+.oss-codex.is-foes .oss-codex-vis { width: auto; height: auto; min-height: 52px; }
+.oss-codex.is-foes .t-elite .oss-codex-vis { margin-bottom: 5px; }
+.oss-codex.is-foes .oss-codex-entry.is-unknown .oss-codex-vis { border-radius: 0; background: none; font: inherit; }
+.oss-codex-name > .oss-pt-banner { white-space: normal; padding-inline: 0.9em; font-weight: 600; }
 .oss-codex-biome { margin-top: 16px; }
 .oss-codex-h { display: flex; align-items: baseline; gap: 8px; font: 700 20px / 1.1 var(--font-display); }
 
 /* ---------- Passeur ---------- */
 
+/* le Passeur en tête : son portrait peint (art.js npcPortrait) à gauche du titre */
+.oss-pass-top { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: start; column-gap: 12px; margin: 0 0 16px; }
+.oss-pass-top > .oss-head { margin: 0; }
+.oss-pass-who { padding-top: 2px; }
+.oss-pass-who > .oss-pt { display: block; }
 .oss-pass-dep { display: grid; gap: 8px; padding: 14px; border-radius: var(--radius); background: var(--zone); }
 .oss-pass-dep.is-empty p { font-size: var(--fs-15); color: var(--muted); }
 .oss-pass-carry { display: flex; align-items: center; gap: 8px; font-size: var(--fs-15); color: var(--muted); }
@@ -224,6 +238,9 @@
 .oss-end-title { font: 700 clamp(52px, 17vw, 68px) / 1 var(--font-display); }
 .oss-end.is-victory .oss-end-title { color: var(--gold); }
 .oss-end.is-defeat .oss-end-title { color: var(--ink); }
+/* défaite : le portrait de qui vous a tué, sous le titre (médaillon de son rang) */
+.oss-end-killer { display: flex; justify-content: center; margin: 10px 0 0; }
+.oss-end-killer > .oss-pt { display: block; }
 .oss-end-sub { max-width: 32ch; margin: 10px auto 0; font-size: var(--fs-17); line-height: 1.4; color: var(--muted); }
 
 .oss-path { position: relative; display: grid; gap: 6px; margin: 0 0 16px; padding-left: 6px; }

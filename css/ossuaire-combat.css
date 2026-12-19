@@ -64,7 +64,7 @@ body[data-screen="ossuaire"][data-oss="combat"] #dice-layer { display: block; }
 .oss-cb-foe[data-tier="boss"] { --fill: var(--zone-2); }
 .oss-cb-foe-hit {
   display: grid;
-  grid-template-columns: 56px minmax(0, 1fr) auto;
+  grid-template-columns: auto minmax(0, 1fr) auto;
   align-items: center;
   column-gap: 10px;
   width: 100%;
@@ -79,8 +79,12 @@ body[data-screen="ossuaire"][data-oss="combat"] #dice-layer { display: block; }
 .oss-cb-foe-hit:active { transform: scale(0.99); }
 .oss-cb-foe-hit:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 8px; }
 
-.oss-cb-sigil { position: relative; display: grid; place-items: center; width: 56px; height: 56px; }
-.oss-cb-sigil > svg { width: 56px; height: 56px; }
+/* portrait peint sur son médaillon de rang (art.js enemyPortrait, styles dans ossuaire-kit.css) : --oss-pt en est la
+   largeur de base, un boss la prend × 1,15 avec sa couronne ; le tremblement et le chiffre de dégâts visent ce bloc */
+.oss-cb-sigil { --oss-pt: 68px; position: relative; display: grid; place-items: center; min-width: 52px; }
+.oss-cb-sigil > .oss-pt { display: block; }
+/* nom d'un boss sur sa banderole (rankBanner) : elle garde la coupe du nom trop long */
+.oss-cb-nm > .oss-pt-banner { font-size: 0.9em; }
 
 .oss-cb-foe-main { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
 .oss-cb-foe-name {
@@ -373,8 +377,8 @@ body[data-screen="ossuaire"][data-oss="combat"] #dice-layer { display: block; }
 
 @media (max-height: 700px) {
   .oss-combat { gap: 6px; }
-  .oss-cb-foe-hit { grid-template-columns: 44px minmax(0, 1fr) auto; min-height: 50px; }
-  .oss-cb-sigil, .oss-cb-sigil > svg { width: 44px; height: 44px; }
+  .oss-cb-foe-hit { min-height: 50px; }
+  .oss-cb-sigil { --oss-pt: 52px; min-width: 44px; }
   .oss-cb-intent { min-height: 48px; }
   .oss-cb-intent .oss-cb-intent-k { display: none; }
   .oss-cb-term b { font-size: 22px; }
@@ -386,6 +390,7 @@ body[data-screen="ossuaire"][data-oss="combat"] #dice-layer { display: block; }
   .oss-cb-table .oss-mat-in { padding: 31px 18px 27px; gap: 2px; }
   .oss-cb-foe { padding-block: 4px 2px; gap: 0; }
   .oss-cb-foe-hit { min-height: 46px; }
+  .oss-cb-sigil { --oss-pt: 48px; }
   .oss-cb-intent { min-height: 44px; padding-block: 2px; }
   .oss-cb-term { min-height: 44px; padding-block: 0; }
   .oss-cb-cap, .oss-cb-srcs { min-height: 18px; line-height: 1.35; }
@@ -411,6 +416,7 @@ body[data-screen="ossuaire"][data-oss="combat"] #dice-layer { display: block; }
   }
   .oss-cb-hud { grid-column: 1; grid-row: 1; }
   .oss-cb-foe { grid-column: 1; grid-row: 2; }
+  .oss-cb-sigil { --oss-pt: 60px; }
   .oss-cb-table { grid-column: 2; grid-row: 1 / -1; margin: 6px 0 8px; }
   .oss-cb-band { grid-column: 1; grid-row: 4; }
   .oss-combat .oss-cb-actions { grid-column: 1; grid-row: 5; margin: 0 0 0 -12px; padding-right: 0; box-shadow: none; }

@@ -15,6 +15,8 @@
    KIT          .oss-die (dé : .is-xs|sm|md|lg, .is-held|set|sealed, .is-joker, .r-<rareté>, .oss-die-mark)
                 .oss-die-set (dé + bande de faces) ; .oss-chip (.oss-relic, .oss-rune) ; .oss-hud ; .oss-head
                 .oss-hpbar (barre de PV, --v) ; .oss-foot (barre d'action du bas) ; .oss-offer ; feuilles .oss-sheet (.oss-info, sac, menu, règles)
+   PORTRAITS    .oss-pt (art.js enemyPortrait / heritagePortrait / npcPortrait) : .is-normal|elite|boss|crest, .is-unknown
+                (silhouette), .is-fallback (sceau SVG) ; .oss-pt-rib (ruban de l'élite) ; .oss-pt-banner (nom d'un boss)
    LEXIQUE      (js/ui/ossuaire/glossary.js) .oss-kw (mot-clé souligné de pointillés, touchable ; .is-inert dans un bouton)
                 .oss-scope (ligne « Portée ») ; .oss-term (feuille d'un terme) ; .oss-sts > .oss-st.is-<venin|givre|sang|or>
                 (pastilles d'état : la cible fait 44 px, la plaque visible .oss-st-in est plus basse)
@@ -285,6 +287,104 @@ button.oss-offer:active:not(:disabled) { transform: scale(0.985); }
 .oss-offer-price.is-sold { font: 600 var(--fs-15) / 1 var(--font-label); color: var(--muted); }
 .oss-offer-badge { font: 700 var(--fs-13) / 1.2 var(--font-label); letter-spacing: 0.03em; color: var(--oss-accent-ink); }
 
+/* ---------- Portraits peints (art.js : enemyPortrait, heritagePortrait, npcPortrait, rankBanner) ----------
+   Le rang se lit au médaillon, pas seulement à l'image : normal, médaillon d'os cerné d'encre ; élite, double liseré
+   rouille, fond ocre et ruban (l'affixe) ; boss, festons d'or, couronne, halo de suie, un peu plus grand, nom sur une
+   banderole. --oss-pt : largeur de base (posée par size, ou héritée du contexte). Couleurs fixes, comme les sceaux :
+   lisibles sur le papier comme sur la suie des paliers profonds. */
+.oss-pt {
+  --oss-pt-w: var(--oss-pt, 64px);
+  --oss-pt-img: 83%;
+  --oss-pt-y: 50%;
+  position: relative;
+  isolation: isolate;
+  display: inline-block;
+  flex: none;
+  width: var(--oss-pt-w);
+  height: var(--oss-pt-w);
+  vertical-align: middle;
+  line-height: 0;
+}
+.oss-pt > .oss-pt-back, .oss-pt > .oss-pt-crown, .oss-pt.is-fallback > svg {
+  position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none;
+}
+.oss-pt > .oss-pt-crown { z-index: 2; }
+.oss-pt-img {
+  position: absolute;
+  left: 50%;
+  top: var(--oss-pt-y);
+  z-index: 1;
+  width: var(--oss-pt-img);
+  height: var(--oss-pt-img);
+  max-width: none;
+  object-fit: contain;
+  translate: -50% -50%;
+  pointer-events: none;
+  user-select: none;
+  -webkit-user-drag: none;
+}
+.oss-pt.is-elite { --oss-pt-img: 79%; }
+/* boss : plus grand, couronne au-dessus du festonné (grille 48 × 56), halo de suie derrière */
+.oss-pt.is-boss {
+  --oss-pt-w: calc(var(--oss-pt, 64px) * 1.15);
+  --oss-pt-img: 79%;
+  --oss-pt-y: 57.1%;
+  height: calc(var(--oss-pt-w) * 56 / 48);
+}
+.oss-pt.is-boss::before {
+  content: "";
+  position: absolute;
+  inset: 4% -16% -12%;
+  z-index: -1;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, rgb(42 29 24 / 0.62), rgb(42 29 24 / 0.3) 62%, rgb(42 29 24 / 0));
+  pointer-events: none;
+}
+.oss-pt.is-boss.is-fallback > svg { inset: auto 0 0; height: auto; aspect-ratio: 1; }
+.oss-pt.is-crest { --oss-pt-img: 80%; --oss-pt-y: 50%; }
+/* ruban de l'élite : l'affixe, à cheval sur le bas du médaillon */
+.oss-pt-rib {
+  position: absolute;
+  left: 50%;
+  bottom: -5px;
+  z-index: 3;
+  translate: -50% 0;
+  padding: 3px 9px 4px;
+  background: #a8341f;
+  color: #fcf6ec;
+  font: 600 11px / 1 var(--font-label);
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+  box-shadow: inset 0 1.5px 0 #3b1a12, inset 0 -1.5px 0 #3b1a12;
+  clip-path: polygon(0 0, 100% 0, calc(100% - 5px) 50%, 100% 100%, 0 100%, 5px 50%);
+}
+/* silhouette : ennemi pas encore rencontré, héritage verrouillé */
+.oss-pt.is-unknown .oss-pt-img { filter: brightness(0); opacity: 0.38; }
+.oss-pt.is-unknown > .oss-pt-back, .oss-pt.is-unknown > .oss-pt-crown { opacity: 0.55; filter: grayscale(1); }
+.oss-pt-q {
+  position: absolute; inset: 0; z-index: 3; display: grid; place-items: center;
+  color: #fcf6ec; font: 700 calc(var(--oss-pt-w) * 0.42) / 1 var(--font-display);
+  text-shadow: 0 1px 0 #3b1a12, 0 0 6px rgb(42 29 24 / 0.8);
+}
+.oss-pt.is-boss .oss-pt-q { top: 14%; }
+.oss-pt-q.is-alone { border-radius: 50%; background: var(--zone-2, #e9dcc4); color: var(--muted); text-shadow: none; }
+.oss-pt-fbico { position: absolute; inset: 22%; display: block; }
+.oss-pt-fbico > svg { width: 100%; height: 100%; }
+/* nom d'un boss : banderole rouille ourlée d'or, bouts fendus */
+.oss-pt-banner {
+  display: inline-block;
+  max-width: 100%;
+  padding: 0.12em 0.75em 0.16em;
+  background: #a8341f;
+  color: #fcf6ec;
+  box-shadow: inset 0 2px 0 #e3a43b, inset 0 -2px 0 #e3a43b;
+  clip-path: polygon(0 0, 100% 0, calc(100% - 0.45em) 50%, 100% 100%, 0 100%, 0.45em 50%);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  vertical-align: bottom;
+}
+
 /* ---------- Feuilles (fond clair : hors de .oss) ---------- */
 
 .oss-info-head { display: flex; align-items: center; gap: 14px; margin: 4px 44px 10px 0; }
@@ -292,6 +392,11 @@ button.oss-offer:active:not(:disabled) { transform: scale(0.985); }
 .oss-info-art > svg:not(.icon) { width: 56px; height: 56px; }
 .oss-info-art > .icon { width: 36px; height: 36px; color: var(--muted); }
 .oss-info-titles { min-width: 0; }
+/* feuille d'un ennemi : grand portrait en tête, centré, le titre dessous (sur sa banderole pour un boss) */
+.oss-info-head.is-portrait { flex-direction: column; gap: 10px; margin: 4px 0 12px; text-align: center; }
+.oss-info-head.is-portrait .oss-info-art { min-width: 0; min-height: 0; }
+.oss-info-head.is-portrait.is-elite .oss-info-art { margin-bottom: 6px; }
+.oss-info-head.is-portrait .oss-pt-banner { white-space: normal; text-wrap: balance; }
 .oss-info-meta { font: 600 var(--fs-13) / 1.2 var(--font-label); letter-spacing: 0.03em; color: var(--muted); }
 .oss-info-title { margin: 2px 0 0; }
 .oss-info-text { font-size: var(--fs-17); line-height: 1.45; margin-bottom: 10px; max-width: 46ch; }
@@ -321,7 +426,7 @@ button.oss-offer:active:not(:disabled) { transform: scale(0.985); }
 .oss-info-trait-mark svg { width: 20px; height: 20px; }
 .oss-info-trait > span:last-child { display: grid; gap: 2px; font-size: var(--fs-15); line-height: 1.35; }
 .oss-info-link { justify-content: flex-start; gap: 10px; margin: 4px 0 10px; }
-.oss-info-link svg { width: 28px; height: 28px; flex: none; }
+.oss-info-link > svg { width: 28px; height: 28px; flex: none; }
 .oss-cercle-list { display: grid; gap: 6px; margin: 4px 0 10px; }
 .oss-cercle-list li { display: grid; grid-template-columns: 26px minmax(0, 1fr); gap: 8px; align-items: baseline; line-height: 1.4; color: var(--muted); }
 .oss-cercle-list li > .num { display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: var(--zone-2); color: var(--ink); font: 700 15px / 1 var(--font-display); }

@@ -74,7 +74,10 @@ export function render(ctx) {
   const f = run.fioles;
   return `<main class="screen oss oss-passeur" data-oss-screen="passeur" data-key="oss-passeur">
     ${hud(ctx)}
-    ${screenHead('Le Passeur', `${here?.name ?? ''} : le gardien est tombé. Une barque attend sur l’eau noire ; le Passeur garde ce qu’on lui confie et mène plus bas.`)}
+    <div class="oss-pass-top">
+      <span class="oss-pass-who" aria-hidden="true">${draw(ART.npcPortrait, 'passeur', { size: 92 })}</span>
+      ${screenHead('Le Passeur', `${here?.name ?? ''} : le gardien est tombé. Une barque attend sur l’eau noire ; le Passeur garde ce qu’on lui confie et mène plus bas.`)}
+    </div>
     ${deposit(core, s)}
     <section class="oss-pre-sec" aria-labelledby="oss-pass-next">
       <h2 id="oss-pass-next" class="oss-sec-title">${next.length > 1 ? 'Choisissez la suite' : 'La suite'}</h2>

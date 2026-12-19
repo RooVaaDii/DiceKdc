@@ -27,7 +27,9 @@
 //   recouvrement deux éléments feuilles qui portent du texte (ses propres nœuds texte, mesurés glyphe par ligne) ou un
 //               dé ne se recouvrent pas (intersection > 2 px, et > 30 % de la hauteur du plus petit) ; on compare dans
 //               la feuille ouverte (sinon #app), au sein d'un même calque (barre fixe ou collante à part) ;
-//   console     aucune erreur ni avertissement « [ossuaire] » (API bloquée : 503 ignorés).
+//   console     aucune erreur ni avertissement « [ossuaire] » (API bloquée : 503 ignorés) ;
+//   portraits   chaque portrait peint à l'écran (img[data-oss-portrait]) est chargé (naturalWidth > 0) et aucun n'est
+//               retombé sur son sceau SVG (.oss-pt.is-fallback) ; le nombre de portraits vus suit la ligne.
 // Combat (passe UX 2, CONTRAT-V2-UX.md) :
 //   Lancer      au début de chaque tour, le tapis attend « Lancer » : aucune valeur de dé dans le DOM (#app et
 //               #die-ghosts) et la barre ne porte que ce bouton ; le contrôle le touche ensuite ;
@@ -254,6 +256,28 @@ function measure({ min, safeT, safeB, known }) {
         if (hit) overlap.push(`${label(a.el)} / ${label(b.el)} (${hit} px)`);
       }
   }
+  // portraits peints (art.js) : chacun de ceux qui sont à l'écran est chargé (naturalWidth > 0) ; un repli SVG
+  // (.oss-pt.is-fallback) veut dire qu'une image a échoué. Les portraits vivent dans des blocs aria-hidden : on
+  // mesure leur boîte, pas leur accessibilité.
+  const portraits = { n: 0, broken: [], fb: 0 };
+  {
+    const onScreen = (el) => {
+      const r = el.getBoundingClientRect();
+      if (r.width < 1 || r.height < 1 || r.bottom <= 0 || r.top >= H || r.right <= 0 || r.left >= W) return false;
+      for (let p = el; p && p !== document.body; p = p.parentElement) {
+        const cs = getComputedStyle(p);
+        if (cs.display === 'none' || cs.visibility === 'hidden') return false;
+      }
+      return !el.closest('[hidden], .sheet-ghost');
+    };
+    const root = sheet ?? document.querySelector('#app');
+    for (const img of root.querySelectorAll('img[data-oss-portrait]')) {
+      if (!onScreen(img)) continue;
+      portraits.n++;
+      if (!img.complete || img.naturalWidth === 0) portraits.broken.push(`${img.dataset.ossPortrait}:${img.dataset.id}${img.complete ? '' : ' (en attente)'}`);
+    }
+    for (const el of root.querySelectorAll('.oss-pt.is-fallback')) if (onScreen(el)) portraits.fb++;
+  }
   // combat : l'écran tient sans défilement vertical
   let vscroll = null;
   const cb = document.querySelector('#app .oss-combat');
@@ -278,6 +302,7 @@ function measure({ min, safeT, safeB, known }) {
     unknown: [...unknown],
     vscroll,
     overlap,
+    portraits,
   };
 }
 
@@ -285,7 +310,8 @@ function measure({ min, safeT, safeB, known }) {
 function verdict(m, expect) {
   const wrong = expect && expect !== `${m.oss}${m.sheet ? '+feuille' : ''}`;
   const errors = m.errors ?? [];
-  const ok = !m.hscroll.length && !m.small.length && !m.safeN && m.primary <= 1 && !m.offBar.length && !m.rawText.length && !m.unknown.length && !m.vscroll && !m.overlap.length && !m.combat.length && !errors.length && !wrong;
+  const pt = m.portraits ?? { n: 0, broken: [], fb: 0 };
+  const ok = !m.hscroll.length && !m.small.length && !m.safeN && m.primary <= 1 && !m.offBar.length && !m.rawText.length && !m.unknown.length && !m.vscroll && !m.overlap.length && !m.combat.length && !errors.length && !wrong && !pt.broken.length && !pt.fb;
   const flags = [
     wrong ? `écran attendu ${expect}` : '',
     m.hscroll.length ? `défilement ${m.hscroll.join(', ')}` : '',
@@ -298,6 +324,8 @@ function verdict(m, expect) {
     m.vscroll ? `combat défile : ${m.vscroll}` : '',
     m.overlap.length ? `recouvrement : ${m.overlap.join(' ; ')}` : '',
     m.combat.length ? `combat : ${m.combat.join(' ; ')}` : '',
+    pt.broken.length ? `portraits non chargés : ${pt.broken.join(', ')}` : '',
+    pt.fb ? `portraits en repli SVG : ${pt.fb}` : '',
     errors.length ? `console : ${errors.join(' | ')}` : '',
   ].filter(Boolean);
   return { ok, flags };
@@ -556,7 +584,7 @@ function installHelpers() {
       const { ok, flags } = verdict(m, opts.expect);
       if (!ok) fails++;
       report.push({ size: size.name, label, ok, ...m });
-      const note = m.primary === 0 ? ' (aucun principal)' : '';
+      const note = `${m.primary === 0 ? ' (aucun principal)' : ''}${m.portraits?.n ? ` (portraits ${m.portraits.n})` : ''}`;
       console.log(`${size.name}  ${label.padEnd(24)} [${m.oss}/${m.phase}${m.sheet ? '+feuille' : ''}]  ${flags.length ? flags.join(' · ') : 'ok'}${note}`);
     };
     /** Mesure de l'écran courant (entrées finies), sans préparation : pour les boucles (cartes de tuto). */

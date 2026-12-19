@@ -13,8 +13,10 @@
 //   traitMark(traitId, opts)     petite marque colorée du trait (grille 16), lisible à 14 px sur un dé
 //   heritageCrest(heritageId, o) écu de l'héritage (48 × 48), émail et meuble propres
 //   BANNER_URL                   img/modes/ossuaire.svg (bannière du mode dans l'écran Jouer)
+//   enemyPortrait, heritagePortrait, npcPortrait, rankBanner, portraitUrl : portraits peints (img/ossuaire/**),
+//                                médaillon selon le rang, repli sur les dessins ci-dessus (voir la fin du fichier)
 //
-// Toutes les fonctions rendent une chaîne '<svg class="oss-art oss-art-<sorte> …" viewBox=… width height
+// Les dessins rendent une chaîne '<svg class="oss-art oss-art-<sorte> …" viewBox=… width height
 // aria-hidden="true" focusable="false">…</svg>' ; taille par opts.size (défaut 32), classe en plus par opts.cls.
 // Déterministe : même id, mêmes options → même chaîne. Aucun identifiant (<defs>, clipPath) : un même dessin peut
 // paraître cent fois dans la page sans collision, et morph peut le comparer tel quel.
@@ -672,4 +674,166 @@ const TRAIT_MARKS = {
 export function traitMark(traitId, opts = {}) {
   const body = TRAIT_MARKS[traitId] ?? ps('M8 2l6 6-6 6-6-6z', BONE, INK, 1.1);
   return svg('trait', '0 0 16 16', body, opts);
+}
+
+/* ------------------------------------------------------------------ */
+/* Portraits peints (img/ossuaire/**, WebP 384 × 384, fond transparent) */
+/* ------------------------------------------------------------------ */
+//
+//   enemyPortrait(id, opts)      portrait d'un ennemi posé sur un médaillon qui dit son rang :
+//                                normal  médaillon d'os cerné d'encre, filet du biome ;
+//                                élite   double liseré rouille, fond ocre, petit ruban (l'affixe, ou « Élite ») ;
+//                                boss    bord festonné d'or, couronne au-dessus, halo sombre, un peu plus grand.
+//   heritagePortrait(id, opts)   portrait d'un héritage sur son écu (émail de heritageCrest)
+//   npcPortrait(id, opts)        portrait d'un personnage (le Passeur) sur un médaillon d'os
+//   rankBanner(html, rank)       nom sur une banderole rouille ourlée d'or (boss) ; sinon le nom tel quel
+//   portraitUrl(kind, id)        URL du fichier (kind : enemy | heritage | npc)
+//
+//   opts = { size, rank, ribbon, unknown, lazy, alt, cls }
+//     size     largeur de base en px (défaut : héritée de --oss-pt, 64 px) ; un boss la prend × 1,15
+//     rank     'normal' | 'elite' | 'boss' (défaut : tier du registre ENEMIES)
+//     ribbon   élite : texte du ruban (l'affixe) ; false : pas de ruban ; absent : « Élite »
+//     unknown  silhouette (brightness 0, opacité réduite) et « ? » : ennemi pas encore rencontré, héritage verrouillé
+//     lazy     loading="lazy" (défaut : vrai ; le combat passe false)
+//     alt      texte de remplacement (défaut : vide, le nom est affiché à côté)
+//
+// Repli : les images sont hors précache (sw.js les met en cache au premier affichage). Si l'une échoue (hors ligne,
+// fichier absent), un écouteur `error` en capture sur le document remplace tout le portrait par le dessin SVG
+// (enemySigil, heritageCrest, médaillon du Passeur) et retient l'URL : les rendus suivants donnent directement le
+// repli, si bien que morph ne fait pas revenir l'image cassée. Aucun gestionnaire en ligne.
+
+const PORTRAIT_URLS = {
+  enemy: (id) => new URL(`../../../img/ossuaire/monstres/${id}.webp`, import.meta.url).href,
+  heritage: (id) => new URL(`../../../img/ossuaire/heritages/${id}.webp`, import.meta.url).href,
+  npc: (id) => new URL(`../../../img/ossuaire/personnages/${id}.webp`, import.meta.url).href,
+};
+/** URL du portrait peint ; l'id est réduit aux caractères d'un nom de fichier. */
+export function portraitUrl(kind, id) {
+  const make = PORTRAIT_URLS[kind];
+  if (!Object.hasOwn(PORTRAIT_URLS, kind)) return '';
+  return make(String(id ?? '').replace(/[^\w-]/g, ''));
+}
+
+/** Portraits qui ont échoué dans cette page (URL) : rendus directement en repli. */
+const FAILED = new Set();
+const escAttr = (x) => String(x ?? '').replace(/[&<>"']/g, (ch) => `&#${ch.charCodeAt(0)};`);
+
+/** Fond du médaillon d'un ennemi selon son rang (grille 48, boss 48 × 56). */
+function rankBack(rank, tint) {
+  if (rank === 'boss') {
+    return svg('ptback', '0 0 48 56',
+      ps(scallop(24, 32, 21, 22.4, 18), GOLD_L, INK, 1.8) +
+      cs(24, 32, 18.4, INK, 1.6, '#e3d2a8') +
+      cs(24, 32, 16.2, tint, 1.3), { cls: 'oss-pt-back' });
+  }
+  if (rank === 'elite') {
+    return svg('ptback', '0 0 48 48',
+      cs(24, 24, 22.6, INK, 1.8, RUST) +
+      cs(24, 24, 19.2, INK, 1.4, '#dcc28c') +
+      cs(24, 24, 17.2, tint, 1.2), { cls: 'oss-pt-back' });
+  }
+  return svg('ptback', '0 0 48 48', cs(24, 24, 22, INK, 2.4, BONE) + cs(24, 24, 19, tint, 1.4), { cls: 'oss-pt-back' });
+}
+/** Couronne du boss, devant le portrait (fleurons rouille), grille 48 × 56 : le haut du festonné. */
+const BOSS_CROWN = svg('ptcrown', '0 0 48 56',
+  ps('M14.6 13.4L13 3.2l5.6 4.4L24 1.4l5.4 6.2L35 3.2l-1.6 10.2z', GOLD_L, INK, 1.6) +
+  s('M15.2 10.6h17.6', INK, 1) +
+  c(18.6, 7.6, 1.25, RUST) + c(24, 6.4, 1.45, RUST) + c(29.4, 7.6, 1.25, RUST), { cls: 'oss-pt-crown' });
+
+const RANKS = new Set(['normal', 'elite', 'boss']);
+
+/** Enveloppe commune : fond, image (ou silhouette), devant, ruban. */
+function portrait(kind, id, o, parts) {
+  const url = portraitUrl(kind, id);
+  const size = Number(o.size) > 0 ? Math.round(Number(o.size)) : null;
+  const lazy = o.lazy !== false;
+  const cls = cleanCls(o.cls);
+  const state = JSON.stringify({ k: kind, id, o: { size, rank: o.rank ?? null, ribbon: o.ribbon ?? null, unknown: !!o.unknown, lazy, alt: o.alt ?? '', cls } });
+  const head = `<span class="oss-pt oss-pt-${kind} is-${parts.variant}${o.unknown ? ' is-unknown' : ''}${cls ? ` ${cls}` : ''}`;
+  const style = size ? ` style="--oss-pt:${size}px"` : '';
+  if (!url || FAILED.has(url)) return `${head} is-fallback"${style}>${parts.fallback()}${parts.after ?? ''}</span>`;
+  const px = size ?? 64;
+  const img = `<img class="oss-pt-img" data-oss-portrait="${kind}" data-id="${escAttr(id)}" src="${escAttr(url)}" alt="${escAttr(o.alt ?? '')}" width="${px}" height="${px}" decoding="async"${lazy ? ' loading="lazy"' : ''} draggable="false">`;
+  const q = o.unknown ? '<span class="oss-pt-q">?</span>' : '';
+  return `${head}" data-oss-pt="${escAttr(state)}"${style}>${parts.back}${img}${parts.front ?? ''}${q}${parts.after ?? ''}</span>`;
+}
+
+function ribbonHtml(rank, ribbon) {
+  if (rank !== 'elite' || ribbon === false) return '';
+  const text = typeof ribbon === 'string' && ribbon.trim() ? ribbon.trim() : 'Élite';
+  return `<span class="oss-pt-rib">${escAttr(text)}</span>`;
+}
+
+export function enemyPortrait(enemyId, opts = {}) {
+  const id = String(enemyId ?? '');
+  const def = ENEMIES[id];
+  const rank = RANKS.has(opts.rank) ? opts.rank : def?.tier === 'boss' ? 'boss' : def?.tier === 'elite' ? 'elite' : 'normal';
+  const tint = BIOME_OF[id] ? biomeTint(BIOME_OF[id]) : GOLD;
+  const after = ribbonHtml(rank, opts.ribbon);
+  return portrait('enemy', id, { ...opts, rank }, {
+    variant: rank,
+    back: rankBack(rank, tint),
+    front: rank === 'boss' ? BOSS_CROWN : '',
+    after,
+    fallback: () => (opts.unknown
+      ? `<span class="oss-pt-q is-alone">?</span>`
+      : enemySigil(id, { boss: rank === 'boss', elite: rank === 'elite', cls: 'oss-pt-fb' })),
+  });
+}
+
+export function heritagePortrait(heritageId, opts = {}) {
+  const id = String(heritageId ?? '');
+  const k = CRESTS[id] ?? { field: BONE, ink: INK };
+  const back = svg('ptback', '0 0 48 48',
+    ps('M6 4.5h36V22c0 11.5-8 18.5-18 22.5C14 40.5 6 33.5 6 22z', k.field, INK, 2.4) +
+    s('M9.8 8.3h28.4V22c0 9.3-6.4 15.2-14.2 18.6C16.2 37.2 9.8 31.3 9.8 22z', k.ink, 0.9), { cls: 'oss-pt-back' });
+  return portrait('heritage', id, opts, {
+    variant: 'crest',
+    back,
+    fallback: () => heritageCrest(id, { cls: 'oss-pt-fb' }),
+  });
+}
+
+export function npcPortrait(npcId, opts = {}) {
+  const id = String(npcId ?? '');
+  const back = svg('ptback', '0 0 48 48', cs(24, 24, 22, INK, 2.4, BONE) + cs(24, 24, 19, GIVRE, 1.4), { cls: 'oss-pt-back' });
+  return portrait('npc', id, opts, {
+    variant: 'normal',
+    back,
+    fallback: () => `${back}<span class="oss-pt-fbico" style="color:${INK}">${nodeIcon(id, { cls: 'oss-pt-fb' })}</span>`,
+  });
+}
+
+/** Nom d'un ennemi selon son rang : sur une banderole pour un boss. `html` est déjà échappé. */
+export function rankBanner(html, rank) {
+  return rank === 'boss' ? `<span class="oss-pt-banner">${html}</span>` : html;
+}
+
+/** Repli : une image de portrait qui échoue laisse place au dessin SVG (délégation en capture, une seule fois). */
+function onPortraitError(ev) {
+  const img = ev.target;
+  if (!img || img.tagName !== 'IMG' || !img.hasAttribute('data-oss-portrait')) return;
+  const box = img.closest('[data-oss-pt]');
+  const src = img.getAttribute('src');
+  if (src) FAILED.add(src);
+  if (!box) return;
+  let st = null;
+  try {
+    st = JSON.parse(box.getAttribute('data-oss-pt'));
+  } catch {
+    st = null;
+  }
+  const make = { enemy: enemyPortrait, heritage: heritagePortrait, npc: npcPortrait }[st?.k];
+  if (!make) {
+    img.remove();
+    return;
+  }
+  const t = document.createElement('template');
+  t.innerHTML = make(st.id, st.o);
+  const next = t.content.firstElementChild;
+  if (next) box.replaceWith(next);
+}
+if (typeof document !== 'undefined' && !globalThis.__ossPortraitErr) {
+  globalThis.__ossPortraitErr = true;
+  document.addEventListener('error', onPortraitError, true);
 }

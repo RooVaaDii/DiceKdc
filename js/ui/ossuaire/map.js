@@ -221,13 +221,18 @@ function bar(ctx, node, state, reachableCount) {
   if (affix) lines.push(`<p class="oss-rt-room-affix"><b>${core.esc(affix.name)}</b> : ${kw(core, affix.desc)}</p>`);
   lines.push(`<p class="oss-rt-room-hint">${kw(core, nodeHint(node.kind))}</p>`);
   if (state !== 'reachable') lines.push(`<p class="oss-rt-room-state">${core.esc(STATE_TEXT[state][0].toUpperCase() + STATE_TEXT[state].slice(1))}.</p>`);
+  // l'ennemi : son portrait peint sur le médaillon du rang de la salle (élite : ruban de l'affixe ; gardien : couronne
+  // et nom en banderole) ; repli : son sceau
+  const rank = node.kind === 'boss' ? 'boss' : node.kind === 'elite' ? 'elite' : 'normal';
   const pic = foe
-    ? art('enemySigil', foe.id, { size: 48, elite: node.kind === 'elite', boss: node.kind === 'boss' })
+    ? art('enemyPortrait', foe.id, { size: 60, rank, ribbon: rank === 'elite' ? (affix?.name ?? 'Élite') : false }) ||
+      art('enemySigil', foe.id, { size: 48, elite: rank === 'elite', boss: rank === 'boss' })
     : sealHtml(node.kind, 'reachable', 48);
+  const foeName = art('rankBanner', core.esc(foe?.name ?? ''), rank) || core.esc(foe?.name ?? '');
   const who = foe
-    ? `<button type="button" class="oss-rt-room-foe" ${infoAttrs('enemy', foe.id)}>${core.esc(foe.name)}${core.ico('info')}</button>`
+    ? `<button type="button" class="oss-rt-room-foe" ${infoAttrs('enemy', foe.id)}>${foeName}${core.ico('info')}</button>`
     : '';
-  return `<div class="oss-rt-room" data-kind="${core.esc(node.kind)}" data-key="room">
+  return `<div class="oss-rt-room${foe ? ' has-foe' : ''}" data-kind="${core.esc(node.kind)}" data-key="room">
       ${frameHtml('panel', 'oss-rt-room-frame')}
       <span class="oss-rt-room-art" aria-hidden="true">${pic}</span>
       <div class="oss-rt-room-text">

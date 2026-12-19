@@ -32,6 +32,7 @@
 import { AFFIXES, BIOMES, COMBOS, CURSES, DICE, RELICS, RUNES, RUN_CURSES, TRAITS, getEnemy } from '../../ossuaire/content/index.js';
 import { POISON_PCT, currentIntent, intentLabel } from '../../ossuaire/core/combat.js';
 import { fioleHeal, fiolesBlocked } from '../../ossuaire/core/run.js';
+import { enemyPortrait, rankBanner } from './art.js';
 
 const optional = (p) => import(p).catch(() => null);
 const [mat, fx, gl, tuto] = await Promise.all([optional('./mat.js'), optional('./fx.js'), optional('./glossary.js'), optional('./tuto.js')]);
@@ -271,8 +272,17 @@ export function foeSheet(core, run, c) {
   const name = def?.name ?? 'L’ennemi';
   const esc = core.esc;
   const fmt = (n) => core.fmt(Math.round(n));
+  // en tête : le grand portrait sur son médaillon de rang, le titre dessous (styles .oss-info-head du kit)
+  const rank = def?.tier === 'boss' ? 'boss' : def?.tier === 'elite' ? 'elite' : 'normal';
+  const head = (sub) => `<div class="oss-info-head is-portrait is-${rank}">
+      <span class="oss-info-art" aria-hidden="true">${enemyPortrait(e.defId, { size: 112, rank, ribbon: rank === 'elite' ? (AFFIXES[e.affix]?.name ?? 'Élite') : false })}</span>
+      <div class="oss-info-titles">
+        <h2 class="sheet-title oss-info-title">${rankBanner(esc(name), rank)}</h2>
+        ${sub ? `<p class="oss-cb-sub">${esc(sub)}</p>` : ''}
+      </div>
+    </div>`;
   if (c.wager) {
-    return `<h2 class="sheet-title">${esc(name)}</h2>
+    return `${head('')}
       <p class="sheet-text">${esc(def?.desc ?? 'Une partie de taverne, un seul tour.')}</p>
       <dl class="oss-cb-dl">
         ${row(core, 'Mise', `${fmt(c.wager.stake)} or`)}
@@ -314,8 +324,7 @@ export function foeSheet(core, run, c) {
     curses.push(`<li><b>${esc(d?.name ?? 'Malédiction de descente')}</b> <span class="oss-cb-kind">malédiction de descente</span><p>${kw(core, `${d?.desc ?? ''} ${rc.combatsLeft > 1 ? `Encore ${rc.combatsLeft} combats gagnés.` : 'Se lève au prochain combat gagné.'}`)}</p></li>`);
   }
   const log = c.log.slice(-6).reverse();
-  return `<h2 class="sheet-title">${esc(name)}</h2>
-    <p class="oss-cb-sub">${esc(tier)}</p>
+  return `${head(tier)}
     ${def?.desc ? `<p class="sheet-text">${kw(core, def.desc)}</p>` : ''}
     <dl class="oss-cb-dl">${rows}</dl>
     ${traits.length ? `<h3 class="oss-cb-h">Ce qui le rend dangereux</h3><ul class="oss-cb-list">${traits.join('')}</ul>` : ''}

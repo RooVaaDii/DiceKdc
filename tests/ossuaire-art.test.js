@@ -1,10 +1,11 @@
 // L'Ossuaire : dessins du mode (js/ui/ossuaire/art.js, img/modes/ossuaire.svg).
 // Chaque id de contenu produit un SVG non vide, bien formé (balises équilibrées, attributs entre guillemets),
 // masqué aux lecteurs d'écran, à la taille demandée ; même id → même dessin ; deux ennemis → deux sceaux distincts.
+// Portraits peints : chaque ennemi, héritage et le Passeur ont leur WebP sur disque, et l'URL produite pointe dessus.
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync, statSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
 import * as ART from '../js/ui/ossuaire/art.js';
@@ -176,4 +177,90 @@ test('bannière : BANNER_URL pointe sur img/modes/ossuaire.svg, fichier SVG bien
   assert.match(file, /viewBox="0 0 96 96"/);
   assert.ok(!/<image|href="http|data:image/.test(file), 'aucune image raster ni ressource externe');
   wellFormed(file);
+});
+
+/* ------------------------------------------------------------------ */
+/* Portraits peints (img/ossuaire/**)                                   */
+/* ------------------------------------------------------------------ */
+
+
+/** Le fichier WebP derrière une URL de portrait : présent, non vide, signature RIFF/WEBP. */
+function webpAt(url, what) {
+  assert.match(url, /^file:.*\/img\/ossuaire\/(monstres|heritages|personnages)\/[\w-]+\.webp$/, `${what} : URL ${url}`);
+  const file = fileURLToPath(url);
+  assert.ok(existsSync(file), `${what} : fichier absent ${file}`);
+  assert.ok(statSync(file).size > 1000, `${what} : fichier vide`);
+  const head = readFileSync(file).subarray(0, 12).toString('latin1');
+  assert.ok(head.startsWith('RIFF') && head.slice(8) === 'WEBP', `${what} : pas un WebP`);
+}
+/** HTML bien formé : l'<img> (balise vide du HTML) mise à part, le reste en XML strict. */
+const wellHtml = (html) => wellFormed(html.replace(/<img [^>]*>/g, ''));
+/** L'<img> du portrait : son src, ses attributs de chargement. */
+function imgOf(html) {
+  const m = html.match(/<img [^>]*>/);
+  assert.ok(m, 'une balise <img>');
+  const attr = (k) => m[0].match(new RegExp(`\\s${k}="([^"]*)"`))?.[1] ?? null;
+  return { tag: m[0], src: attr('src'), alt: attr('alt'), loading: attr('loading'), decoding: attr('decoding'), kind: attr('data-oss-portrait') };
+}
+
+test('portraits : chaque ennemi a son fichier, et enemyPortrait pointe dessus', () => {
+  const ids = Object.keys(ENEMIES);
+  assert.equal(ids.length, 65);
+  for (const id of ids) {
+    webpAt(ART.portraitUrl('enemy', id), id);
+    const out = ART.enemyPortrait(id);
+    wellHtml(out);
+    const img = imgOf(out);
+    assert.equal(img.src, ART.portraitUrl('enemy', id), `${id} : l'image pointe sur son fichier`);
+    assert.equal(img.kind, 'enemy');
+    assert.equal(img.alt, '', `${id} : alt vide par défaut (le nom est affiché à côté)`);
+    assert.equal(img.decoding, 'async');
+    assert.equal(img.loading, 'lazy', `${id} : chargé à la demande hors combat`);
+    assert.equal(ART.enemyPortrait(id), out, `${id} : même portrait à chaque appel`);
+    assert.ok(!/undefined|NaN|null|\[object/.test(out.replace(/data-oss-pt="[^"]*"/, '')), `${id} : aucune valeur manquante`);
+  }
+});
+
+test('portraits : le rang se lit au médaillon (normal, élite avec ruban, boss couronné)', () => {
+  for (const [id, def] of Object.entries(ENEMIES)) {
+    const tier = def.tier === 'boss' ? 'boss' : def.tier === 'elite' ? 'elite' : 'normal';
+    const out = ART.enemyPortrait(id);
+    assert.match(out, new RegExp(`class="oss-pt oss-pt-enemy is-${tier}`), `${id} : rang du registre`);
+    assert.equal(/oss-pt-crown/.test(out), tier === 'boss', `${id} : couronne seulement pour un boss`);
+    assert.equal(/oss-pt-rib/.test(out), tier === 'elite', `${id} : ruban seulement pour une élite`);
+  }
+  const elite = ART.enemyPortrait('squelette', { rank: 'elite', ribbon: 'Blindé' });
+  assert.match(elite, /is-elite/);
+  assert.match(elite, /<span class="oss-pt-rib">Blindé<\/span>/);
+  assert.doesNotMatch(ART.enemyPortrait('squelette', { rank: 'elite', ribbon: false }), /oss-pt-rib/);
+  assert.match(ART.enemyPortrait('squelette', { rank: 'elite', ribbon: '<b>x' }), /<span class="oss-pt-rib">&#60;b&#62;x<\/span>/, 'ruban échappé');
+  assert.match(ART.enemyPortrait('squelette', { rank: 'boss' }), /is-boss[^>]*>.*oss-pt-crown/);
+  assert.match(ART.enemyPortrait('squelette', { size: 72 }), /style="--oss-pt:72px"/);
+  assert.doesNotMatch(ART.enemyPortrait('squelette', { lazy: false }), /loading=/, 'en combat : chargement immédiat');
+  assert.match(ART.enemyPortrait('squelette', { unknown: true }), /is-unknown[^>]*>.*<span class="oss-pt-q">\?<\/span>/, 'silhouette et « ? »');
+  assert.equal(ART.rankBanner('Le Roi', 'boss'), '<span class="oss-pt-banner">Le Roi</span>');
+  assert.equal(ART.rankBanner('Goule', 'elite'), 'Goule');
+});
+
+test('portraits : héritages et Passeur ont leur fichier, et les fonctions pointent dessus', () => {
+  const ids = Object.keys(HERITAGES);
+  assert.equal(ids.length, 6);
+  for (const id of ids) {
+    webpAt(ART.portraitUrl('heritage', id), id);
+    const out = ART.heritagePortrait(id, { size: 52 });
+    wellHtml(out);
+    assert.equal(imgOf(out).src, ART.portraitUrl('heritage', id));
+    assert.equal(imgOf(out).kind, 'heritage');
+    assert.match(ART.heritagePortrait(id, { unknown: true }), /is-unknown/, `${id} : verrouillé en silhouette`);
+  }
+  webpAt(ART.portraitUrl('npc', 'passeur'), 'passeur');
+  const p = ART.npcPortrait('passeur', { size: 92 });
+  wellHtml(p);
+  assert.equal(imgOf(p).src, ART.portraitUrl('npc', 'passeur'));
+  assert.equal(imgOf(p).kind, 'npc');
+});
+
+test('portraits : URL sûres, sorte inconnue refusée', () => {
+  assert.equal(ART.portraitUrl('autre', 'squelette'), '');
+  assert.match(ART.portraitUrl('enemy', '../../x"y'), /\/img\/ossuaire\/monstres\/xy\.webp$/, 'id réduit à un nom de fichier');
 });

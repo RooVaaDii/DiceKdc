@@ -68,7 +68,7 @@ function heritages(core, s, ui, playable) {
         const attrs = open ? `data-act="oss-pre-her" data-id="${core.esc(h.id)}" aria-pressed="${on}"` : `${infoAttrs('heritage', h.id)} aria-label="${core.esc(`${h.name}, verrouillé. ${sub}`)}"`;
         return `<li class="oss-her${on ? ' is-on' : ''}${open ? '' : ' is-locked'}" data-key="her-${core.esc(h.id)}">
           <button class="oss-her-btn" type="button" ${attrs}>
-            <span class="oss-her-crest" aria-hidden="true">${draw(ART.heritageCrest, h.id, { size: 40 })}</span>
+            <span class="oss-her-crest" aria-hidden="true">${draw(ART.heritagePortrait, h.id, { size: 52, unknown: !open }) || draw(ART.heritageCrest, h.id, { size: 40 })}</span>
             <span class="oss-her-txt"><b>${core.esc(h.name)}</b><span>${core.esc(sub)}</span></span>
             ${open ? (wins ? `<span class="oss-her-wins num" aria-label="${wins} victoire${wins > 1 ? 's' : ''}">${core.ico('crown')}${wins}</span>` : '') : core.ico('lock', 'oss-her-lock')}
           </button>
