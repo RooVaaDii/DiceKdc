@@ -1,0 +1,348 @@
+/* =============================================================================
+   L'Ossuaire, les décors de biome dans les écrans (docs/ossuaire/DECISIONS-DECORS.md, labo-biomes.html).
+   Principe : chaque décor a un centre calme, et le contenu vit là, sur un halo sombre. Aucun bandeau « posé ».
+
+   PRIMITIVES  .oss-dc (boîte du décor : data-oss-decor, data-biome) ;
+               .oss-dc-bg (le décor, art.js biomeArt, couvrant ; repli : le champ teinté seul) ;
+               .oss-dc-halo (data-oss-veil="halo") : ellipse sombre derrière un groupe de texte, enfant du groupe ;
+                 --h-a opacité au cœur, --h-s part du rayon gardée pleine, --h-rx / --h-ry rayons, --h-cx / --h-cy centre ;
+               .oss-dc-fade (data-oss-veil="fade") : assombrit le bas (--f-a opacité au bas, --f-from début) ;
+               .oss-dc-ctr (groupe centré, texte crème) > .oss-dc-k (palier, étiquette), .oss-dc-t (nom), .oss-dc-d (devise).
+               tools/check/ossuaire.cjs relit ces variables pour mesurer le contraste du texte posé sur le décor.
+   ÉCRANS      Entrée d'un biome (.oss-entry, js/ui/ossuaire/entry.js) ; Passeur (.oss-pass-*, passeur.js : deux bandes
+               pleine largeur l'une au-dessus de l'autre) ; Autel (.oss-ev-hall, event.js : tableau dans la salle, feuille
+               du bas) ; descente en cours de l'accueil (.oss-run-card, home.js) ; strates de la fin (.oss-end-strata, end.js).
+   Interdit : aucune barre ni bordure d'accent sur un flanc. Les anneaux de choix font le tour complet.
+   ============================================================================= */
+
+/* ---------- Primitives ---------- */
+
+.oss-dc {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  container-type: inline-size;
+  background: #2a1d18;
+  color: #fdf6ea;
+}
+.oss-dc-bg { position: absolute; inset: 0; z-index: -2; display: block; pointer-events: none; }
+.oss-dc-bg > .oss-pic { width: 100%; height: 100%; }
+/* repli (image absente) : le champ teinté du biome suffit, le dessin irait sous le texte */
+.oss-dc-bg > .oss-pic.is-fallback > .oss-pic-fb { display: none; }
+
+.oss-dc-halo {
+  --h-a: 0.7;
+  --h-s: 0.45;
+  --h-rx: 50%;
+  --h-ry: 50%;
+  --h-cx: 50%;
+  --h-cy: 50%;
+  position: absolute;
+  inset: -34% -30%;
+  z-index: -1;
+  pointer-events: none;
+  background: radial-gradient(ellipse var(--h-rx) var(--h-ry) at var(--h-cx) var(--h-cy),
+    rgb(22 12 8 / var(--h-a)) calc(var(--h-s) * 100%), rgb(22 12 8 / 0) 100%);
+}
+/* décors clairs (craie, sel) : le halo se densifie pour garder le texte crème lisible */
+.oss-dc:is([data-biome="forteresse"], [data-biome="carrieres"]) .oss-dc-halo { --h-a: 0.8; }
+.oss-dc-fade {
+  --f-a: 0.82;
+  --f-from: 50%;
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background: linear-gradient(to bottom, rgb(22 12 8 / 0) var(--f-from), rgb(22 12 8 / var(--f-a)) 100%);
+}
+
+.oss-dc-ctr {
+  position: relative;
+  z-index: 0;
+  display: grid;
+  justify-items: center;
+  text-align: center;
+  color: #fdf6ea;
+}
+.oss-dc-k {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  font: 600 14px / 1.2 var(--font-label);
+  letter-spacing: 0.06em;
+  text-shadow: 0 1px 4px rgb(20 8 4 / 0.9);
+}
+.oss-dc-k .icon { width: 16px; height: 16px; }
+.oss-dc-dots { display: inline-flex; gap: 5px; }
+.oss-dc-dots > i { width: 7px; height: 7px; border-radius: 50%; background: currentColor; opacity: 0.38; }
+.oss-dc-dots > i.is-on { opacity: 1; }
+.oss-dc-t {
+  margin: 6px 0 8px;
+  font: 700 clamp(32px, 12.5cqi, 48px) / 0.98 var(--font-display);
+  text-wrap: balance;
+  hyphens: auto;
+  text-shadow: 0 2px 0 rgb(20 8 4 / 0.55), 0 0 22px rgb(20 8 4 / 0.55);
+}
+.oss-dc-d {
+  max-width: 28ch;
+  margin: 0;
+  font: italic 400 16px / 1.4 var(--font);
+  text-wrap: pretty;
+  text-shadow: 0 1px 6px rgb(20 8 4 / 0.9);
+}
+
+/* ---------- Entrée dans un biome ---------- */
+
+#app .screen.oss.oss-entry {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  padding: 0;
+  overflow: hidden;
+  background: #2a1d18;
+}
+.oss-entry-dc { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
+.oss-entry-fade { --f-from: 46%; --f-a: 0.86; }
+.oss-entry-in {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(14px, 4svh, 40px);
+  padding: 20px 22px 92px;
+}
+.oss-entry-head { width: 100%; max-width: 420px; }
+.oss-entry-head > .oss-dc-halo { inset: -30% -34%; }
+
+/* le gardien en autocollant, debout sous le titre ; son nom sur la banderole des gardiens */
+.oss-entry-boss {
+  position: relative;
+  z-index: 0;
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 4px 8px;
+  border: 0;
+  border-radius: 12px;
+  background: none;
+  color: #fdf6ea;
+  animation: oss-entry-rise 260ms 140ms var(--ease) both;
+}
+.oss-entry-boss:focus-visible { outline: 2px solid #fdf6ea; outline-offset: 2px; }
+.oss-entry-boss-pic { --oss-pt: clamp(96px, 23svh, 190px); display: block; line-height: 0; }
+.oss-entry-boss-pic > .oss-pt { display: block; }
+.oss-entry-boss-cap { position: relative; z-index: 0; display: grid; justify-items: center; gap: 4px; }
+.oss-entry-boss-cap > .oss-dc-halo { inset: -40% -40%; --h-s: 0.5; }
+.oss-entry-boss-name { max-width: 100%; font: 700 var(--fs-17) / 1.15 var(--font-label); }
+.oss-entry-boss-name > .oss-pt-banner { white-space: normal; text-wrap: balance; }
+.oss-entry-boss-k { font: italic 400 var(--fs-15) / 1.3 var(--font); text-shadow: 0 1px 4px rgb(20 8 4 / 0.95); }
+@keyframes oss-entry-rise { from { opacity: 0; transform: translateY(14px); } }
+
+/* la barre du bas, posée sur le bas assombri du décor */
+#app .oss-entry > .action-bar.oss-entry-bar {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  margin: 0;
+  padding: 12px 16px 18px;
+  background: none;
+  box-shadow: none;
+}
+/* très basse hauteur : on ne garde que l'essentiel */
+@media (max-height: 600px) {
+  .oss-entry-in { gap: 10px; padding-top: 12px; }
+  .oss-entry-head .oss-dc-t { margin: 4px 0 6px; }
+  .oss-entry-head .oss-dc-d { font-size: var(--fs-15); }
+}
+
+/* ---------- Passeur : deux bandes pleine largeur, l'une au-dessus de l'autre ---------- */
+
+#app .screen.oss.oss-passeur { display: flex; flex-direction: column; }
+.oss-passeur > * { flex: none; }
+.oss-pass-top {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  column-gap: 10px;
+  margin: 0 0 12px;
+}
+.oss-pass-who > .oss-pt { display: block; }
+.oss-pass-id { display: grid; gap: 2px; min-width: 0; }
+.oss-pass-title { font: 700 28px / 1.05 var(--font-display); color: var(--ink); }
+.oss-pass-carry { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 2px 6px; font-size: var(--fs-13); line-height: 1.3; color: var(--muted); }
+.oss-pass-carry .icon { width: 16px; height: 16px; color: var(--oss-accent-ink); }
+.oss-pass-carry .num { font: 700 var(--fs-17) / 1 var(--font-display); color: var(--ink); }
+.oss-pass-deposit { min-height: 44px; padding-inline: 14px; font-size: var(--fs-15); white-space: nowrap; }
+
+.oss-pass-doors {
+  flex: 1 1 auto;
+  display: grid;
+  grid-template-rows: repeat(var(--n, 2), minmax(132px, 1fr));
+  gap: 3px;
+  min-height: 0;
+  margin: 0 -16px;
+  padding: 0;
+  list-style: none;
+  background: #2a1d18;
+}
+.oss-pass-doors > li { position: relative; display: grid; min-height: 0; }
+.oss-pass-door {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  min-height: 132px;
+  padding: 14px 52px;
+  border: 0;
+  border-radius: 0;
+  text-align: center;
+}
+.oss-pass-door::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  box-shadow: inset 0 0 0 5px var(--accent), inset 0 0 0 6.5px #fdf6ea;
+  opacity: 0;
+  transition: opacity var(--fast) var(--ease);
+}
+.oss-pass-door[aria-pressed="true"]::after { opacity: 1; }
+.oss-pass-door:focus-visible { outline: 3px solid #fdf6ea; outline-offset: -8px; }
+.oss-pass-door .oss-dc-ctr { max-width: 100%; }
+.oss-pass-door .oss-dc-halo { inset: -40% -22%; }
+/* les bandes vont bord à bord : le nom suit la largeur de l'écran (le bouton ne fait pas conteneur de requêtes) */
+.oss-pass-door .oss-dc-t { margin: 4px 0 4px; font-size: clamp(26px, 9vw, 38px); }
+.oss-pass-rule { margin: 0; font: 500 var(--fs-13) / 1.3 var(--font-label); letter-spacing: 0.02em; text-shadow: 0 1px 4px rgb(20 8 4 / 0.95); }
+.oss-pass-more {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  z-index: 2;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  color: #fdf6ea;
+}
+.oss-pass-more::before {
+  content: "";
+  position: absolute;
+  inset: 7px;
+  z-index: -1;
+  border-radius: 50%;
+  background: rgb(22 12 8 / 0.62);
+  box-shadow: 0 0 0 1px rgb(253 246 234 / 0.3);
+}
+.oss-pass-more .icon { width: 20px; height: 20px; }
+.oss-pass-more:focus-visible { outline: 2px solid #fdf6ea; outline-offset: -2px; }
+.oss-passeur > .action-bar { flex-wrap: wrap; }
+.oss-pass-note { flex: 1 1 100%; margin: 0; text-align: center; font-size: var(--fs-13); color: var(--muted); }
+
+/* ---------- Autel : la scène accrochée dans le décor, texte et choix dans une feuille du bas ---------- */
+
+#app .screen.oss.oss-ev-hall {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  padding-bottom: 0;
+  overflow: hidden;
+}
+.oss-ev-hall > * { flex: none; }
+.oss-ev-wall { position: absolute; inset: 0; z-index: 0; pointer-events: none; }
+.oss-ev-wall::after { content: ""; position: absolute; inset: 0; background: rgb(22 12 8 / 0.28); }
+.oss-ev-hall > .oss-hud { z-index: 3; }
+.oss-ev-stage {
+  position: relative;
+  z-index: 1;
+  flex: 1 1 auto;
+  min-height: 112px;
+  container-type: size;
+  display: grid;
+  place-items: center;
+  padding: 4px 0 14px;
+}
+.oss-ev-stage > .oss-scene {
+  width: min(100%, 360px, calc((100cqh - 22px) * 484 / 360 + 22px));
+  margin: 0;
+  filter: drop-shadow(0 14px 18px rgb(10 4 2 / 0.55));
+}
+.oss-ev-stage > .oss-scene > .oss-pic { aspect-ratio: 484 / 360; max-height: none; min-height: 0; }
+.oss-ev-stage > .oss-scene > .oss-pic.is-fallback { aspect-ratio: 484 / 360; min-height: 0; }
+.oss-ev-sheet {
+  position: relative;
+  z-index: 2;
+  flex: 0 1 auto;
+  min-height: 0;
+  max-height: 64%;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin: 0 -16px;
+  padding: 18px 16px 16px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  border-radius: 22px 22px 0 0;
+  background: var(--oss-paper);
+  box-shadow: 0 -10px 30px rgb(20 8 4 / 0.4);
+}
+.oss-ev-sheet.has-bar { padding-bottom: 0; }
+.oss-ev-sheet > .oss-head { margin: 0; }
+.oss-ev-sheet > .action-bar { bottom: 0; margin: 4px -16px 0; }
+
+/* ---------- Accueil : la descente en cours, le décor est la carte ---------- */
+
+.oss-run-card.oss-dc {
+  display: grid;
+  place-items: center;
+  min-height: 270px;
+  margin-bottom: 12px;
+  padding: 22px 18px;
+  border-radius: var(--radius);
+  box-shadow: 0 0 0 1.5px #3b1a12, 0 8px 18px rgb(20 8 4 / 0.28);
+}
+.oss-run-card .oss-dc-ctr { gap: 4px; width: 100%; }
+.oss-run-card .oss-dc-halo { inset: -26% -30%; --h-s: 0.6; --h-a: 0.74; }
+.oss-run-card .oss-dc-t { margin: 2px 0 2px; font-size: clamp(30px, 10cqi, 40px); }
+.oss-run-step { margin: 0; font-size: var(--fs-15); line-height: 1.3; text-shadow: 0 1px 4px rgb(20 8 4 / 0.95); }
+.oss-run-hp { display: flex; align-items: center; justify-content: center; gap: 10px; width: min(100%, 230px); margin-top: 6px; }
+.oss-run-hp .oss-hpbar { flex: 1 1 auto; background: rgb(253 246 234 / 0.28); }
+.oss-run-hp .num { flex: none; font-size: var(--fs-13); text-shadow: 0 1px 4px rgb(20 8 4 / 0.95); }
+.oss-run-hp b { font: 700 var(--fs-17) / 1 var(--font-display); }
+.oss-run-stats { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 14px; margin: 2px 0 0; font-size: var(--fs-13); text-shadow: 0 1px 4px rgb(20 8 4 / 0.95); }
+.oss-run-stats > span { display: inline-flex; align-items: center; gap: 4px; }
+.oss-run-stats .icon { width: 16px; height: 16px; }
+.oss-run-stats b { font: 700 var(--fs-17) / 1 var(--font-display); }
+.oss-run-who { margin: 0; font-size: var(--fs-13); font-style: italic; text-shadow: 0 1px 4px rgb(20 8 4 / 0.95); }
+
+/* ---------- Fin de descente : les biomes traversés en strates ---------- */
+
+.oss-end-strata { margin: 0 -16px 18px; padding: 0; list-style: none; border-bottom: 3px solid #2a1d18; }
+.oss-end-stratum.oss-dc {
+  display: grid;
+  place-items: center;
+  min-height: 132px;
+  padding: 16px 18px;
+  border-top: 3px solid #2a1d18;
+}
+.oss-end-stratum.has-killer { min-height: 196px; }
+.oss-end-stratum .oss-dc-halo { inset: -44% -24%; --h-s: 0.56; }
+.oss-end-stratum .oss-dc-t { margin: 2px 0 0; font-size: clamp(28px, 9cqi, 36px); }
+.oss-end-stratum.is-fell .oss-dc-k { color: #ffc2b0; }
+.oss-end-killer { display: block; margin-bottom: 4px; line-height: 0; --oss-pt: 76px; }
+.oss-end-killer > .oss-pt { display: block; }
+
+/* ---------- Mouvement ---------- */
+
+@media (prefers-reduced-motion: reduce) {
+  .oss-entry-boss { animation: none; }
+  .oss-pass-door::after { transition: none; }
+}

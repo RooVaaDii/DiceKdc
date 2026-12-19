@@ -14,7 +14,9 @@
 //   heritageCrest(heritageId, o) écu de l'héritage (48 × 48), émail et meuble propres
 //   BANNER_URL                   img/modes/ossuaire.svg (bannière du mode dans l'écran Jouer)
 //   enemyPortrait, heritagePortrait, npcPortrait, rankBanner, portraitUrl : portraits peints (img/ossuaire/**),
-//                                médaillon selon le rang, repli sur les dessins ci-dessus (voir la fin du fichier)
+//                                médaillon selon le rang, repli sur les dessins ci-dessus (voir la fin du fichier) ;
+//                                opts.sticker : en autocollant (figure détourée, bordure blanche) ; stickerCls
+//                                (classe .oss-sticker) pour cerner de même toute autre image
 //   biomeArt(biomeId, opts)      décor peint du biome (img/ossuaire/biomes, opts.size 'sm' 480 px | 'lg' 1280 px)
 //   sceneArt(sceneId, opts)      vignette peinte d'un lieu (img/ossuaire/scenes) : event-<eventId>, chapelle, sanctuaire,
 //                                fin-victoire, fin-defaite ; eventScene(eventId) = sceneArt(`event-${eventId}`)
@@ -693,8 +695,12 @@ export function traitMark(traitId, opts = {}) {
 //   rankBanner(html, rank)       nom sur une banderole rouille ourlée d'or (boss) ; sinon le nom tel quel
 //   portraitUrl(kind, id)        URL du fichier (kind : enemy | heritage | npc)
 //
-//   opts = { size, rank, ribbon, unknown, lazy, alt, cls }
+//   opts = { size, rank, ribbon, unknown, lazy, alt, cls, sticker }
 //     size     largeur de base en px (défaut : héritée de --oss-pt, 64 px) ; un boss la prend × 1,15
+//     sticker  autocollant : la figure détourée seule, sans médaillon, couronne ni ruban, cernée d'une bordure blanche
+//              qui suit sa silhouette (classe .is-sticker : drop-shadow blancs empilés, puis une ombre portée sombre,
+//              css/ossuaire-kit.css). La boîte est carrée (size), l'image la remplit. Le repli (sceau SVG) est cerné
+//              de même. Pour tout autre élément (img, svg) : la classe .oss-sticker, ou stickerCls.
 //     rank     'normal' | 'elite' | 'boss' (défaut : tier du registre ENEMIES)
 //     ribbon   élite : texte du ruban (l'affixe) ; false : pas de ruban ; absent : « Élite »
 //     unknown  silhouette (brightness 0, opacité réduite) et « ? » : ennemi pas encore rencontré, héritage verrouillé
@@ -752,15 +758,20 @@ function portrait(kind, id, o, parts) {
   const size = Number(o.size) > 0 ? Math.round(Number(o.size)) : null;
   const lazy = o.lazy !== false;
   const cls = cleanCls(o.cls);
-  const state = JSON.stringify({ k: kind, id, o: { size, rank: o.rank ?? null, ribbon: o.ribbon ?? null, unknown: !!o.unknown, lazy, alt: o.alt ?? '', cls } });
-  const head = `<span class="oss-pt oss-pt-${kind} is-${parts.variant}${o.unknown ? ' is-unknown' : ''}${cls ? ` ${cls}` : ''}`;
+  const sticker = !!o.sticker;
+  const state = JSON.stringify({ k: kind, id, o: { size, rank: o.rank ?? null, ribbon: o.ribbon ?? null, unknown: !!o.unknown, lazy, alt: o.alt ?? '', cls, sticker } });
+  const head = `<span class="oss-pt oss-pt-${kind} is-${sticker ? 'sticker' : parts.variant}${o.unknown ? ' is-unknown' : ''}${cls ? ` ${cls}` : ''}`;
   const style = size ? ` style="--oss-pt:${size}px"` : '';
-  if (!url || FAILED.has(url)) return `${head} is-fallback"${style}>${parts.fallback()}${parts.after ?? ''}</span>`;
+  if (!url || FAILED.has(url)) return `${head} is-fallback"${style}>${parts.fallback()}${sticker ? '' : parts.after ?? ''}</span>`;
   const px = size ?? 64;
   const img = `<img class="oss-pt-img" data-oss-portrait="${kind}" data-id="${escAttr(id)}" src="${escAttr(url)}" alt="${escAttr(o.alt ?? '')}" width="${px}" height="${px}" decoding="async"${lazy ? ' loading="lazy"' : ''} draggable="false">`;
   const q = o.unknown ? '<span class="oss-pt-q">?</span>' : '';
+  if (sticker) return `${head}" data-oss-pt="${escAttr(state)}"${style}>${img}${q}</span>`;
   return `${head}" data-oss-pt="${escAttr(state)}"${style}>${parts.back}${img}${parts.front ?? ''}${q}${parts.after ?? ''}</span>`;
 }
+
+/** Classe de l'autocollant (bordure blanche qui suit la silhouette, ombre portée) pour une image ou un dessin. */
+export const stickerCls = 'oss-sticker';
 
 function ribbonHtml(rank, ribbon) {
   if (rank !== 'elite' || ribbon === false) return '';

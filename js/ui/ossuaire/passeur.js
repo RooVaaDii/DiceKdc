@@ -2,14 +2,16 @@
 // (gardées sur soi, elles sont perdues à la mort), puis choisir le biome suivant (deux liens, un seul avant le Puits).
 // Le moteur remplit les fioles au départ (chooseNextBiome) ; le gardien a déjà rendu tous les PV (finishCombat).
 // Barre du bas : « Descendre vers … » (principal). Partir sans avoir déposé demande confirmation.
-// Chaque biome proposé montre son décor peint (art.js biomeArt, -sm) en bandeau, son emblème à cheval dessus.
+// En tête : le portrait du Passeur, les cendres portées et « Déposer ». Puis les biomes proposés en bandes pleine
+// largeur, l'une au-dessus de l'autre (DECISIONS-DECORS.md, variante B dans l'autre sens) : le décor peint (art.js
+// biomeArt), et dans son centre libre, sur un halo, le palier, le nom et la règle ; la bande choisie s'entoure de
+// rouille ; ⓘ ouvre la fiche du biome (description, règle en entier). Après le choix, l'entrée du biome (entry.js).
 // Choix courant : state().ui.passeur { pick }. Actions : oss-pass-deposit, oss-pass-pick (data-id),
 // oss-pass-go, oss-pass-go-yes (data-deposit : 1 = déposer d'abord).
 import * as session from './session.js';
-import { BIOME_COUNT, cendreIcon, hud, infoAttrs, roman, screenHead } from './kit.js';
+import { BIOME_COUNT, cendreIcon, hud, infoAttrs } from './kit.js';
 import * as ART from './art.js';
-import { kwText } from './glossary.js';
-import { BIOMES, CURSES } from '../../ossuaire/content/index.js';
+import { BIOMES } from '../../ossuaire/content/index.js';
 import { chooseNextBiome, depositCendres } from '../../ossuaire/core/run.js';
 
 /** « 1 cendre », « 3 cendres ». */
@@ -30,64 +32,61 @@ function pickOf(s) {
   return { next, ui };
 }
 
-function deposit(core, s) {
+/** En tête : le portrait du Passeur, son nom, les cendres portées et le dépôt (ou ce que garde la Chapelle). */
+function top(core, s) {
   const run = s.run;
   const bank = s.meta.cendresBank;
-  if (run.cendres <= 0) {
-    const just = s.ui.passeur?.deposited;
-    return `<section class="oss-pass-dep is-empty" aria-labelledby="oss-pass-dep">
-      <h2 id="oss-pass-dep" class="oss-sec-title">Vos cendres</h2>
-      <p>${just ? `<span class="num">${core.fmt(just)}</span> ${just > 1 ? 'cendres déposées' : 'cendre déposée'}. ` : 'Vous ne portez aucune cendre. '}La Chapelle en garde <span class="num">${core.fmt(bank)}</span>.</p>
-    </section>`;
-  }
-  return `<section class="oss-pass-dep" aria-labelledby="oss-pass-dep">
-    <h2 id="oss-pass-dep" class="oss-sec-title">Vos cendres</h2>
-    <p class="oss-pass-carry">${cendreIcon()}<span class="num">${core.fmt(run.cendres)}</span><span>sur vous</span></p>
-    <p class="oss-sec-hint">Déposées ici, elles rejoignent la banque de la Chapelle pour de bon. Gardées sur vous, elles sont perdues si vous mourez.</p>
-    <button class="btn btn-secondary btn-block" type="button" data-act="oss-pass-deposit">Déposer ${ashes(core, run.cendres)}</button>
-  </section>`;
+  const just = s.ui.passeur?.deposited;
+  const carry = run.cendres > 0
+    ? `${cendreIcon()}<span><span class="num">${core.fmt(run.cendres)}</span> sur vous, perdues si vous mourez</span>`
+    : `${cendreIcon()}<span>${just ? `${core.fmt(just)} déposée${just > 1 ? 's' : ''}. ` : ''}La Chapelle en garde <span class="num">${core.fmt(bank)}</span></span>`;
+  return `<header class="oss-pass-top">
+    <span class="oss-pass-who" aria-hidden="true">${draw(ART.npcPortrait, 'passeur', { size: 56 })}</span>
+    <div class="oss-pass-id">
+      <h1 class="oss-pass-title">Le Passeur</h1>
+      <p class="oss-pass-carry">${carry}</p>
+    </div>
+    ${run.cendres > 0 ? `<button class="btn btn-secondary oss-pass-deposit" type="button" data-act="oss-pass-deposit" aria-label="Déposer ${ashes(core, run.cendres)} à la Chapelle">Déposer</button>` : ''}
+  </header>`;
 }
 
-function biomeCard(core, run, id, on) {
+/** Un biome proposé : une bande pleine largeur, son décor ; dans son centre libre, le palier, le nom et la règle. */
+function door(core, id, on) {
   const b = BIOMES[id];
   if (!b) return '';
-  const rule = b.rule;
-  const tint = draw(ART.biomeTint, id) || b.tint;
+  const rule = b.rule ? `Règle : ${b.rule.name}` : 'Pas de règle particulière';
+  const dots = `<span class="oss-dc-dots" aria-hidden="true">${[1, 2, 3, 4].map((i) => `<i${i <= b.tier ? ' class="is-on"' : ''}></i>`).join('')}</span>`;
   return `<li data-key="nb-${core.esc(id)}">
-    <button class="oss-biome${on ? ' is-on' : ''}" type="button" data-act="oss-pass-pick" data-id="${core.esc(id)}" aria-pressed="${on}" style="--oss-tint:${core.esc(tint)}">
-      <span class="oss-biome-pic" aria-hidden="true">${draw(ART.biomeArt, id, { size: 'sm' })}</span>
-      <span class="oss-biome-emb" aria-hidden="true">${draw(ART.biomeEmblem, id, { size: 40 })}</span>
-      <span class="oss-biome-txt">
-        <span class="oss-biome-k">${roman(b.tier)}, biome ${run.biomeIndex + 2} sur ${BIOME_COUNT}</span>
-        <b>${core.esc(b.name)}</b><span>${kwText(b.desc, { inert: true })}</span>
-        <span class="oss-biome-rule">${rule ? `<b>${core.esc(rule.name)}.</b> ${kwText(rule.desc, { inert: true })}${rule.curse ? ` ${kwText(`Malédiction permanente : ${CURSES[rule.curse]?.name ?? rule.curse}.`, { inert: true })}` : ''}` : 'Pas de règle particulière.'}</span>
+    <button class="oss-pass-door oss-dc" type="button" data-act="oss-pass-pick" data-id="${core.esc(id)}" aria-pressed="${on}" data-oss-decor data-biome="${core.esc(id)}"
+      aria-label="${core.esc(`${b.name}, palier ${b.tier} sur ${BIOME_COUNT}. ${rule}.`)}">
+      <span class="oss-dc-bg" aria-hidden="true">${draw(ART.biomeArt, id, { size: 'lg' })}</span>
+      <span class="oss-dc-ctr" aria-hidden="true">
+        <span class="oss-dc-halo" data-oss-veil="halo"></span>
+        <span class="oss-dc-k">Palier ${b.tier}${dots}</span>
+        <span class="oss-dc-t">${core.esc(b.name)}</span>
+        <span class="oss-pass-rule">${core.esc(rule)}</span>
       </span>
     </button>
-    <button class="oss-biome-more" type="button" ${infoAttrs('biome', id)} aria-label="Détail de ${core.esc(b.name)}">${core.ico('info')}</button>
+    <button class="oss-pass-more" type="button" ${infoAttrs('biome', id)} aria-label="Détail de ${core.esc(b.name)}">${core.ico('info')}</button>
   </li>`;
 }
 
 export function render(ctx) {
   const { core, s } = ctx;
   const run = s.run;
-  const here = BIOMES[run.map.biome];
   const { next, ui } = pickOf(s);
   const target = ui.pick ? BIOMES[ui.pick] : null;
   const f = run.fioles;
+  const last = next.length === 1 && BIOMES[next[0]]?.tier === BIOME_COUNT;
+  const note = last
+    ? 'Le dernier biome. Son gardien vaincu, la descente est gagnée.'
+    : f.charges < f.max ? `Vos fioles seront remplies pour la traversée (${f.charges} → ${f.max}).` : '';
   return `<main class="screen oss oss-passeur" data-oss-screen="passeur" data-key="oss-passeur">
-    ${hud(ctx)}
-    <div class="oss-pass-top">
-      <span class="oss-pass-who" aria-hidden="true">${draw(ART.npcPortrait, 'passeur', { size: 92 })}</span>
-      ${screenHead('Le Passeur', `${here?.name ?? ''} : le gardien est tombé. Une barque attend sur l’eau noire ; le Passeur garde ce qu’on lui confie et mène plus bas.`)}
-    </div>
-    ${deposit(core, s)}
-    <section class="oss-pre-sec" aria-labelledby="oss-pass-next">
-      <h2 id="oss-pass-next" class="oss-sec-title">${next.length > 1 ? 'Choisissez la suite' : 'La suite'}</h2>
-      ${next.length === 1 && BIOMES[next[0]]?.tier === BIOME_COUNT ? '<p class="oss-sec-hint">Le dernier biome. Son gardien vaincu, la descente est gagnée.</p>' : ''}
-      <ul class="oss-biome-list">${next.map((id) => biomeCard(core, run, id, id === ui.pick)).join('')}</ul>
-      <p class="oss-sec-hint">${f.charges < f.max ? `Vos fioles seront remplies pour la traversée (${f.charges} → ${f.max}).` : 'Vos fioles sont pleines.'}</p>
-    </section>
+    ${hud(ctx, { compact: true })}
+    ${top(core, s)}
+    <ul class="oss-pass-doors" style="--n:${Math.max(1, next.length)}" aria-label="${next.length > 1 ? 'Choisissez la suite' : 'La suite'}">${next.map((id) => door(core, id, id === ui.pick)).join('')}</ul>
     <div class="action-bar oss-foot">
+      ${note ? `<p class="oss-pass-note">${core.esc(note)}</p>` : ''}
       <button class="btn btn-primary btn-lg" type="button" data-act="oss-pass-go" ${target ? '' : 'disabled'}>${target ? `Descendre vers ${core.esc(target.name)}` : 'Choisissez un biome'}</button>
     </div>
   </main>`;

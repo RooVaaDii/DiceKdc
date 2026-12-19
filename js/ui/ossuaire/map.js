@@ -7,9 +7,9 @@
 //
 // La carte est une page de manuscrit : un feuillet crème cerné d'encre, au filet rouille (cadre 'panel' de
 // js/ui/art.js, le même que les cartes de fin de l'hôte), qui garde son encre sombre jusqu'au fond du Puits.
-// En tête, le décor peint du biome (art.js biomeArt) en miniature, et posée à cheval sur son bas une plaque crème
-// opaque (cernée d'encre, filet rouille) : le nom du biome en lettrine sur le champ de sa couleur, la profondeur, la
-// règle ; la plaque garde ses couleurs à tous les paliers. Puis un filet à fleur de lys ; puis la descente,
+// En tête, le décor peint du biome (art.js biomeArt), et posée dans son centre libre une plaque crème opaque (cernée
+// d'encre, filet rouille) : le nom du biome en lettrine sur le champ de sa couleur, la profondeur, la règle ; la plaque
+// garde ses couleurs à tous les paliers. Le bas du décor se fond dans le crème du feuillet (DECISIONS-DECORS.md). Puis un filet à fleur de lys ; puis la descente,
 // une rangée du moteur par ligne de la grille (3 colonnes), le gardien tout en bas et, sous lui, le Passeur.
 // Les chemins sont tracés à l'encre (SVG sous la grille, courbes un peu tremblées, déterministes) : pointillés
 // d'encre à venir, rubrique rouille pour la route faite, tirets rouille vers les salles atteignables.
@@ -182,8 +182,9 @@ function nodeButton(ctx, node, state, sel) {
 }
 
 /**
- * En-tête de la page : le décor du biome, et sur lui la plaque (lettrine, nom, profondeur, règle) ; le toucher de
- * la plaque ouvre la feuille du biome.
+ * En-tête de la page : le décor du biome, et posée dans son centre libre la plaque (lettrine, nom, profondeur, règle) ;
+ * le bas du décor se fond dans le crème du feuillet, où le chemin continue. Le toucher de la plaque ouvre la feuille
+ * du biome.
  */
 function head(ctx, biome) {
   const { core } = ctx;
@@ -192,7 +193,7 @@ function head(ctx, biome) {
   const name = String(biome.name ?? '');
   const pic = art('biomeArt', biome.id, { size: 'lg' });
   return `<header class="oss-rt-chart-head${pic ? ' has-pic' : ''}">
-    ${pic ? `<span class="oss-rt-map-pic" aria-hidden="true">${pic}</span>` : ''}
+    ${pic ? `<span class="oss-rt-map-pic" aria-hidden="true">${pic}</span><span class="oss-rt-map-fade" aria-hidden="true"></span>` : ''}
     <button type="button" class="oss-rt-map-id" data-act="oss-map-biome" aria-label="${core.esc(`${name}, ${step} : la règle et les salles`)}">
       <span class="oss-rt-map-text" aria-hidden="true">
         <span class="oss-rt-lettrine">${core.esc(name.slice(0, 1))}</span>

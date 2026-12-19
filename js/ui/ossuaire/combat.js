@@ -4,11 +4,13 @@
 // actions { 'oss-cb-*' }. ctx = { core, s } ; s = session.state(). Aucune règle de jeu ici : on appelle
 // js/ossuaire/core/combat.js et run.js par session.act (seul chemin qui mute la run), puis on raconte.
 //
-// De haut en bas (téléphone, une main, 375 × 667 sans défilement) :
-//   HUD compact (kit) · plaque de l'ennemi (sceau, nom, PV avec cran de phase 2, intention ; pastilles d'état du
-//   glossaire en dessous) · plateau du biome (mat.js : cadre et cuir de l'hôte) avec la zone 3D, la rangée des dés de
-//   côté et la ligne « Points du tour × Mult du tour = Dégâts » · bande Garde / Grâce / runes / fiole / reliques ·
-//   barre d'action.
+// De haut en bas (téléphone, une main, 320 × 568 à 393 × 852 sans défilement) :
+//   HUD compact (kit) · la scène (variante A de docs/ossuaire/labo-biomes.html, choix de Romain dans
+//   DECISIONS-DECORS.md) : le décor du biome courant, l'ennemi debout dans son centre libre, son intention à droite,
+//   ses pastilles d'état à gauche, sa plaque (nom, PV avec cran de phase 2) sur le sol, le bas fondu dans le papier ·
+//   plateau du biome (mat.js : cadre et cuir de l'hôte) avec la zone 3D, la rangée des dés de côté et la ligne
+//   « Points du tour × Mult du tour = Dégâts » · bande Garde / Grâce / runes / fiole / reliques · barre d'action.
+//   Téléphone couché : la scène à gauche (sous le HUD, sur la bande et la barre), le tapis à droite.
 //
 // Le tour en trois temps :
 //   1. « Lancer » : le moteur a déjà tiré le lancer de début de tour (startCombat, runEnemyTurn, acknowledgeBust).
@@ -29,7 +31,7 @@
 // Date.now ; `early` liste les effets montrés pendant qu'un lancer roulait : doit rester vide).
 import * as session from './session.js';
 import { hud, relicChip } from './kit.js';
-import { enemyPortrait, rankBanner, runeIcon } from './art.js';
+import { biomeArt, biomeTint, enemyPortrait, rankBanner, runeIcon } from './art.js';
 import { drawFrames } from '../art.js';
 import * as dice from './combat-dice.js';
 import {
@@ -272,48 +274,73 @@ function marksHtml(core, run, c) {
   return out;
 }
 
+/**
+ * L'ennemi dans la scène (variante A de docs/ossuaire/labo-biomes.html) : le décor du biome courant en fond, cadré
+ * sur son centre libre, et son bas fondu dans le papier ; l'ennemi y est debout (portrait détouré, sans médaillon),
+ * l'intention à sa droite, les pastilles d'état à sa gauche, sa plaque (nom, PV) sur le sol, devant ses pieds.
+ * Le rang ne tient pas qu'à l'image : taille (normal < élite < boss), liseré de la silhouette (encre, rouille, or),
+ * ruban d'affixe de l'élite, couronne et halo de suie du boss, anneau de la plaque, nom du boss sur sa banderole.
+ * Repli : décor absent, le fond reste teinté de la couleur du biome ; portrait absent, le sceau SVG (art.js).
+ */
+function sceneOpen(core, run, attrs) {
+  const biome = run.map?.biome;
+  const decor = biome ? biomeArt(biome, { lazy: false, cls: 'oss-cb-decor-pic' }) : '';
+  return `<div class="oss-cb-scene" data-key="foe" ${attrs} style="--cb-tint:${core.esc(biome ? biomeTint(biome) : '#6b5a48')}">
+    <div class="oss-cb-decor" aria-hidden="true">${decor}</div>`;
+}
+
+/** L'ennemi debout : toucher sa silhouette ouvre sa feuille (doublon de la plaque, hors lecteur d'écran). */
+function standHtml(e, rank, ribbon) {
+  const pt = enemyPortrait(e.defId, { rank, lazy: false, ribbon: false, cls: 'oss-cb-pt' });
+  return `<button class="oss-cb-sigil" type="button" data-act="oss-cb-foe" data-cb-sigil tabindex="-1" aria-hidden="true">${pt}${ribbon}</button>`;
+}
+
 function foeHtml(core, run, c, preview) {
   const e = c.enemy;
   const def = safeEnemy(c);
   const name = def?.name ?? 'L’ennemi';
   const hp = disp?.foeHp ?? e.hp;
   const shield = disp?.foeShield ?? e.shield;
-  // portrait peint sur son médaillon de rang (taille : --oss-pt de .oss-cb-sigil, selon l'écran) ; repli : le sceau
   const rank = def?.tier === 'boss' ? 'boss' : def?.tier === 'elite' ? 'elite' : 'normal';
-  const sigil = enemyPortrait(e.defId, { rank, lazy: false, ribbon: rank === 'elite' ? (AFFIXES[e.affix]?.name ?? 'Élite') : false });
   if (c.wager) {
     const done = product(disp ?? tallyOf(c));
     const ghost = preview?.valid ? bankEstimate(run, c, preview) : null;
     const t = c.wager.target;
     const gap = Math.max(0, Math.ceil(t - done));
-    return `<div class="oss-cb-foe is-tavern" data-key="foe">
-      <button class="oss-cb-foe-hit" type="button" data-act="oss-cb-foe" aria-label="${core.esc(`${name} : mise ${c.wager.stake} or, cible ${t}. Toucher pour le détail.`)}">
-        <span class="oss-cb-sigil" aria-hidden="true" data-cb-sigil>${sigil}</span>
-        <span class="oss-cb-foe-main">
-          <span class="oss-cb-foe-name"><span class="oss-cb-nm">${core.esc(name)}</span><small>partie de taverne</small></span>
-          <span class="oss-cb-bar is-gauge${done >= t ? ' is-reached' : ''}" aria-hidden="true">${ghost !== null ? `<i class="oss-cb-ghost" style="inline-size:${pct(ghost, t)}"></i>` : ''}<i class="oss-cb-fill" data-cb-gauge style="inline-size:${pct(done, t)}"></i></span>
-          <span class="oss-cb-foe-hp" data-cb-gaugetext><b class="num">${core.fmt(done)}</b><span class="num"> sur ${core.fmt(t)}</span> · ${gap ? `il manque ${core.fmt(gap)}` : 'cible atteinte'}</span>
-        </span>
-        <span class="oss-cb-intent is-wager"><b class="num">${core.fmt(c.wager.stake * 2)}</b><small>or à gagner</small></span>
-      </button>
+    const left = gap ? `il manque ${core.fmt(gap)}` : 'cible atteinte';
+    return `${sceneOpen(core, run, 'data-rank="normal" data-tavern="1"')}
+      ${standHtml(e, 'normal', '')}
       <div class="oss-cb-marks"><span class="oss-cb-mark"><span>Mise ${core.fmt(c.wager.stake)} or</span></span><span class="oss-cb-mark"><span>Un seul tour</span></span><span class="oss-cb-mark"><span>Aucun PV en jeu</span></span></div>
+      <button class="oss-cb-intent is-wager" type="button" data-act="oss-cb-foe" aria-label="${core.esc(`${core.fmt(c.wager.stake * 2)} or à gagner. Toucher pour le détail.`)}"><b class="num">${core.fmt(c.wager.stake * 2)}</b><small>or à gagner</small></button>
+      <div class="oss-cb-plate">
+        <button class="oss-cb-foe-hit" type="button" data-act="oss-cb-foe" aria-label="${core.esc(`${name} : mise ${c.wager.stake} or, cible ${t}, ${left}. Toucher pour le détail.`)}">
+          <span class="oss-cb-foe-name"><span class="oss-cb-nm">${core.esc(name)}</span><small>${left}</small></span>
+          <span class="oss-cb-foe-life">
+            <span class="oss-cb-bar is-gauge${done >= t ? ' is-reached' : ''}" aria-hidden="true">${ghost !== null ? `<i class="oss-cb-ghost" style="inline-size:${pct(ghost, t)}"></i>` : ''}<i class="oss-cb-fill" data-cb-gauge style="inline-size:${pct(done, t)}"></i></span>
+            <span class="oss-cb-foe-hp" data-cb-gaugetext><b class="num">${core.fmt(done)}</b><span class="num"> / ${core.fmt(t)}</span></span>
+          </span>
+        </button>
+      </div>
     </div>`;
   }
   const intent = currentIntent(c, run);
   const g = intentGlyph(intent);
   const mark = phaseMark(def, e.phase ?? 1);
   const tier = def?.tier === 'boss' ? (e.phase === 2 ? 'seconde phase' : 'gardien') : def?.tier === 'elite' ? 'élite' : '';
-  return `<div class="oss-cb-foe" data-key="foe" data-tier="${def?.tier ?? 'normal'}" data-phase="${e.phase ?? 1}">
-    <button class="oss-cb-foe-hit" type="button" data-act="oss-cb-foe" aria-label="${core.esc(`${name}, ${Math.round(hp)} PV sur ${e.maxHp}. Intention : ${intentLabel(intent)}. Toucher pour le détail.`)}">
-      <span class="oss-cb-sigil" aria-hidden="true" data-cb-sigil>${sigil}</span>
-      <span class="oss-cb-foe-main">
-        <span class="oss-cb-foe-name"><span class="oss-cb-nm">${rankBanner(core.esc(name), rank)}</span>${tier ? `<small>${tier}</small>` : ''}</span>
-        <span class="oss-cb-bar" aria-hidden="true"><i class="oss-cb-fill" data-cb-hpfill style="inline-size:${pct(hp, e.maxHp)}"></i><i class="oss-cb-shieldbar" data-cb-shieldfill style="inline-size:${pct(shield, e.maxHp)}"></i>${mark !== null ? `<i class="oss-cb-notch" style="inset-inline-start:${(mark * 100).toFixed(1)}%"></i>` : ''}</span>
-        <span class="oss-cb-foe-hp" data-cb-hptext>${hpText(core, c, hp, shield)}</span>
-      </span>
-      <span class="oss-cb-intent" data-kind="${intent.kind}" data-cb-intent><small class="oss-cb-intent-k">Intention</small>${core.ico(g.icon)}${g.big ? `<b class="num">${core.esc(g.big)}</b>` : ''}<small>${core.esc(g.small)}</small></span>
-    </button>
+  const ribbon = rank === 'elite' ? `<span class="oss-pt-rib oss-cb-rib">${core.esc(AFFIXES[e.affix]?.name ?? 'Élite')}</span>` : '';
+  return `${sceneOpen(core, run, `data-rank="${rank}" data-phase="${e.phase ?? 1}"`)}
+    ${standHtml(e, rank, ribbon)}
     <div class="oss-cb-marks" data-cb-marks data-scroll>${marksHtml(core, run, c)}</div>
+    <button class="oss-cb-intent" type="button" data-act="oss-cb-foe" data-kind="${intent.kind}" data-cb-intent aria-label="${core.esc(`Intention : ${intentLabel(intent)}. Toucher pour le détail.`)}"><small class="oss-cb-intent-k">Intention</small>${core.ico(g.icon)}${g.big ? `<b class="num">${core.esc(g.big)}</b>` : ''}<small>${core.esc(g.small)}</small></button>
+    <div class="oss-cb-plate">
+      <button class="oss-cb-foe-hit" type="button" data-act="oss-cb-foe" aria-label="${core.esc(`${name}, ${Math.round(hp)} PV sur ${e.maxHp}. Intention : ${intentLabel(intent)}. Toucher pour le détail.`)}">
+        <span class="oss-cb-foe-name"><span class="oss-cb-nm">${rankBanner(core.esc(name), rank)}</span>${tier ? `<small>${tier}</small>` : ''}</span>
+        <span class="oss-cb-foe-life">
+          <span class="oss-cb-bar" aria-hidden="true"><i class="oss-cb-fill" data-cb-hpfill style="inline-size:${pct(hp, e.maxHp)}"></i><i class="oss-cb-shieldbar" data-cb-shieldfill style="inline-size:${pct(shield, e.maxHp)}"></i>${mark !== null ? `<i class="oss-cb-notch" style="inset-inline-start:${(mark * 100).toFixed(1)}%"></i>` : ''}</span>
+          <span class="oss-cb-foe-hp" data-cb-hptext>${hpText(core, c, hp, shield)}</span>
+        </span>
+      </button>
+    </div>
   </div>`;
 }
 

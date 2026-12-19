@@ -3,7 +3,7 @@
 // téléphone, puis une descente jouée de bout en bout par les gestes de l'interface.
 //
 //   NODE_PATH=…/node_modules PW_CHROME=…/chrome-headless-shell node tools/check/ossuaire.cjs http://127.0.0.1:8871 [--json=sortie.json]
-//     [--sans-descente | --descente-seule] [--320] [--sans-tutos]
+//     [--sans-descente | --descente-seule] [--320] [--sans-tutos] [--sans-flux] [--sans-repli] [--contraste-detail]
 //
 // Entrée : ?test=1, écran Jouer, toucher de la bannière « L’Ossuaire » (setup-opt). Les états sont ensuite préparés
 // par window.__oss (session, run, combat, meta, content) et par des touchers réels (data-act) : accueil, préparation,
@@ -46,6 +46,15 @@
 // console sort une erreur. Ses PV sont relevés à 1500 au départ (triche de test) pour qu'il traverse plusieurs
 // biomes ; au bout de 9 minutes, ils tombent à 1 (le coup suivant de l'ennemi achève la run, écran de fin compris).
 // Sur la carte, il préfère une salle d'un type pas encore vu.
+// Décors de biome (DECISIONS-DECORS.md), à chaque taille : l'entrée d'un biome (écran « entry ») mesurée sur les 9
+//   biomes, l'accueil avec la descente en cours, le Passeur (deux suites, une seule, choisie), la fin en 9 strates ;
+//   contraste du texte posé sur le décor (decorContrast, sans capture) d'au moins 4,5 partout (--contraste-detail : le
+//   relevé par cas). Les décors et lieux peints à l'écran (img[data-oss-picimg]) sont chargés comme les portraits.
+// Flux (sauf --sans-flux, 393 × 852) : préparation, entrée, carte, combat, butin, gardien, Passeur, entrée du biome 2,
+//   carte, avec un rechargement après chaque étape (la reprise doit retrouver l'écran : l'entrée tant qu'elle n'est pas
+//   validée, la carte ensuite).
+// Repli (sauf --sans-repli, 375 × 667) : img/ossuaire/** bloqué ; chaque image laisse place à son dessin, aucune erreur
+//   de script, écrans conformes.
 // Code de sortie 1 si un contrôle échoue.
 'use strict';
 const fs = require('node:fs');
@@ -260,6 +269,7 @@ function measure({ min, safeT, safeB, known }) {
   // (.oss-pt.is-fallback) veut dire qu'une image a échoué. Les portraits vivent dans des blocs aria-hidden : on
   // mesure leur boîte, pas leur accessibilité.
   const portraits = { n: 0, broken: [], fb: 0 };
+  const pics = { n: 0, broken: [], fb: 0 };
   {
     const onScreen = (el) => {
       const r = el.getBoundingClientRect();
@@ -277,6 +287,13 @@ function measure({ min, safeT, safeB, known }) {
       if (!img.complete || img.naturalWidth === 0) portraits.broken.push(`${img.dataset.ossPortrait}:${img.dataset.id}${img.complete ? '' : ' (en attente)'}`);
     }
     for (const el of root.querySelectorAll('.oss-pt.is-fallback')) if (onScreen(el)) portraits.fb++;
+    // décors et lieux peints (art.js biomeArt, sceneArt) : même contrôle, repli .oss-pic.is-fallback
+    for (const img of root.querySelectorAll('img[data-oss-picimg]')) {
+      if (!onScreen(img)) continue;
+      pics.n++;
+      if (!img.complete || img.naturalWidth === 0) pics.broken.push(`${img.dataset.ossPicimg}:${(img.getAttribute('src') ?? '').split('/').pop()}${img.complete ? '' : ' (en attente)'}`);
+    }
+    for (const el of root.querySelectorAll('.oss-pic.is-fallback')) if (onScreen(el)) pics.fb++;
   }
   // combat : l'écran tient sans défilement vertical
   let vscroll = null;
@@ -303,15 +320,156 @@ function measure({ min, safeT, safeB, known }) {
     vscroll,
     overlap,
     portraits,
+    pics,
   };
 }
 
+/**
+ * Dans la page : contraste du texte posé sur un décor de biome ([data-oss-decor], css/ossuaire-decor.css), sans capture.
+ * Le fond est recomposé dans un canevas : l'image du décor telle que l'écran la cadre (object-fit cover,
+ * object-position), puis chaque voile [data-oss-veil] dans l'ordre du document (halo : ellipse --h-*, plein au cœur
+ * jusqu'à --h-s, nul au bord ; fade : dégradé vertical --f-from → --f-a). Sous chaque ligne de texte (Range, glyphes),
+ * on lit les pixels tous les 2 px ; le contraste retenu pour une ligne est le 5e centile (95 % des pixels font au moins
+ * autant). Ombres portées du texte ignorées : la mesure est prudente. Un texte sur une plaque opaque (fond ≥ 0,9) se
+ * mesure contre sa plaque. Rend [{ where, biome, text, ratio }] du pire au meilleur, et les décors non mesurables.
+ */
+async function decorContrast() {
+  const lum = ([r, g, b]) => {
+    const f = (c) => {
+      c /= 255;
+      return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+    };
+    return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b);
+  };
+  const ratio = (a, b) => {
+    const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p);
+    return (x + 0.05) / (y + 0.05);
+  };
+  const parse = (c) => {
+    const m = String(c).match(/rgba?\(([^)]+)\)/);
+    if (!m) return null;
+    const p = m[1].split(/[\s,/]+/).filter(Boolean).map(Number);
+    return [p[0], p[1], p[2], p[3] ?? 1];
+  };
+  const num = (el, v, d) => {
+    const x = parseFloat(getComputedStyle(el).getPropertyValue(v));
+    return Number.isFinite(x) ? x : d;
+  };
+  const out = [];
+  const skipped = [];
+  for (const dc of document.querySelectorAll('#app [data-oss-decor]')) {
+    // chaque décor est amené à l'écran (il peut être plus bas dans un écran qui défile) et son image attendue
+    dc.scrollIntoView({ block: 'center' });
+    const img = dc.querySelector('.oss-dc-bg img.oss-pic-img');
+    for (let k = 0; k < 60 && img && !(img.complete && img.naturalWidth); k++) await new Promise((r) => setTimeout(r, 50));
+    await new Promise((r) => setTimeout(r, 30));
+    const box = dc.getBoundingClientRect();
+    if (box.width < 2 || box.height < 2) continue;
+    const where = dc.closest('[data-oss-screen]')?.dataset.ossScreen ?? '?';
+    const biome = dc.dataset.biome ?? '?';
+    if (!img || !img.complete || !img.naturalWidth) {
+      skipped.push(`${where}/${biome} (image absente)`);
+      continue;
+    }
+    const W = Math.round(box.width);
+    const H = Math.round(box.height);
+    const cv = document.createElement('canvas');
+    cv.width = W;
+    cv.height = H;
+    const g = cv.getContext('2d', { willReadFrequently: true });
+    const ib = img.getBoundingClientRect();
+    const [px, py] = getComputedStyle(img).objectPosition.split(' ').map((v) => parseFloat(v) / 100);
+    const sc = Math.max(ib.width / img.naturalWidth, ib.height / img.naturalHeight);
+    const dw = img.naturalWidth * sc;
+    const dh = img.naturalHeight * sc;
+    g.drawImage(img, ib.left - box.left + (ib.width - dw) * (Number.isFinite(px) ? px : 0.5), ib.top - box.top + (ib.height - dh) * (Number.isFinite(py) ? py : 0.5), dw, dh);
+    for (const v of dc.querySelectorAll('[data-oss-veil]')) {
+      const r = v.getBoundingClientRect();
+      const x0 = r.left - box.left;
+      const y0 = r.top - box.top;
+      if (v.dataset.ossVeil === 'halo') {
+        const a = num(v, '--h-a', 0.66);
+        const st = Math.min(0.999, Math.max(0, num(v, '--h-s', 0.42)));
+        const cx = x0 + (num(v, '--h-cx', 50) / 100) * r.width;
+        const cy = y0 + (num(v, '--h-cy', 50) / 100) * r.height;
+        const rx = (num(v, '--h-rx', 50) / 100) * r.width;
+        const ry = (num(v, '--h-ry', 50) / 100) * r.height;
+        g.save();
+        g.translate(cx, cy);
+        g.scale(rx, ry);
+        const gr = g.createRadialGradient(0, 0, 0, 0, 0, 1);
+        gr.addColorStop(0, `rgba(22,12,8,${a})`);
+        gr.addColorStop(st, `rgba(22,12,8,${a})`);
+        gr.addColorStop(1, 'rgba(22,12,8,0)');
+        g.fillStyle = gr;
+        g.fillRect((x0 - cx) / rx, (y0 - cy) / ry, r.width / rx, r.height / ry);
+        g.restore();
+      } else if (v.dataset.ossVeil === 'fade') {
+        const a = num(v, '--f-a', 0.82);
+        const from = Math.min(0.999, num(v, '--f-from', 50) / 100);
+        const gr = g.createLinearGradient(0, y0, 0, y0 + r.height);
+        gr.addColorStop(0, 'rgba(22,12,8,0)');
+        gr.addColorStop(from, 'rgba(22,12,8,0)');
+        gr.addColorStop(1, `rgba(22,12,8,${a})`);
+        g.fillStyle = gr;
+        g.fillRect(x0, y0, r.width, r.height);
+      }
+    }
+    const data = g.getImageData(0, 0, W, H).data;
+    const px3 = (x, y) => {
+      const i = (Math.min(H - 1, Math.max(0, y)) * W + Math.min(W - 1, Math.max(0, x))) * 4;
+      return [data[i], data[i + 1], data[i + 2]];
+    };
+    const walker = document.createTreeWalker(dc, NodeFilter.SHOW_TEXT);
+    for (let t = walker.nextNode(); t; t = walker.nextNode()) {
+      if (!t.textContent.trim()) continue;
+      const el = t.parentElement;
+      const cs = getComputedStyle(el);
+      if (cs.visibility === 'hidden' || el.closest('.sr-only')) continue;
+      const fg = parse(cs.color);
+      if (!fg) continue;
+      // une plaque opaque entre le texte et le décor : on mesure contre elle
+      let plate = null;
+      for (let p = el; p && p !== dc; p = p.parentElement) {
+        const bg = parse(getComputedStyle(p).backgroundColor);
+        if (bg && bg[3] >= 0.9) {
+          plate = bg;
+          break;
+        }
+      }
+      const range = document.createRange();
+      range.selectNodeContents(t);
+      for (const r of range.getClientRects()) {
+        if (r.width < 2 || r.height < 2) continue;
+        let worst;
+        if (plate) worst = ratio(fg, plate);
+        else {
+          const vals = [];
+          for (let y = Math.round(r.top - box.top); y < r.bottom - box.top; y += 2)
+            for (let x = Math.round(r.left - box.left); x < r.right - box.left; x += 2) vals.push(ratio(fg, px3(x, y)));
+          if (!vals.length) continue;
+          vals.sort((p, q) => p - q);
+          worst = vals[Math.floor(vals.length * 0.05)];
+        }
+        out.push({ where, biome, text: t.textContent.trim().slice(0, 28), ratio: Math.round(worst * 100) / 100 });
+      }
+    }
+  }
+  out.sort((a, b) => a.ratio - b.ratio);
+  return { lines: out, skipped };
+}
+
 /** Verdict d'une mesure : conforme, et la liste lisible de ce qui ne l'est pas. */
-function verdict(m, expect) {
+function verdict(m, expect, blocked = false) {
   const wrong = expect && expect !== `${m.oss}${m.sheet ? '+feuille' : ''}`;
   const errors = m.errors ?? [];
-  const pt = m.portraits ?? { n: 0, broken: [], fb: 0 };
-  const ok = !m.hscroll.length && !m.small.length && !m.safeN && m.primary <= 1 && !m.offBar.length && !m.rawText.length && !m.unknown.length && !m.vscroll && !m.overlap.length && !m.combat.length && !errors.length && !wrong && !pt.broken.length && !pt.fb;
+  const pt0 = m.portraits ?? { n: 0, broken: [], fb: 0 };
+  const pc = m.pics ?? { n: 0, broken: [], fb: 0 };
+  // images bloquées (--images-bloquees) : chaque image doit avoir laissé place à son repli, aucune ne reste cassée
+  const pt = blocked ? { n: 0, broken: [...pt0.broken, ...pc.broken], fb: 0 } : pt0;
+  const pcb = blocked ? [] : pc.broken;
+  const pcf = blocked ? 0 : pc.fb;
+  const ok = !m.hscroll.length && !m.small.length && !m.safeN && m.primary <= 1 && !m.offBar.length && !m.rawText.length && !m.unknown.length && !m.vscroll && !m.overlap.length && !m.combat.length && !errors.length && !wrong && !pt.broken.length && !pt.fb && !pcb.length && !pcf;
   const flags = [
     wrong ? `écran attendu ${expect}` : '',
     m.hscroll.length ? `défilement ${m.hscroll.join(', ')}` : '',
@@ -326,6 +484,8 @@ function verdict(m, expect) {
     m.combat.length ? `combat : ${m.combat.join(' ; ')}` : '',
     pt.broken.length ? `portraits non chargés : ${pt.broken.join(', ')}` : '',
     pt.fb ? `portraits en repli SVG : ${pt.fb}` : '',
+    pcb.length ? `décors non chargés : ${pcb.join(', ')}` : '',
+    pcf ? `décors en repli : ${pcf}` : '',
     errors.length ? `console : ${errors.join(' | ')}` : '',
   ].filter(Boolean);
   return { ok, flags };
@@ -471,6 +631,8 @@ function installHelpers() {
         Object.assign(run, { phase: 'map', combat: null, reward: null, shop: null, forge: null, event: null, treasure: null, cursed: null, sanctuary: null, gamble: null, currentNodeId: null });
         if (run.hp <= 0) run.hp = run.maxHp;
       });
+      // à l'entrée d'un biome pas encore validée, l'écran d'entrée précède la carte : « Descendre »
+      document.querySelector('#app [data-act="oss-entry-go"]')?.click();
     },
     /** Entre dans une salle du type voulu, par l'interface (fiche du nœud, puis Entrer). */
     async enter(kind) {
@@ -538,9 +700,11 @@ function installHelpers() {
   const report = [];
   let fails = 0;
 
-  async function openPage(size, query = '') {
+  async function openPage(size, query = '', opts = {}) {
     const ctx = await browser.newContext({ viewport: { width: size.width, height: size.height }, deviceScaleFactor: 2, isMobile: true, hasTouch: true, serviceWorkers: 'block' });
     await ctx.route('**/api/**', (r) => r.fulfill({ status: 503, body: '' }));
+    // --repli : les images du mode ne se chargent pas (hors ligne, fichier absent) ; leurs échecs de chargement sont attendus
+    if (opts.block) await ctx.route('**/img/ossuaire/**', (r) => r.abort());
     await ctx.addInitScript(({ t, b }) => {
       const st = document.createElement('style');
       st.textContent = `:root { --safe-t: ${t}px !important; --safe-b: ${b}px !important; }`;
@@ -552,6 +716,7 @@ function installHelpers() {
       // une feuille d'info qui échoue ne s'ouvre pas et le dit en avertissement « [ossuaire] » : compté comme erreur
       if (m.type() === 'warning' && /\[ossuaire\]/.test(m.text())) return errors.push(`warn: ${m.text()}`);
       if (m.type() !== 'error') return;
+      if (opts.block && /Failed to load resource/.test(m.text())) return;
       if (/status of 503/.test(m.text()) || /\/api\//.test(m.location()?.url ?? '')) return;
       errors.push(m.text());
     });
@@ -613,11 +778,12 @@ function installHelpers() {
 
     await check('accueil', () => {}, 400, { expect: 'home' });
     await check('préparation', () => window.__ok.click('[data-act="oss-home-new"]'), 400, { expect: 'prerun' });
-    await check('carte', async () => {
+    await check('entrée (biome 1)', async () => {
       window.__ok.click('[data-act="oss-pre-go"]');
       await new Promise((r) => setTimeout(r, 50));
       document.querySelector('#sheet [data-act="oss-pre-go-yes"]')?.click();
-    }, 700, { expect: 'map' });
+    }, 700, { expect: 'entry' });
+    await check('carte', () => window.__ok.click('#app [data-act="oss-entry-go"]'), 700, { expect: 'map' });
     await check('feuille Sac', () => window.__ok.click('#app [data-act="oss-bag"]'), 450, { expect: 'map+feuille' });
     await check('feuille Info (dé)', () => window.__ok.click('#sheet [data-act="oss-info"][data-kind="die"]'), 450, { expect: 'map+feuille' });
     await closeSheet();
@@ -837,6 +1003,110 @@ function installHelpers() {
       await ok.until(() => ok.s().view === 'end', 20000);
     }, 500, { expect: 'end' });
 
+    /* ---------------- Décors de biome : entrée sur les 9 biomes, accueil, Passeur, strates ; contraste ---------------- */
+    {
+      const ALL = await page.evaluate(() => Object.keys(window.__oss.content.BIOMES));
+      await page.evaluate(async () => {
+        const ok = window.__ok;
+        ok.click('[data-act="oss-end-new"]');
+        await ok.sleep(60);
+        ok.click('[data-act="oss-pre-go"]');
+        await ok.sleep(60);
+        document.querySelector('#sheet [data-act="oss-pre-go-yes"]')?.click();
+        await ok.until(() => document.body.dataset.oss === 'entry', 3000);
+      });
+      const worst = [];
+      const contrast = async (label) => {
+        await page.evaluate(() => Promise.all([...document.images].filter((i) => !i.complete).map((i) => new Promise((r) => ((i.onload = i.onerror = r), setTimeout(r, 3000))))));
+        const c = await page.evaluate(decorContrast);
+        for (const k of c.skipped) worst.push({ label, text: k, ratio: 0 });
+        for (const l of c.lines) if (l.ratio < 4.5) worst.push({ label, ...l });
+        return c;
+      };
+      const tally = {};
+      const note = (k, c) => {
+        const min = c.lines.length ? c.lines[0].ratio : null;
+        if (min != null) tally[k] = Math.min(tally[k] ?? Infinity, min);
+      };
+      // entrée : chaque biome (Forteresse claire et Puits sombre compris), mesurée comme un écran et en contraste
+      for (const b of ALL) {
+        await check(`entrée (${b})`, async (b) => {
+          const ok = window.__ok;
+          ok.core.closeModal();
+          ok.act((run) => {
+            run.map = ok.o.run.generateMap(run, b);
+            run.biomeIndex = (ok.o.content.BIOMES[b].tier ?? 1) - 1;
+            Object.assign(run, { phase: 'map', combat: null, reward: null, shop: null, forge: null, event: null, treasure: null, cursed: null, sanctuary: null, gamble: null, currentNodeId: null });
+          });
+          ok.o.entry.reset();
+          ok.core.render();
+        }, 450, { expect: 'entry', arg: b });
+        note(`entrée/${b}`, await contrast(`entrée ${b}`));
+      }
+      await check('carte (Puits)', () => window.__ok.click('#app [data-act="oss-entry-go"]'), 500, { expect: 'map' });
+      // accueil avec la descente en cours, sur chaque biome
+      for (const b of ALL) {
+        await page.evaluate((b) => {
+          const ok = window.__ok;
+          ok.act((run) => {
+            run.map = ok.o.run.generateMap(run, b);
+          });
+          ok.o.session.go(ok.core, 'home');
+        }, b);
+        await page.waitForTimeout(150);
+        note(`accueil/${b}`, await contrast(`accueil ${b}`));
+      }
+      await check('accueil (descente en cours)', () => {}, 400, { expect: 'home' });
+      // Passeur : chaque biome qui en mène à d'autres (les bandes des biomes suivants)
+      for (const b of ALL) {
+        const has = await page.evaluate((b) => {
+          const ok = window.__ok;
+          if (!(ok.o.content.BIOMES[b].next ?? []).length) return false;
+          ok.act((run) => {
+            run.map = ok.o.run.generateMap(run, b);
+            run.phase = 'passeur';
+            run.cendres = 12;
+          });
+          ok.o.session.go(ok.core, null);
+          return true;
+        }, b);
+        if (!has) continue;
+        await page.waitForTimeout(150);
+        const c = await contrast(`Passeur ${b}`);
+        for (const l of c.lines) note(`Passeur/${l.biome}`, { lines: [l] });
+      }
+      await check('Passeur (une seule suite)', async () => {
+        const ok = window.__ok;
+        const one = Object.values(ok.o.content.BIOMES).find((x) => (x.next ?? []).length === 1);
+        ok.act((run) => {
+          run.map = ok.o.run.generateMap(run, one.id);
+          run.phase = 'passeur';
+        });
+      }, 400, { expect: 'passeur' });
+      await check('Passeur (choisi)', () => window.__ok.click('#app [data-act="oss-pass-pick"]'), 400, { expect: 'passeur' });
+      // fin : les neuf biomes en strates, le tueur dans la dernière
+      await check('fin (9 strates)', async (all) => {
+        const ok = window.__ok;
+        ok.act((run) => {
+          run.biomePath = all.slice();
+          run.phase = 'map';
+          run.currentNodeId = run.map.nodes.find((n) => n.kind === 'boss')?.id ?? null;
+        });
+        ok.o.session.go(ok.core, 'end');
+      }, 500, { expect: 'end', arg: ALL });
+      {
+        const c = await contrast('fin');
+        for (const l of c.lines) note(`fin/${l.biome}`, { lines: [l] });
+      }
+      await page.evaluate(() => window.__ok.o.session.go(window.__ok.core, null));
+      const bad = worst.length;
+      if (bad) fails++;
+      report.push({ size: size.name, label: 'contraste des décors', ok: !bad, tally, worst: worst.slice(0, 20) });
+      const min = Object.entries(tally).sort((a, b) => a[1] - b[1]);
+      console.log(`${size.name}  ${'contraste des décors'.padEnd(24)} ${Object.keys(tally).length} cas, pire ${min[0]?.[0]} ${min[0]?.[1]}  ${bad ? `DÉFAUT : ${worst.slice(0, 6).map((w) => `${w.label} « ${w.text} » ${w.ratio}`).join(' ; ')}` : 'ok (≥ 4,5)'}`);
+      if (process.argv.includes('--contraste-detail')) console.log(min.map(([k, v]) => `    ${k} ${v}`).join('\n'));
+    }
+
     report.push({ size: size.name, label: '(console, tout le passage)', errors });
     await ctx.close();
 
@@ -875,6 +1145,11 @@ function installHelpers() {
         ok.click('[data-act="oss-pre-go"]');
         await ok.sleep(60);
         document.querySelector('#sheet [data-act="oss-pre-go-yes"]')?.click();
+        // l'entrée du biome d'abord, sans tuto ; le tuto de la carte vient après « Descendre »
+        if (!(await ok.until(() => document.body.dataset.oss === 'entry', 3000))) throw new Error('pas d’écran d’entrée au départ');
+        await ok.sleep(400);
+        if (document.querySelector('#sheet:not([hidden]) .oss-tuto-sheet')) throw new Error('un tuto sur l’écran d’entrée');
+        ok.click('#app [data-act="oss-entry-go"]');
         if (!(await ok.until(() => document.querySelector('#sheet:not([hidden]) .oss-tuto-sheet'), 6000))) throw new Error('pas de tuto de carte');
       }, 300, { expect: 'map+feuille' });
       await finishTuto();
@@ -948,6 +1223,165 @@ function installHelpers() {
       report.push({ size: size.name, label: '(console, passage tutos)', errors });
       await ctx.close();
     }
+  }
+
+  /* ---------------------------------------------------------------- */
+  /* Flux joué, rechargement à chaque étape (393 × 852)                 */
+  /* ---------------------------------------------------------------- */
+  // préparation → entrée → carte → combat → butin → (gardien) → Passeur → entrée du biome 2 → carte ; après chaque
+  // étape, la page est rechargée, le mode rouvert par la bannière et la descente reprise : on doit retrouver l'écran.
+  if (SCREENS && !process.argv.includes('--sans-flux')) {
+    const size = SIZES[0];
+    const { ctx, page, errors } = await openPage(size);
+    const bad = [];
+    const steps = [];
+    const here = () => page.evaluate(() => document.body.dataset.oss);
+    const reload = async (want) => {
+      await page.reload();
+      await page.waitForFunction(() => window.__dk && window.__oss && document.body.dataset.screen, null, { timeout: 15000 });
+      await page.evaluate(installHelpers);
+      await page.evaluate(() => window.__ok.fx());
+      await page.click('[data-act="setup-opt"][data-v="ossuaire"]');
+      await page.waitForFunction(() => document.body.dataset.oss === 'home', null, { timeout: 5000 });
+      await page.click('[data-act="oss-home-resume"]');
+      await page.waitForTimeout(300);
+      const got = await here();
+      steps.push(`${want}${got === want ? ' ↻ ok' : ` ↻ ${got}`}`);
+      if (got !== want) bad.push(`après rechargement : ${got} au lieu de ${want}`);
+    };
+    const step = async (label, fn, want, wait = 300) => {
+      try {
+        await page.evaluate(fn);
+      } catch (e) {
+        bad.push(`${label} : ${String(e.message).split('\n')[0]}`);
+      }
+      await page.waitForTimeout(wait);
+      const got = await here();
+      if (got !== want) bad.push(`${label} : ${got} au lieu de ${want}`);
+      await reload(want);
+    };
+    await page.evaluate(() => window.__ok.click('[data-act="oss-home-new"]'));
+    await page.waitForTimeout(200);
+    steps.push(`préparation (${await here()})`);
+    await step('Descendre (préparation)', async () => {
+      const ok = window.__ok;
+      ok.click('[data-act="oss-pre-go"]');
+      await ok.sleep(60);
+      document.querySelector('#sheet [data-act="oss-pre-go-yes"]')?.click();
+    }, 'entry');
+    await step('Descendre (entrée)', () => window.__ok.click('#app [data-act="oss-entry-go"]'), 'map');
+    await step('combat', async () => {
+      const ok = window.__ok;
+      ok.act((run) => (run.hp = run.maxHp));
+      await ok.enter('combat');
+      await ok.until(() => ok.dbg()?.gated && !ok.dbg()?.busy, 8000);
+    }, 'combat');
+    await step('butin', async () => {
+      const ok = window.__ok;
+      await ok.bankOne(1);
+      await ok.until(() => ok.s().run.phase === 'reward', 20000);
+    }, 'reward', 500);
+    await step('Passeur', async () => {
+      const ok = window.__ok;
+      ok.click('[data-act="oss-rew-leave"]');
+      await ok.until(() => document.querySelector('#sheet:not([hidden]) [data-act="oss-rew-leave"][data-sure]'), 2000);
+      document.querySelector('#sheet [data-act="oss-rew-leave"][data-sure]')?.click();
+      await ok.sleep(200);
+      await ok.enter('boss');
+      await ok.until(() => ok.dbg()?.gated && !ok.dbg()?.busy, 8000);
+      ok.act((run) => (run.combat.enemy.phase = 2));
+      await ok.bankOne(1);
+      await ok.until(() => ok.s().run.phase === 'reward', 20000);
+      ok.click('[data-act="oss-rew-leave"]');
+      await ok.until(() => document.querySelector('#sheet:not([hidden]) [data-act="oss-rew-leave"][data-sure]'), 2000);
+      document.querySelector('#sheet [data-act="oss-rew-leave"][data-sure]')?.click();
+      await ok.until(() => ok.s().run.phase === 'passeur', 3000);
+    }, 'passeur', 400);
+    await step('Descendre (Passeur)', async () => {
+      const ok = window.__ok;
+      ok.click('#app [data-act="oss-pass-pick"]');
+      await ok.sleep(80);
+      ok.click('#app [data-act="oss-pass-go"]');
+      await ok.sleep(120);
+      document.querySelector('#sheet [data-act="oss-pass-go-yes"][data-deposit="1"]')?.click();
+    }, 'entry', 400);
+    const b2 = await page.evaluate(() => window.__oss.session.state().run?.biomeIndex);
+    if (b2 !== 1) bad.push(`après le Passeur : biome n° ${b2 + 1}`);
+    await step('Descendre (entrée du biome 2)', () => window.__ok.click('#app [data-act="oss-entry-go"]'), 'map');
+    const okF = !bad.length && !errors.length;
+    if (!okF) fails++;
+    report.push({ size: size.name, label: 'flux et rechargements', ok: okF, steps, bad, errors });
+    console.log(`\n${size.name}  ${'flux et rechargements'.padEnd(24)} ${okF ? 'ok' : `DÉFAUT : ${[...bad, ...errors].join(' ; ')}`}\n    ${steps.join(' → ')}`);
+    await ctx.close();
+  }
+
+  /* ---------------------------------------------------------------- */
+  /* Repli : images du mode bloquées (375 × 667)                        */
+  /* ---------------------------------------------------------------- */
+  // img/ossuaire/** refusé : chaque portrait, décor et lieu laisse place à son dessin de repli, sans erreur de script,
+  // et les écrans restent conformes (débordement, cibles, recouvrements).
+  if (SCREENS && !process.argv.includes('--sans-repli')) {
+    const size = SIZES[1];
+    const { ctx, page, errors, known } = await openPage(size, '', { block: true });
+    const rows = [];
+    const probe = async (label, prep, expect, arg = null) => {
+      const before = errors.length;
+      let prepErr = null;
+      try {
+        await page.evaluate(prep, arg);
+      } catch (e) {
+        prepErr = String(e.message).split('\n')[0];
+      }
+      await page.waitForTimeout(700);
+      const m = await page.evaluate(measure, { min: MIN, safeT: size.safeT, safeB: size.safeB, known });
+      m.errors = errors.slice(before);
+      if (prepErr) m.errors.unshift(`préparation : ${prepErr}`);
+      m.combat = await page.evaluate(() => window.__ok.viol.splice(0));
+      const v = verdict(m, expect, true);
+      const fb = (m.portraits?.fb ?? 0) + (m.pics?.fb ?? 0);
+      if (!v.ok) fails++;
+      rows.push({ label, ok: v.ok, flags: v.flags, fb });
+      report.push({ size: `${size.name} repli`, label, ok: v.ok, ...m });
+      console.log(`${size.name} repli  ${label.padEnd(22)} [${m.oss}]  ${v.ok ? 'ok' : v.flags.join(' · ')} (replis ${fb})`);
+    };
+    await probe('préparation', () => window.__ok.click('[data-act="oss-home-new"]'), 'prerun');
+    await probe('entrée', async () => {
+      const ok = window.__ok;
+      ok.click('[data-act="oss-pre-go"]');
+      await ok.sleep(60);
+      document.querySelector('#sheet [data-act="oss-pre-go-yes"]')?.click();
+    }, 'entry');
+    await probe('carte', () => window.__ok.click('#app [data-act="oss-entry-go"]'), 'map');
+    await probe('combat', async () => {
+      const ok = window.__ok;
+      await ok.enter('combat');
+      await ok.until(() => ok.dbg()?.gated && !ok.dbg()?.busy, 8000);
+    }, 'combat');
+    await probe('autel', async () => {
+      const ok = window.__ok;
+      await ok.settle(20000);
+      await ok.enter('event');
+    }, 'event');
+    await probe('autel (résultat)', () => window.__ok.click('#app [data-act="oss-ev-choose"]:not([disabled])'), 'event');
+    await probe('Passeur', () => {
+      const ok = window.__ok;
+      ok.act((run) => {
+        run.phase = 'passeur';
+        run.cendres = 5;
+      });
+    }, 'passeur');
+    await probe('accueil (descente)', () => window.__ok.o.session.go(window.__ok.core, 'home'), 'home');
+    await probe('fin (strates)', () => {
+      const ok = window.__ok;
+      ok.act((run) => {
+        run.biomePath = ['catacombes', 'egouts', 'clocher', 'puits'];
+        run.phase = 'map';
+        run.currentNodeId = run.map.nodes.find((n) => n.kind === 'boss')?.id ?? null;
+      });
+      ok.o.session.go(ok.core, 'end');
+    }, 'end');
+    report.push({ size: `${size.name} repli`, label: '(console, repli)', errors });
+    await ctx.close();
   }
 
   /* ---------------------------------------------------------------- */

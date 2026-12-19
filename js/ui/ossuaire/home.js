@@ -3,7 +3,8 @@
 // Barre du bas : « Reprendre la descente » (principal) s'il y en a une, sinon « Nouvelle descente ».
 // Actions : oss-home-resume, oss-home-new, oss-home-chapel (la sortie est oss-quit, du kit).
 // Le seul moment orchestré : les strates qui se posent de haut en bas à l'entrée (css/ossuaire-home.css).
-// La descente en cours porte le décor peint de son biome (art.js biomeArt, -sm) en bandeau, au-dessus du texte.
+// La descente en cours : la carte est le décor peint de son biome (art.js biomeArt), le texte dans son centre libre,
+// sur un halo (css/ossuaire-decor.css).
 import * as session from './session.js';
 import { BIOME_COUNT, cendreIcon, hpBar, ossDie, roman, whereText } from './kit.js';
 import { BIOMES, HERITAGES, UNLOCKS } from '../../ossuaire/content/index.js';
@@ -40,27 +41,31 @@ function strata(core, s, live) {
   </ol>`;
 }
 
+/** La descente en cours (DECISIONS-DECORS.md, variante A) : la carte est le décor de son biome, le texte dans son centre. */
 function runCard(core, run) {
   const { biome, step } = whereText(run);
   const her = HERITAGES[run.heritage]?.name ?? 'Sans héritage';
   let pic = '';
   try {
-    pic = ART.biomeArt(run.map.biome, { size: 'sm' });
+    pic = ART.biomeArt(run.map.biome, { size: 'lg' });
   } catch {
     pic = '';
   }
-  return `<section class="oss-run-card${pic ? ' has-pic' : ''}" aria-labelledby="oss-run-title">
-    ${pic ? `<span class="oss-run-pic" aria-hidden="true">${pic}</span>` : ''}
-    <p class="oss-run-k">Descente en cours</p>
-    <h2 id="oss-run-title" class="oss-run-title">${core.esc(biome)}</h2>
-    <p class="oss-run-step">${core.esc(step)}</p>
-    <div class="oss-run-hp">${hpBar(run.hp, run.maxHp)}<span class="num"><b>${run.hp}</b> / ${run.maxHp} PV</span></div>
-    <p class="oss-run-stats">
-      <span>${core.ico('coin')}<b class="num">${core.fmt(run.gold)}</b> or</span>
-      <span>${core.ico('potion')}<b class="num">${run.fioles.charges}/${run.fioles.max}</b> fioles</span>
-      <span>${cendreIcon()}<b class="num">${core.fmt(run.cendres)}</b> cendres</span>
-    </p>
-    <p class="oss-run-who">${core.esc(her)}, ${run.cercle > 0 ? `cercle ${run.cercle}` : 'sans cercle'}</p>
+  return `<section class="oss-run-card oss-dc" data-oss-decor data-biome="${core.esc(run.map.biome)}" aria-labelledby="oss-run-title">
+    <span class="oss-dc-bg" aria-hidden="true">${pic}</span>
+    <div class="oss-dc-ctr">
+      <span class="oss-dc-halo" data-oss-veil="halo" aria-hidden="true"></span>
+      <p class="oss-dc-k">Descente en cours</p>
+      <h2 id="oss-run-title" class="oss-dc-t">${core.esc(biome)}</h2>
+      <p class="oss-run-step">${core.esc(step)}</p>
+      <div class="oss-run-hp">${hpBar(run.hp, run.maxHp)}<span class="num"><b>${run.hp}</b> / ${run.maxHp} PV</span></div>
+      <p class="oss-run-stats">
+        <span>${core.ico('coin')}<b class="num">${core.fmt(run.gold)}</b> or</span>
+        <span>${core.ico('potion')}<b class="num">${run.fioles.charges}/${run.fioles.max}</b> fioles</span>
+        <span>${cendreIcon()}<b class="num">${core.fmt(run.cendres)}</b> cendres</span>
+      </p>
+      <p class="oss-run-who">${core.esc(her)}, ${run.cercle > 0 ? `cercle ${run.cercle}` : 'sans cercle'}</p>
+    </div>
   </section>`;
 }
 

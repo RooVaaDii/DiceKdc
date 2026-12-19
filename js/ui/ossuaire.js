@@ -8,6 +8,8 @@
 //
 // Routage (contrat §3) : state().view ∈ home | prerun | chapel | end → ce module ; sinon selon run.phase
 // (map, combat, reward, shop, forge, event, treasure, cursed, sanctuary, gamble, passeur ; victory/defeat → end).
+// Phase 'map' à l'entrée d'un biome pas encore validée (entry.pending) : l'écran « entry » (./ossuaire/entry.js),
+// une fois par biome ; « Descendre » le valide et la carte suit (son tuto passe donc après l'entrée).
 // Chaque module d'écran exporte render(ctx), after?(ctx), before?(ctx), actions ; ctx = { core, s }.
 //
 // after() pose sur <body> : data-oss = nom de l'écran (le CSS rouvre #dice-layer en combat), data-oss-tier
@@ -16,7 +18,7 @@
 // Tutos (./ossuaire/tuto.js) : au premier passage sur un écran, after() attend la fin de ses animations d'entrée
 // (fondu, strates de l'accueil), puis montre la carte de cet écran si personne n'a changé d'écran ni ouvert de feuille
 // entre-temps. L'onglet Codex de la Chapelle a sa propre clé ('codex'). Le combat déclenche lui-même ses tutos.
-// Mode test (?test=1) : window.__oss = { session, run, combat, meta, content }.
+// Mode test (?test=1) : window.__oss = { session, run, combat, meta, content, entry }.
 import { testMode } from '../core.js';
 import * as session from './ossuaire/session.js';
 import * as kit from './ossuaire/kit.js';
@@ -25,6 +27,7 @@ import * as prerun from './ossuaire/prerun.js';
 import * as chapel from './ossuaire/chapel.js';
 import * as end from './ossuaire/end.js';
 import * as passeur from './ossuaire/passeur.js';
+import * as entry from './ossuaire/entry.js';
 import * as map from './ossuaire/map.js';
 import * as combat from './ossuaire/combat.js';
 import * as reward from './ossuaire/reward.js';
@@ -55,6 +58,8 @@ function current() {
   const s = session.state();
   if (s.view && VIEWS[s.view]) return [s.view, VIEWS[s.view]];
   const phase = s.run?.phase;
+  // l'entrée d'un biome (écran d'interface, ./ossuaire/entry.js) précède sa carte, une fois par biome
+  if (phase === 'map' && entry.pending(s.run)) return ['entry', entry];
   if (phase && PHASES[phase]) return [phase === 'victory' || phase === 'defeat' ? 'end' : phase, PHASES[phase]];
   return ['home', home];
 }
@@ -156,9 +161,9 @@ export const actions = Object.assign(
   {},
   kit.actions,
   tuto.actions,
-  ...[home, prerun, chapel, end, passeur, map, combat, reward, shop, forge, event, treasure, cursed, sanctuary, gamble].map((m) => m.actions ?? {})
+  ...[home, prerun, chapel, end, passeur, entry, map, combat, reward, shop, forge, event, treasure, cursed, sanctuary, gamble].map((m) => m.actions ?? {})
 );
 
 if (testMode && typeof window !== 'undefined') {
-  window.__oss = { session, run: RUN, combat: COMBAT, meta: META, content: CONTENT };
+  window.__oss = { session, run: RUN, combat: COMBAT, meta: META, content: CONTENT, entry };
 }

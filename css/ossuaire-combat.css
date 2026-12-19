@@ -4,9 +4,10 @@
    la ligne « Points du tour × Mult du tour = Dégâts » est gravée dans son cuir comme le « Ce tour » de l'hôte.
    Les annonces (combinaisons, étapes, dégâts, tour ennemi) sont celles de fx.js (css/ossuaire-fx.css).
 
-   Téléphone d'abord : une colonne sans défilement (375 × 667 au moins), de haut en bas :
+   Téléphone d'abord : une colonne sans défilement (320 × 568 au moins), de haut en bas :
      .oss-cb-hud     HUD compact du kit
-     .oss-cb-foe     ennemi : bouton d'info (.oss-cb-foe-hit) puis pastilles d'état (.oss-cb-marks)
+     .oss-cb-scene   l'ennemi dans la scène : décor du biome (.oss-cb-decor), l'ennemi debout (.oss-cb-sigil), ses
+                     pastilles d'état (.oss-cb-marks), son intention (.oss-cb-intent), sa plaque (.oss-cb-plate)
      .oss-cb-table   plateau du biome (.oss-mat de mat.js, classe .oss-cb-mat) : zone 3D [data-dice-zone], rangée de
                      côté, ligne de calcul ; surimpression du choix de rune après un Farkle
      .oss-cb-band    Garde, Grâce, runes, fiole, reliques (défile de côté)
@@ -27,9 +28,10 @@ body[data-screen="ossuaire"][data-oss="combat"] #dice-layer { display: block; }
   --cb-venin: var(--oss-venin, #4f6b5e);
   --cb-givre: var(--oss-givre, #5b7a8c);
   --cb-sang: var(--oss-sang, var(--bad));
+  --cb-gap: 8px;
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: var(--cb-gap);
   height: 100%;
   overflow: hidden;
   padding: 6px 12px 0;
@@ -40,60 +42,208 @@ body[data-screen="ossuaire"][data-oss="combat"] #dice-layer { display: block; }
 .oss-combat .oss-hud { position: static; margin: -6px -12px 0; }
 .oss-cb-none { padding: 24px; text-align: center; color: var(--muted); }
 
-/* ---------- Ennemi : une plaque (ticket cranté de l'hôte), le bouton d'info, puis les pastilles d'état ---------- */
+/* ---------- L'ennemi dans la scène (variante A de docs/ossuaire/labo-biomes.html, DECISIONS-DECORS.md) ----------
+   Le décor du biome courant couvre la scène (image entière, cadrée sur son centre libre), son bas fondu dans le papier
+   de l'écran ; l'ennemi y est debout, sans médaillon. Grille de la scène :
+       [pastilles d'état] [ennemi debout] [intention]
+       [        plaque : nom, PV          ]           la plaque se pose sur le sol, devant les pieds (--cb-over)
+   Petit téléphone (hauteur ≤ 620) : l'ennemi à gauche, sur toute la hauteur ; à sa droite, les pastilles et
+   l'intention, puis la plaque. Téléphone couché : la scène occupe la colonne de gauche (voir en bas).
+   Le rang se lit sans l'image : taille de la silhouette (normal 84 %, élite 92 %, boss 100 %), son liseré (encre,
+   rouille, or), le ruban d'affixe de l'élite, la couronne et le halo de suie du boss, l'anneau de la plaque, la
+   banderole du nom du boss. Tout ce qui porte du texte est opaque, en couleurs fixes (crème et encre) : lisible sur
+   les 9 décors, et dans les paliers 3 et 4 où l'encre de l'écran passe à l'os. Aucun liseré de flanc. */
 
-.oss-cb-foe {
-  --fill: var(--zone);
-  --n: 7px;
+.oss-cb-scene {
+  /* hauteur utile de l'écran (zones sûres retirées) : la scène en prend une part, le tapis garde le reste */
+  --cb-avail: calc(100svh - var(--safe-t, 0px) - var(--safe-b, 0px));
+  --cb-s: clamp(132px, calc(0.4 * var(--cb-avail) - 114px), 300px);
+  --cb-over: 12px; /* la plaque couvre les pieds */
+  --cb-plate: 50px; /* hauteur de la plaque (deux lignes) */
+  --cb-p: calc(var(--cb-s) - var(--cb-plate) - 12px + var(--cb-over)); /* hauteur de l'ennemi debout */
+  --cb-cream: #fcf6ec;
+  --cb-ink: #3b1a12;
+  /* encre fixe : la plaque, l'intention et les pastilles restent claires et lisibles à tous les paliers */
+  --ink: #3b1a12;
+  --muted: #74513f;
+  --line: rgba(59, 26, 18, 0.2);
+  --line-2: rgba(59, 26, 18, 0.45);
+  --zone: rgba(116, 81, 63, 0.09);
+  --zone-2: rgba(116, 81, 63, 0.16);
+  position: relative;
+  isolation: isolate;
   flex: none;
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  width: 100%;
-  padding: 6px 8px 4px;
-  color: var(--ink);
-  background:
-    radial-gradient(circle at 0 0, #0000 var(--n), var(--fill) calc(var(--n) + 0.5px)) 0 0 / var(--n) var(--n) no-repeat,
-    radial-gradient(circle at 100% 0, #0000 var(--n), var(--fill) calc(var(--n) + 0.5px)) 100% 0 / var(--n) var(--n) no-repeat,
-    radial-gradient(circle at 0 100%, #0000 var(--n), var(--fill) calc(var(--n) + 0.5px)) 0 100% / var(--n) var(--n) no-repeat,
-    radial-gradient(circle at 100% 100%, #0000 var(--n), var(--fill) calc(var(--n) + 0.5px)) 100% 100% / var(--n) var(--n) no-repeat,
-    linear-gradient(var(--fill), var(--fill)) 50% 0 / calc(100% - 2 * var(--n)) 100% no-repeat,
-    linear-gradient(var(--fill), var(--fill)) 0 50% / var(--n) calc(100% - 2 * var(--n)) no-repeat,
-    linear-gradient(var(--fill), var(--fill)) 100% 50% / var(--n) calc(100% - 2 * var(--n)) no-repeat;
-}
-.oss-cb-foe[data-tier="boss"] { --fill: var(--zone-2); }
-.oss-cb-foe-hit {
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto;
-  align-items: center;
-  column-gap: 10px;
+  grid-template-columns: minmax(0, 1fr) min(var(--cb-p), 46%) minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr) auto;
+  grid-template-areas: "marks stand intent" "plate plate plate";
+  column-gap: 8px;
+  height: var(--cb-s);
+  margin: calc(-1 * var(--cb-gap)) -12px 0; /* sous le liseré du HUD, d'un bord à l'autre */
+  padding: 6px 12px;
+  color: var(--ink);
+}
+
+/* le décor : l'image couvre la scène ; repli (art.js) : champ teinté du biome, sans son emblème (l'ennemi est devant) */
+.oss-cb-decor {
+  position: absolute; inset: 0; z-index: -1; overflow: hidden; pointer-events: none;
+  background: color-mix(in oklab, var(--cb-tint, #6b5a48) 45%, #2a1d18);
+}
+.oss-cb-decor > .oss-pic { position: absolute; inset: 0; width: 100%; height: 100%; min-height: 0; }
+.oss-cb-decor .oss-pic-img { object-position: var(--oss-pic-pos, 50% 56%); }
+.oss-cb-decor .oss-pic-fb { display: none; }
+/* le bas du décor se fond dans le papier de l'écran ; un voile léger en haut le détache du HUD */
+.oss-cb-decor::after {
+  content: ""; position: absolute; inset: 0;
+  background:
+    linear-gradient(rgb(42 29 24 / 0.28), rgb(42 29 24 / 0) 22%),
+    linear-gradient(to bottom, transparent 54%, color-mix(in oklab, var(--oss-paper) 70%, transparent) 78%, var(--oss-paper));
+}
+
+/* l'ennemi debout : le cadre de la silhouette, pieds au sol ; le tremblement et le chiffre de dégâts le visent */
+.oss-cb-sigil {
+  grid-area: stand;
+  position: relative;
+  z-index: 1;
+  display: block;
+  align-self: stretch;
+  justify-self: center;
   width: 100%;
-  min-height: 60px;
-  padding: 0 2px;
+  height: calc(100% + var(--cb-over));
+  min-width: 0;
+  margin: 0 0 calc(-1 * var(--cb-over));
+  padding: 0;
   border: 0;
   background: none;
-  color: inherit;
+  -webkit-tap-highlight-color: transparent;
+}
+.oss-cb-scene .oss-cb-sigil > .oss-pt { position: absolute; inset: 0; width: 100%; height: 100%; }
+.oss-cb-scene .oss-pt > .oss-pt-back { display: none; }
+.oss-cb-scene .oss-pt-img {
+  top: auto; bottom: 0; left: 50%; translate: -50% 0;
+  width: 100%; height: 84%;
+  object-position: 50% 100%;
+  filter: drop-shadow(0 0 1px rgb(30 12 6 / 0.9)) drop-shadow(0 7px 8px rgb(10 4 2 / 0.55));
+}
+.oss-cb-scene .oss-pt.is-elite .oss-pt-img {
+  height: 92%;
+  filter: drop-shadow(1.5px 0 0 #a8341f) drop-shadow(-1.5px 0 0 #a8341f) drop-shadow(0 1.5px 0 #a8341f) drop-shadow(0 -1.5px 0 #a8341f)
+    drop-shadow(0 0 1px #3b1a12) drop-shadow(0 7px 8px rgb(10 4 2 / 0.55));
+}
+.oss-cb-scene .oss-pt.is-boss .oss-pt-img {
+  height: 86%;
+  filter: drop-shadow(2px 0 0 #e3a43b) drop-shadow(-2px 0 0 #e3a43b) drop-shadow(0 2px 0 #e3a43b) drop-shadow(0 -2px 0 #e3a43b)
+    drop-shadow(0 0 1.2px #3b1a12) drop-shadow(0 8px 10px rgb(10 4 2 / 0.6));
+}
+/* boss : couronne au-dessus de la tête, halo de suie derrière lui */
+.oss-cb-scene .oss-pt.is-boss > .oss-pt-crown { inset: 0 auto auto 50%; width: 56%; height: auto; aspect-ratio: 48 / 56; translate: -50% 0; }
+.oss-cb-scene .oss-pt.is-boss::before { inset: 6% -14% 4%; background: radial-gradient(closest-side, rgb(42 29 24 / 0.7), rgb(42 29 24 / 0.32) 64%, rgb(42 29 24 / 0)); }
+/* repli : le sceau du rang, posé au sol */
+.oss-cb-scene .oss-pt.is-fallback > svg { inset: auto 0 0; height: 78%; margin: 0 auto; }
+.oss-cb-scene .oss-pt.is-boss.is-fallback > svg { height: 86%; aspect-ratio: auto; }
+/* élite : le ruban d'affixe barre le bas de la silhouette, juste au-dessus de la plaque */
+.oss-cb-sigil > .oss-cb-rib { top: auto; bottom: calc(var(--cb-over) + 3px); max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+
+/* pastilles d'état, à gauche de l'ennemi : une colonne collée à lui */
+.oss-cb-marks {
+  grid-area: marks;
+  z-index: 2;
+  display: flex; flex-direction: column; align-items: flex-end; justify-content: center; gap: 0;
+  min-width: 0; min-height: 0;
+  overflow: hidden auto; overscroll-behavior: contain; scrollbar-width: none;
+}
+.oss-cb-marks::-webkit-scrollbar { display: none; }
+.oss-cb-marks:empty { visibility: hidden; }
+.oss-cb-marks > .oss-sts { display: contents; }
+.oss-cb-marks > * { flex: none; max-width: 100%; }
+.oss-cb-marks .oss-st, .oss-cb-marks > button { min-height: 44px; max-width: 100%; }
+/* pastilles serrées au pas de 32 px : la cible de 44 px déborde sur les voisines, la plaque visible reste séparée */
+.oss-cb-marks .oss-st + .oss-st, .oss-cb-marks > button + button, .oss-cb-marks > .oss-sts + button { margin-top: -12px; }
+.oss-cb-marks .oss-st-in, .oss-cb-mark > span {
+  max-width: 100%; min-width: 0; height: 28px; padding: 0 9px 0 7px; border-radius: 8px;
+  background: var(--cb-cream); color: var(--cb-ink);
+  box-shadow: 0 0 0 1.5px var(--cb-ink), 0 4px 9px rgb(20 8 4 / 0.4);
+}
+.oss-cb-marks .oss-st-w { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.oss-cb-mark {
+  display: inline-flex; align-items: center;
+  padding: 0; border: 0; background: none; color: var(--cb-ink);
+  font: 600 12.5px / 1 var(--font-label);
+}
+.oss-cb-mark:not(button) { margin: 3px 0; }
+.oss-cb-mark > span { display: inline-flex; align-items: center; gap: 4px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.oss-cb-mark .icon { width: 13px; height: 13px; flex: none; }
+.oss-cb-mark.is-btn { min-width: 44px; }
+.oss-cb-mark.is-btn:focus-visible { outline: none; }
+.oss-cb-mark.is-btn:focus-visible > span { outline: 2px solid var(--accent); outline-offset: 2px; }
+.oss-cb-mark.is-affix > span { background: #a8341f; color: var(--cb-cream); }
+.oss-cb-mark.is-poison > span { color: #3d564b; }
+.oss-cb-mark.is-force > span, .oss-cb-mark.is-curse > span { color: #8f2216; }
+.oss-cb-mark.is-pending > span { color: #74513f; box-shadow: 0 0 0 1.5px #74513f, 0 4px 9px rgb(20 8 4 / 0.3); }
+.oss-cb-mark.is-spent > span { text-decoration: line-through; color: #74513f; }
+
+/* intention : un écu crème cerné d'encre, à droite de l'ennemi ; le chiffre en Fraktur */
+.oss-cb-intent {
+  grid-area: intent;
+  z-index: 2;
+  align-self: center; justify-self: start;
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  min-width: 62px; min-height: 58px; max-width: 100%; padding: 4px 7px 6px;
+  border: 0; border-radius: 10px 10px 22px 22px;
+  background: var(--cb-cream);
+  box-shadow: 0 0 0 1.5px var(--cb-ink), 0 6px 12px rgb(20 8 4 / 0.42);
+  color: #a3261a;
+  transition: transform var(--fast) var(--ease);
+}
+.oss-cb-intent:active { transform: scale(0.97); }
+.oss-cb-intent:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+.oss-cb-intent .icon { width: 17px; height: 17px; }
+.oss-cb-intent b { font: 700 22px / 1 var(--font-display); }
+.oss-cb-intent small { max-width: 88px; font: 600 12px / 1.15 var(--font-label); color: #74513f; text-align: center; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.oss-cb-intent .oss-cb-intent-k { font-size: 10.5px; letter-spacing: 0.04em; }
+/* couleurs du genre, foncées pour rester lisibles sur la crème (contraste ≥ 4,5) */
+.oss-cb-intent[data-kind="guard"] { color: #3f5a69; }
+.oss-cb-intent[data-kind="heal"] { color: #2e6a37; }
+.oss-cb-intent[data-kind="curse"] { color: #3d564b; }
+.oss-cb-intent[data-kind="enrage"] { color: #a8341f; }
+.oss-cb-intent.is-wager { color: #7a5410; }
+
+/* la plaque, sur le sol : nom (banderole du boss), puis barre de PV et chiffres */
+.oss-cb-plate {
+  grid-area: plate;
+  position: relative;
+  z-index: 2;
+  justify-self: center;
+  width: min(100%, 380px);
+  border-radius: 10px;
+  background: var(--cb-cream);
+  box-shadow: 0 0 0 1.5px var(--cb-ink), 0 6px 14px rgb(20 8 4 / 0.38);
+}
+.oss-cb-scene[data-rank="elite"] .oss-cb-plate { box-shadow: 0 0 0 1.5px var(--cb-ink), 0 0 0 3.5px #a8341f, 0 0 0 5px var(--cb-ink), 0 6px 14px rgb(20 8 4 / 0.38); }
+.oss-cb-scene[data-rank="boss"] .oss-cb-plate { box-shadow: 0 0 0 1.5px var(--cb-ink), 0 0 0 4px #e3a43b, 0 0 0 5.5px var(--cb-ink), 0 8px 16px rgb(20 8 4 / 0.45); }
+.oss-cb-foe-hit {
+  display: flex; flex-direction: column; justify-content: center; gap: 3px;
+  width: 100%;
+  min-height: 44px;
+  padding: 4px 11px 6px;
+  border: 0; border-radius: inherit;
+  background: none;
+  color: var(--cb-ink);
   text-align: left;
   transition: transform var(--fast) var(--ease);
 }
 .oss-cb-foe-hit:active { transform: scale(0.99); }
-.oss-cb-foe-hit:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 8px; }
-
-/* portrait peint sur son médaillon de rang (art.js enemyPortrait, styles dans ossuaire-kit.css) : --oss-pt en est la
-   largeur de base, un boss la prend × 1,15 avec sa couronne ; le tremblement et le chiffre de dégâts visent ce bloc */
-.oss-cb-sigil { --oss-pt: 68px; position: relative; display: grid; place-items: center; min-width: 52px; }
-.oss-cb-sigil > .oss-pt { display: block; }
-/* nom d'un boss sur sa banderole (rankBanner) : elle garde la coupe du nom trop long */
-.oss-cb-nm > .oss-pt-banner { font-size: 0.9em; }
-
-.oss-cb-foe-main { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.oss-cb-foe-hit:focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; }
 .oss-cb-foe-name {
   display: flex; align-items: baseline; gap: 8px; min-width: 0;
-  font: 700 20px / 1.1 var(--font-display); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  font: 700 19px / 1.05 var(--font-display); white-space: nowrap; overflow: hidden;
 }
 .oss-cb-nm { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-.oss-cb-foe-name small { flex: none; font: 500 var(--fs-13) / 1 var(--font-label); color: var(--muted); letter-spacing: 0.02em; }
-.oss-cb-foe[data-phase="2"] .oss-cb-foe-name small { color: var(--accent); }
+.oss-cb-nm > .oss-pt-banner { font-size: 0.9em; }
+.oss-cb-foe-name small { flex: none; margin-left: auto; font: 600 var(--fs-13) / 1 var(--font-label); color: #74513f; letter-spacing: 0.02em; }
+.oss-cb-scene[data-phase="2"] .oss-cb-foe-name small { color: #a8341f; }
+.oss-cb-foe-life { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.oss-cb-foe-life > .oss-cb-bar { flex: 1 1 auto; min-width: 40px; }
 
 .oss-cb-bar { position: relative; display: block; height: 9px; border-radius: 999px; background: var(--line); overflow: visible; }
 .oss-cb-bar > i { position: absolute; inset-block: 0; inset-inline-start: 0; display: block; border-radius: 999px; }
@@ -108,56 +258,10 @@ body[data-screen="ossuaire"][data-oss="combat"] #dice-layer { display: block; }
 .oss-cb-bar.is-gauge.is-reached .oss-cb-fill { background: var(--good); }
 .oss-cb-ghost { background: color-mix(in srgb, var(--gold) 35%, transparent); }
 
-.oss-cb-foe-hp { font-size: var(--fs-13); color: var(--muted); white-space: nowrap; }
-.oss-cb-foe-hp b { font: 700 15px / 1 var(--font-display); color: var(--ink); }
-.oss-cb-shield { display: inline-flex; align-items: center; gap: 2px; margin-left: 6px; color: var(--cb-givre); font-weight: 700; }
+.oss-cb-foe-hp { flex: none; font-size: var(--fs-13); color: #74513f; white-space: nowrap; }
+.oss-cb-foe-hp b { font: 700 16px / 1 var(--font-display); color: var(--cb-ink); }
+.oss-cb-shield { display: inline-flex; align-items: center; gap: 2px; margin-left: 6px; color: #3f5a69; font-weight: 700; }
 .oss-cb-shield .icon { width: 14px; height: 14px; }
-
-/* intention : un écu d'encre, son mot au-dessus (« Intention »), le chiffre en Fraktur */
-.oss-cb-intent {
-  display: flex; flex-direction: column; align-items: center; justify-content: center;
-  min-width: 62px; min-height: 58px; padding: 3px 6px 4px;
-  border-radius: 10px 10px 20px 20px; background: var(--zone-2); box-shadow: inset 0 0 0 1.5px var(--line-2);
-  color: var(--cb-sang);
-}
-.oss-cb-intent .icon { width: 17px; height: 17px; }
-.oss-cb-intent b { font: 700 21px / 1 var(--font-display); }
-.oss-cb-intent small { max-width: 84px; font: 500 12px / 1.1 var(--font-label); color: var(--muted); text-align: center; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.oss-cb-intent .oss-cb-intent-k { font-size: 10.5px; letter-spacing: 0.04em; opacity: 0.85; }
-.oss-cb-intent[data-kind="guard"] { color: var(--cb-givre); }
-.oss-cb-intent[data-kind="heal"] { color: var(--good); }
-.oss-cb-intent[data-kind="curse"] { color: var(--cb-venin); }
-.oss-cb-intent[data-kind="enrage"] { color: var(--accent); }
-.oss-cb-intent.is-wager { color: var(--gold); }
-
-/* pastilles d'état : celles du glossaire (statusChips, toucher = le terme) puis les malédictions du tour */
-.oss-cb-marks {
-  display: flex; align-items: center; gap: 6px; min-height: 44px;
-  overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; white-space: nowrap;
-}
-.oss-cb-marks::-webkit-scrollbar { display: none; }
-.oss-cb-marks:empty { display: none; }
-.oss-cb-marks > * { flex: none; }
-.oss-cb-marks > button { min-height: 44px; }
-.oss-cb-mark {
-  display: inline-flex; align-items: center;
-  padding: 0; border: 0; background: none; color: var(--ink);
-  font: 500 12.5px / 1 var(--font-label);
-}
-.oss-cb-mark > span {
-  display: inline-flex; align-items: center; gap: 4px;
-  min-height: 26px; padding: 0 9px; border-radius: 999px;
-  background: var(--zone); box-shadow: inset 0 0 0 1px var(--line-2);
-}
-.oss-cb-mark .icon { width: 13px; height: 13px; }
-.oss-cb-mark.is-btn { min-width: 44px; }
-.oss-cb-mark.is-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; border-radius: 999px; }
-.oss-cb-mark.is-affix > span { background: var(--accent); color: var(--on-accent); box-shadow: none; }
-.oss-cb-mark.is-poison > span { color: var(--cb-venin); box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--cb-venin) 60%, transparent); }
-.oss-cb-mark.is-force > span { color: var(--accent); }
-.oss-cb-mark.is-curse > span { color: var(--cb-sang); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--cb-sang) 45%, transparent); }
-.oss-cb-mark.is-pending > span { background: transparent; color: var(--muted); box-shadow: inset 0 0 0 1px var(--line-2); }
-.oss-cb-mark.is-spent > span { opacity: 0.5; text-decoration: line-through; }
 
 /* ---------- Le plateau du biome (mat.js : cadre et cuir de l'hôte) ---------- */
 
@@ -390,10 +494,8 @@ body[data-screen="ossuaire"][data-oss="combat"] #dice-layer { display: block; }
 /* ---------- Petits écrans en hauteur, grand écran, mouvement réduit ---------- */
 
 @media (max-height: 700px) {
-  .oss-combat { gap: 6px; }
-  .oss-cb-foe-hit { min-height: 50px; }
-  .oss-cb-sigil { --oss-pt: 52px; min-width: 44px; }
-  .oss-cb-intent { min-height: 48px; }
+  .oss-combat { --cb-gap: 6px; }
+  .oss-cb-intent { min-height: 50px; padding-block: 3px 5px; }
   .oss-cb-intent .oss-cb-intent-k { display: none; }
   .oss-cb-term b { font-size: 22px; }
   .oss-cb-term.is-total b { font-size: 26px; }
@@ -402,42 +504,72 @@ body[data-screen="ossuaire"][data-oss="combat"] #dice-layer { display: block; }
 /* très petit téléphone (320 × 568) : le cuir garde ses dés ; marges du plateau resserrées au plus près des bosses */
 @media (max-height: 620px) {
   .oss-cb-table .oss-mat-in { padding: 31px 18px 27px; gap: 2px; }
-  .oss-cb-foe { padding-block: 4px 2px; gap: 0; }
-  .oss-cb-foe-hit { min-height: 46px; }
-  .oss-cb-sigil { --oss-pt: 48px; }
-  .oss-cb-intent { min-height: 44px; padding-block: 2px; }
   .oss-cb-term { min-height: 44px; padding-block: 0; }
   .oss-cb-cap, .oss-cb-srcs { min-height: 18px; line-height: 1.35; }
   .oss-combat .oss-cb-actions { padding-block: 6px 8px; }
+}
+/* … debout : l'ennemi à gauche sur toute la hauteur de la scène ; à sa droite, pastilles et intention, puis la plaque */
+@media (max-height: 620px) and (orientation: portrait) {
+  .oss-cb-scene {
+    --cb-s: clamp(96px, calc(0.31 * var(--cb-avail) - 72px), 132px);
+    --cb-over: 0px;
+    --cb-p: calc(var(--cb-s) - 8px);
+    grid-template-columns: var(--cb-p) minmax(0, 1fr) auto;
+    grid-template-rows: minmax(0, 1fr) auto;
+    grid-template-areas: "stand marks intent" "stand plate plate";
+    row-gap: 3px;
+    column-gap: 6px;
+    padding: 4px 12px;
+  }
+  .oss-cb-sigil > .oss-cb-rib { bottom: 2px; }
+  .oss-cb-plate { justify-self: stretch; width: auto; }
+  .oss-cb-foe-hit { gap: 2px; padding: 3px 9px 4px; }
+  .oss-cb-foe-name { font-size: 17px; }
+  .oss-cb-foe-hp b { font-size: 15px; }
+  .oss-cb-marks {
+    flex-direction: row; align-items: center; justify-content: flex-start; gap: 5px; overflow: auto hidden;
+    mask-image: linear-gradient(90deg, #000 82%, transparent);
+  }
+  .oss-cb-marks .oss-st + .oss-st, .oss-cb-marks > button + button, .oss-cb-marks > .oss-sts + button { margin-top: 0; }
+  .oss-cb-mark:not(button) { margin: 0; }
+  .oss-cb-intent { flex-direction: row; gap: 4px; min-height: 44px; padding: 0 9px; border-radius: 10px; justify-self: end; }
+  .oss-cb-intent b { font-size: 19px; }
 }
 @media (min-width: 700px) {
   .oss-combat { max-width: 620px; padding-inline: 16px; }
   .oss-combat .oss-cb-actions { margin-inline: -16px; padding-inline: 16px; }
   .oss-combat .oss-hud { margin-inline: -16px; }
+  .oss-cb-scene { margin-inline: -16px; padding-inline: 16px; }
   .oss-cb-zone { --die: clamp(44px, 8.5vh, 72px); }
   .oss-cb-term b { font-size: 32px; }
   .oss-cb-term.is-total b { font-size: 40px; }
 }
-/* téléphone couché : deux colonnes, le tapis à droite sur toute la hauteur, tout le reste à gauche */
+/* téléphone couché : deux colonnes, le tapis à droite sur toute la hauteur ; à gauche, le HUD, la scène (toute la
+   hauteur qui reste : l'ennemi y est debout, au centre), la bande et la barre */
 @media (orientation: landscape) and (max-height: 520px) {
   #app .screen.oss.oss-combat {
     display: grid;
     grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr);
-    grid-template-rows: auto auto minmax(0, 1fr) auto auto;
+    grid-template-rows: auto minmax(0, 1fr) auto auto;
     column-gap: 12px;
-    row-gap: 6px;
+    row-gap: var(--cb-gap);
     max-width: 900px;
   }
   .oss-cb-hud { grid-column: 1; grid-row: 1; }
-  .oss-cb-foe { grid-column: 1; grid-row: 2; }
-  .oss-cb-sigil { --oss-pt: 60px; }
+  .oss-cb-scene {
+    --cb-p: clamp(56px, calc(100svh - 262px), 150px);
+    grid-column: 1; grid-row: 2;
+    height: auto;
+    margin: calc(-1 * var(--cb-gap)) 0 0 -12px;
+    padding: 5px 6px 4px 12px;
+  }
   .oss-cb-table { grid-column: 2; grid-row: 1 / -1; margin: 6px 0 8px; }
-  .oss-cb-band { grid-column: 1; grid-row: 4; }
-  .oss-combat .oss-cb-actions { grid-column: 1; grid-row: 5; margin: 0 0 0 -12px; padding-right: 0; box-shadow: none; }
+  .oss-cb-band { grid-column: 1; grid-row: 3; }
+  .oss-combat .oss-cb-actions { grid-column: 1; grid-row: 4; margin: 0 0 0 -12px; padding-right: 0; box-shadow: none; }
   .oss-cb-zone { --die: clamp(44px, 11vh, 52px); }
 }
 @media (prefers-reduced-motion: reduce) {
   .oss-cb-fill, .oss-cb-shieldbar { transition: none; }
   .oss-cb-over { animation: none; }
-  .oss-cb-foe-hit, .oss-cb-cell, .oss-cb-tok { transition: none; }
+  .oss-cb-foe-hit, .oss-cb-intent, .oss-cb-cell, .oss-cb-tok { transition: none; }
 }

@@ -3,14 +3,13 @@
    passeur.js, end.js). Jetons et kit : css/ossuaire-kit.css. Téléphone d'abord : une colonne, actions au pouce.
 
    Accueil  .oss-home : titre, coupe de la descente (.oss-strata : quatre strates du papier à la suie,
-            seul moment orchestré : elles se posent de haut en bas à l'entrée), descente en cours (.oss-run-card,
-            décor du biome en bandeau .oss-run-pic), lien de la Chapelle (.oss-home-link)
+            seul moment orchestré : elles se posent de haut en bas à l'entrée), descente en cours (.oss-run-card :
+            le décor est la carte, css/ossuaire-decor.css), lien de la Chapelle (.oss-home-link)
    Préparer .oss-her (héritages, détail déplié sous le choisi), .oss-cercle-step (− cercle +), .oss-biome (cartes :
             décor en bandeau .oss-biome-pic, emblème à cheval)
    Chapelle .oss-chap-scene (vignette en bandeau), .oss-bank, .oss-unlock (ligne + bouton de prix), .oss-codex
-   Passeur  .oss-pass-dep (cendres portées), .oss-biome-list
-   Fin      .oss-end-head (.oss-end-scene, médaillon du tueur à cheval), .oss-path (chemin suivi, vignettes
-            .oss-path-pic), .oss-end-stats, .oss-end-ashes
+   Passeur  css/ossuaire-decor.css (.oss-pass-* : deux bandes de décor l'une au-dessus de l'autre)
+   Fin      .oss-end-head (titre), strates du chemin suivi (css/ossuaire-decor.css), .oss-end-stats, .oss-end-ashes
    Aucune barre ni bordure d'accent sur un flanc : l'état choisi se dit par un contour complet et un fond teinté,
    l'identité d'un biome par son décor et son emblème.
    ============================================================================= */
@@ -60,32 +59,7 @@
 .oss-mark.is-best { padding-left: 10px; background: color-mix(in oklab, currentColor 14%, #0000); }
 @keyframes oss-settle { from { transform: translateY(-10px); opacity: 0; } }
 
-.oss-run-card {
-  --fill: var(--zone);
-  display: grid; gap: 4px; margin-bottom: 12px; padding: 14px 16px;
-  position: relative;
-  border-radius: var(--radius); background: var(--fill);
-}
-/* contour complet, au-dessus du bandeau peint */
-.oss-run-card::after {
-  content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none;
-  box-shadow: inset 0 0 0 1.5px color-mix(in oklab, var(--oss-accent-ink, var(--accent)) 55%, transparent);
-}
-.oss-run-card.has-pic { overflow: hidden; }
-.oss-run-pic { display: block; margin: -14px -16px 8px; }
-.oss-run-pic > .oss-pic { width: 100%; aspect-ratio: 3 / 1; max-height: 22svh; min-height: 72px; }
-.oss-run-k { font: 700 var(--fs-13) / 1.2 var(--font-label); letter-spacing: 0.04em; color: var(--oss-accent-ink); }
-.oss-run-title { font: 700 28px / 1.05 var(--font-display); }
-.oss-run-step { font-size: var(--fs-13); color: var(--muted); }
-.oss-run-hp { display: flex; align-items: center; gap: 10px; margin-top: 6px; }
-.oss-run-hp .oss-hpbar { flex: 1 1 auto; }
-.oss-run-hp .num { flex: none; font-size: var(--fs-13); color: var(--muted); }
-.oss-run-hp b { font: 700 var(--fs-17) / 1 var(--font-display); color: var(--ink); }
-.oss-run-stats { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: var(--fs-13); color: var(--muted); }
-.oss-run-stats > span { display: inline-flex; align-items: center; gap: 4px; }
-.oss-run-stats .icon { width: 16px; height: 16px; }
-.oss-run-stats b { font: 700 var(--fs-17) / 1 var(--font-display); color: var(--ink); }
-.oss-run-who { font-size: var(--fs-13); color: var(--muted); }
+/* la descente en cours : le décor est la carte (css/ossuaire-decor.css, .oss-run-card) */
 
 .oss-home-link {
   --fill: var(--zone);
@@ -145,7 +119,7 @@
 .oss-cercle-now span { font-size: var(--fs-13); color: var(--muted); }
 .oss-prerun .oss-cercle-list { margin: 12px 0 0; }
 
-/* ---------- Biomes (entrée, Passeur) ---------- */
+/* ---------- Biomes d'entrée (préparation) ---------- */
 
 .oss-biome-list { display: grid; gap: 8px; margin-top: 10px; }
 .oss-biome-list > li { display: grid; grid-template-columns: minmax(0, 1fr) 44px; gap: 4px; align-items: start; }
@@ -244,16 +218,7 @@
 /* la vignette de la Chapelle en bandeau, la banque posée dessous comme son cartel */
 .oss-chap-scene { margin-bottom: 8px; }
 
-/* le Passeur en tête : son portrait peint (art.js npcPortrait) à gauche du titre */
-.oss-pass-top { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: start; column-gap: 12px; margin: 0 0 16px; }
-.oss-pass-top > .oss-head { margin: 0; }
-.oss-pass-who { padding-top: 2px; }
-.oss-pass-who > .oss-pt { display: block; }
-.oss-pass-dep { display: grid; gap: 8px; padding: 14px; border-radius: var(--radius); background: var(--zone); }
-.oss-pass-dep.is-empty p { font-size: var(--fs-15); color: var(--muted); }
-.oss-pass-carry { display: flex; align-items: center; gap: 8px; font-size: var(--fs-15); color: var(--muted); }
-.oss-pass-carry .icon { width: 28px; height: 28px; color: var(--oss-accent-ink); }
-.oss-pass-carry .num { font: 700 44px / 1 var(--font-display); color: var(--ink); }
+/* le Passeur : css/ossuaire-decor.css (.oss-pass-*) */
 
 /* ---------- Fin ---------- */
 
@@ -262,35 +227,9 @@
 .oss-end.is-victory .oss-end-title { color: var(--gold); }
 .oss-end.is-defeat .oss-end-title { color: var(--ink); }
 /* la vignette de l'issue ; à la défaite, le médaillon de qui vous a tué à cheval sur son bas */
-.oss-end-scene { margin: 0 0 14px; }
-.oss-end-scene.has-killer { margin-bottom: 70px; }
-.oss-end-killer { display: flex; justify-content: center; margin: 10px 0 0; }
-.oss-end-scene > .oss-end-killer { position: absolute; left: 50%; bottom: 0; z-index: 1; margin: 0; translate: -50% 50%; }
-.oss-end-killer > .oss-pt { display: block; }
 .oss-end-sub { max-width: 32ch; margin: 10px auto 0; font-size: var(--fs-17); line-height: 1.4; color: var(--muted); }
 
-.oss-path { position: relative; display: grid; gap: 6px; margin: 0 0 16px; padding-left: 6px; }
-.oss-path::before { content: ""; position: absolute; left: 27px; top: 18px; bottom: 18px; width: 2px; background: var(--line-2); }
-.oss-path-step { position: relative; display: flex; align-items: center; gap: 12px; min-height: 40px; }
-.oss-path-n {
-  display: grid; place-items: center; flex: none; width: 44px; height: 36px; border-radius: 10px;
-  background: color-mix(in oklab, var(--bg), var(--oss-suie) var(--mix, 10%)); color: var(--ink);
-  font: 700 18px / 1 var(--font-display);
-}
-.oss-path-step.t-2 .oss-path-n { --mix: 30%; }
-.oss-path-step.t-3 .oss-path-n { --mix: 62%; color: var(--oss-os); }
-.oss-path-step.t-4 .oss-path-n { --mix: 90%; color: var(--oss-os); }
-/* le décor du biome en petite vignette, cernée d'encre ; repli : le champ teinté et un petit emblème */
-.oss-path-pic { flex: none; width: 52px; height: 34px; overflow: hidden; border-radius: 6px; box-shadow: 0 0 0 1.5px var(--ink); }
-.oss-path-pic > .oss-pic { width: 100%; height: 100%; min-height: 0; }
-.oss-path-pic .oss-pic-fb > svg { width: 24px; height: 24px; }
-.oss-path-txt { display: grid; gap: 3px; flex: 1 1 auto; min-width: 0; padding-block: 4px; }
-.oss-path-name { font: 700 20px / 1.1 var(--font-display); overflow-wrap: anywhere; }
-.oss-path-tag { display: inline-flex; align-items: center; gap: 4px; font: 700 var(--fs-13) / 1 var(--font-label); letter-spacing: 0.03em; }
-.oss-path-tag .icon { width: 16px; height: 16px; }
-.oss-path-step.is-fell .oss-path-tag { color: var(--oss-sang); }
-.oss-path-step.is-won .oss-path-tag { color: var(--gold); }
-body[data-oss-tier="3"] .oss-path-step.is-fell .oss-path-tag, body[data-oss-tier="4"] .oss-path-step.is-fell .oss-path-tag { color: #ff9b83; }
+/* le chemin suivi : les strates (css/ossuaire-decor.css, .oss-end-strata) */
 
 .oss-end-record { display: grid; gap: 6px; margin: 0 0 16px; }
 .oss-end-record li { position: relative; padding-left: 22px; line-height: 1.4; }

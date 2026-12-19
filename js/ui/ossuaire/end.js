@@ -3,12 +3,11 @@
 // La fin est déjà enregistrée dans la méta (finishCombat / session.finish) : cet écran ne fait que lire.
 // Barre du bas : « Nouvelle descente » (principal, vers la préparation) et « Retour à l'accueil ».
 // Actions : oss-end-new, oss-end-home. Quitter l'écran oublie la run finie (session.go).
-// En tête : la vignette peinte de l'issue (fin-victoire ou fin-defaite, kit scenePlate) ; à la défaite, le médaillon de
-// qui vous a tué se pose à cheval sur son bas. Le chemin montre le décor de chaque biome en petite vignette.
-// after() dessine le cadre de la vignette.
+// En tête : l'issue (Mort ou Victoire) et sa phrase. Puis le chemin suivi en strates (DECISIONS-DECORS.md, variante A) :
+// chaque biome traversé est une bande de son décor, nommée dans son centre, « Traversé » ou « Tombé ici » ; le tueur,
+// en autocollant, se tient dans la dernière. La vignette peinte de fin n'est plus montrée ici : les strates en tiennent lieu.
 import * as session from './session.js';
-import { BIOME_COUNT, cendreIcon, roman, scenePlate } from './kit.js';
-import { drawFrames } from '../art.js';
+import { BIOME_COUNT, cendreIcon } from './kit.js';
 import { kwText } from './glossary.js';
 import { BIOMES, CERCLES, ENEMIES, HERITAGES, MAX_CERCLE } from '../../ossuaire/content/index.js';
 import { currentNode } from '../../ossuaire/core/run.js';
@@ -23,19 +22,25 @@ const portrait = (fn, ...args) => {
   }
 };
 
-function path(core, run, won) {
+/**
+ * Les biomes traversés, empilés en strates (DECISIONS-DECORS.md, variante A) : chaque bande est le décor du biome,
+ * son nom dans le centre libre, « Traversé » ou « Tombé ici ». Le tueur se tient dans la strate où l'on est tombé,
+ * en autocollant (art.js, opts.sticker).
+ */
+function strata(core, run, won, killer) {
   const last = run.biomePath.length - 1;
-  return `<ol class="oss-path" aria-label="Chemin suivi">
+  return `<ol class="oss-end-strata" aria-label="Chemin suivi">
     ${run.biomePath.map((id, i) => {
       const b = BIOMES[id];
       const fell = !won && i === last;
-      return `<li class="oss-path-step t-${b?.tier ?? i + 1}${fell ? ' is-fell' : ''}${won && i === last ? ' is-won' : ''}" data-key="p${i}">
-        <span class="oss-path-n" aria-hidden="true">${roman(b?.tier ?? i + 1)}</span>
-        <span class="oss-path-pic" aria-hidden="true">${portrait(ART.biomeArt, id, { size: 'sm' })}</span>
-        <span class="oss-path-txt">
-          <span class="oss-path-name">${core.esc(b?.name ?? id)}</span>
-          ${fell ? `<span class="oss-path-tag">${core.ico('skull')}tombé ici</span>` : ''}
-          ${won && i === last ? `<span class="oss-path-tag">${core.ico('crown')}vaincu</span>` : ''}
+      const who = fell && killer ? `<span class="oss-end-killer" aria-hidden="true">${portrait(ART.enemyPortrait, killer.id, { sticker: true })}</span>` : '';
+      return `<li class="oss-end-stratum oss-dc${fell ? ' is-fell' : ''}${who ? ' has-killer' : ''}" data-oss-decor data-biome="${core.esc(id)}" data-key="p${i}">
+        <span class="oss-dc-bg" aria-hidden="true">${portrait(ART.biomeArt, id, { size: 'lg' })}</span>
+        <span class="oss-dc-ctr">
+          <span class="oss-dc-halo" data-oss-veil="halo" aria-hidden="true"></span>
+          ${who}
+          <span class="oss-dc-k">${fell ? `${core.ico('skull')}Tombé ici` : 'Traversé'}</span>
+          <span class="oss-dc-t">${core.esc(b?.name ?? id)}</span>
         </span>
       </li>`;
     }).join('')}
@@ -84,9 +89,6 @@ export function render({ core, s }) {
   const killerId = currentNode(run)?.enemyId;
   const killer = !won && killerId ? ENEMIES[killerId]?.name : null;
   // le portrait de qui vous a tué : seulement si la run le dit (salle de combat où l'on est tombé)
-  const killerNode = killer ? currentNode(run) : null;
-  const killerRank = killerNode?.kind === 'boss' ? 'boss' : killerNode?.kind === 'elite' ? 'elite' : 'normal';
-  const killerPic = killer ? portrait(ART.enemyPortrait, killerId, { size: 96, rank: killerRank, ribbon: false }) : '';
   const cercle = run.cercle ?? 0;
   const her = HERITAGES[run.heritage]?.name ?? 'Sans héritage';
   const sub = won
@@ -99,15 +101,12 @@ export function render({ core, s }) {
     const wins = s.meta.heritageWins?.[run.heritage] ?? 0;
     if (wins > 0) record.push(wins === 1 ? `Première victoire avec ${her}.` : `${core.fmt(wins)} victoires avec ${her}.`);
   }
-  const killerBox = killerPic ? `<span class="oss-end-killer is-${killerRank}" aria-hidden="true">${killerPic}</span>` : '';
-  const scene = scenePlate(won ? 'fin-victoire' : 'fin-defaite', { cls: killerBox ? 'oss-end-scene has-killer' : 'oss-end-scene', after: killerBox });
   return `<main class="screen oss oss-end ${won ? 'is-victory' : 'is-defeat'}" data-oss-screen="end" data-key="oss-end">
     <header class="oss-end-head">
-      ${scene || killerBox}
       <h1 class="oss-end-title">${won ? 'Victoire' : 'Mort'}</h1>
       <p class="oss-end-sub">${core.esc(sub)}</p>
     </header>
-    ${path(core, run, won)}
+    ${strata(core, run, won, killer ? ENEMIES[killerId] : null)}
     <ul class="oss-end-record">${record.map((r) => `<li>${kwText(r)}</li>`).join('')}</ul>
     ${stats(core, run)}
     ${ashes(core, s, run, won)}
@@ -116,12 +115,6 @@ export function render({ core, s }) {
       <button class="btn btn-primary btn-lg" type="button" data-act="oss-end-new">Nouvelle descente</button>
     </div>
   </main>`;
-}
-
-/** Dessine le cadre de la vignette à sa taille. */
-export function after() {
-  const root = document.querySelector('#app .oss-end');
-  if (root) drawFrames(root);
 }
 
 export const actions = {

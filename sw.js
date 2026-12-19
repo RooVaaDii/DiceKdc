@@ -1,5 +1,5 @@
 // Service worker : tout est mis en cache pour jouer hors ligne.
-const CACHE = 'des-de-taverne-v96-ossuaire-4';
+const CACHE = 'des-de-taverne-v96-ossuaire-5';
 // Liste générée depuis le disque par tools/assets/gen-precache.cjs : ne pas éditer à la main.
 // precache:start
 const ASSETS = [
@@ -16,6 +16,7 @@ const ASSETS = [
   'css/keys.css',
   'css/online.css',
   'css/ossuaire-combat.css',
+  'css/ossuaire-decor.css',
   'css/ossuaire-fx.css',
   'css/ossuaire-home.css',
   'css/ossuaire-kit.css',
@@ -114,6 +115,7 @@ const ASSETS = [
   'js/ui/ossuaire/combat.js',
   'js/ui/ossuaire/cursed.js',
   'js/ui/ossuaire/end.js',
+  'js/ui/ossuaire/entry.js',
   'js/ui/ossuaire/event.js',
   'js/ui/ossuaire/forge.js',
   'js/ui/ossuaire/fx.js',

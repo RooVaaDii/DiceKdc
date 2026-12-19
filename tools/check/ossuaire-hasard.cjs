@@ -35,6 +35,8 @@
 // data-oss ni --oss-depth, bannière « Descente en cours »), revenir et reprendre ; reload en plein combat et
 // reprise ; sortie en plein combat puis partie classique (aucun cube de l'Ossuaire sur sa table, faces 3D du premier
 // lancer égales à l'état) ; bannières Classique et Campagne qui s'ouvrent encore.
+// Entrée d'un biome (js/ui/ossuaire/entry.js) : au départ et après le Passeur, l'écran « entry » précède la carte ; le
+// joueur au hasard touche « Descendre » (bouton principal) ; un rechargement avant ce geste ramène à l'entrée.
 // Code de sortie 1 si un relevé est en défaut (les « sans effet » sont listés, à trier à la main).
 'use strict';
 const fs = require('node:fs');
@@ -354,7 +356,8 @@ function probe() {
       const altBiome = await page.$$('[data-act="oss-pre-biome"]');
       if (altBiome.length > 1) await altBiome[altBiome.length - 1].click();
       await page.click('[data-act="oss-pre-go"]');
-      await page.waitForFunction(() => document.body.dataset.oss === 'map', null, { timeout: 5000 });
+      // l'entrée du biome précède la carte (le joueur au hasard touche « Descendre » comme le reste)
+      await page.waitForFunction(() => document.body.dataset.oss === 'entry', null, { timeout: 5000 });
       const start = await page.evaluate(() => {
         const s = window.__oss.session.state();
         return { runs: s.meta.runs, wins: s.meta.wins, seed: s.run.seed, heritage: s.run.heritage, cercle: s.run.cercle, biome: s.run.map.biome, hp: s.run.hp };
@@ -551,7 +554,8 @@ function probe() {
     const b = JSON.parse(post.run);
     const d = diffPaths(a, b);
     if (d.length && !(pre.phase === 'combat' && ['enemyTurn', 'won', 'lost', 'wagerLost', 'busted'].includes(pre.cphase))) bad.push(`run reprise ≠ sauvegarde (${d.slice(0, 5).join(', ')})`);
-    const want = pre.phase === 'victory' || pre.phase === 'defeat' ? 'end' : pre.phase;
+    // l'entrée d'un biome pas encore validée se revoit après le rechargement
+    const want = pre.oss === 'entry' ? 'entry' : pre.phase === 'victory' || pre.phase === 'defeat' ? 'end' : pre.phase;
     if (post.oss !== want && !(pre.phase === 'combat' && post.oss !== 'home')) bad.push(`écran repris ${post.oss} au lieu de ${want}`);
     return bad;
   }
@@ -590,6 +594,8 @@ function probe() {
       await page.click('[data-act="oss-home-new"]');
       if (TUTO) await skipTuto(page, 0);
       await page.click('[data-act="oss-pre-go"]');
+      await page.waitForFunction(() => document.body.dataset.oss === 'entry');
+      await page.click('#app [data-act="oss-entry-go"]');
       await page.waitForFunction(() => document.body.dataset.oss === 'map');
       if (TUTO) await skipTuto(page, 0);
       // quitter par le menu

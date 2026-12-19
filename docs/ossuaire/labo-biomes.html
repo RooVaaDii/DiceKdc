@@ -1,0 +1,259 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Labo : les décors de biome dans l'Ossuaire</title>
+<style>
+@font-face { font-family: "Taverne Fraktur"; src: url("../../fonts/taverne-fraktur-700.woff2") format("woff2"); font-weight: 400 900; font-display: swap; }
+@font-face { font-family: "Alegreya"; src: url("../../fonts/alegreya-var.woff2") format("woff2"); font-weight: 400 900; font-display: swap; }
+@font-face { font-family: "Alegreya SC"; src: url("../../fonts/alegreya-sc-500.woff2") format("woff2"); font-weight: 400 700; font-display: swap; }
+:root {
+  --bg: #f6ecdc; --surface: #fcf6ec; --ink: #3b1a12; --muted: #74513f; --line: rgba(59, 26, 18, 0.2);
+  --accent: #a8341f; --gold: #b07d22; --gold-l: #e3a43b; --os: #eadfc6; --suie: #2a1d18; --cream: #fdf6ea;
+  --fd: "Taverne Fraktur", Georgia, serif; --fl: "Alegreya SC", Georgia, serif; --fb: "Alegreya", Georgia, serif;
+}
+* { box-sizing: border-box; }
+html { background: var(--bg); color: var(--ink); font: 17px/1.5 var(--fb); }
+body { margin: 0; }
+img { display: block; }
+
+/* ---------- la page du labo ---------- */
+.lab-head { max-width: 1180px; margin: 0 auto; padding: 40px 24px 8px; }
+.lab-head h1 { margin: 0; font: 700 clamp(34px, 5vw, 52px) / 1.05 var(--fd); }
+.lab-head p { max-width: 66ch; margin: 12px 0 0; color: var(--muted); }
+.picker { position: sticky; top: 0; z-index: 10; background: color-mix(in oklab, var(--bg) 94%, transparent); backdrop-filter: blur(6px); border-bottom: 1px solid var(--line); }
+.picker-in { max-width: 1180px; margin: 0 auto; padding: 10px 24px; display: flex; gap: 8px; overflow-x: auto; }
+.pick { flex: 0 0 auto; display: grid; gap: 4px; justify-items: center; width: 92px; padding: 4px; border: 0; border-radius: 10px; background: none; color: var(--ink); font: 500 13px/1.15 var(--fl); cursor: pointer; }
+.pick img { width: 84px; height: 52px; object-fit: cover; border-radius: 6px; box-shadow: 0 0 0 1.5px var(--line); }
+.pick[aria-pressed="true"] img { box-shadow: 0 0 0 2.5px var(--accent); }
+.pick[aria-pressed="true"] { color: var(--accent); }
+.pick:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+main { max-width: 1180px; margin: 0 auto; padding: 8px 24px 80px; }
+section { padding: 44px 0 8px; border-top: 1px solid var(--line); margin-top: 36px; }
+section:first-of-type { border-top: 0; margin-top: 0; }
+section > h2 { margin: 0; font: 700 34px/1.1 var(--fd); }
+section > p { max-width: 70ch; margin: 8px 0 22px; color: var(--muted); }
+.row { display: flex; flex-wrap: wrap; gap: 28px 24px; align-items: flex-start; }
+figure { margin: 0; width: 300px; }
+figcaption { margin-top: 12px; }
+figcaption b { display: block; font: 600 18px/1.25 var(--fl); }
+figcaption b i { font-style: normal; color: var(--accent); margin-right: 6px; }
+figcaption span { display: block; color: var(--muted); font-size: 15px; line-height: 1.45; }
+figcaption .now { display: inline-block; margin-top: 4px; padding: 1px 8px; border-radius: 99px; background: var(--ink); color: var(--cream); font: 500 12px/1.6 var(--fl); }
+
+/* ---------- le téléphone ---------- */
+.ph { width: 300px; height: 617px; padding: 8px; border-radius: 34px; background: #1b1310; box-shadow: 0 18px 40px rgba(40, 14, 6, 0.28); }
+.scr { position: relative; width: 100%; height: 100%; overflow: hidden; border-radius: 27px; background: var(--bg); container-type: inline-size; isolation: isolate; }
+.zoom { zoom: 0.8125; width: 360px; height: 740px; position: relative; } /* écran de 360 × 740, réduit pour la page */
+
+/* décor : toujours l'image entière du biome, recadrée selon la variante */
+.deco { position: absolute; inset: 0; background-size: cover; background-position: center; }
+.band { position: relative; width: 100%; aspect-ratio: 3 / 2; background-size: cover; background-position: center; }
+
+/* briques d'interface communes, dans la langue de l'hôte */
+.hud { position: absolute; z-index: 3; left: 0; right: 0; top: 0; display: flex; gap: 6px; justify-content: center; padding: 14px 12px 0; }
+.chip { display: inline-flex; align-items: center; gap: 4px; height: 26px; padding: 0 10px; border-radius: 99px; background: rgba(252, 246, 236, 0.92); color: var(--ink); font: 600 13px/1 var(--fl); box-shadow: 0 0 0 1px rgba(59, 26, 18, 0.35); }
+.chip.dark { background: rgba(30, 18, 12, 0.7); color: var(--cream); box-shadow: 0 0 0 1px rgba(253, 246, 234, 0.25); }
+.bar { position: absolute; z-index: 4; left: 0; right: 0; bottom: 0; display: flex; gap: 8px; padding: 12px 14px 22px; }
+.btn { flex: 1; display: grid; place-items: center; min-height: 50px; border-radius: 14px; font: 700 18px/1.1 var(--fl); }
+.btn small { display: block; font: 500 12px/1.2 var(--fb); opacity: 0.85; }
+.btn.p { background: var(--accent); color: var(--cream); box-shadow: inset 0 -3px 0 rgba(0, 0, 0, 0.22); }
+.btn.s { background: var(--surface); color: var(--ink); box-shadow: inset 0 0 0 1.5px rgba(59, 26, 18, 0.45); }
+.btn.g { flex: 0.7; background: rgba(252, 246, 236, 0.85); color: var(--ink); font-size: 15px; box-shadow: inset 0 0 0 1px rgba(59, 26, 18, 0.3); }
+.dots { display: inline-flex; gap: 5px; }
+.dots i { width: 7px; height: 7px; border-radius: 50%; background: currentColor; opacity: 0.35; }
+.dots i.on { opacity: 1; }
+
+/* texte posé dans le centre libre */
+.halo { position: absolute; inset: 0; background: radial-gradient(ellipse 62% 34% at 50% 50%, rgba(22, 12, 8, 0.62), rgba(22, 12, 8, 0) 100%); }
+.ctr { position: absolute; z-index: 2; left: 0; right: 0; display: grid; justify-items: center; text-align: center; padding: 0 30px; color: var(--cream); }
+.ctr .k { font: 600 14px/1.2 var(--fl); letter-spacing: 0.06em; opacity: 0.92; }
+.ctr .t { margin: 6px 0 8px; font: 700 44px/0.98 var(--fd); text-shadow: 0 2px 0 rgba(20, 8, 4, 0.55), 0 0 22px rgba(20, 8, 4, 0.55); }
+.ctr .d { max-width: 28ch; font: italic 400 16px/1.4 var(--fb); text-shadow: 0 1px 6px rgba(20, 8, 4, 0.9); }
+.ribbon { position: relative; z-index: 2; padding: 14px 22px 12px; border-radius: 6px; background: var(--surface); color: var(--ink); box-shadow: 0 0 0 2px var(--ink), 0 0 0 5px var(--surface), 0 0 0 6px rgba(168, 52, 31, 0.6), 0 12px 26px rgba(20, 8, 4, 0.45); text-align: center; }
+.ribbon .t { margin: 4px 0 6px; font: 700 36px/1 var(--fd); text-shadow: none; color: var(--ink); }
+.ribbon .k { color: var(--accent); }
+.ribbon .d { color: var(--muted); text-shadow: none; font-size: 15px; }
+.fadebot { position: absolute; left: 0; right: 0; bottom: 0; height: 46%; }
+
+/* médaillons de la carte */
+.nodes { position: absolute; z-index: 2; left: 0; right: 0; display: grid; gap: 22px; justify-items: center; }
+.nrow { display: flex; gap: 34px; }
+.node { position: relative; width: 50px; height: 50px; border-radius: 50%; display: grid; place-items: center; background: var(--os); box-shadow: 0 0 0 2px var(--ink), 0 4px 10px rgba(20, 8, 4, 0.45); color: var(--ink); }
+.node.on { box-shadow: 0 0 0 2px var(--ink), 0 0 0 5px var(--accent), 0 4px 10px rgba(20, 8, 4, 0.45); }
+.node.elite { background: #e8c98e; }
+.node.boss { width: 62px; height: 62px; background: var(--gold-l); box-shadow: 0 0 0 2px var(--ink), 0 0 0 5px var(--os), 0 0 0 6.5px var(--ink), 0 6px 14px rgba(20, 8, 4, 0.5); }
+.node svg { width: 26px; height: 26px; }
+.node.boss svg { width: 32px; height: 32px; }
+.lines { position: absolute; z-index: 1; inset: 0; pointer-events: none; }
+
+/* combat */
+.mat { position: relative; margin: 0 12px; border-radius: 22px; background: radial-gradient(ellipse at 50% 40%, #b8432a, #8a2a17 70%, #6f2112); box-shadow: inset 0 0 0 3px var(--ink), inset 0 0 0 9px #e6cfa6, inset 0 0 0 11px var(--ink), inset 0 0 24px 18px rgba(40, 8, 2, 0.45), 0 8px 22px rgba(20, 8, 4, 0.35); }
+.mat-in { display: flex; flex-wrap: wrap; gap: 14px; justify-content: center; align-content: center; padding: 28px 26px; height: 100%; }
+.die { width: 46px; height: 46px; }
+.die.k { width: 34px; height: 34px; }
+.kept { display: flex; gap: 6px; justify-content: center; min-height: 40px; align-items: center; }
+.tally { display: flex; justify-content: center; align-items: baseline; gap: 8px; padding: 6px 0 2px; font: 700 22px/1 var(--fl); }
+.tally em { font-style: normal; color: var(--gold); }
+.tally small { font: 500 12px/1 var(--fb); color: var(--muted); }
+.foe { display: grid; justify-items: center; gap: 4px; }
+.foe img { width: 150px; height: 150px; object-fit: contain; filter: drop-shadow(0 8px 10px rgba(10, 4, 2, 0.55)); }
+.plate { display: grid; gap: 4px; justify-items: center; min-width: 190px; padding: 6px 14px 8px; border-radius: 10px; background: rgba(252, 246, 236, 0.95); box-shadow: 0 0 0 1.5px var(--ink), 0 6px 14px rgba(20, 8, 4, 0.35); }
+.plate b { font: 700 17px/1.1 var(--fl); }
+.hp { width: 160px; height: 9px; border-radius: 9px; background: rgba(59, 26, 18, 0.18); overflow: hidden; }
+.hp i { display: block; width: 68%; height: 100%; background: var(--accent); }
+.intent { font: 600 12px/1 var(--fl); color: var(--accent); }
+
+/* cartes de biome (Passeur) */
+.door { position: relative; overflow: hidden; border-radius: 16px; box-shadow: 0 0 0 2px var(--ink), 0 8px 18px rgba(20, 8, 4, 0.3); }
+.door .ctr { inset: 0; align-content: center; }
+.door .ctr .t { font-size: 34px; margin: 4px 0; }
+.door .ctr .d { font-size: 14px; }
+.door.on { box-shadow: 0 0 0 2px var(--ink), 0 0 0 5px var(--accent), 0 8px 18px rgba(20, 8, 4, 0.3); }
+
+.paper { background: var(--surface); }
+.titleplate { position: relative; z-index: 2; margin: -26px 18px 0; padding: 10px 14px; border-radius: 10px; background: var(--surface); box-shadow: 0 0 0 1.5px var(--ink), 0 0 0 4px var(--surface), 0 0 0 5px rgba(168, 52, 31, 0.5); }
+.titleplate b { display: block; font: 700 26px/1.05 var(--fd); }
+.titleplate span { font: 500 13px/1.3 var(--fl); color: var(--muted); }
+.sheet { position: absolute; z-index: 3; left: 0; right: 0; bottom: 0; padding: 18px 18px 22px; border-radius: 22px 22px 0 0; background: var(--surface); box-shadow: 0 -10px 30px rgba(20, 8, 4, 0.35); }
+.sheet h3 { margin: 0 0 4px; font: 700 28px/1.05 var(--fd); }
+.sheet p { margin: 0 0 12px; font-size: 15px; color: var(--muted); }
+.choice { display: block; margin-top: 8px; padding: 10px 12px; border-radius: 12px; background: var(--bg); box-shadow: inset 0 0 0 1.5px rgba(59, 26, 18, 0.35); font: 600 15px/1.25 var(--fl); }
+.choice span { display: block; font: 400 13px/1.3 var(--fb); color: var(--muted); }
+.frame { padding: 7px; border-radius: 8px; background: var(--surface); box-shadow: 0 0 0 2px var(--ink), 0 14px 30px rgba(10, 4, 2, 0.55); }
+.frame img { width: 100%; border-radius: 3px; box-shadow: 0 0 0 1px rgba(168, 52, 31, 0.6); }
+
+.grid9 { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 16px; }
+.mini { position: relative; aspect-ratio: 360 / 520; border-radius: 16px; overflow: hidden; box-shadow: 0 0 0 1.5px var(--ink); }
+.mini .ctr .t { font-size: 26px; }
+.mini .ctr .d { display: none; }
+.mini .ctr .k { font-size: 11px; }
+.mini .ctr { padding: 0 10px; }
+.mini .halo { background: radial-gradient(ellipse 80% 30% at 50% 50%, rgba(22, 12, 8, 0.62), rgba(22, 12, 8, 0) 100%); }
+</style>
+</head>
+<body>
+<header class="lab-head">
+  <h1>Les décors de biome : où et comment</h1>
+  <p>Chaque décor a un centre calme : c'est là que doit vivre le contenu. Ce labo pose chaque usage sur un écran de téléphone (360 × 740), en deux ou trois variantes. La version actuellement en ligne est marquée « en prod ». Choisis un biome en haut : tout le labo bascule. Les dés, le tapis et les médaillons sont simplifiés : seul le placement du décor est en test.</p>
+</header>
+<nav class="picker" aria-label="Biome affiché"><div class="picker-in" id="picker"></div></nav>
+<main id="lab"></main>
+
+<script>
+const BIOMES = [{"id":"catacombes","name":"Catacombes","tier":1,"tint":"#6b6252","desc":"Des galeries d’ossements empilés avec soin. Quelqu’un tient à l’ordre, ici.","boss":"roi_os","elite":"gardien_ossuaire","normal":"rat_charnier"},{"id":"carrieres","name":"Carrières de craie","tier":1,"tint":"#737a7a","desc":"Des galeries blanches taillées à la main. La poussière étouffe tout, même les petits chiffres.","boss":"dame_craie","elite":"contremaitre","normal":"tailleur_craie"},{"id":"egouts","name":"Égouts de la Lèpre","tier":2,"tint":"#4f5a40","desc":"L’eau monte aux chevilles et ne sent rien de bon. Chaque faux pas coûte cher.","boss":"lepre_mere","elite":"mere_boues","normal":"roi_rats"},{"id":"scriptorium","name":"Scriptorium noyé","tier":2,"tint":"#3f4f5a","desc":"Des pupitres sous un pied d’eau, des livres qui flottent. L’ordre des choses y est sacré.","boss":"abbe_eaux","elite":"archiviste","normal":"copiste_noye"},{"id":"jardins","name":"Jardin des gisants","tier":2,"tint":"#6e5c5a","desc":"Des tombes couchées deux par deux sous les rosiers. Ici, rien ne repose seul.","boss":"gisante_roses","elite":"veuve_lierre","normal":"gisant"},{"id":"clocher","name":"Clocher des Pendus","tier":3,"tint":"#584a5c","desc":"Des cordes partout, et pas toutes pour les cloches. Le bourdon couvre les petites voix.","boss":"pere_pendus","elite":"bourdon","normal":"pendu"},{"id":"forteresse","name":"Forteresse de Sel","tier":3,"tint":"#857f72","desc":"Des remparts blancs qui brûlent les yeux. Rien n’y pousse, rien n’y suit son cours.","boss":"reine_sel","elite":"connetable","normal":"statue_sel"},{"id":"cathedrale","name":"Cathédrale engloutie","tier":3,"tint":"#2f5250","desc":"La nef est sous l’eau jusqu’aux vitraux. Les fidèles sont restés à leur place.","boss":"organiste","elite":"eveque_noye","normal":"choriste_noye"},{"id":"puits","name":"Le Puits","tier":4,"tint":"#3b3633","desc":"Tout ce qui est tombé finit ici. Il n’y a plus de mur, seulement du fond.","boss":"celui_den_bas","elite":"sentinelle_fond","normal":"ombre_fond"}];
+const IMG = '../../img/ossuaire/';
+const bg = (b, sm) => `background-image:url('${IMG}biomes/${b.id}${sm ? '-sm' : ''}.webp')`;
+const foe = (id) => `${IMG}monstres/${id}.webp`;
+const dots = (t) => `<span class="dots">${[1, 2, 3, 4].map((i) => `<i class="${i <= t ? 'on' : ''}"></i>`).join('')}</span>`;
+const PIPS = { 1: [[50, 50]], 2: [[28, 28], [72, 72]], 3: [[28, 28], [50, 50], [72, 72]], 4: [[28, 28], [72, 28], [28, 72], [72, 72]], 5: [[28, 28], [72, 28], [50, 50], [28, 72], [72, 72]], 6: [[28, 26], [72, 26], [28, 50], [72, 50], [28, 74], [72, 74]] };
+const die = (v, cls = '') => `<svg class="die ${cls}" viewBox="0 0 100 100" aria-hidden="true"><rect x="5" y="5" width="90" height="90" rx="18" fill="#efe4cc" stroke="#3b1a12" stroke-width="5"/>${PIPS[v].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="9" fill="#3b1a12"/>`).join('')}</svg>`;
+const ICO = {
+  fight: '<svg viewBox="0 0 32 32"><path d="M6 6l20 20M26 6L6 26" stroke="currentColor" stroke-width="3.4" stroke-linecap="round"/><circle cx="6" cy="6" r="2.6" fill="currentColor"/><circle cx="26" cy="6" r="2.6" fill="currentColor"/><circle cx="6" cy="26" r="2.6" fill="currentColor"/><circle cx="26" cy="26" r="2.6" fill="currentColor"/></svg>',
+  elite: '<svg viewBox="0 0 32 32"><path d="M8 14a8 8 0 1116 0v5l-3 2v4h-10v-4l-3-2z" fill="none" stroke="currentColor" stroke-width="2.6"/><circle cx="12.5" cy="15" r="2.2" fill="currentColor"/><circle cx="19.5" cy="15" r="2.2" fill="currentColor"/><path d="M8 9L4 3M24 9l4-6" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/></svg>',
+  boss: '<svg viewBox="0 0 32 32"><path d="M5 24l2-13 5 5 4-8 4 8 5-5 2 13z" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linejoin="round"/><path d="M6 27h20" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/></svg>',
+  shop: '<svg viewBox="0 0 32 32"><path d="M9 12h14l-2 14H11z" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linejoin="round"/><path d="M12 12a4 4 0 018 0" fill="none" stroke="currentColor" stroke-width="2.6"/></svg>',
+};
+const node = (k, on) => `<span class="node ${k}${on ? ' on' : ''}">${ICO[k] ?? ICO.fight}</span>`;
+const nodesBlock = (top) => `<div class="nodes" style="top:${top}px">
+  <div class="nrow">${node('fight', true)}${node('shop')}${node('fight')}</div>
+  <div class="nrow">${node('elite')}${node('fight')}</div>
+  <div class="nrow">${node('fight')}${node('fight')}${node('shop')}</div>
+  <div class="nrow">${node('boss')}</div></div>`;
+const hud = (dark) => `<div class="hud"><span class="chip${dark ? ' dark' : ''}">PV 42/60</span><span class="chip${dark ? ' dark' : ''}">Or 18</span><span class="chip${dark ? ' dark' : ''}">Fioles 2</span><span class="chip${dark ? ' dark' : ''}">Cendres 7</span></div>`;
+const titleBlock = (b, k = 'Palier') => `<span class="k">${k} ${b.tier} ${dots(b.tier)}</span><span class="t">${b.name}</span><span class="d">${b.desc}</span>`;
+const phone = (inner) => `<div class="ph"><div class="scr"><div class="zoom">${inner}</div></div></div>`;
+const fig = (letter, name, text, inner, now) => `<figure>${phone(inner)}<figcaption><b><i>${letter}</i>${name}</b><span>${text}</span>${now ? '<span class="now">en prod</span>' : ''}</figcaption></figure>`;
+const nextOf = (b) => BIOMES[(BIOMES.indexOf(b) + 2) % BIOMES.length];
+const mat = (h) => `<div class="mat" style="height:${h}px"><div class="mat-in">${die(5)}${die(1)}${die(3)}${die(6)}${die(2)}</div></div>`;
+
+const SECTIONS = [
+  {
+    h: 'Entrée dans un biome', p: 'Un écran qui n’existe pas encore : l’arrivée dans un nouveau biome, avant la carte. C’est l’usage le plus direct du centre libre.',
+    figs: (b) => [
+      fig('A', 'Plein cadre, titre dans le vide', 'Le décor occupe tout l’écran ; le nom, le palier et la devise se posent dans le centre calme, sur un halo sombre discret.',
+        `<div class="deco" style="${bg(b)}"></div><div class="halo"></div><div class="ctr" style="top:250px">${titleBlock(b)}</div><div class="fadebot" style="background:linear-gradient(transparent, rgba(22,12,8,.75))"></div><div class="bar"><span class="btn p">Descendre</span></div>`),
+      fig('B', 'Plein cadre, cartouche', 'Même cadrage, mais le titre est sur un cartouche crème cerné d’encre : lisible sur tous les décors, même clairs.',
+        `<div class="deco" style="${bg(b)}"></div><div class="ctr" style="top:220px"><div class="ribbon">${titleBlock(b)}</div></div><div class="bar"><span class="btn p">Descendre</span></div>`),
+      fig('C', 'Arche en haut, gardien dessous', 'Le décor entier (sans recadrage) en haut, nom dans son centre ; dessous, le gardien du biome qui attend au fond.',
+        `<div class="band" style="${bg(b)}"><div class="halo"></div><div class="ctr" style="top:72px"><span class="k">Palier ${b.tier} ${dots(b.tier)}</span><span class="t" style="font-size:38px">${b.name}</span></div></div>
+         <div style="padding:20px 22px;text-align:center"><p style="margin:0 0 14px;font-style:italic;color:var(--muted)">${b.desc}</p><img src="${foe(b.boss)}" alt="" style="width:150px;height:150px;margin:0 auto;object-fit:contain"><p style="margin:6px 0 0;font:600 15px/1.3 var(--fl)">Le gardien vous attend au fond</p></div><div class="bar"><span class="btn p">Descendre</span></div>`),
+    ],
+  },
+  {
+    h: 'Carte du biome', p: 'Aujourd’hui le décor est un bandeau en haut avec une plaque posée dessus. Les variantes font descendre le chemin dans le décor lui-même.',
+    figs: (b) => [
+      fig('0', 'Bandeau et plaque', 'La version en ligne : le décor recadré en 2:1, la plaque du titre à cheval sur son bas, le chemin sur papier.',
+        `<div class="band" style="${bg(b)};aspect-ratio:2/1"></div><div class="titleplate"><b>${b.name}</b><span>Palier ${b.tier} · ${b.desc}</span></div>${nodesBlock(318).replace('class="nodes"', 'class="nodes" ')}<div class="bar"><span class="btn p">Entrer</span></div>`, true),
+      fig('A', 'Le chemin dans la salle', 'Le décor couvre l’écran ; le titre se pose dans le centre haut, les salles descendent dans l’axe libre, puis le fond fond vers la teinte du biome.',
+        `<div class="deco" style="${bg(b)};background-size:auto 62%;background-position:center top;background-repeat:no-repeat;background-color:${b.tint}"></div><div class="fadebot" style="top:36%;height:auto;background:linear-gradient(transparent, ${b.tint} 30%)"></div>${hud(true)}<div class="ctr" style="top:96px"><span class="k">Palier ${b.tier} ${dots(b.tier)}</span><span class="t" style="font-size:36px">${b.name}</span></div>${nodesBlock(262)}<div class="bar"><span class="btn p">Entrer</span></div>`),
+      fig('B', 'Décor fixe, voile', 'Le décor reste fixe derrière toute la carte, voilé ; le chemin défile par-dessus. Le centre libre se retrouve sous les salles.',
+        `<div class="deco" style="${bg(b)}"></div><div class="deco" style="background:linear-gradient(rgba(22,12,8,.15), rgba(22,12,8,.55))"></div>${hud(true)}<div class="ctr" style="top:62px"><span class="t" style="font-size:34px">${b.name}</span></div>${nodesBlock(170)}<div class="bar"><span class="btn p">Entrer</span></div>`),
+    ],
+  },
+  {
+    h: 'Combat', p: 'Le centre libre devient la scène : l’ennemi s’y tient debout, le tapis reste l’objet du joueur au premier plan.',
+    figs: (b) => [
+      fig('0', 'Sans décor', 'La version en ligne : plaque de l’ennemi sur papier, tapis du biome, aucun décor.',
+        `<div style="padding:54px 0 0">${hud()}<div class="foe"><img src="${foe(b.normal)}" alt="" style="width:96px;height:96px"><div class="plate"><b>Ennemi du biome</b><span class="hp"><i></i></span><span class="intent">Frappe : 6</span></div></div><div class="kept" style="margin-top:12px">${die(5, 'k')}${die(5, 'k')}</div><div class="tally">300 <small>points du tour</small> × <em>2</em> <small>mult</small></div>${mat(300)}</div><div class="bar"><span class="btn g">Garder le meilleur</span><span class="btn p">Encaisser<small>≈ 600</small></span><span class="btn s">Relancer</span></div>`, true),
+      fig('A', 'L’ennemi dans la scène', 'Le décor entier en haut ; l’ennemi debout dans son centre, sa plaque sur le sol du décor. Le tapis prend le bas.',
+        `<div class="band" style="${bg(b)};height:300px;aspect-ratio:auto"><div class="fadebot" style="height:30%;background:linear-gradient(transparent, var(--bg))"></div>${hud(true)}<div class="foe" style="position:absolute;left:0;right:0;top:58px"><img src="${foe(b.elite)}" alt=""><div class="plate" style="margin-top:-14px"><b>Élite du biome</b><span class="hp"><i></i></span><span class="intent">Frappe : 9</span></div></div></div><div class="tally">300 <small>points du tour</small> × <em>2</em> <small>mult</small></div>${mat(250)}<div class="bar"><span class="btn g">Garder le meilleur</span><span class="btn p">Encaisser<small>≈ 600</small></span><span class="btn s">Relancer</span></div>`),
+      fig('B', 'Toute la salle', 'Le décor couvre tout l’écran ; l’ennemi au centre, le tapis posé par-dessus comme une table au milieu de la salle.',
+        `<div class="deco" style="${bg(b)}"></div><div class="deco" style="background:linear-gradient(rgba(22,12,8,0), rgba(22,12,8,.5) 55%, rgba(22,12,8,.75))"></div>${hud(true)}<div class="foe" style="position:absolute;left:0;right:0;top:64px"><img src="${foe(b.boss)}" alt="" style="width:170px;height:170px"><div class="plate" style="margin-top:-16px"><b>Gardien du biome</b><span class="hp"><i></i></span><span class="intent">Frappe : 14</span></div></div><div style="position:absolute;left:0;right:0;top:350px"><div class="tally" style="color:var(--cream)">300 <small style="color:var(--os)">points du tour</small> × <em style="color:var(--gold-l)">2</em> <small style="color:var(--os)">mult</small></div>${mat(250)}</div><div class="bar"><span class="btn g">Garder le meilleur</span><span class="btn p">Encaisser<small>≈ 600</small></span><span class="btn s">Relancer</span></div>`),
+    ],
+  },
+  {
+    h: 'Le Passeur : choisir le biome suivant', p: 'Deux décors à comparer d’un coup d’œil : chacun porte son nom dans son centre libre.',
+    figs: (b) => { const n = nextOf(b); return [
+      fig('0', 'Cartes à bandeau', 'La version en ligne : chaque biome est une carte avec un petit bandeau recadré et l’emblème à cheval.',
+        `<div style="padding:22px 18px 0"><div style="display:flex;gap:12px;align-items:center"><img src="${IMG}personnages/passeur.webp" alt="" style="width:70px;height:70px"><b style="font:700 30px/1 var(--fd)">Le Passeur</b></div>${[b, n].map((x, i) => `<div class="door${i ? '' : ' on'}" style="margin-top:16px;background:var(--surface)"><div class="band" style="${bg(x, 1)};aspect-ratio:8/3"></div><div style="padding:10px 14px"><b style="font:700 22px/1.1 var(--fd)">${x.name}</b><br><span style="font-size:14px;color:var(--muted)">Palier ${x.tier}</span></div></div>`).join('')}</div><div class="bar"><span class="btn p">Descendre</span></div>`, true),
+      fig('A', 'Deux portes', 'Deux grands décors l’un sous l’autre ; le nom et le palier dans le centre de chacun. La porte choisie s’entoure de rouille.',
+        `<div style="padding:16px 16px 0"><div style="display:flex;gap:10px;align-items:center;margin-bottom:12px"><img src="${IMG}personnages/passeur.webp" alt="" style="width:54px;height:54px"><b style="font:700 26px/1 var(--fd)">Où descendre ?</b></div>${[b, n].map((x, i) => `<div class="door${i ? '' : ' on'}" style="height:250px;margin-bottom:14px"><div class="deco" style="${bg(x)}"></div><div class="halo"></div><div class="ctr">${titleBlock(x)}</div></div>`).join('')}</div><div class="bar"><span class="btn p">Descendre</span></div>`),
+      fig('B', 'Côte à côte', 'Deux colonnes plein écran : sur un téléphone en hauteur, chaque colonne ne garde que le centre du décor, justement la zone libre.',
+        `<div style="display:grid;grid-template-columns:1fr 1fr;height:100%;gap:3px;background:var(--ink)">${[b, n].map((x, i) => `<div style="position:relative;overflow:hidden${i ? '' : ';box-shadow:inset 0 0 0 4px var(--accent)'}"><div class="deco" style="${bg(x)}"></div><div class="halo" style="background:radial-gradient(ellipse 90% 30% at 50% 50%, rgba(22,12,8,.62), transparent)"></div><div class="ctr" style="top:270px;padding:0 10px"><span class="k">Palier ${x.tier}</span><span class="t" style="font-size:30px">${x.name}</span></div></div>`).join('')}</div><div class="bar"><span class="btn p">Descendre</span></div>`),
+    ]; },
+  },
+  {
+    h: 'Autel (évènement)', p: 'Le décor du biome sert de mur ; la scène de l’évènement y est accrochée comme un tableau.',
+    figs: (b) => [
+      fig('0', 'Vignette sur papier', 'La version en ligne : la scène encadrée en tête, puis le texte et les choix sur papier.',
+        `<div style="padding:24px 18px 0"><div class="frame">${'<img src="' + IMG + 'scenes/event-autel_sang.webp" alt="">'}</div><h3 style="margin:16px 0 4px;font:700 28px/1 var(--fd)">Autel de sang</h3><p style="margin:0;color:var(--muted);font-size:15px">Une pierre plate, tachée de brun. Une coupe vide attend qu’on la remplisse.</p><span class="choice">Verser un peu de sang<span>Perdez 12 PV. Gagnez une relique au hasard.</span></span><span class="choice">Passer son chemin<span>Rien ne se passe.</span></span></div>`, true),
+      fig('A', 'Tableau dans la salle', 'Le décor couvre l’écran, la scène est accrochée dans son centre libre ; les choix montent dans une feuille du bas.',
+        `<div class="deco" style="${bg(b)}"></div><div class="deco" style="background:rgba(22,12,8,.25)"></div><div style="position:absolute;left:46px;right:46px;top:96px"><div class="frame"><img src="${IMG}scenes/event-autel_sang.webp" alt=""></div></div><div class="sheet"><h3>Autel de sang</h3><p>Une pierre plate, tachée de brun. Une coupe vide attend qu’on la remplisse.</p><span class="choice">Verser un peu de sang<span>Perdez 12 PV. Gagnez une relique au hasard.</span></span><span class="choice">Passer son chemin<span>Rien ne se passe.</span></span></div>`),
+    ],
+  },
+  {
+    h: 'Accueil : la descente en cours', p: 'La carte qui permet de reprendre : le décor du biome où l’on s’est arrêté.',
+    figs: (b) => [
+      fig('0', 'Bandeau en tête de carte', 'La version en ligne : un bandeau du décor en haut de la carte, le texte dessous.',
+        `<div style="padding:40px 18px 0"><b style="font:700 40px/1 var(--fd)">L’Ossuaire</b><div class="door" style="margin-top:22px;background:var(--surface)"><div class="band" style="${bg(b, 1)};aspect-ratio:5/2"></div><div style="padding:12px 16px 16px"><span style="font:600 13px/1 var(--fl);color:var(--accent)">Descente en cours</span><b style="display:block;font:700 26px/1.1 var(--fd);margin-top:4px">${b.name}</b><span style="font-size:14px;color:var(--muted)">Palier ${b.tier} · 42 PV · 18 or</span></div></div></div><div class="bar"><span class="btn p">Reprendre la descente</span></div>`, true),
+      fig('A', 'La carte est le décor', 'Toute la carte est le décor ; le texte de reprise se tient dans son centre, le bouton juste dessous.',
+        `<div style="padding:40px 18px 0"><b style="font:700 40px/1 var(--fd)">L’Ossuaire</b><div class="door" style="margin-top:22px;height:300px"><div class="deco" style="${bg(b)}"></div><div class="halo"></div><div class="ctr" style="inset:0;align-content:center"><span class="k">Descente en cours</span><span class="t" style="font-size:34px">${b.name}</span><span class="d" style="font-style:normal">Palier ${b.tier} · 42 PV · 18 or</span></div></div></div><div class="bar"><span class="btn p">Reprendre la descente</span></div>`),
+    ],
+  },
+  {
+    h: 'Fin de descente : le chemin parcouru', p: 'Les biomes traversés empilés comme des strates, chacun nommé dans son centre.',
+    figs: (b) => { const path = [BIOMES[0], b === BIOMES[0] ? BIOMES[2] : b, nextOf(b)]; return [
+      fig('A', 'Strates', 'Chaque biome traversé est une bande ; son nom au centre, le palier atteint marqué sur la dernière.',
+        `<div style="padding:30px 18px 12px;text-align:center"><b style="font:700 46px/1 var(--fd);color:var(--ink)">Mort</b><p style="margin:4px 0 0;color:var(--muted)">Tombé au palier ${path[2].tier}</p></div>${path.map((x, i) => `<div style="position:relative;height:150px;overflow:hidden;border-top:3px solid var(--ink)"><div class="deco" style="${bg(x)}"></div><div class="halo" style="background:radial-gradient(ellipse 70% 45% at 50% 50%, rgba(22,12,8,.6), transparent)"></div><div class="ctr" style="inset:0;align-content:center"><span class="k">${i === path.length - 1 ? 'Tombé ici' : 'Traversé'}</span><span class="t" style="font-size:30px;margin:2px 0 0">${x.name}</span></div></div>`).join('')}<div class="bar"><span class="btn p">Nouvelle descente</span></div>`),
+    ]; },
+  },
+];
+
+const picker = document.getElementById('picker');
+const lab = document.getElementById('lab');
+let cur = BIOMES[0];
+picker.innerHTML = BIOMES.map((b) => `<button class="pick" type="button" data-b="${b.id}"><img src="${IMG}biomes/${b.id}-sm.webp" alt="">${b.name}</button>`).join('');
+picker.addEventListener('click', (e) => { const el = e.target.closest('[data-b]'); if (!el) return; cur = BIOMES.find((b) => b.id === el.dataset.b); render(); });
+
+function render() {
+  picker.querySelectorAll('.pick').forEach((el) => el.setAttribute('aria-pressed', String(el.dataset.b === cur.id)));
+  lab.innerHTML = SECTIONS.map((s) => `<section><h2>${s.h}</h2><p>${s.p}</p><div class="row">${s.figs(cur).join('')}</div></section>`).join('')
+    + `<section><h2>Lisibilité sur les 9 décors</h2><p>La variante A de l’entrée (titre dans le centre libre, halo sombre) posée sur chaque biome : le titre doit rester lisible partout, du blanc de la Forteresse au noir du Puits.</p><div class="grid9">${BIOMES.map((b) => `<div class="mini"><div class="deco" style="${bg(b, 1)}"></div><div class="halo"></div><div class="ctr" style="inset:0;align-content:center">${titleBlock(b)}</div></div>`).join('')}</div></section>`;
+}
+render();
+</script>
+</body>
+</html>

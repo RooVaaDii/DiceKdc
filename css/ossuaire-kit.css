@@ -15,7 +15,7 @@
    KIT          .oss-die (dé : .is-xs|sm|md|lg, .is-held|set|sealed, .is-joker, .r-<rareté>, .oss-die-mark)
                 .oss-die-set (dé + bande de faces) ; .oss-chip (.oss-relic, .oss-rune) ; .oss-hud ; .oss-head
                 .oss-hpbar (barre de PV, --v) ; .oss-foot (barre d'action du bas) ; .oss-offer ; feuilles .oss-sheet (.oss-info, sac, menu, règles)
-   PORTRAITS    .oss-pt (art.js enemyPortrait / heritagePortrait / npcPortrait) : .is-normal|elite|boss|crest, .is-unknown
+   PORTRAITS    .oss-pt (art.js enemyPortrait / heritagePortrait / npcPortrait) : .is-normal|elite|boss|crest|sticker, .is-unknown
                 (silhouette), .is-fallback (sceau SVG) ; .oss-pt-rib (ruban de l'élite) ; .oss-pt-banner (nom d'un boss)
    LEXIQUE      (js/ui/ossuaire/glossary.js) .oss-kw (mot-clé souligné de pointillés, touchable ; .is-inert dans un bouton)
                 .oss-scope (ligne « Portée ») ; .oss-term (feuille d'un terme) ; .oss-sts > .oss-st.is-<venin|givre|sang|or>
@@ -387,6 +387,20 @@ button.oss-offer:active:not(:disabled) { transform: scale(0.985); }
   white-space: nowrap;
   vertical-align: bottom;
 }
+
+/* autocollant (art.js : opts.sticker, stickerCls) : la figure détourée cernée d'une bordure blanche qui suit sa
+   silhouette (quatre ombres blanches sans flou, empilées), puis une ombre portée sombre. --oss-stk : épaisseur. */
+.oss-sticker, .oss-pt.is-sticker {
+  --oss-stk: 3px;
+  --oss-stk-c: #fff;
+  filter:
+    drop-shadow(var(--oss-stk) 0 0 var(--oss-stk-c))
+    drop-shadow(calc(-1 * var(--oss-stk)) 0 0 var(--oss-stk-c))
+    drop-shadow(0 var(--oss-stk) 0 var(--oss-stk-c))
+    drop-shadow(0 calc(-1 * var(--oss-stk)) 0 var(--oss-stk-c))
+    drop-shadow(0 10px 12px rgb(20 8 4 / 0.6));
+}
+.oss-pt.is-sticker { --oss-pt-img: 100%; }
 
 /* ---------- Décors et lieux peints (art.js : biomeArt, sceneArt) ----------
    .oss-pic : boîte que le contexte dimensionne (bandeau, vignette) ; l'image la couvre (object-fit, --oss-pic-pos).

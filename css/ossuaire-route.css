@@ -257,22 +257,38 @@
 .oss-route .oss-rt-map-more { flex: none; padding-top: 6px; color: var(--muted); }
 .oss-route .oss-rt-map-more .icon { width: 20px; height: 20px; }
 
-/* le décor du biome en miniature, et à cheval sur son bas la plaque du titre : crème opaque, cernée d'encre, filet
-   rouille (la langue des cadres de l'hôte) ; ses couleurs sont celles du feuillet, à tous les paliers */
-.oss-route .oss-rt-chart-head.has-pic { display: flex; flex-direction: column; }
-.oss-route .oss-rt-map-pic { display: block; }
-.oss-route .oss-rt-map-pic > .oss-pic {
-  --oss-pic-pos: 50% 45%;
-  width: 100%; aspect-ratio: 2 / 1; max-height: 30svh; min-height: 110px;
-  border-radius: 6px; box-shadow: 0 0 0 1.5px var(--ink);
+/* le décor du biome, et posée dans son centre libre la plaque du titre : crème opaque, cernée d'encre, filet rouille
+   (la langue des cadres de l'hôte) ; ses couleurs sont celles du feuillet, à tous les paliers. Le bas du décor se
+   fond dans le crème du feuillet (.oss-rt-map-fade), et le chemin continue sur le papier. */
+.oss-route .oss-rt-chart-head.has-pic {
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  place-items: center;
+  margin: -6px -2px 0;
+  min-height: clamp(210px, 46cqi + 60px, 330px);
+  padding: 14px 12px 44px;
+}
+.oss-route .oss-rt-chart { container-type: inline-size; }
+.oss-route .oss-rt-map-pic { position: absolute; inset: 0; z-index: -2; display: block; overflow: hidden; border-radius: 6px 6px 0 0; }
+.oss-route .oss-rt-map-pic > .oss-pic { --oss-pic-pos: 50% 50%; width: 100%; height: 100%; }
+.oss-route .oss-rt-map-pic > .oss-pic.is-fallback > .oss-pic-fb { display: none; }
+.oss-route .oss-rt-map-fade {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background: linear-gradient(to bottom, rgb(252 246 236 / 0) 52%, rgb(252 246 236 / 0.55) 74%, var(--chart-paper) 98%);
 }
 .oss-route .oss-rt-chart-head.has-pic .oss-rt-map-id {
-  position: relative; z-index: 1;
-  width: auto; margin: -44px 10px 0; padding: 10px 8px 10px 10px;
+  position: relative;
+  width: min(100%, 330px);
+  margin: 0;
+  padding: 10px 8px 10px 10px;
   border-radius: 6px;
   background: var(--chart-paper);
   box-shadow: 0 0 0 1.5px var(--ink), inset 0 0 0 4px var(--chart-paper), inset 0 0 0 5.2px rgba(168, 52, 31, 0.5),
-    0 8px 14px -10px rgba(42, 29, 24, 0.7);
+    0 10px 22px -8px rgba(20, 8, 4, 0.6);
 }
 
 /* filet à fleur de lys sous le titre */
