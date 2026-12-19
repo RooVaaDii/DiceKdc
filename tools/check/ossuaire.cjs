@@ -442,6 +442,18 @@ function installHelpers() {
       }, ms, 80);
       await sleep(80);
       if (this.checkGate(where)) {
+        // le lancer déjà tiré du début de tour peut être un Farkle (règle du moteur, Grâce épuisée) : le tour finirait
+        // seul après « Lancer » (Farkle, tour ennemi, nouveau « Lancer ») et ce relevé, comme la préparation qui suit
+        // (bankOne, farkle), porterait sur le tour suivant. Le Farkle a son propre contrôle : ici, table qui marque.
+        if (this.s().run.combat.phase === 'busted')
+          this.act((run) => {
+            let k = 0;
+            for (const d of run.combat.dice) if (d.state === 'table') {
+              d.value = [1, 5, 2, 2, 3, 4][k++ % 6];
+              d.rollId++;
+            }
+            run.combat.phase = 'selecting';
+          });
         this.click('#app [data-act="oss-cb-roll"]');
         await this.landed();
         await this.until(() => !this.dbg()?.busy, 8000);

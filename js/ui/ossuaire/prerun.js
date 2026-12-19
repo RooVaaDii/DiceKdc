@@ -4,6 +4,7 @@
 // (par défaut : l'héritage par défaut, le cercle le plus haut ouvert, le premier biome).
 // Une descente en cours : « Descendre » demande confirmation (elle sera comptée comme une défaite).
 // Actions : oss-pre-back, oss-pre-her, oss-pre-cercle (data-v : -1 | +1), oss-pre-biome, oss-pre-go, oss-pre-go-yes.
+// Les biomes d'entrée sont les mêmes cartes qu'au Passeur : décor peint (art.js biomeArt, -sm), emblème à cheval.
 import * as session from './session.js';
 import { cercleBonus, heritageLock, infoAttrs, ossDie, relicChip, runeChip, screenHead } from './kit.js';
 import * as ART from './art.js';
@@ -114,6 +115,7 @@ function startBiomes(core, ui, biomes) {
         const rule = b.rule;
         const tint = draw(ART.biomeTint, id) || b.tint;
         return `<button class="oss-biome${id === ui.startBiome ? ' is-on' : ''}" type="button" data-act="oss-pre-biome" data-id="${core.esc(id)}" aria-pressed="${id === ui.startBiome}" data-key="sb-${core.esc(id)}" style="--oss-tint:${core.esc(tint)}">
+          <span class="oss-biome-pic" aria-hidden="true">${draw(ART.biomeArt, id, { size: 'sm' })}</span>
           <span class="oss-biome-emb" aria-hidden="true">${draw(ART.biomeEmblem, id, { size: 40 })}</span>
           <span class="oss-biome-txt"><b>${core.esc(b.name)}</b><span>${kwText(b.desc, { inert: true })}</span>
             <span class="oss-biome-rule">${rule ? `<b>${core.esc(rule.name)}.</b> ${kwText(rule.desc, { inert: true })}${rule.curse ? ` ${kwText(`Malédiction permanente : ${CURSES[rule.curse]?.name ?? rule.curse}.`, { inert: true })}` : ''}` : 'Pas de règle particulière.'}</span>

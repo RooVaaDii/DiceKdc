@@ -3,8 +3,11 @@
 // Vue et onglet du Codex : state().ui.chapel { tab: 'unlocks' | 'codex', codex: 'relics' | 'dice' | 'enemies' }.
 // Toucher une entrée connue du Codex ouvre sa feuille d'info (kit). Achat : actMeta(core, buyUnlock, id).
 // Actions : oss-chap-back, oss-chap-tab (data-v), oss-chap-codex (data-v), oss-chap-buy (data-id).
+// En tête, sous le titre : la vignette peinte de la Chapelle (kit scenePlate, en bandeau), la banque de cendres
+// posée dessous comme son cartel. after() dessine le cadre.
 import * as session from './session.js';
-import { cendreIcon, infoAttrs, ossDie, screenHead } from './kit.js';
+import { cendreIcon, infoAttrs, ossDie, scenePlate, screenHead } from './kit.js';
+import { drawFrames } from '../art.js';
 import * as ART from './art.js';
 import { kwText } from './glossary.js';
 import { BIOMES, DICE, ENEMIES, RELICS, UNLOCKS } from '../../ossuaire/content/index.js';
@@ -141,6 +144,7 @@ export function render({ core, s }) {
   const buyable = Object.values(UNLOCKS).filter((x) => canBuyUnlock(meta, x.id)).length;
   return `<main class="screen oss oss-chapel" data-oss-screen="chapel" data-key="oss-chapel">
     ${screenHead('La Chapelle', 'Les cendres déposées chez le Passeur achètent ici ce qui reste d’une descente à l’autre.', { back: 'oss-chap-back', backLabel: 'Retour à l’accueil' })}
+    ${scenePlate('chapelle', { band: true, cls: 'oss-chap-scene', pos: '50% 62%' })}
     <div class="oss-bank">
       <span class="oss-bank-ico" aria-hidden="true">${cendreIcon()}</span>
       <span class="oss-bank-n num">${core.fmt(meta.cendresBank)}</span>
@@ -152,6 +156,12 @@ export function render({ core, s }) {
     </div>
     <div class="oss-chap-body" data-key="chap-${u.tab}">${u.tab === 'unlocks' ? unlocks(core, meta) : codex(core, meta, u.codex)}</div>
   </main>`;
+}
+
+/** Dessine le cadre de la vignette à sa taille. */
+export function after() {
+  const root = document.querySelector('#app .oss-chapel');
+  if (root) drawFrames(root);
 }
 
 export const actions = {

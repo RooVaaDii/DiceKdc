@@ -15,8 +15,10 @@
 //      Tant que le joueur n'a pas touché « Lancer » (`launched`), le tapis est vide, devise du biome seule, aucune
 //      valeur dans le DOM ; un seul bouton, « Lancer ». Après un rechargement, on revient là.
 //   2. Les dés roulent ; RIEN ne s'annonce avant que tous les cubes soient posés (dice.landing()).
-//   3. Le joueur garde, puis [Garder le meilleur] [Encaisser] [Relancer]. Une relance raconte d'abord la mise de côté
-//      (combinaisons, traits, reliques), PUIS les dés repartent. Un encaissement raconte chaque étape, puis
+//   3. Le joueur garde, puis [Garder le meilleur] [Encaisser] [Relancer]. Une relance part TOUT DE SUITE : les dés
+//      gardés glissent dans la rangée, la ligne du tour prend ses nouveaux points et son mult (petits « +N » qui
+//      montent, sans rien bloquer), les dés repartent dans le même geste et les boutons reviennent dès qu'ils sont
+//      posés ; les dés brûlants et la Grâce n'y sont qu'une marque discrète. Un encaissement raconte chaque étape, puis
 //      « Points × Mult = Dégâts », puis les dégâts sur l'ennemi, puis le tour ennemi (poison qui ronge, régénération,
 //      intention qui frappe, malédictions), puis le tapis revient vide avec « Lancer ».
 // Les annonces viennent de fx.js (EXT.fx), une à la fois, à son rythme (FX_PACE) ; un toucher pendant une séquence
@@ -103,6 +105,7 @@ let graceSeen = ''; // tour dont la Grâce a déjà été annoncée
 let told = '';
 let timers = [];
 let tutoQ = [];
+let tutoHold = []; // tutos levés par une relance : ils attendent le prochain moment calme qui n'en est pas une
 let renderedCalm = false;
 let landWatch = false;
 /** Combat → numéro du tour dont le joueur a touché « Lancer » (verrou d'interface, non sauvegardé). */
@@ -189,6 +192,7 @@ function resetState() {
   graceSeen = '';
   told = '';
   tutoQ = [];
+  tutoHold = [];
   landWatch = false;
 }
 
@@ -356,6 +360,7 @@ function tallyHtml(core, run, c, preview, gate) {
   const total = core.fmt(product(v));
   const pTerm = hasTerm('tour') ? 'tour' : 'points';
   return `<div class="oss-cb-tally${lost ? ' is-lost' : ''}" data-key="tally" data-cb-tally>
+    <span class="oss-cb-bumps" data-key="bumps" data-morph-keep aria-hidden="true"></span>
     <div class="oss-cb-line num">
       <button class="oss-cb-term is-pts" type="button" ${termAttrs(pTerm)} aria-label="${core.esc(`Points du tour : ${pts}. Toucher pour l’explication.`)}"><b data-cb-points>${pts}</b><small>Points du tour</small></button>
       <span class="oss-cb-op" aria-hidden="true">×</span>
@@ -409,10 +414,8 @@ function actionsHtml(core, run, c, preview, gate, calm) {
       <button class="btn btn-primary btn-lg btn-ico oss-cb-roll" type="button" data-act="oss-cb-roll"${busy ? ' disabled' : ''}>${core.ico('dice')}<span class="btn-t">Lancer<small>${n} ${n > 1 ? 'dés' : 'dé'}</small></span></button>
     </div>`;
   }
-  // Farkle ou fin découverts par un lancer qui roule encore : rien à toucher avant l'atterrissage
-  if ((c.phase === 'busted' || ENDED.includes(c.phase)) && !busy && !dice.landed()) return waitBar(core, 'Les dés roulent…');
-  // issue pas encore annoncée (annonces de la mise de côté, vol de la relance) : la barre d'un tour ordinaire, gestes
-  // coupés, pour ne pas la trahir ; après l'annonce, Continuer / Prendre le butin
+  // issue pas encore annoncée (Farkle ou fin découverts par un lancer qui roule encore) : la barre d'un tour ordinaire,
+  // gestes coupés, la même que pour un lancer qui marque, pour ne pas la trahir ; après l'annonce, Continuer / butin
   const hide = veiled(run, c);
   if (c.phase === 'busted' && !hide) {
     const sub = c.wager ? 'la partie est perdue' : 'au tour de l’ennemi';
@@ -513,13 +516,18 @@ export function after(ctx) {
   }
   const p = plan;
   plan = null;
+  // relance que le moteur a tournée en encaissement (malédiction « pas de dés brûlants ») : la séquence complète
+  if (p?.kind === 'reroll' && c.lastEvents.some((e) => e.kind === 'bank')) p.kind = 'score';
+  const quick = p?.kind === 'reroll';
   const gate = isGated(c);
-  dice.settle(core, run, c, { gated: gate, hold: !!p && p.kind !== 'enemy' });
+  // une relance part dans le même geste ; rune et encaissement retiennent leur lancer jusqu'à la fin des annonces
+  dice.settle(core, run, c, { gated: gate, hold: !!p && p.kind !== 'enemy' && !quick });
   dice.glide();
+  if (quick) rerolled(p, epoch);
   // rendu « calme » juste avant qu'un lancer parte : on redessine gestes coupés, puis à l'atterrissage
   if (renderedCalm && dice.flying()) queueMicrotask(() => live(epoch) && ctxRef.core.render());
   watchLanding();
-  if (p) {
+  if (p && !quick) {
     const my = epoch;
     Promise.resolve().then(() => play(p, my));
     return;
@@ -635,6 +643,83 @@ function stepKind(ev) {
   return ev.kind === 'trait' ? 'trait' : 'relic';
 }
 
+/** Pulsation discrète d'un chiffre de la ligne du tour. */
+function pulse(sels) {
+  if (reduced()) return;
+  for (const sel of sels) $(sel)?.animate([{ transform: 'scale(1.22)' }, { transform: 'none' }], { duration: 240, easing: 'cubic-bezier(0.16, 1, 0.3, 1)' });
+}
+
+/**
+ * Petits gains qui montent au-dessus de la ligne du tour (« +150 », « +1 mult », « Dés brûlants »), sans rien bloquer :
+ * posés dans un calque que le re-rendu garde (data-morph-keep), retirés à la fin de leur course. Mouvement réduit :
+ * un fondu sur place.
+ */
+function bump(chips) {
+  const layer = $('[data-key="bumps"]');
+  const tally = $('[data-cb-tally]');
+  if (!layer || !tally || !chips.length) return;
+  const box = tally.getBoundingClientRect();
+  const still = reduced();
+  chips.forEach(([cls, text, sel], i) => {
+    const at = (sel && $(sel)?.getBoundingClientRect()) || null;
+    const el = document.createElement('span');
+    el.className = `oss-cb-bump ${cls}`;
+    el.textContent = text;
+    el.style.insetInlineStart = `${at ? at.left + at.width / 2 - box.left : box.width / 2}px`;
+    layer.append(el);
+    const rise = still ? ['none', 'none'] : ['translate(-50%, 6px)', 'translate(-50%, -16px)'];
+    const a = el.animate(
+      [
+        { opacity: 0, transform: still ? 'translateX(-50%)' : rise[0] },
+        { opacity: 1, offset: 0.2 },
+        { opacity: 1, offset: 0.7 },
+        { opacity: 0, transform: still ? 'translateX(-50%)' : rise[1] },
+      ],
+      { duration: still ? 700 : 900, delay: i * 60, easing: 'cubic-bezier(0.16, 1, 0.3, 1)', fill: 'both' }
+    );
+    a.finished.catch(() => {}).then(() => el.remove());
+  });
+}
+
+/**
+ * Relance : la mise de côté se lit sans attendre (ruban « Ce tour », chiffres qui pulsent, « +N »), les dés sont déjà
+ * repartis. Ce qui dépend des nouveaux dés (Grâce) attend qu'ils soient posés ; les tutos levés ici attendent le
+ * prochain moment calme qui n'est pas une relance (début de tour).
+ */
+function rerolled(p, my) {
+  const run = st().run;
+  const c = run.combat;
+  const core = ctxRef.core;
+  const events = c.lastEvents.slice();
+  addSources(run, c, events);
+  const now = tallyOf(c);
+  const dp = Math.round(now.points - p.from.points);
+  const dm = Math.round((now.mult - p.from.mult) * 100) / 100;
+  const dx = Math.abs(now.xmult - p.from.xmult) > 1e-9;
+  const hot = events.some((e) => e.kind === 'rule' && e.source === 'Dés brûlants');
+  const chips = [];
+  if (dp) chips.push(['is-pts', `${dp > 0 ? '+' : '−'}${core.fmt(Math.abs(dp))}`, '[data-cb-points]']);
+  if (dm) chips.push(['is-mult', `${dm > 0 ? '+' : '−'}${num(core, Math.abs(dm))} mult`, '[data-cb-mult]']);
+  if (hot) chips.push(['is-hot', 'Dés brûlants', '[data-cb-total]']);
+  pulse([dp ? '[data-cb-points]' : '', dm ? '[data-cb-mult]' : '', dx ? '[data-cb-xmult]' : ''].filter(Boolean));
+  bump(chips);
+  for (const ev of events) flashRef(ev.ref);
+  if (hot) tutoHold.push('hot');
+  if (events.some((e) => /poison/i.test(e.text ?? ''))) tutoHold.push('poison');
+  if (c.grace < p.grace) {
+    // la Grâce a relancé une table qui ne marquait pas : dit une fois les dés posés, sans bannière
+    graceSeen = srcKey(run, c);
+    const key = dice.rollKey(run, c);
+    dice.landing().then(() => {
+      const c2 = live(my) ? st().run.combat : null;
+      if (!c2 || c2.phase !== 'selecting' || dice.rollKey(st().run, c2) !== key) return;
+      noteEffect('grace');
+      if (sources.key === srcKey(st().run, c2)) sources.list.push({ source: 'Grâce', kind: 'rule', text: 'table relancée' });
+      bump([['is-grace', 'Grâce : table relancée', '[data-cb-total]']]);
+    });
+  }
+}
+
 const graceBanner = (my) => fx(my, 'fxStatus', { kind: 'grace', text: 'Rien ne marquait : les dés de la table sont relancés.', anchor: $('[data-cb-tally]') }, 'status');
 
 async function phaseBanner(my, text) {
@@ -723,8 +808,9 @@ async function play(p, my) {
 }
 
 /**
- * Relancer, encaisser, rune, fiole : chaque évènement s'annonce à son tour sur la ligne de calcul et par fx.js ;
- * une relance retenue part ensuite, et ce qui dépend des nouveaux dés (Grâce) attend qu'ils soient posés.
+ * Encaisser, rune, fiole : chaque évènement s'annonce à son tour sur la ligne de calcul et par fx.js ; un lancer
+ * retenu (rune) part ensuite, et ce qui dépend des nouveaux dés (Grâce) attend qu'ils soient posés. La relance n'y
+ * passe pas (rerolled), sauf quand le moteur l'a tournée en encaissement.
  */
 async function playScore(p, my) {
   const run = st().run;
@@ -771,9 +857,6 @@ async function playScore(p, my) {
     flashRef(ev.ref);
     if (ev.kind === 'combo') {
       await fx(my, 'fxCombo', { name: ev.source, points: ev.points ?? 0, mult: ev.mult ?? 0, anchor: tally() }, 'combo');
-    } else if (ev.kind === 'rule' && ev.source === 'Dés brûlants') {
-      await fx(my, 'fxBanner', { title: 'Dés brûlants', sub: 'Les six dés ont marqué : ils reviennent tous sur la table. Le tour continue.', tone: 'info' }, 'banner');
-      queueTuto('hot');
     } else if (ev.kind === 'curse' && /PV$/.test(ev.text)) {
       // épines : chaque encaissement contre un ennemi debout coûte des PV
       shake('.oss-cb-hud');
@@ -896,6 +979,7 @@ function idle(my) {
   if (isGated(c)) {
     // moment calme avant « Lancer » : les tutos du combat passent ici
     const tier = safeEnemy(c)?.tier;
+    queueTuto(...tutoHold.splice(0));
     queueTuto('combat', tier === 'elite' ? 'elite' : tier === 'boss' ? 'boss' : '', run.runes.length ? 'rune' : '', c.activeCurses.length || c.pendingCurses.length ? 'curse' : '', c.enemy.poison > 0 ? 'poison' : '');
     tutoSoon(my);
     return;
@@ -928,6 +1012,8 @@ function idle(my) {
     ending(my);
     return;
   }
+  // au milieu d'un enchaînement de relances, aucun tuto ne s'ouvre : il attend le prochain début de tour
+  if (c.phase === 'selecting' && c.turn.rolls > 1) return;
   tutoSoon(my);
 }
 
@@ -1074,7 +1160,9 @@ function scoreAct(core, kind, fn, ...args) {
   const c = s.run?.combat;
   if (!c || busy || isGated(c) || !dice.landed()) return;
   plan = snapshot(kind, s.run, c);
-  busy = true; // rendu suivant : gestes coupés jusqu'à la fin de la séquence (play)
+  // rendu suivant : gestes coupés jusqu'à la fin de la séquence (play) ; une relance ne coupe rien, ses dés en vol
+  // suffisent (les boutons reviennent à l'atterrissage)
+  if (kind !== 'reroll') busy = true;
   session.act(core, fn, ...args);
 }
 
@@ -1103,7 +1191,7 @@ export const actions = {
   'oss-cb-reroll': (_el, core) => {
     const run = st().run;
     if (!run?.combat || !canCommit(run)) return;
-    scoreAct(core, 'score', rollAgain);
+    scoreAct(core, 'reroll', rollAgain);
   },
   'oss-cb-bank': (_el, core) => {
     const run = st().run;

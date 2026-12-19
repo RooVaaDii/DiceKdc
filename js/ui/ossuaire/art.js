@@ -15,6 +15,10 @@
 //   BANNER_URL                   img/modes/ossuaire.svg (bannière du mode dans l'écran Jouer)
 //   enemyPortrait, heritagePortrait, npcPortrait, rankBanner, portraitUrl : portraits peints (img/ossuaire/**),
 //                                médaillon selon le rang, repli sur les dessins ci-dessus (voir la fin du fichier)
+//   biomeArt(biomeId, opts)      décor peint du biome (img/ossuaire/biomes, opts.size 'sm' 480 px | 'lg' 1280 px)
+//   sceneArt(sceneId, opts)      vignette peinte d'un lieu (img/ossuaire/scenes) : event-<eventId>, chapelle, sanctuaire,
+//                                fin-victoire, fin-defaite ; eventScene(eventId) = sceneArt(`event-${eventId}`)
+//   biomeArtUrl, sceneArtUrl, SCENE_IDS : URL et liste des lieux (repli : champ teinté et son dessin, même boîte)
 //
 // Les dessins rendent une chaîne '<svg class="oss-art oss-art-<sorte> …" viewBox=… width height
 // aria-hidden="true" focusable="false">…</svg>' ; taille par opts.size (défaut 32), classe en plus par opts.cls.
@@ -24,7 +28,7 @@
 // (encre, os, rouille, or), lisibles sur le papier comme sur la suie ; les icônes au trait (nœuds, reliques, runes)
 // prennent la couleur du texte (currentColor), comme js/ui/icons.js et js/ui/camp-art.js.
 
-import { ENEMIES, BIOMES, RELICS } from '../../ossuaire/content/index.js';
+import { ENEMIES, BIOMES, RELICS, EVENTS } from '../../ossuaire/content/index.js';
 
 export const BANNER_URL = new URL('../../../img/modes/ossuaire.svg', import.meta.url).href;
 
@@ -809,9 +813,75 @@ export function rankBanner(html, rank) {
   return rank === 'boss' ? `<span class="oss-pt-banner">${html}</span>` : html;
 }
 
+/* ------------------------------------------------------------------ */
+/* Décors et lieux peints (img/ossuaire/biomes, img/ossuaire/scenes)    */
+/* ------------------------------------------------------------------ */
+// biomeArt(biomeId, opts) / sceneArt(sceneId, opts) rendent
+//   <span class="oss-pic oss-pic-biome|scene is-sm|lg …" data-oss-pic="…"><img class="oss-pic-img" …></span>
+// La boîte se dimensionne en CSS (ossuaire-kit.css, .oss-pic : l'image la couvre, object-fit) ; le contexte lui donne
+// sa forme (bandeau, vignette, médaillon). Images hors précache, chargées à la demande (loading="lazy" par défaut,
+// decoding="async"). Repli (hors ligne, fichier absent) : le même écouteur `error` en capture que les portraits
+// remplace la boîte par un champ teinté portant le dessin SVG du lieu (emblème du biome, icône de la salle),
+// avec la classe is-fallback ; l'URL est retenue, les rendus suivants donnent le repli directement.
+//   opts = { size: 'sm'|'lg' (biome seulement, défaut 'lg'), cls, alt (défaut ''), lazy (défaut vrai), pos (object-position) }
+
+const ART_DIR = {
+  biome: (id, size) => new URL(`../../../img/ossuaire/biomes/${id}${size === 'sm' ? '-sm' : ''}.webp`, import.meta.url).href,
+  scene: (id) => new URL(`../../../img/ossuaire/scenes/${id}.webp`, import.meta.url).href,
+};
+const fileId = (id) => String(id ?? '').replace(/[^\w-]/g, '');
+/** Taille des fichiers (attributs width/height : la boîte garde son rapport avant le chargement). */
+const PIC_SIZE = { lg: [1280, 853], sm: [480, 320], scene: [484, 360] };
+
+/** Les lieux peints : un par évènement d'autel, puis la chapelle, le sanctuaire et les deux fins. */
+export const SCENE_IDS = Object.freeze([...Object.keys(EVENTS).map((id) => `event-${id}`), 'chapelle', 'sanctuaire', 'fin-victoire', 'fin-defaite']);
+
+export function biomeArtUrl(biomeId, size = 'lg') {
+  return ART_DIR.biome(fileId(biomeId), size === 'sm' ? 'sm' : 'lg');
+}
+export function sceneArtUrl(sceneId) {
+  return ART_DIR.scene(fileId(sceneId));
+}
+
+/** Dessin de repli d'un lieu : l'icône de sa salle (couleur du texte). */
+function sceneGlyph(id) {
+  const kind = id.startsWith('event-') ? 'event' : id === 'sanctuaire' ? 'sanctuary' : id === 'chapelle' ? 'rest' : id === 'fin-victoire' ? 'boss' : id === 'fin-defaite' ? 'combat' : 'event';
+  return nodeIcon(kind, { size: 40, cls: 'oss-pic-fbico' });
+}
+
+function picture(kind, id, o, url, dims, fallback, tint) {
+  const cls = cleanCls(o.cls);
+  const size = kind === 'biome' ? (o.size === 'sm' ? 'sm' : 'lg') : 'scene';
+  const lazy = o.lazy !== false;
+  const pos = typeof o.pos === 'string' && /^[\d.% a-z-]+$/i.test(o.pos) ? o.pos : '';
+  const head = `<span class="oss-pic oss-pic-${kind} is-${size}${cls ? ` ${cls}` : ''}`;
+  const style = ` style="--oss-tint:${tint}${pos ? `;--oss-pic-pos:${pos}` : ''}"`;
+  if (FAILED.has(url)) return `${head} is-fallback"${style}><span class="oss-pic-fb" aria-hidden="true">${fallback()}</span></span>`;
+  const state = JSON.stringify({ k: kind, id, o: { size: o.size ?? null, cls, alt: o.alt ?? '', lazy, pos } });
+  const img = `<img class="oss-pic-img" data-oss-picimg="${kind}" src="${escAttr(url)}" alt="${escAttr(o.alt ?? '')}" width="${dims[0]}" height="${dims[1]}" decoding="async"${lazy ? ' loading="lazy"' : ''} draggable="false">`;
+  return `${head}" data-oss-pic="${escAttr(state)}"${style}>${img}</span>`;
+}
+
+/** Décor peint d'un biome. */
+export function biomeArt(biomeId, opts = {}) {
+  const id = fileId(biomeId);
+  const size = opts.size === 'sm' ? 'sm' : 'lg';
+  return picture('biome', id, opts, biomeArtUrl(id, size), PIC_SIZE[size], () => biomeEmblem(id, { size: 44, cls: 'oss-pic-fbemb' }), biomeTint(id));
+}
+
+/** Vignette peinte d'un lieu (SCENE_IDS). */
+export function sceneArt(sceneId, opts = {}) {
+  const id = fileId(sceneId);
+  return picture('scene', id, opts, sceneArtUrl(id), PIC_SIZE.scene, () => sceneGlyph(id), CENDRE);
+}
+
+/** Vignette d'un évènement d'autel. */
+export const eventScene = (eventId, opts = {}) => sceneArt(`event-${fileId(eventId)}`, opts);
+
 /** Repli : une image de portrait qui échoue laisse place au dessin SVG (délégation en capture, une seule fois). */
 function onPortraitError(ev) {
   const img = ev.target;
+  if (img && img.tagName === 'IMG' && img.hasAttribute('data-oss-picimg')) return onPictureError(img);
   if (!img || img.tagName !== 'IMG' || !img.hasAttribute('data-oss-portrait')) return;
   const box = img.closest('[data-oss-pt]');
   const src = img.getAttribute('src');
@@ -824,6 +894,27 @@ function onPortraitError(ev) {
     st = null;
   }
   const make = { enemy: enemyPortrait, heritage: heritagePortrait, npc: npcPortrait }[st?.k];
+  if (!make) {
+    img.remove();
+    return;
+  }
+  const t = document.createElement('template');
+  t.innerHTML = make(st.id, st.o);
+  const next = t.content.firstElementChild;
+  if (next) box.replaceWith(next);
+}
+/** Repli d'un décor ou d'un lieu : la boîte est refaite en repli (champ teinté, dessin SVG). */
+function onPictureError(img) {
+  const src = img.getAttribute('src');
+  if (src) FAILED.add(src);
+  const box = img.closest('[data-oss-pic]');
+  let st = null;
+  try {
+    st = box ? JSON.parse(box.getAttribute('data-oss-pic')) : null;
+  } catch {
+    st = null;
+  }
+  const make = { biome: biomeArt, scene: sceneArt }[st?.k];
   if (!make) {
     img.remove();
     return;

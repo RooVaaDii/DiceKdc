@@ -21,7 +21,10 @@
                 .oss-scope (ligne « Portée ») ; .oss-term (feuille d'un terme) ; .oss-sts > .oss-st.is-<venin|givre|sang|or>
                 (pastilles d'état : la cible fait 44 px, la plaque visible .oss-st-in est plus basse)
    RÈGLES       .oss-rules-h (titre au lys) ; .oss-steps (étapes scellées) ; .oss-ledger (exemple chiffré) ;
-                .oss-ladder > .oss-rung.is-turn|is-combat|is-run (du tour à la descente : le fond descend vers la suie)
+                .oss-ladder > .oss-rung.is-turn|is-combat|is-run (du tour à la descente : le fond descend vers la suie,
+                une pastille de cire devant chaque titre ; aucune barre de flanc)
+   PEINTURES    .oss-pic (art.js biomeArt / sceneArt : image couvrante, .is-fallback) ; .oss-scene (kit scenePlate :
+                vignette d'un lieu dans le cadre 'panel' de l'hôte, .is-band)
    ============================================================================= */
 
 body[data-screen="ossuaire"], .oss, .oss-sheet {
@@ -385,6 +388,62 @@ button.oss-offer:active:not(:disabled) { transform: scale(0.985); }
   vertical-align: bottom;
 }
 
+/* ---------- Décors et lieux peints (art.js : biomeArt, sceneArt) ----------
+   .oss-pic : boîte que le contexte dimensionne (bandeau, vignette) ; l'image la couvre (object-fit, --oss-pic-pos).
+   Repli (.is-fallback) : un champ de la teinte du lieu, assombri vers la suie, avec son dessin au centre ; il garde
+   la forme donnée par le contexte, mais jamais moins de 64 px. Aucun texte ne se pose sur l'image nue : il va sur
+   une plaque opaque (carte) ou sous l'image. */
+.oss-pic {
+  position: relative;
+  display: block;
+  overflow: hidden;
+  background: color-mix(in oklab, var(--oss-tint, #8c7f72) 45%, #2a1d18);
+  line-height: 0;
+}
+.oss-pic-img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: var(--oss-pic-pos, 50% 50%);
+  pointer-events: none;
+  user-select: none;
+  -webkit-user-drag: none;
+}
+.oss-pic.is-fallback {
+  display: grid;
+  place-items: center;
+  min-height: 64px;
+  color: #eadfc6;
+  background:
+    radial-gradient(closest-side, rgb(234 223 198 / 0.12), rgb(234 223 198 / 0)),
+    color-mix(in oklab, var(--oss-tint, #8c7f72) 45%, #2a1d18);
+}
+.oss-pic-fb { display: grid; place-items: center; }
+.oss-pic-fb > svg { display: block; width: 40px; height: 40px; }
+
+/* une scène (autel, chapelle, sanctuaire, fin) : vignette encadrée dans la langue de l'hôte, le cadre 'panel'
+   (crème cernée d'encre, filet rouille, js/ui/art.js) en passe-partout ; l'image en retrait du filet, cernée d'encre.
+   Hauteur bornée : la vignette ne mange jamais plus du tiers de l'écran. */
+.oss-scene {
+  position: relative;
+  isolation: isolate;
+  margin: 0 0 14px;
+  padding: 11px;
+}
+.oss-scene > .oss-scene-frame { position: absolute; inset: 0; z-index: -1; pointer-events: none; }
+.oss-scene > .oss-scene-frame svg { display: block; width: 100%; height: 100%; overflow: visible; }
+.oss-scene > .oss-pic {
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  max-height: 32svh;
+  min-height: 120px;
+  border-radius: 5px;
+  box-shadow: 0 0 0 1.5px #3b1a12;
+}
+.oss-scene.is-band > .oss-pic { aspect-ratio: 2 / 1; max-height: 26svh; }
+.oss-scene > .oss-pic.is-fallback { aspect-ratio: auto; min-height: 72px; max-height: none; }
+
 /* ---------- Feuilles (fond clair : hors de .oss) ---------- */
 
 .oss-info-head { display: flex; align-items: center; gap: 14px; margin: 4px 44px 10px 0; }
@@ -541,11 +600,10 @@ button.oss-kw-name:focus-visible { outline-offset: -8px; }
 .oss-st.is-sang { --tone: var(--oss-sang); }
 .oss-st.is-or { --tone: var(--gold); }
 .oss-st-in {
-  --fill: color-mix(in oklab, var(--tone) 17%, transparent);
+  --fill: color-mix(in oklab, var(--tone) 22%, transparent);
   --n: 6px;
   display: inline-flex; align-items: center; gap: 5px; height: 30px; padding: 0 10px 0 8px;
   font: 700 var(--fs-13) / 1 var(--font-label); letter-spacing: 0.02em; white-space: nowrap;
-  box-shadow: inset 2px 0 0 var(--tone);
   transition: transform var(--fast) var(--ease);
 }
 .oss-st-in > svg { width: 16px; height: 16px; flex: none; color: var(--tone); }
@@ -599,15 +657,19 @@ body[data-oss-tier="3"] .oss .oss-st-in > svg, body[data-oss-tier="4"] .oss .oss
 .oss-rung {
   --d: 0%;
   --spine: var(--gold);
-  position: relative; padding: 12px 14px 12px 22px;
+  position: relative; padding: 12px 14px;
   background: color-mix(in oklab, var(--surface), var(--oss-suie) var(--d));
 }
-.oss-rung::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 5px; background: var(--spine); }
-.oss-rung.is-turn { --d: 3%; --spine: var(--gold); border-radius: 0 var(--n) 0 0; }
+.oss-rung.is-turn { --d: 3%; --spine: var(--gold); border-radius: var(--n) var(--n) 0 0; }
 .oss-rung.is-combat { --d: 9%; --spine: var(--accent); }
-.oss-rung.is-run { --d: 17%; --spine: var(--oss-suie); border-radius: 0 0 var(--n) 0; }
+.oss-rung.is-run { --d: 17%; --spine: var(--oss-suie); border-radius: 0 0 var(--n) var(--n); }
 .oss-rung + .oss-rung { box-shadow: inset 0 1px 0 var(--line); }
-.oss-rung-h { margin: 0 0 6px; font: 700 var(--fs-17) / 1.2 var(--font-display); font-size: 19px; }
+.oss-rung-h { display: flex; align-items: center; gap: 8px; margin: 0 0 6px; font: 700 var(--fs-17) / 1.2 var(--font-display); font-size: 19px; }
+/* la durée en pastille de cire devant le titre (or : le tour, rouille : le combat, suie : la descente) */
+.oss-rung-h::before {
+  content: ""; flex: none; width: 12px; height: 12px; border-radius: 50%; background: var(--spine);
+  box-shadow: 0 0 0 1.5px var(--surface), 0 0 0 2.5px var(--spine);
+}
 .oss-rung-list { display: grid; gap: 6px; }
 .oss-rung-list li { position: relative; padding-left: 20px; line-height: 1.4; max-width: 52ch; }
 .oss-rung-list li::before {

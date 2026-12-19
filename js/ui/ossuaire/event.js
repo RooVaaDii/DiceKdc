@@ -2,10 +2,13 @@
 // (resolveEvent), puis le résultat et « Continuer » (leaveNode). Le dernier choix du registre
 // (« Passer son chemin ») est toujours disponible : l'écran a donc toujours une sortie.
 //
-//   render(ctx)   ctx = { core, s }
-//   actions       oss-ev-choose (data-i), oss-ev-leave
+// En tête : la vignette peinte de l'évènement (kit scenePlate, cadre 'panel' de l'hôte dessiné dans after).
+//
+//   render(ctx), after(ctx)   ctx = { core, s }
+//   actions                   oss-ev-choose (data-i), oss-ev-leave
 import * as session from './session.js';
-import { screenHead } from './kit.js';
+import { scenePlate, screenHead } from './kit.js';
+import { drawFrames } from '../art.js';
 import { routeScreen } from './reward.js';
 import { kwText } from './glossary.js';
 import { run as R, content as C } from '../../ossuaire/index.js';
@@ -19,8 +22,9 @@ export function render(ctx) {
   if (!state || !def) return routeScreen(ctx, 'event', screenHead('Un autel', ''), leave);
 
   const text = `<p class="oss-rt-lede">${kwText(def.text ?? '')}</p>`;
+  const scene = scenePlate(`event-${state.eventId}`);
   if (state.result !== null) {
-    const body = `${screenHead(def.title, '')}${text}
+    const body = `${scene}${screenHead(def.title, '')}${text}
       <p class="card oss-rt-result" role="status">${kwText(state.result)}</p>`;
     return routeScreen(ctx, 'event', body, leave);
   }
@@ -39,9 +43,15 @@ export function render(ctx) {
       </button></li>`;
     })
     .join('');
-  const body = `${screenHead(def.title, '')}${text}
+  const body = `${scene}${screenHead(def.title, '')}${text}
     <section class="oss-rt-sec" aria-label="Choix"><ul class="oss-rt-choices">${choices}</ul></section>`;
   return routeScreen(ctx, 'event', body);
+}
+
+/** Dessine le cadre de la vignette à sa taille (drawFrames le suit quand elle change). */
+export function after() {
+  const root = document.querySelector('#app .oss-event');
+  if (root) drawFrames(root);
 }
 
 export const actions = {

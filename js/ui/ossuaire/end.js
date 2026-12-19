@@ -3,8 +3,12 @@
 // La fin est déjà enregistrée dans la méta (finishCombat / session.finish) : cet écran ne fait que lire.
 // Barre du bas : « Nouvelle descente » (principal, vers la préparation) et « Retour à l'accueil ».
 // Actions : oss-end-new, oss-end-home. Quitter l'écran oublie la run finie (session.go).
+// En tête : la vignette peinte de l'issue (fin-victoire ou fin-defaite, kit scenePlate) ; à la défaite, le médaillon de
+// qui vous a tué se pose à cheval sur son bas. Le chemin montre le décor de chaque biome en petite vignette.
+// after() dessine le cadre de la vignette.
 import * as session from './session.js';
-import { BIOME_COUNT, cendreIcon, roman } from './kit.js';
+import { BIOME_COUNT, cendreIcon, roman, scenePlate } from './kit.js';
+import { drawFrames } from '../art.js';
 import { kwText } from './glossary.js';
 import { BIOMES, CERCLES, ENEMIES, HERITAGES, MAX_CERCLE } from '../../ossuaire/content/index.js';
 import { currentNode } from '../../ossuaire/core/run.js';
@@ -27,9 +31,12 @@ function path(core, run, won) {
       const fell = !won && i === last;
       return `<li class="oss-path-step t-${b?.tier ?? i + 1}${fell ? ' is-fell' : ''}${won && i === last ? ' is-won' : ''}" data-key="p${i}">
         <span class="oss-path-n" aria-hidden="true">${roman(b?.tier ?? i + 1)}</span>
-        <span class="oss-path-name">${core.esc(b?.name ?? id)}</span>
-        ${fell ? `<span class="oss-path-tag">${core.ico('skull')}tombé ici</span>` : ''}
-        ${won && i === last ? `<span class="oss-path-tag">${core.ico('crown')}vaincu</span>` : ''}
+        <span class="oss-path-pic" aria-hidden="true">${portrait(ART.biomeArt, id, { size: 'sm' })}</span>
+        <span class="oss-path-txt">
+          <span class="oss-path-name">${core.esc(b?.name ?? id)}</span>
+          ${fell ? `<span class="oss-path-tag">${core.ico('skull')}tombé ici</span>` : ''}
+          ${won && i === last ? `<span class="oss-path-tag">${core.ico('crown')}vaincu</span>` : ''}
+        </span>
       </li>`;
     }).join('')}
   </ol>`;
@@ -92,10 +99,12 @@ export function render({ core, s }) {
     const wins = s.meta.heritageWins?.[run.heritage] ?? 0;
     if (wins > 0) record.push(wins === 1 ? `Première victoire avec ${her}.` : `${core.fmt(wins)} victoires avec ${her}.`);
   }
+  const killerBox = killerPic ? `<span class="oss-end-killer is-${killerRank}" aria-hidden="true">${killerPic}</span>` : '';
+  const scene = scenePlate(won ? 'fin-victoire' : 'fin-defaite', { cls: killerBox ? 'oss-end-scene has-killer' : 'oss-end-scene', after: killerBox });
   return `<main class="screen oss oss-end ${won ? 'is-victory' : 'is-defeat'}" data-oss-screen="end" data-key="oss-end">
     <header class="oss-end-head">
+      ${scene || killerBox}
       <h1 class="oss-end-title">${won ? 'Victoire' : 'Mort'}</h1>
-      ${killerPic ? `<span class="oss-end-killer is-${killerRank}" aria-hidden="true">${killerPic}</span>` : ''}
       <p class="oss-end-sub">${core.esc(sub)}</p>
     </header>
     ${path(core, run, won)}
@@ -107,6 +116,12 @@ export function render({ core, s }) {
       <button class="btn btn-primary btn-lg" type="button" data-act="oss-end-new">Nouvelle descente</button>
     </div>
   </main>`;
+}
+
+/** Dessine le cadre de la vignette à sa taille. */
+export function after() {
+  const root = document.querySelector('#app .oss-end');
+  if (root) drawFrames(root);
 }
 
 export const actions = {

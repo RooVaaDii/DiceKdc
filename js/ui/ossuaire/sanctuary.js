@@ -2,10 +2,13 @@
 // purification des malédictions de run, fiole de plus — chacun chiffré pour l'état actuel. Après : le
 // résultat, puis « Continuer ». Avant : « Partir sans prier » (leaveNode).
 //
-//   render(ctx)   ctx = { core, s }
-//   actions       oss-san-choose (data-choice), oss-san-leave
+// En tête : la vignette peinte du sanctuaire (kit scenePlate, cadre dessiné dans after).
+//
+//   render(ctx), after(ctx)   ctx = { core, s }
+//   actions                   oss-san-choose (data-choice), oss-san-leave
 import * as session from './session.js';
-import { screenHead } from './kit.js';
+import { scenePlate, screenHead } from './kit.js';
+import { drawFrames } from '../art.js';
 import { routeScreen, curseList } from './reward.js';
 import { kwText } from './glossary.js';
 import { run as R, content as C } from '../../ossuaire/index.js';
@@ -50,7 +53,7 @@ export function render(ctx) {
   const { core, s } = ctx;
   const run = s.run;
   const state = run.sanctuary;
-  const head = screenHead('Un sanctuaire', 'Une niche taillée dans la craie, une flamme qui ne vacille pas. On n’y prie qu’une fois.');
+  const head = `${scenePlate('sanctuaire')}${screenHead('Un sanctuaire', 'Une niche taillée dans la craie, une flamme qui ne vacille pas. On n’y prie qu’une fois.')}`;
   if (!state) return routeScreen(ctx, 'sanctuary', head, '<button type="button" class="btn btn-primary btn-lg" data-act="oss-san-leave">Continuer</button>');
   const used = state.used;
   const items = options(core, run)
@@ -75,6 +78,12 @@ export function render(ctx) {
     ? '<button type="button" class="btn btn-primary btn-lg" data-act="oss-san-leave">Continuer</button>'
     : '<button type="button" class="btn btn-secondary btn-lg" data-act="oss-san-leave">Partir sans prier</button>';
   return routeScreen(ctx, 'sanctuary', body, bar);
+}
+
+/** Dessine le cadre de la vignette à sa taille. */
+export function after() {
+  const root = document.querySelector('#app .oss-sanctuary');
+  if (root) drawFrames(root);
 }
 
 export const actions = {

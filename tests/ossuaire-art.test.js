@@ -2,6 +2,8 @@
 // Chaque id de contenu produit un SVG non vide, bien formé (balises équilibrées, attributs entre guillemets),
 // masqué aux lecteurs d'écran, à la taille demandée ; même id → même dessin ; deux ennemis → deux sceaux distincts.
 // Portraits peints : chaque ennemi, héritage et le Passeur ont leur WebP sur disque, et l'URL produite pointe dessus.
+// Décors et lieux peints : chaque biome (deux tailles), chaque évènement d'autel, la chapelle, le sanctuaire et les
+// deux fins ont leur WebP sur disque ; biomeArt / sceneArt pointent dessus, chargés à la demande.
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -9,7 +11,7 @@ import { existsSync, readFileSync, statSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
 import * as ART from '../js/ui/ossuaire/art.js';
-import { ENEMIES, BIOMES, RELICS, RUNES, TRAITS, HERITAGES } from '../js/ossuaire/content/index.js';
+import { ENEMIES, BIOMES, RELICS, RUNES, TRAITS, HERITAGES, EVENTS } from '../js/ossuaire/content/index.js';
 
 const NODE_KINDS = ['combat', 'elite', 'boss', 'shop', 'forge', 'event', 'treasure', 'rest', 'cursed', 'sanctuary', 'gamble'];
 const VOID = new Set(['path', 'circle', 'ellipse', 'rect', 'line', 'polyline', 'polygon', 'use', 'stop']);
@@ -263,4 +265,88 @@ test('portraits : héritages et Passeur ont leur fichier, et les fonctions point
 test('portraits : URL sûres, sorte inconnue refusée', () => {
   assert.equal(ART.portraitUrl('autre', 'squelette'), '');
   assert.match(ART.portraitUrl('enemy', '../../x"y'), /\/img\/ossuaire\/monstres\/xy\.webp$/, 'id réduit à un nom de fichier');
+});
+
+/* ------------------------------------------------------------------ */
+/* Décors des biomes et lieux peints (img/ossuaire/biomes|scenes)       */
+/* ------------------------------------------------------------------ */
+
+/** Le WebP derrière une URL de décor ou de lieu, et ses dimensions (en-tête VP8/VP8L/VP8X). */
+function webpPic(url, what) {
+  assert.match(url, /^file:.*\/img\/ossuaire\/(biomes|scenes)\/[\w-]+\.webp$/, `${what} : URL ${url}`);
+  const file = fileURLToPath(url);
+  assert.ok(existsSync(file), `${what} : fichier absent ${file}`);
+  assert.ok(statSync(file).size > 1000, `${what} : fichier vide`);
+  const b = readFileSync(file);
+  assert.ok(b.subarray(0, 4).toString('latin1') === 'RIFF' && b.subarray(8, 12).toString('latin1') === 'WEBP', `${what} : pas un WebP`);
+  const chunk = b.subarray(12, 16).toString('latin1');
+  if (chunk === 'VP8X') return { w: b.readUIntLE(24, 3) + 1, h: b.readUIntLE(27, 3) + 1 };
+  if (chunk === 'VP8 ') return { w: b.readUInt16LE(26) & 0x3fff, h: b.readUInt16LE(28) & 0x3fff };
+  const v = b.readUInt32LE(21);
+  return { w: (v & 0x3fff) + 1, h: ((v >> 14) & 0x3fff) + 1 };
+}
+/** L'<img> d'une peinture : attributs. */
+function picOf(html) {
+  const m = html.match(/<img [^>]*>/);
+  assert.ok(m, 'une balise <img>');
+  const attr = (k) => m[0].match(new RegExp(`\\s${k}="([^"]*)"`))?.[1] ?? null;
+  return { src: attr('src'), alt: attr('alt'), loading: attr('loading'), decoding: attr('decoding'), kind: attr('data-oss-picimg'), w: attr('width'), h: attr('height') };
+}
+
+test('décors : chaque biome a ses deux fichiers, et biomeArt pointe dessus', () => {
+  const ids = Object.keys(BIOMES);
+  assert.equal(ids.length, 9);
+  for (const id of ids) {
+    const lg = webpPic(ART.biomeArtUrl(id, 'lg'), `${id} (grand)`);
+    const sm = webpPic(ART.biomeArtUrl(id, 'sm'), `${id} (petit)`);
+    assert.match(ART.biomeArtUrl(id, 'sm'), new RegExp(`/biomes/${id}-sm\\.webp$`));
+    assert.match(ART.biomeArtUrl(id), new RegExp(`/biomes/${id}\\.webp$`), 'grand par défaut');
+    assert.ok(lg.w > sm.w, `${id} : le grand est plus large que le petit`);
+    assert.equal(sm.w, 480, `${id} : petit en 480 px`);
+    for (const size of ['sm', 'lg']) {
+      const out = ART.biomeArt(id, { size });
+      wellHtml(out);
+      const img = picOf(out);
+      assert.equal(img.src, ART.biomeArtUrl(id, size), `${id} ${size} : l'image pointe sur son fichier`);
+      assert.equal(img.kind, 'biome');
+      assert.equal(img.alt, '');
+      assert.equal(img.decoding, 'async');
+      assert.equal(img.loading, 'lazy');
+      const dims = size === 'sm' ? sm : lg;
+      assert.deepEqual([Number(img.w), Number(img.h)], [dims.w, dims.h], `${id} ${size} : width/height du fichier`);
+      assert.match(out, new RegExp(`class="oss-pic oss-pic-biome is-${size}"`));
+      assert.match(out, /style="--oss-tint:#[0-9a-f]{6}"/i);
+      assert.equal(ART.biomeArt(id, { size }), out, `${id} : même rendu à chaque appel`);
+    }
+  }
+});
+
+test('lieux : chaque évènement, la chapelle, le sanctuaire et les deux fins ont leur fichier', () => {
+  const events = Object.keys(EVENTS);
+  assert.equal(events.length, 12);
+  assert.equal(ART.SCENE_IDS.length, 16);
+  for (const id of [...events.map((e) => `event-${e}`), 'chapelle', 'sanctuaire', 'fin-victoire', 'fin-defaite']) {
+    assert.ok(ART.SCENE_IDS.includes(id), `${id} : listé`);
+  }
+  for (const id of ART.SCENE_IDS) {
+    const dims = webpPic(ART.sceneArtUrl(id), id);
+    const out = ART.sceneArt(id);
+    wellHtml(out);
+    const img = picOf(out);
+    assert.equal(img.src, ART.sceneArtUrl(id));
+    assert.equal(img.kind, 'scene');
+    assert.equal(img.decoding, 'async');
+    assert.equal(img.loading, 'lazy');
+    assert.ok(Math.abs(Number(img.w) - dims.w) <= 2 && Math.abs(Number(img.h) - dims.h) <= 5, `${id} : rapport du fichier (${dims.w}×${dims.h})`);
+  }
+  for (const e of events) assert.equal(ART.eventScene(e), ART.sceneArt(`event-${e}`), `${e} : eventScene`);
+});
+
+test('peintures : options, URL sûres', () => {
+  assert.doesNotMatch(ART.biomeArt('puits', { lazy: false }), /loading=/);
+  assert.match(ART.sceneArt('chapelle', { pos: '50% 62%' }), /--oss-pic-pos:50% 62%/);
+  assert.doesNotMatch(ART.sceneArt('chapelle', { pos: '1px;color:red' }), /color:red/, 'position filtrée');
+  assert.match(ART.sceneArt('chapelle', { cls: 'a"><b' }), /class="oss-pic oss-pic-scene is-scene ab"/);
+  assert.match(ART.biomeArtUrl('../../x"y', 'sm'), /\/img\/ossuaire\/biomes\/xy-sm\.webp$/, 'id réduit à un nom de fichier');
+  assert.match(ART.sceneArtUrl('../fin-victoire'), /\/img\/ossuaire\/scenes\/fin-victoire\.webp$/);
 });

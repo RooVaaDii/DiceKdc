@@ -261,6 +261,20 @@ body[data-screen="ossuaire"][data-oss="combat"] #dice-layer { display: block; }
 .oss-cb-src { flex: none; padding: 1px 8px; border-radius: 999px; background: rgba(30, 6, 2, 0.18); font: 500 12px / 1.4 var(--font-label); }
 .oss-cb-src i { font-style: normal; color: var(--sel); }
 
+/* Relance : les gains de la mise de côté montent au-dessus de la ligne, sans rien bloquer (combat.js, bump) */
+.oss-cb-tally { position: relative; }
+.oss-cb-bumps { position: absolute; inset: 0; z-index: 2; overflow: visible; pointer-events: none; }
+.oss-cb-bump {
+  position: absolute; top: -8px; white-space: nowrap; pointer-events: none;
+  font: 700 16px / 1 var(--font-display); letter-spacing: 0.01em;
+  color: var(--oss-mat-ink, var(--on-accent)); text-shadow: 0 1px 0 rgba(30, 6, 2, 0.45);
+}
+.oss-cb-bump.is-mult { color: var(--sel); }
+.oss-cb-bump.is-hot, .oss-cb-bump.is-grace {
+  top: -12px; padding: 2px 9px; border-radius: 999px; background: rgba(30, 6, 2, 0.32);
+  font: 600 12px / 1.3 var(--font-label); letter-spacing: 0.03em; text-shadow: none;
+}
+
 /* ---------- Farkle avec une rune salvatrice : le choix, sur un cartouche de parchemin ---------- */
 
 .oss-cb-over {

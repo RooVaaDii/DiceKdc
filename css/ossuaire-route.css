@@ -34,6 +34,9 @@
 .oss-route .oss-rt-done { margin: 0; color: var(--muted); font-style: italic; text-align: center; }
 .oss-route .oss-rt-result { --fill: var(--zone-2); margin: 0; padding: 14px 16px; font-size: var(--fs-17); line-height: 1.45; }
 
+/* vignette d'un lieu en tête (autel, sanctuaire : kit scenePlate), au-dessus du titre */
+.oss-route .oss-route-body > .oss-scene { margin: 0 0 -6px; }
+
 /* listes : aucune puce */
 .oss-route :is(.oss-rt-offers, .oss-rt-choices, .oss-rt-pick-list, .oss-rt-relic-rows, .oss-rt-curses, .oss-rt-fdice, .oss-rt-stakes, .oss-rt-loot),
 .oss-route-sheet .oss-rt-legend { list-style: none; margin: 0; padding: 0; }
@@ -253,6 +256,24 @@
 .oss-route .oss-rt-map-rule { display: block; color: var(--accent); font-size: var(--fs-15); line-height: 1.3; }
 .oss-route .oss-rt-map-more { flex: none; padding-top: 6px; color: var(--muted); }
 .oss-route .oss-rt-map-more .icon { width: 20px; height: 20px; }
+
+/* le décor du biome en miniature, et à cheval sur son bas la plaque du titre : crème opaque, cernée d'encre, filet
+   rouille (la langue des cadres de l'hôte) ; ses couleurs sont celles du feuillet, à tous les paliers */
+.oss-route .oss-rt-chart-head.has-pic { display: flex; flex-direction: column; }
+.oss-route .oss-rt-map-pic { display: block; }
+.oss-route .oss-rt-map-pic > .oss-pic {
+  --oss-pic-pos: 50% 45%;
+  width: 100%; aspect-ratio: 2 / 1; max-height: 30svh; min-height: 110px;
+  border-radius: 6px; box-shadow: 0 0 0 1.5px var(--ink);
+}
+.oss-route .oss-rt-chart-head.has-pic .oss-rt-map-id {
+  position: relative; z-index: 1;
+  width: auto; margin: -44px 10px 0; padding: 10px 8px 10px 10px;
+  border-radius: 6px;
+  background: var(--chart-paper);
+  box-shadow: 0 0 0 1.5px var(--ink), inset 0 0 0 4px var(--chart-paper), inset 0 0 0 5.2px rgba(168, 52, 31, 0.5),
+    0 8px 14px -10px rgba(42, 29, 24, 0.7);
+}
 
 /* filet à fleur de lys sous le titre */
 .oss-route .oss-rt-chart-rule { display: flex; align-items: center; gap: 10px; margin: 12px 10px 0; color: var(--accent); }

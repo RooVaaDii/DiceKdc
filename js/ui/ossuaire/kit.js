@@ -27,11 +27,14 @@
 // montrent leur portée (scopeOf : quand et combien de temps l'effet vaut). Dans un bouton, kwText({ inert }).
 //
 // En plus (aides partagées) : NODE_INFO (libellé et phrase par type de nœud), BIOME_COUNT, passiveInfo(p),
-// heritageLock(meta, id), cercleBonus(level), whereText(run), cendreIcon(cls), hpBar(hp, max, cls).
+// heritageLock(meta, id), cercleBonus(level), whereText(run), cendreIcon(cls), hpBar(hp, max, cls),
+// scenePlate(sceneId, opts) : la vignette peinte d'un lieu (art.js sceneArt) dans le cadre 'panel' de l'hôte ;
+// l'écran qui la montre appelle drawFrames (js/ui/art.js) dans son after. opts = { band, cls, pos, after }.
 //
 // Les dessins viennent de ./art.js (agent art), lus par espace de noms et protégés : un dessin manquant
 // donne une chaîne vide, jamais une erreur de rendu.
 import { dieHtml } from '../die.js';
+import { frameHtml } from '../art.js';
 import { esc, fmt, ico } from '../../core.js';
 import * as ART from './art.js';
 import * as session from './session.js';
@@ -46,6 +49,18 @@ import {
 } from './glossary.js';
 
 bindState(() => session.state());
+
+/**
+ * Vignette d'un lieu (autel, chapelle, sanctuaire, fin) encadrée comme les cartes de l'hôte : passe-partout crème,
+ * cerne d'encre, filet rouille. opts.band : bandeau plus bas (2 : 1) ; opts.after : HTML posé après l'image
+ * (un médaillon, par exemple), dans la figure. Repli : '' si le dessin manque.
+ */
+export function scenePlate(sceneId, opts = {}) {
+  const pic = draw(ART.sceneArt, sceneId, { pos: opts.pos });
+  if (!pic) return '';
+  const cls = String(opts.cls ?? '').replace(/[^\w\s-]/g, '').trim();
+  return `<figure class="oss-scene${opts.band ? ' is-band' : ''}${cls ? ` ${cls}` : ''}" data-key="scene-${esc(sceneId)}">${frameHtml('panel', 'oss-scene-frame')}${pic}${opts.after ?? ''}</figure>`;
+}
 
 /** Biomes d'une descente (tiers 1 à 4). */
 export const BIOME_COUNT = 4;

@@ -2,6 +2,7 @@
 // (gardées sur soi, elles sont perdues à la mort), puis choisir le biome suivant (deux liens, un seul avant le Puits).
 // Le moteur remplit les fioles au départ (chooseNextBiome) ; le gardien a déjà rendu tous les PV (finishCombat).
 // Barre du bas : « Descendre vers … » (principal). Partir sans avoir déposé demande confirmation.
+// Chaque biome proposé montre son décor peint (art.js biomeArt, -sm) en bandeau, son emblème à cheval dessus.
 // Choix courant : state().ui.passeur { pick }. Actions : oss-pass-deposit, oss-pass-pick (data-id),
 // oss-pass-go, oss-pass-go-yes (data-deposit : 1 = déposer d'abord).
 import * as session from './session.js';
@@ -54,6 +55,7 @@ function biomeCard(core, run, id, on) {
   const tint = draw(ART.biomeTint, id) || b.tint;
   return `<li data-key="nb-${core.esc(id)}">
     <button class="oss-biome${on ? ' is-on' : ''}" type="button" data-act="oss-pass-pick" data-id="${core.esc(id)}" aria-pressed="${on}" style="--oss-tint:${core.esc(tint)}">
+      <span class="oss-biome-pic" aria-hidden="true">${draw(ART.biomeArt, id, { size: 'sm' })}</span>
       <span class="oss-biome-emb" aria-hidden="true">${draw(ART.biomeEmblem, id, { size: 40 })}</span>
       <span class="oss-biome-txt">
         <span class="oss-biome-k">${roman(b.tier)}, biome ${run.biomeIndex + 2} sur ${BIOME_COUNT}</span>

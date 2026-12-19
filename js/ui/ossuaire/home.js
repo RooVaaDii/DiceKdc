@@ -3,9 +3,11 @@
 // Barre du bas : « Reprendre la descente » (principal) s'il y en a une, sinon « Nouvelle descente ».
 // Actions : oss-home-resume, oss-home-new, oss-home-chapel (la sortie est oss-quit, du kit).
 // Le seul moment orchestré : les strates qui se posent de haut en bas à l'entrée (css/ossuaire-home.css).
+// La descente en cours porte le décor peint de son biome (art.js biomeArt, -sm) en bandeau, au-dessus du texte.
 import * as session from './session.js';
 import { BIOME_COUNT, cendreIcon, hpBar, ossDie, roman, whereText } from './kit.js';
 import { BIOMES, HERITAGES, UNLOCKS } from '../../ossuaire/content/index.js';
+import * as ART from './art.js';
 import { availableStartBiomes } from '../../ossuaire/core/meta.js';
 
 /** Noms des biomes d'un palier (les entrées verrouillées du palier 1 sont tues). */
@@ -41,7 +43,14 @@ function strata(core, s, live) {
 function runCard(core, run) {
   const { biome, step } = whereText(run);
   const her = HERITAGES[run.heritage]?.name ?? 'Sans héritage';
-  return `<section class="oss-run-card" aria-labelledby="oss-run-title">
+  let pic = '';
+  try {
+    pic = ART.biomeArt(run.map.biome, { size: 'sm' });
+  } catch {
+    pic = '';
+  }
+  return `<section class="oss-run-card${pic ? ' has-pic' : ''}" aria-labelledby="oss-run-title">
+    ${pic ? `<span class="oss-run-pic" aria-hidden="true">${pic}</span>` : ''}
     <p class="oss-run-k">Descente en cours</p>
     <h2 id="oss-run-title" class="oss-run-title">${core.esc(biome)}</h2>
     <p class="oss-run-step">${core.esc(step)}</p>
