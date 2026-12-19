@@ -1,0 +1,38 @@
+/* En ligne, grand écran (tablette et ordinateur) : liée dans index.html avec
+   media="(min-width: 700px) and (min-height: 600px)", comme les autres wide-*.css : rien sous ce seuil.
+   Place reçue : @container app (…) ; ordinateur seul : @media (min-width: 1100px). Base : css/online.css.
+
+   Page En ligne : la colonne de 680 px des pages de mode (css/wide-shell.css), rien à changer.
+   Recherche : ma bannière et la place libre côte à côte, le fanion entre les deux, dès 640 px de place.
+   Adversaire trouvé : les deux bannières de front, sur toute la largeur à droite du rail (Classement refermé).
+   Fin du duel : la grille de la fin de partie (css/wide-setup.css), les trois boutons sur une ligne. */
+
+/* ---------- Recherche : face à face ---------- */
+@container app (min-width: 640px) {
+  #app .ol-duel { grid-template-columns: minmax(0, 1fr) 64px minmax(0, 1fr); align-items: center; margin-top: 8px; }
+  #app .ol-vs { margin: 0; justify-self: center; }
+  #app .ol-vs .pennant { width: 52px; }
+  #app .ol-h { margin-top: 18px; }
+  #app .ol-chrono { font-size: 56px; }
+  #app .ol-range { max-width: 440px; }
+}
+
+/* ---------- Adversaire trouvé : les deux bannières de front ---------- */
+@container app (min-width: 760px) {
+  #app .screen.ol-found { max-width: 1040px; }
+  #app .ol-stage { grid-template-columns: minmax(0, 1fr) 80px minmax(0, 1fr); align-items: center; }
+  #app .ol-found-vs { margin: 0; }
+  #app .ol-found-vs .pennant { width: 64px; }
+  #app .ol-found-t { font-size: 48px; }
+}
+
+/* ---------- Fin du duel : Revanche, Nouvelle recherche, Retour sur une ligne ---------- */
+@container app (min-width: 640px) {
+  #app .ol-over-actions { flex-wrap: nowrap; justify-content: center; }
+  #app .ol-over-actions > .btn, #app .ol-over-actions > .ol-rematch { flex: 0 1 240px; }
+}
+
+/* ---------- Ordinateur : la case du joueur qui joue a la place du compte à rebours sous son nom ---------- */
+@media (min-width: 1100px) {
+  .game.is-online .scores .ol-clock { bottom: 2px; }
+}

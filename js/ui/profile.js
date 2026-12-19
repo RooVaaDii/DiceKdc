@@ -8,12 +8,19 @@ import { medalSvg, pruneShared } from './arms.js';
 import { plateHtml, partPreview, liveShine } from './plate.js';
 import { mountFx } from './fx.js';
 import { statsHtml, scrollRoot } from './ranking.js';
+import { onlineRecord, recordText } from './online.js';
 import { revealFor } from './reveal.js';
 import { meName } from './me.js';
 import * as CSTORE from '../campaign/store.js';
 import { actions as setupActions } from './setup.js';
 
 export const title = 'Profil';
+
+/** Bilan des duels en ligne (« En ligne : 7 victoires, 5 défaites »), s'il y en a. */
+const onlineLine = (d) => {
+  const r = onlineRecord(d);
+  return r ? `<p class="pf-online">${recordText(r)}</p>` : '';
+};
 
 const TABS = [
   ['exploits', 'Exploits'],
@@ -248,7 +255,7 @@ export function render(_game, core, arg) {
   else
     body =
       st.load === 'ok'
-        ? statsHtml(core, st.data)
+        ? `${onlineLine(st.data)}${statsHtml(core, st.data)}`
         : `<p class="hint">${st.load === 'err' ? 'Statistiques indisponibles hors ligne.' : 'Chargement des statistiques…'}</p>`;
   return `<div class="pro${st.entered ? '' : ' pro-enter'}" data-tab="${st.tab}">${back}
     ${showcase(core, p, look)}
@@ -280,11 +287,15 @@ function campaigns(core, p) {
 
 async function load(core) {
   const id = st.id;
-  st.load = 'loading';
+  st.stale = false;
+  // relecture (profils changés) : les statistiques déjà affichées restent en place jusqu'à la réponse
+  if (!st.data) st.load = 'loading';
   const r = await core.profiles.stats(id);
   if (st.id !== id) return;
-  st.load = r?.ok ? 'ok' : 'err';
-  st.data = r?.ok ? r.data : null;
+  if (r?.ok) {
+    st.load = 'ok';
+    st.data = r.data;
+  } else if (!st.data) st.load = 'err';
   if (SHOWN.has(core.paneName())) core.refreshPane(here(core));
 }
 
@@ -333,7 +344,7 @@ export function after(el, core) {
   liveShine(true);
   mountFx(el);
   idleOffscreen(el);
-  if (st.load === 'idle' && !isEssai()) load(core);
+  if ((st.load === 'idle' || st.stale) && !isEssai()) load(core);
   const p = profileOf(core);
   if (!st.entered && p) {
     st.entered = true;
@@ -536,5 +547,7 @@ export const actions = {
 
 /** Profils changés : la vitrine suit (sans rejouer l'entrée). */
 export function sync(core) {
+  // un résultat a pu être compté (partie, duel en ligne) : statistiques et bilan « En ligne : V-D » relus
+  if (st.load === 'ok') st.stale = true;
   if (SHOWN.has(core.paneName())) core.refreshPane(here(core));
 }

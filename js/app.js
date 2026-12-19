@@ -21,6 +21,7 @@ import * as rulesView from './ui/rules.js';
 import * as profileView from './ui/profile.js';
 import * as mineView from './ui/mine.js';
 import * as meView from './ui/me.js';
+import * as onlineView from './ui/online.js';
 import { revealPlayers, revealOpen } from './ui/reveal.js';
 import * as modals from './ui/modals.js';
 import * as gameScreen from './ui/game.js';
@@ -44,15 +45,22 @@ const PANES = { table: tableView, classement: rankingView, regles: rulesView, pr
 const ACTIONS = {};
 function mergeActions() {
   for (const k of Object.keys(ACTIONS)) delete ACTIONS[k];
-  for (const v of [gameView, setupView, draftView, campView, overView, tableView, rankingView, rulesView, profileView, meView, modals, ossView]) Object.assign(ACTIONS, v.actions ?? {});
+  for (const v of [gameView, setupView, draftView, campView, overView, tableView, rankingView, rulesView, profileView, meView, modals, onlineView, ossView]) Object.assign(ACTIONS, v.actions ?? {});
 }
 
 /* ------------------------------------------------------------------ */
 /* Rendu                                                               */
 /* ------------------------------------------------------------------ */
 
-const screenOf = (g) => (!g ? 'setup' : g.phase === 'over' ? 'over' : g.phase === 'draft' ? 'draft' : g.phase === 'camp' ? 'camp' : 'game');
-const viewOf = (screen) => ({ setup: setupView, over: overView, draft: draftView, camp: campView, game: gameView })[screen];
+// Duel en ligne (core.online, js/online/proto.js) : « adversaire trouvé » tant que la partie n'est pas arrivée, puis
+// l'écran de jeu, puis la fin (phase over, même si la partie s'est arrêtée avant l'objectif : abandon, délais).
+function screenOf(g) {
+  const ph = core.online?.phase;
+  if (ph === 'over') return 'over';
+  if (ph === 'found' || (core.online?.active && !g)) return 'found';
+  return !g ? 'setup' : g.phase === 'over' ? 'over' : g.phase === 'draft' ? 'draft' : g.phase === 'camp' ? 'camp' : 'game';
+}
+const viewOf = (screen) => ({ setup: setupView, over: overView, draft: draftView, camp: campView, game: gameView, found: onlineView.foundView })[screen];
 
 // Zones qui défilent : la racine .screen et tout élément [data-scroll]. Les nœuds gardés par morph gardent
 // leur défilement d'eux-mêmes ; s'il a fallu en recréer un, sa position est remise.
@@ -89,6 +97,7 @@ function render() {
   shownScreen = screen;
   view.after?.(g, core);
   keys.decorate();
+  onlineView.sync(core);
   if (prevScreen !== screen) deskScreen(screen);
   rankingView.sync(core, 'game');
   keepAwake(!!g && g.phase !== 'over');
@@ -279,6 +288,25 @@ function onLive() {
   }
 }
 
+/* ---------- Duel en ligne (js/online.js : core.online ; vues : js/ui/online.js) ---------- */
+
+/** core.online a changé : adversaire trouvé (fenêtres refermées, l'écran du duel au premier plan), pastille de
+ *  l'onglet Jouer pendant une recherche, puis redessin. */
+function onOnline(kind) {
+  const prev = onlineView.onChange(core, kind);
+  const ph = core.online?.phase ?? 'idle';
+  if (ph !== prev && (ph === 'found' || (ph === 'playing' && prev !== 'over'))) {
+    if (core.modalOpen()) core.closeModal();
+    if (core.paneOpen()) core.closePane();
+  }
+  try {
+    shell?.setSearchBadge?.(ph === 'searching');
+  } catch (e) {
+    console.warn('[shell]', e);
+  }
+  render();
+}
+
 const dupToasted = new Set();
 function onProfiles() {
   const { profiles } = core;
@@ -307,8 +335,11 @@ function onProfiles() {
   // « Qui es-tu ? » ouvert avant l'arrivée des profils : on les propose
   // (mise à jour sur place, comme le choix du joueur de la table : la feuille n'est pas reconstruite)
   if (document.querySelector('#sheet:not([hidden]) > .sheet.me-ask') && !document.activeElement?.matches?.('.me-new input')) meView.openAsk(core, { update: true });
+  // « Chercher un adversaire » touché avant que le profil existe sur le serveur : la recherche part maintenant
+  onlineView.afterMe(core);
   // paliers atteints pendant la partie (ou la campagne) : révélés une fois le résultat compté
-  if (g && (g.phase === 'over' || (g.campaign && g.phase !== 'playing' && g.phase !== 'draft'))) revealPlayers(core, g.players);
+  // (duel en ligne : seulement le joueur de cet appareil, pas les paliers de l'adversaire)
+  if (g && (g.phase === 'over' || (g.campaign && g.phase !== 'playing' && g.phase !== 'draft'))) revealPlayers(core, g.online ? [g.players[g.online.seat]] : g.players);
 }
 
 function onPane(name) {
@@ -368,7 +399,7 @@ function dock() {
  *  boutons et ferait attendre les bots) ; de retour à l'écran Jouer, le Classement revient à droite. */
 function deskScreen(screen) {
   if (!isDesk()) return;
-  if (['game', 'draft', 'camp'].includes(screen) && core.paneOpen() && !core.paneIsPage()) {
+  if (['game', 'draft', 'camp', 'found'].includes(screen) && core.paneOpen() && !core.paneIsPage()) {
     docked = false;
     core.closePane();
   }
@@ -404,6 +435,7 @@ document.addEventListener('click', (e) => {
   const a = el.dataset.act;
   if (a === 'close') {
     dockClosing();
+    if (document.querySelector('#sheet:not([hidden]) > .sheet.me-ask')) onlineView.dropPending();
     return core.closeTop();
   }
   if (a === 'pane-wide') return core.togglePaneWide();
@@ -411,6 +443,9 @@ document.addEventListener('click', (e) => {
   // table partagée : les gestes du tour ne partent que de l'appareil du joueur qui joue
   if (LOCAL_ONLY.has(a) && !core.isLocalTurn()) return;
   ACTIONS[a]?.(el, core);
+  // « Qui es-tu ? » ouvert par « Chercher un adversaire » : profil choisi, la recherche part ; « Plus tard », oubliée
+  if (a === 'me-pick') onlineView.afterMe(core);
+  else if (a === 'me-later') onlineView.dropPending();
 });
 
 document.addEventListener('submit', (e) => {
@@ -421,7 +456,8 @@ document.addEventListener('submit', (e) => {
   }
   if (form === 'me-new') {
     e.preventDefault();
-    return meView.submit(e.target, core);
+    meView.submit(e.target, core);
+    return onlineView.afterMe(core);
   }
   if (form === 'pro-rename') {
     e.preventDefault();
@@ -444,6 +480,7 @@ document.addEventListener('keydown', (e) => {
   if (e.key === 'Escape' && revealOpen()) return document.querySelector('.reveal .rv-skip')?.click();
   if (e.key === 'Escape' && core.windowOpen()) {
     dockClosing();
+    if (document.querySelector('#sheet:not([hidden]) > .sheet.me-ask')) onlineView.dropPending();
     core.closeTop();
   }
   if ((e.key === 'Enter' || e.key === ' ') && e.target.matches('[role="button"][data-act]:not(button)')) {
@@ -534,6 +571,7 @@ configure({
   onAct: () => gameView.onAct?.(),
   onUndo: () => gameView.settle?.(),
   onLive,
+  onOnline,
   onPane,
   onStart: (g) => !testMode && playIntro(g),
   panes: PANES,
@@ -550,6 +588,8 @@ if (testMode) {
     },
     act: (fn, ...args) => core.act(fn, ...args),
     core,
+    /** Duel en ligne : redessin après un changement de core.online (scripts de test qui le simulent). */
+    onOnline: (kind) => onOnline(kind),
     /** Lancers animés par l'écran de jeu (nombre) : un nouveau lancer à l'écran l'augmente de 1. */
     get rollsShown() {
       return gameView.rollsShown?.() ?? 0;

@@ -1,0 +1,148 @@
+/* En ligne : duel classé du mode Classique (js/ui/online.js ; plan : docs/plan-matchmaking.md, section 3).
+   Accueil (bandeau de recherche, pastille de l'onglet Jouer), page En ligne, recherche, adversaire trouvé, compte à
+   rebours et bandeau en partie, fin du duel, étiquettes de l'historique et du profil.
+   Jetons et composants communs : css/app.css. Grand écran : css/wide-online.css. Préfixe : .ol-
+   Rien ici ne touche un écran hors En ligne : chaque règle passe par une classe .ol-* (ou .is-online, .s-search). */
+
+/* ---------- Accueil : la recherche tourne pendant qu'on navigue ---------- */
+
+.ol-home-band.card { display: flex; align-items: center; gap: 6px; min-height: 56px; margin: -6px 0 16px; padding: 6px 4px 6px 14px; }
+.ol-home-band .row-main { margin: 0; font-size: var(--fs-15); line-height: 1.25; }
+.ol-home-band .row-sub { display: inline; margin-left: 4px; font-variant-numeric: tabular-nums; }
+.ol-band-see, .ol-band-x { flex: none; min-height: 44px; padding: 4px 10px; font-size: 17px; }
+
+/* point vivant : une recherche, des joueurs en ligne */
+.ol-dot { position: relative; flex: none; width: 10px; height: 10px; border-radius: 50%; background: var(--accent); }
+.ol-dot::after { content: ""; position: absolute; inset: -4px; border-radius: 50%; border: 2px solid var(--accent); animation: ol-ping 1.8s var(--ease) infinite; }
+.ol-dot.is-still { background: var(--good); }
+.ol-dot.is-still::after { display: none; }
+@keyframes ol-ping { from { transform: scale(0.5); opacity: 0.9; } to { transform: scale(1.5); opacity: 0; } }
+
+/* pastille de l'onglet Jouer (js/ui/shell.js : setSearchBadge) */
+.tab-badge.s-search { min-width: 12px; width: 12px; height: 12px; padding: 0; top: 8px; left: calc(50% + 9px); background: var(--accent); box-shadow: 0 0 0 2px var(--bg); }
+.tab-badge.s-search::after { content: ""; position: absolute; inset: -4px; border-radius: 50%; border: 2px solid var(--accent); animation: ol-ping 1.8s var(--ease) infinite; }
+
+/* ---------- Page En ligne (gabarit des pages de mode : .sm-top, .sm-head, .sm-details de css/setup.css) ---------- */
+
+.ol-page, .ol-search { display: flex; flex-direction: column; }
+.ol-card { display: grid; gap: 4px; margin: 2px 0 18px; overflow-x: clip; }
+.ol-card.is-empty { padding: 14px 16px; }
+.ol-none-t { font: 700 22px / 1.1 var(--font-display); }
+.ol-me-btn { justify-self: start; }
+.ol-card-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 44px; }
+.ol-record { font: 700 var(--fs-15) / 1.2 var(--font-label); letter-spacing: 0.04em; color: var(--accent); }
+.ol-change { flex: none; min-height: 44px; padding: 4px 10px; font-size: 17px; }
+.ol-details { margin-bottom: 16px; }
+.ol-err { --fill: rgba(163, 38, 26, 0.09); display: grid; gap: 2px; margin-bottom: 14px; padding: 12px 16px; }
+.ol-err-t { font: 700 20px / 1.15 var(--font-display); color: var(--bad); }
+.ol-count { display: flex; align-items: center; gap: 10px; font: 600 var(--fs-15) / 1.3 var(--font); }
+.ol-note { margin-top: 8px; }
+.ol-refer.card { width: 100%; min-height: 52px; margin-top: 16px; padding: 8px 10px 8px 16px; color: var(--ink); font: 500 var(--fs-15) / 1.3 var(--font); text-align: left; }
+.ol-refer-go { width: 18px; height: 18px; flex: none; color: var(--accent); }
+.ol-page > .setup-foot, .ol-search > .setup-foot { margin-top: auto; }
+
+/* ---------- Recherche : moi, le fanion, la place libre en face ---------- */
+
+.ol-duel { display: grid; justify-items: center; margin: 0 0 6px; overflow-x: clip; }
+.ol-vs { position: relative; z-index: 1; display: block; margin: -10px 0 -6px; }
+.ol-vs .pennant { display: block; width: 44px; height: auto; }
+.ol-duel > .plate, .ol-seat { width: 100%; }
+.ol-seat.card { display: flex; align-items: center; gap: 14px; aspect-ratio: 300 / 52; padding: 0 16px; --fill: var(--zone); }
+/* un dé qui tourne ses faces : on tire au sort qui viendra s'asseoir */
+.ol-faces { position: relative; flex: none; width: 40px; height: 40px; --die: 40px; }
+.ol-face { position: absolute; inset: 0; opacity: 0; transform: rotate(calc((var(--i) - 2.5) * 7deg)); animation: ol-face 3.6s linear calc(var(--i) * 0.6s) infinite; }
+@keyframes ol-face { 0%, 16.6% { opacity: 1; } 16.7%, 100% { opacity: 0; } }
+.ol-seat-txt { display: grid; gap: 2px; min-width: 0; }
+.ol-seat-txt b { font: 700 24px / 1 var(--font-display); color: var(--muted); }
+.ol-seat-txt small { font-size: var(--fs-13); color: var(--muted); }
+.ol-h { margin-top: 10px; text-align: center; font: 700 26px / 1.1 var(--font-display); }
+.ol-chrono { margin: 4px 0 8px; text-align: center; font: 700 46px / 1 var(--font-display); color: var(--accent); font-variant-numeric: tabular-nums; }
+
+/* fenêtre de trophées : ma place au milieu, la bande des adversaires acceptés s'élargit */
+.ol-range { width: 100%; max-width: 360px; margin: 0 auto 10px; }
+.ol-range-track { position: relative; display: block; height: 16px; }
+.ol-range-track::before { content: ""; position: absolute; left: 0; right: 0; top: 7px; height: 2px; border-radius: 2px; background: var(--line); }
+.ol-range-band { position: absolute; top: 3px; bottom: 3px; left: 50%; width: calc(var(--k, 0.17) * 100%); transform: translateX(-50%); border-radius: 999px; background: rgba(168, 52, 31, 0.24); transition: width 600ms var(--ease); }
+.ol-range-me { position: absolute; left: 50%; top: 0; bottom: 0; width: 3px; margin-left: -1.5px; border-radius: 2px; background: var(--accent); }
+.ol-range-txt { margin-top: 6px; text-align: center; font-size: var(--fs-15); }
+.ol-search .ol-count { justify-content: center; }
+.ol-free { margin-top: 8px; text-align: center; }
+.ol-lonely.card { display: grid; gap: 10px; margin-top: 14px; padding: 12px 14px; font-size: var(--fs-15); line-height: 1.35; }
+.ol-lonely[hidden] { display: none; }
+.ol-lonely-acts { display: flex; flex-wrap: wrap; gap: 8px; }
+.ol-lonely-acts > .btn { flex: 1 1 140px; min-height: 48px; font-size: 17px; }
+.ol-cancel { flex: 1 1 auto; }
+
+/* ---------- Adversaire trouvé : les deux bannières face à face, puis la partie ---------- */
+
+body[data-screen="found"] #tabs { display: none; }
+body[data-screen="found"] #shell { padding-bottom: var(--safe-b); }
+.ol-found { display: flex; flex-direction: column; justify-content: center; gap: 12px; min-height: 100%; text-align: center; }
+.ol-found-t { font: 700 40px / 1.05 var(--font-display); }
+.ol-found-t::after { content: ""; display: block; width: 24px; height: 24px; margin: 8px auto 0; background: var(--lys-rust) center / contain no-repeat; }
+.ol-stage { display: grid; justify-items: center; overflow-x: clip; }
+.ol-side { width: 100%; }
+.ol-side-me { animation: ol-in-l 520ms var(--ease) 100ms both; }
+.ol-side-foe { animation: ol-in-r 520ms var(--ease) 300ms both; }
+.ol-found-vs { position: relative; z-index: 1; display: block; margin: -10px 0 -4px; animation: ol-drop 420ms var(--ease) 560ms both; }
+.ol-found-vs .pennant { display: block; width: 52px; height: auto; }
+@keyframes ol-in-l { from { transform: translateX(-36px); opacity: 0; } }
+@keyframes ol-in-r { from { transform: translateX(36px); opacity: 0; } }
+@keyframes ol-drop { from { transform: translateY(-20px) scale(0.8); opacity: 0; } }
+.ol-found-meta { font: 700 var(--fs-17) / 1.2 var(--font-label); letter-spacing: 0.04em; color: var(--muted); }
+.ol-found-sub { font-size: var(--fs-15); }
+.ol-found-bar { display: block; width: min(220px, 60%); height: 4px; margin: 2px auto 0; overflow: hidden; border-radius: 999px; background: var(--zone-2); }
+.ol-found-bar i { display: block; height: 100%; background: var(--accent); transform-origin: 0 50%; animation: ol-fill var(--ms, 3s) linear both; }
+@keyframes ol-fill { from { transform: scaleX(0); } }
+
+/* ---------- En partie : compte à rebours, bandeau, places des boutons retirés ---------- */
+
+.game.is-online .score { position: relative; }
+.ol-clock { position: absolute; left: 4px; right: 4px; bottom: -6px; display: flex; align-items: center; gap: 6px; pointer-events: none; }
+.ol-clock-bar { position: relative; flex: 1 1 auto; height: 4px; overflow: hidden; border-radius: 999px; background: var(--zone-2); }
+.ol-clock-bar::after { content: ""; position: absolute; top: 0; bottom: 0; left: 0; width: calc(var(--k, 1) * 100%); border-radius: inherit; background: var(--accent); transition: width 250ms linear; }
+.ol-clock b { flex: none; min-width: 2.4em; font: 700 var(--fs-13) / 1 var(--font); color: var(--muted); text-align: right; font-variant-numeric: tabular-nums lining-nums; }
+.duel-r .ol-clock { flex-direction: row-reverse; }
+.duel-r .ol-clock b { text-align: left; }
+.duel-r .ol-clock-bar::after { left: auto; right: 0; }
+/* les dix dernières secondes : le chiffre grossit et passe au rouge, sans clignoter */
+.ol-clock.is-hurry b { font-size: var(--fs-17); color: var(--bad); }
+.ol-clock.is-hurry .ol-clock-bar::after { background: var(--bad); }
+.ol-gband {
+  position: absolute; z-index: 2; top: 10px; left: 50%; transform: translateX(-50%);
+  width: max-content; max-width: calc(100% - 32px); padding: 6px 14px; border-radius: 999px;
+  background: var(--ink); color: var(--bg); font: 600 var(--fs-15) / 1.25 var(--font); text-align: center;
+  box-shadow: 0 6px 16px -8px rgba(59, 26, 18, 0.55); pointer-events: none;
+}
+.ol-gband.is-gone, .ol-gband.is-bad { background: var(--bad); color: var(--on-accent); }
+.ol-gband.is-me { background: var(--muted); color: var(--on-accent); }
+.ol-gband b { font-variant-numeric: tabular-nums lining-nums; }
+.ol-no-undo, .ol-no-clear { visibility: hidden; }
+
+/* ---------- Fin du duel ---------- */
+
+.ol-over-actions { flex-wrap: wrap; }
+.ol-over-actions > .ol-rematch { flex: 1 1 100%; }
+.ol-rematch.is-waiting { --fill: var(--zone-2); color: var(--ink); cursor: default; }
+.ol-rematch.is-asked { animation: ol-ask 1.6s var(--ease) 2; }
+@keyframes ol-ask { 50% { transform: scale(1.02); } }
+.ol-you { font: 600 var(--fs-13) / 1 var(--font-label); letter-spacing: 0.03em; color: var(--accent); }
+
+/* ---------- Historique (Classement, Parties), profil, onglet Table ---------- */
+
+.pg-online { min-height: 20px; margin-right: 6px; padding: 0 8px; background: var(--accent); color: var(--on-accent); font-size: var(--fs-13); }
+.pg-online.is-end { background: var(--surface-2); color: var(--bad); }
+.rt-mode .pg-online { justify-self: start; margin: 2px 0; }
+.pf-online { margin: 0 0 12px; font: 700 var(--fs-15) / 1.2 var(--font-label); letter-spacing: 0.04em; color: var(--accent); }
+.pane .ol-refer.card { margin: 0 0 16px; }
+.ol-refer-txt { margin-top: -4px; }
+
+/* ---------- Mouvement réduit : rien ne tourne ni ne pulse, le premier dé reste posé ---------- */
+
+@media (prefers-reduced-motion: reduce) {
+  .ol-dot::after, .tab-badge.s-search::after { display: none; }
+  .ol-face { animation: none; }
+  .ol-face:first-child { opacity: 1; }
+  .ol-side-me, .ol-side-foe, .ol-found-vs, .ol-rematch.is-asked { animation: none; }
+  .ol-range-band, .ol-clock-bar::after { transition: none; }
+}

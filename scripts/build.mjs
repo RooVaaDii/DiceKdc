@@ -57,4 +57,8 @@ cpSync('scripts/worker.js', 'worker/index.js');
 cpSync('js/elo.js', 'worker/elo.js');
 cpSync('js/stats.js', 'worker/stats.js');
 cpSync('js/unlocks.js', 'worker/unlocks.js');
+// Duel en ligne : le moteur pur (l'objet Match arbitre avec les règles de l'app) et les modules du duel.
+for (const f of ['game.js', 'rules.js', 'powers.js']) cpSync(`js/${f}`, `worker/${f}`);
+cpSync('scripts/online.js', 'worker/online.js');
+cpSync('js/online', 'worker/online', { recursive: true });
 console.log(`dist/ (${count} fichiers + _headers) et worker/ prêts`);

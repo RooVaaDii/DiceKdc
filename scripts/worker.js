@@ -3,11 +3,15 @@
 //    le Worker ne s'exécute d'abord que pour /api/* ;
 //  - /api/table/CODE : une « table » partagée (Durable Object + WebSocket) pour jouer en direct
 //    à plusieurs appareils sur la même partie ;
-//  - /api/profiles, /api/results, /api/feats : profils partagés et trophées (Durable Object SQLite « Profiles »).
+//  - /api/profiles, /api/results, /api/feats : profils partagés et trophées (Durable Object SQLite « Profiles ») ;
+//  - /api/lobby, /api/match/ID, /api/online : duel en ligne du mode Classique (objets Lobby et Match, ./online.js).
 import { DurableObject } from 'cloudflare:workers';
+import { LOBBY_PATH, MATCH_PATH, ONLINE_PATH, MATCH_ID, RESULT_PREFIX, END } from './online/proto.js';
 import { rate, ranks, nameKey, cleanProfileName, START } from './elo.js';
 import { cleanStats, summarize } from './stats.js';
 import { UNLOCK_RULES, CAMP_FEATS, SEAL_FEATS, sealsOfFeats, factsOf, unlockedOf, cleanLook } from './unlocks.js';
+
+export { Lobby, Match } from './online.js';
 
 const ELO_RULES = 2; // version des règles de trophées : un changement rejoue l'historique (Profiles.replayRatings)
 
@@ -32,6 +36,21 @@ export default {
       const headers = new Headers(request.headers);
       headers.set('x-table-code', code); // la table connaît son code (pour la liste des tables ouvertes)
       return env.TABLES.get(env.TABLES.idFromName(code)).fetch(new Request(request, { headers }));
+    }
+    // Duel en ligne : file d'attente (un seul objet), duels (un objet chacun), nombre de joueurs.
+    if (url.pathname === LOBBY_PATH) {
+      if (request.headers.get('upgrade') !== 'websocket') return new Response('WebSocket attendu', { status: 426 });
+      return env.LOBBY.get(env.LOBBY.idFromName('global')).fetch(request);
+    }
+    if (url.pathname.startsWith(MATCH_PATH)) {
+      const id = url.pathname.slice(MATCH_PATH.length);
+      if (!MATCH_ID.test(id)) return new Response('Duel inconnu', { status: 400 });
+      if (request.headers.get('upgrade') !== 'websocket') return new Response('WebSocket attendu', { status: 426 });
+      return env.MATCHES.get(env.MATCHES.idFromName(id)).fetch(request);
+    }
+    if (url.pathname === ONLINE_PATH) {
+      if (request.method !== 'GET' && request.method !== 'HEAD') return json({ error: 'method' }, 405);
+      return env.LOBBY.get(env.LOBBY.idFromName('global')).count().then((n) => json(n));
     }
     if (url.pathname === '/api/health') {
       if (request.method !== 'GET' && request.method !== 'HEAD') return json({ error: 'method' }, 405);
@@ -260,10 +279,20 @@ function checkName(name) {
   return clean;
 }
 
-/** Corps d'un résultat de partie, validé et réduit aux champs utiles. */
-function checkResult(b) {
+const END_REASONS = Object.values(END);
+
+/**
+ * Corps d'un résultat de partie, validé et réduit aux champs utiles.
+ * online : résultat d'un duel en ligne, posté par l'objet Match (Profiles.postOnline). Seul ce chemin accepte
+ * un identifiant `online:` et le mode 'online' : POST /api/results les refuse (sinon un faux résultat posté
+ * avant la fin du duel ferait passer le vrai pour un doublon). Il garde aussi `real` (vrais scores d'un forfait,
+ * `score` portant alors 1 et 0) et `end` (motif de fin).
+ */
+function checkResult(b, online = false) {
   if (!b || typeof b !== 'object' || Array.isArray(b) || b.v !== 1) throw bad('v');
   if (typeof b.gameId !== 'string' || !/^[\w.:-]{1,100}$/.test(b.gameId)) throw bad('gameId');
+  if (b.gameId.startsWith(RESULT_PREFIX) !== online) throw bad('gameId');
+  if ((b.mode === 'online') !== online) throw bad('mode');
   if (!Array.isArray(b.players) || b.players.length < 2 || b.players.length > 10) throw bad('players');
   const players = b.players.map((p) => {
     if (!p || typeof p !== 'object') throw bad('players');
@@ -273,7 +302,8 @@ function checkResult(b) {
     const name = cleanProfileName(typeof p.name === 'string' ? p.name : '');
     const guest = !!p.guest || (!bot && !nameKey(name));
     const st = bot ? null : cleanStats(p.st);
-    return { ...(p.pid ? { pid: p.pid } : {}), name, bot, guest, score: p.score, ...(st ? { st } : {}) };
+    const real = online && isInt(p.real, 0, MAX_SCORE) ? { real: p.real } : {};
+    return { ...(p.pid ? { pid: p.pid } : {}), name, bot, guest, score: p.score, ...real, ...(st ? { st } : {}) };
   });
   const num = (x) => (Number.isFinite(x) ? Math.round(x) : null);
   return {
@@ -284,6 +314,7 @@ function checkResult(b) {
     target: num(b.target),
     diceCount: num(b.diceCount),
     rounds: num(b.rounds),
+    ...(online && END_REASONS.includes(b.end) ? { end: b.end } : {}),
     players,
   };
 }
@@ -363,10 +394,13 @@ export class Profiles extends DurableObject {
       const i = ps.findIndex((p) => !p.bot && !p.guest && (p.pid === id || nameKey(p.name) === key));
       if (i < 0) continue;
       const me = ps[i];
+      // victoire et rang : scores de la note (1 et 0 pour un forfait en ligne) ; affichage : vrais scores (real)
       const best = Math.max(...ps.map((p) => p.score));
       const rank = 1 + ps.filter((p) => p.score > me.score).length;
       const d = JSON.parse(r.deltas ?? '[]').find((x) => x.pid === id || nameKey(x.name) === key) ?? null;
-      games.push({ at: body.endedAt, mode: body.mode, target: body.target, n: ps.length, score: me.score, win: me.score === best, rank, st: me.st ?? null, d, ps, i });
+      const rs = ps.map((p) => p.score);
+      const shown = ps.map((p) => (Number.isInteger(p.real) ? { ...p, score: p.real } : p));
+      games.push({ at: body.endedAt, mode: body.mode, target: body.target, n: ps.length, score: shown[i].score, win: me.score === best, rank, st: me.st ?? null, d, ps: shown, rs, i });
     }
     return games;
   }
@@ -543,8 +577,8 @@ export class Profiles extends DurableObject {
         const k = p.bot ? `bot:${p.name}` : nameKey(p.name);
         const o = opp.get(k) ?? { name: p.name, bot: !!p.bot, games: 0, won: 0, lost: 0 };
         o.games++;
-        if (g.score > p.score) o.won++;
-        else if (g.score < p.score) o.lost++;
+        if (g.rs[g.i] > g.rs[j]) o.won++;
+        else if (g.rs[g.i] < g.rs[j]) o.lost++;
         opp.set(k, o);
       });
     }
@@ -561,7 +595,12 @@ export class Profiles extends DurableObject {
       bestScore: n ? Math.max(...games.map((g) => g.score)) : 0,
       avgRank: n ? +(games.reduce((s, g) => s + g.rank, 0) / n).toFixed(2) : 0,
       podiums: games.filter((g) => g.rank <= 3 && g.n > 2).length,
-      modes: { classic: games.filter((g) => g.mode !== 'powers').length, powers: games.filter((g) => g.mode === 'powers').length },
+      modes: {
+        classic: games.filter((g) => g.mode !== 'powers' && g.mode !== 'online').length,
+        powers: games.filter((g) => g.mode === 'powers').length,
+        online: games.filter((g) => g.mode === 'online').length,
+      },
+      online: { games: games.filter((g) => g.mode === 'online').length, wins: games.filter((g) => g.mode === 'online' && g.win).length },
       form: games.slice(-10).map((g) => (g.win ? 'V' : 'D')),
       streak: n ? { win: games[n - 1].win, n: streak } : null,
       peak: rated.length ? Math.max(...rated.map((g) => g.d.after)) : prof.trophies,
@@ -691,69 +730,88 @@ export class Profiles extends DurableObject {
 
   postResult(raw, dry) {
     const body = checkResult(raw);
-    const run = () => {
-      // 1. Partie déjà comptée : on renvoie le résultat enregistré.
-      const done = this.storedResult(body.gameId);
-      if (done) return { gameId: done.gameId, rated: done.rated, duplicate: true, deltas: done.deltas, rev: this.rev() };
-
-      // 2. Joueurs notés : humains non invités, résolus par pid, sinon par nom, sinon créés.
-      let created = 0;
-      let count = this.count();
-      const seen = new Set();
-      const rated = [];
-      for (const p of body.players) {
-        if (p.bot || p.guest) continue;
-        const key = nameKey(p.name);
-        let prof = (p.pid && this.byId(p.pid)) || this.byKey(key);
-        if (!prof) {
-          if (seen.has(`k:${key}`) || count >= MAX_PROFILES) continue;
-          if (dry) prof = { id: null, name: p.name, name_key: key, trophies: START, games: 0, wins: 0 };
-          else prof = this.insertProfile(p.name);
-          count++;
-          created++;
-        }
-        const tag = prof.id ? `i:${prof.id}` : `k:${key}`;
-        if (seen.has(tag)) continue; // même profil deux fois dans la partie : seul le premier compte
-        seen.add(tag);
-        seen.add(`k:${prof.name_key}`);
-        rated.push({ p, prof });
-      }
-
-      // 3. Ratings et rangs recalculés par le serveur, à partir de ses propres trophées.
-      const isRated = rated.length >= 2;
-      let deltas = [];
-      if (isRated) {
-        const out = rate(rated.map(({ p, prof }, i) => ({ id: i, rating: prof.trophies, score: p.score, games: prof.games ?? 0 })));
-        const rk = ranks(rated.map(({ p }) => p.score));
-        deltas = out.map((d, i) => ({ pid: rated[i].prof.id, name: rated[i].p.name, before: d.before, after: d.after, delta: d.delta, xp: d.xp }));
-        if (!dry) {
-          const now = Date.now();
-          rated.forEach(({ prof }, i) => {
-            this.sql.exec(
-              `UPDATE profiles SET trophies = ?, games = games + 1, wins = wins + ?, updated_at = ? WHERE id = ?`,
-              out[i].after, rk[i] === 1 ? 1 : 0, now, prof.id,
-            );
-          });
-        }
-      }
-
-      // 4. Résultat enregistré (même non noté, pour que les envois suivants soient des doublons).
-      if (!dry) {
-        this.sql.exec(
-          `INSERT INTO results(game_id, ended_at, rated, body, deltas, created_at) VALUES(?, ?, ?, ?, ?, ?)`,
-          body.gameId, body.endedAt, isRated ? 1 : 0, JSON.stringify(body), JSON.stringify(deltas), Date.now(),
-        );
-        let moved = false;
-        for (const { prof } of rated) {
-          const fresh = prof.id && this.byId(prof.id);
-          if (fresh && this.refreshUnlocks(fresh)) moved = true;
-        }
-        if (created || isRated || moved) this.bump();
-      }
-      return { gameId: body.gameId, rated: isRated, duplicate: false, deltas, rev: this.rev() };
-    };
     // dry=1 : aucune écriture n'est faite (et aucune transaction n'est ouverte).
-    return json(dry ? run() : this.ctx.storage.transactionSync(run));
+    return json(dry ? this.record(body, true) : this.ctx.storage.transactionSync(() => this.record(body, false)));
+  }
+
+  /**
+   * Résultat d'un duel en ligne (appel direct de l'objet Match, jamais par HTTP). Mêmes calculs que POST
+   * /api/results ; les joueurs ne sont résolus que par leur pid (un profil supprimé entre-temps n'est pas recréé).
+   * Le premier envoi compte : un second envoi du même duel rend duplicate:true et les mêmes écarts.
+   */
+  postOnline(raw) {
+    const body = checkResult(raw, true);
+    return this.ctx.storage.transactionSync(() => this.record(body, false, true));
+  }
+
+  /** Fiche d'un profil pour le Lobby : nom, tête, armoiries, trophées (la valeur du serveur), ou null. */
+  profileFor(pid) {
+    if (typeof pid !== 'string' || !pid || pid.length > 64) return null;
+    const r = this.byId(pid);
+    return r ? { pid: r.id, name: r.name, head: r.head ?? null, look: parse(r.look, null), trophies: r.trophies, games: r.games } : null;
+  }
+
+  /** Enregistre un résultat validé (dry : calcul seul, sans écriture). */
+  record(body, dry, byPid = false) {
+    // 1. Partie déjà comptée : on renvoie le résultat enregistré.
+    const done = this.storedResult(body.gameId);
+    if (done) return { gameId: done.gameId, rated: done.rated, duplicate: true, deltas: done.deltas, rev: this.rev() };
+
+    // 2. Joueurs notés : humains non invités, résolus par pid, sinon par nom, sinon créés.
+    let created = 0;
+    let count = this.count();
+    const seen = new Set();
+    const rated = [];
+    for (const p of body.players) {
+      if (p.bot || p.guest) continue;
+      const key = nameKey(p.name);
+      let prof = byPid ? p.pid && this.byId(p.pid) : (p.pid && this.byId(p.pid)) || this.byKey(key);
+      if (!prof) {
+        if (byPid || seen.has(`k:${key}`) || count >= MAX_PROFILES) continue;
+        if (dry) prof = { id: null, name: p.name, name_key: key, trophies: START, games: 0, wins: 0 };
+        else prof = this.insertProfile(p.name);
+        count++;
+        created++;
+      }
+      const tag = prof.id ? `i:${prof.id}` : `k:${key}`;
+      if (seen.has(tag)) continue; // même profil deux fois dans la partie : seul le premier compte
+      seen.add(tag);
+      seen.add(`k:${prof.name_key}`);
+      rated.push({ p, prof });
+    }
+
+    // 3. Ratings et rangs recalculés par le serveur, à partir de ses propres trophées.
+    const isRated = rated.length >= 2;
+    let deltas = [];
+    if (isRated) {
+      const out = rate(rated.map(({ p, prof }, i) => ({ id: i, rating: prof.trophies, score: p.score, games: prof.games ?? 0 })));
+      const rk = ranks(rated.map(({ p }) => p.score));
+      deltas = out.map((d, i) => ({ pid: rated[i].prof.id, name: rated[i].p.name, before: d.before, after: d.after, delta: d.delta, xp: d.xp }));
+      if (!dry) {
+        const now = Date.now();
+        rated.forEach(({ prof }, i) => {
+          this.sql.exec(
+            `UPDATE profiles SET trophies = ?, games = games + 1, wins = wins + ?, updated_at = ? WHERE id = ?`,
+            out[i].after, rk[i] === 1 ? 1 : 0, now, prof.id,
+          );
+        });
+      }
+    }
+
+    // 4. Résultat enregistré (même non noté, pour que les envois suivants soient des doublons).
+    if (!dry) {
+      this.sql.exec(
+        `INSERT INTO results(game_id, ended_at, rated, body, deltas, created_at) VALUES(?, ?, ?, ?, ?, ?)`,
+        body.gameId, body.endedAt, isRated ? 1 : 0, JSON.stringify(body), JSON.stringify(deltas), Date.now(),
+      );
+      let moved = false;
+      for (const { prof } of rated) {
+        const fresh = prof.id && this.byId(prof.id);
+        if (fresh && this.refreshUnlocks(fresh)) moved = true;
+      }
+      if (created || isRated || moved) this.bump();
+    }
+    return { gameId: body.gameId, rated: isRated, duplicate: false, deltas, rev: this.rev() };
   }
 
   /** Exploit ou sceau de campagne (s-<sceau>) pour les joueurs nommés d'une campagne : { v: 1, feat, players: [{ pid?, name }] }. */
@@ -858,13 +916,18 @@ export class Profiles extends DurableObject {
   listResults(url) {
     const n = Number(url.searchParams.get('limit') ?? 50);
     const limit = Number.isInteger(n) && n > 0 ? Math.min(n, 200) : 50;
-    const results = this.rows(`SELECT * FROM results ORDER BY ended_at DESC, created_at DESC LIMIT ?`, limit).map((r) => ({
-      gameId: r.game_id,
-      endedAt: r.ended_at,
-      rated: !!r.rated,
-      players: JSON.parse(r.body).players,
-      deltas: JSON.parse(r.deltas),
-    }));
+    const results = this.rows(`SELECT * FROM results ORDER BY ended_at DESC, created_at DESC LIMIT ?`, limit).map((r) => {
+      const body = JSON.parse(r.body);
+      return {
+        gameId: r.game_id,
+        endedAt: r.ended_at,
+        rated: !!r.rated,
+        // duel en ligne : mode 'online' et motif de fin (end : score, resign, timeout, gone), pour l'étiquette
+        ...(body.mode === 'online' ? { mode: 'online', ...(body.end ? { end: body.end } : {}) } : {}),
+        players: body.players,
+        deltas: JSON.parse(r.deltas),
+      };
+    });
     return json({ results });
   }
 }

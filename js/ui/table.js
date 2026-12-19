@@ -3,6 +3,7 @@
 import qrcode from '../vendor/qrcode.mjs';
 import { inviteUrl } from '../live.js';
 import { headHtml, isHead, defaultHead } from '../heads.js';
+import { stopSearch, inDuel } from './online.js';
 
 export const title = 'Table';
 
@@ -95,9 +96,12 @@ function stopPolling() {
 
 export function render(_game, core) {
   const { live } = core;
+  // duel en ligne en cours : pas de table (elle recevrait la partie du duel)
+  if (!live.active && inDuel(core)) return `<h2 class="pane-title">Table</h2><p class="pane-text">Un duel en ligne est en cours : la table attendra la fin du duel.</p>`;
   if (!live.active) {
     return `<h2 class="pane-title">Table</h2>
     <p class="pane-text">Jouez la même partie sur plusieurs appareils : chacun voit les coups en direct et peut jouer.</p>
+    ${core.getGame() ? '<p class="pane-text muted ol-refer-txt">Pour affronter un joueur que tu ne connais pas : Jouer, puis En ligne.</p>' : `<button class="row card ol-refer" type="button" data-act="online-open"><span class="row-main">Pour affronter un joueur que tu ne connais pas : Jouer, puis En ligne</span>${core.ico('chevron', 'ol-refer-go')}</button>`}
     ${openListHtml(core)}
     ${joinForm()}
     <div class="table-open-wrap">
@@ -137,7 +141,11 @@ export function sync(core) {
   if (st) st.outerHTML = statusHtml(core);
 }
 
+/** Une table et une recherche d'adversaire en ligne ne vont pas ensemble : rejoindre ou ouvrir une table l'arrête. */
+const NO_SEARCH = 'Tu rejoins une table : la recherche en ligne s’arrête.';
+
 export function submit(form, core) {
+  stopSearch(core, NO_SEARCH);
   const err = core.joinTable(form.elements.code.value);
   if (err) {
     const el = form.querySelector('.join-err');
@@ -146,8 +154,12 @@ export function submit(form, core) {
 }
 
 export const actions = {
-  'table-join-open': (el, core) => core.joinTable(el.dataset.code),
+  'table-join-open': (el, core) => {
+    stopSearch(core, NO_SEARCH);
+    core.joinTable(el.dataset.code);
+  },
   'table-open': (_el, core) => {
+    stopSearch(core, 'Tu ouvres une table : la recherche en ligne s’arrête.');
     core.openTable();
     core.refreshPane('table');
   },

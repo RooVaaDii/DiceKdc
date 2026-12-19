@@ -102,6 +102,9 @@ dans le Worker (`worker/embed.js`, mêmes en-têtes, `index.html` pour un chemin
 utilise `wrangler.embed.jsonc`. À utiliser quand l'envoi des fichiers statiques échoue (401 sur
 `assets/upload`, par exemple derrière un proxy qui réécrit l'en-tête Authorization).
 
+`npm run deploy:preprod` publie la même app sur un Worker séparé, « dicekdc-preprod » (environnement `preprod`
+de `wrangler.jsonc`, ses propres Durable Objects et ses propres profils) : à utiliser avant toute migration.
+
 Pour tester en local : `npm run build && npx --yes wrangler@4 dev --port 8799`, puis
 `node tools/check/api.cjs http://127.0.0.1:8799` (écrit des profils de test : jamais contre la production).
 
@@ -116,8 +119,15 @@ API (JSON, même origine, sans CORS) :
 | `PATCH /api/profiles/:id` | `{name?, crest?}` ; 409 `name_taken` si le nom est pris |
 | `POST /api/results[?dry=1]` | résultat d'une partie : trophées recalculés par le serveur (Elo, `js/elo.js`), une seule fois par `gameId` ; `dry=1` calcule sans rien écrire |
 | `GET /api/results?limit=50` | dernières parties enregistrées |
+| `/api/lobby` | duel en ligne, file d'attente (Durable Object `Lobby`, un seul, + WebSocket) ; 426 sans WebSocket |
+| `/api/match/ID` | duel en ligne, un arbitre par duel (Durable Object `Match` + WebSocket) : le serveur tire les dés et poste le résultat ; 400 si l'identifiant est invalide |
+| `GET /api/online` | `{queue, playing}` : joueurs en file et en duel |
 
 Profils et résultats vivent dans un Durable Object SQLite `Profiles` (une seule instance, migration `v2`).
+Duel en ligne du Classique (2 joueurs, 3 000 points, sans TDB ni Fion) : contrat dans `js/online/proto.js`, plan dans
+`docs/plan-matchmaking.md`, serveur dans `scripts/online.js` (migration `v3`). `POST /api/results` refuse les
+identifiants `online:…` et le mode `online` : seul l'arbitre du duel écrit ces résultats. Fumée locale :
+`node tools/check/online-smoke.mjs` contre `wrangler dev` (jamais contre la production).
 Trophées : départ 300, K = 32, moyenne des duels entre joueurs notés, plancher 0 ; bots et invités
 (nom laissé vide) ne sont pas notés ; il faut au moins deux joueurs notés.
 

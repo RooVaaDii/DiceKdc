@@ -19,6 +19,7 @@ export const powerDie = (id, c, cls = '', size = '32px') => powerBadge(id, c, si
 
 export function openMenu(core) {
   const game = core.getGame();
+  if (game?.online) return openDuelMenu(core, game);
   const { live } = core;
   const canFull = document.fullscreenEnabled && !document.fullscreenElement;
   // campagne : jamais « abandonnée » ici, elle est gardée à chaque coup ; on la met en pause et on la reprend plus tard
@@ -54,6 +55,39 @@ export function askQuit(core) {
     <div class="sheet-actions row-2">
       <button class="btn btn-secondary" type="button" data-act="close">Continuer</button>
       <button class="btn btn-danger" type="button" data-act="menu-quit-yes">Abandonner</button>
+    </div>`,
+    'confirm'
+  );
+}
+
+/* ---------- Duel en ligne : menu sans table ni changement de joueur, abandon confirmé ---------- */
+
+function openDuelMenu(core, game) {
+  const canFull = document.fullscreenEnabled && !document.fullscreenElement;
+  const item = (act, ico, label) => `<button class="btn btn-secondary btn-block menu-item" type="button" data-act="${act}">${core.ico(ico)}${label}</button>`;
+  core.openModal(
+    `<h2 class="sheet-title">Menu</h2>
+    <div class="sheet-actions menu-list">
+      <button class="btn btn-primary btn-block" type="button" data-act="menu-resume">Reprendre le duel</button>
+      ${item('menu-history', 'crown', 'Classement et historique')}
+      ${item('menu-rules', 'book', 'Règles et barème')}
+      ${canFull ? item('menu-fullscreen', 'full', 'Plein écran') : ''}
+      ${game.phase !== 'over' && core.online?.phase === 'playing' ? `<button class="btn btn-danger btn-block" type="button" data-act="menu-resign">Abandonner le duel<small>compté comme une défaite</small></button>` : ''}
+    </div>`,
+    'menu'
+  );
+}
+
+export function askResign(core) {
+  const g = core.getGame();
+  const seat = g?.online?.seat ?? core.online?.seat ?? 0;
+  const foe = core.esc(g?.players?.[1 - seat]?.name ?? 'Ton adversaire');
+  core.openModal(
+    `<h2 class="sheet-title">Abandonner le duel ?</h2>
+    <p class="sheet-text">${foe} gagne et les trophées sont comptés comme une défaite.</p>
+    <div class="sheet-actions row-2">
+      <button class="btn btn-secondary" type="button" data-act="close">Continuer le duel</button>
+      <button class="btn btn-danger" type="button" data-act="menu-resign-yes">Abandonner</button>
     </div>`,
     'confirm'
   );
@@ -388,6 +422,11 @@ export const actions = {
     if (!won) core.toast('Campagne en pause', { sub: 'Reprenez-la depuis Campagnes en cours.', ms: 2400, now: true });
   },
   'menu-quit-yes': (_el, core) => core.quitToSetup(),
+  'menu-resign': (_el, core) => askResign(core),
+  'menu-resign-yes': (_el, core) => {
+    core.closeModal();
+    core.online?.resign?.();
+  },
   'menu-power-use': (el, core) => {
     core.closeModal();
     core.act(G.togglePower, el.dataset.id);
