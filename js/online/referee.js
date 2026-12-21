@@ -9,7 +9,7 @@
 // Chaque fonction rend un nouveau duel, sans toucher à celui reçu.
 import * as G from '../game.js';
 import { gameStats } from '../stats.js';
-import { PLAYERS, TARGET, T, ACTIONS, MATCH, END, resultId } from './proto.js';
+import { PLAYERS, TARGET, T, ACTIONS, ANYONE, TAUNTS, MATCH, END, resultId } from './proto.js';
 
 /** Dés d'un duel (D2). */
 export const DICE = 6;
@@ -179,14 +179,19 @@ export function ready(m, seat, now, rnd, t = T) {
 const no = (m, why) => ({ ok: false, m, why });
 
 /**
- * `do` : une intention du joueur. Refusée si ce n'est pas sa partie, son tour, le bon `rev`, une action connue,
- * ou si le moteur ne bouge pas (coup illégal). `ended` : la partie vient de finir au score.
+ * `do` : une intention du joueur. Refusée si ce n'est pas sa partie, son tour (sauf ANYONE : « Fion », permis aux deux
+ * places), le bon `rev`, une action connue, ou si le moteur ne bouge pas (coup illégal). `ended` : la partie vient de
+ * finir au score.
+ *
+ * « Fion » (PROTO 2) : recevable seulement quand G.canCallFion (3 dés lancés, rien de choisi), sinon why 'fion'. Le
+ * moteur tranche (G.fion). Les deux places peuvent l'envoyer au même `rev` : la première arrivée passe, l'autre est
+ * refusée ('rev'), puisque toute intention acceptée fait monter `rev`.
  */
 export function act(m, seat, msg, now, rnd, t = T) {
   if (m.phase !== MATCH.playing || !m.game) return no(m, 'phase');
-  if (seat !== m.game.current) return no(m, 'turn');
+  const a = msg?.a;
+  if (seat !== m.game.current && !ANYONE.includes(a)) return no(m, 'turn');
   if (!msg || msg.rev !== m.rev) return no(m, 'rev');
-  const a = msg.a;
   if (!ACTIONS.includes(a)) return no(m, 'action');
   const g = m.game;
   let from = g;
@@ -194,6 +199,11 @@ export function act(m, seat, msg, now, rnd, t = T) {
   if (a === 'roll' || a === 'keep') {
     from = { ...g, seed: rnd() >>> 0 }; // graine fraîche : le lancer ne dépend d'aucune valeur connue du client
     next = a === 'roll' ? G.rollDice(from) : G.keepAndReroll(from);
+  } else if (a === 'fion') {
+    if (!G.canCallFion(g)) return no(m, 'fion');
+    // graine fraîche dans tous les cas : le lanceur qui a raison relance tous les dés (main chaude)
+    from = { ...g, seed: rnd() >>> 0 };
+    next = G.fion(from, seat);
   } else if (a === 'toggle') {
     if (!Number.isInteger(msg.c)) return no(m, 'die');
     next = G.toggleRolled(g, msg.c);
@@ -208,13 +218,32 @@ export function act(m, seat, msg, now, rnd, t = T) {
   const x = clone(m);
   x.game = next;
   x.rev++;
-  x.strikes[seat] = 0;
-  if (a === 'roll' || a === 'keep' || next.current !== g.current) x.deadline = now + t.decide;
+  // Seul le joueur dont c'est le tour remet sa série de délais à 0. Un « Fion » de l'adversaire ne touche à aucune
+  // série : ni celle du lanceur, ni la sienne (sinon, crier « Fion » entre deux tours laissés filer éviterait le forfait).
+  if (seat === g.current) x.strikes[seat] = 0;
+  // L'horloge repart quand des dés sont lancés (lancer, relance, « Fion » juste du lanceur : main chaude) ou que le
+  // tour change. « Fion » à tort de l'adversaire (−500, le lanceur continue) : l'échéance du lanceur ne bouge pas.
+  const threw = a === 'roll' || a === 'keep' || (a === 'fion' && next.turn.rolls !== g.turn.rolls);
+  if (threw || next.current !== g.current) x.deadline = now + t.decide;
   if (next.phase === 'over') {
     endByScore(x, now, t);
     return { ok: true, m: x, ended: true };
   }
   return { ok: true, m: x, ended: false };
+}
+
+/**
+ * Provocation (PROTO 2) de la place `seat` : passe-t-elle ? `last` : heure de la dernière provocation acceptée de
+ * cette place (null ou undefined : aucune). Il faut un id connu (TAUNTS), une partie en cours ou finie (ni l'attente
+ * « prêt », ni un duel annulé) et au moins `t.taunt` depuis la dernière. Ne touche pas au duel : une provocation n'est
+ * ni stockée ni comptée dans `rev` ; l'objet Match garde `last` lui-même (attachement de la connexion).
+ */
+export function taunt(m, seat, id, now, last, t = T) {
+  if (!m || (m.phase !== MATCH.playing && m.phase !== MATCH.over)) return { ok: false, why: 'phase' };
+  if (!Number.isInteger(seat) || !m.seats[seat]) return { ok: false, why: 'seat' };
+  if (typeof id !== 'string' || !TAUNTS.includes(id)) return { ok: false, why: 'id' };
+  if (Number.isFinite(last) && now - last < t.taunt) return { ok: false, why: 'soon' };
+  return { ok: true };
 }
 
 /**

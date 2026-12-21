@@ -7,7 +7,7 @@
 3. Deux nouveaux Durable Objects : `Lobby` (un seul, la file d'attente) et `Match` (un par duel, arbitre). `Table` et son protocole ne bougent pas, les appareils pas à jour continuent de jouer entre amis.
 4. Le client n'envoie plus des états mais des intentions (`roll`, `toggle`, `keep`, `bank`, `farkle`) ; le serveur valide, tire les dés, diffuse l'état public (sans graine) et tient l'horloge par alarme.
 5. Format proposé pour la V1 : duel à 2, 6 dés, objectif fixe 3 000, une seule file. Appariement par trophées avec une fenêtre qui s'élargit (±100, puis +50 toutes les 5 s, tout le monde après 30 s), parce que la population est petite (500 profils au plus, `worker.js:222`).
-6. Délais : 30 s par décision, délai dépassé = tour perdu, 2 dépassements de suite ou 60 s d'absence = défaite par abandon. Pas d'« Annuler », pas de TDB ni de Fion en V1 (à trancher).
+6. Délais : 30 s par décision, délai dépassé = tour perdu, 2 dépassements de suite ou 60 s d'absence = défaite par abandon. Pas d'« Annuler », pas de TDB. Fion arbitré par le serveur depuis `PROTO = 2` (D6), avec des provocations.
 7. Identité : profil obligatoire (« Qui es-tu ? » existe déjà), pas d'invité. Il n'y a aucune authentification dans l'app : n'importe qui peut jouer sous n'importe quel profil, le renommer ou le supprimer. C'est le vrai risque si l'app s'ouvre à des inconnus, avant la triche aux dés.
 8. Présentation recommandée : une quatrième bannière « En ligne » sur l'écran Jouer, qui ouvre une page de mode (ton profil, le format, « Chercher un adversaire »). L'onglet Table reste la table privée entre amis. La fusion Table + En ligne est décrite en option B, je la garderais pour plus tard.
 9. Coût : tout tient dans le plan gratuit à cette échelle. La limite la plus proche est la durée d'éveil des objets, de l'ordre de 200 duels par jour (estimation, une hypothèse de facturation non relue), loin devant les requêtes et les écritures.
@@ -22,7 +22,7 @@
 | D3 | Un classement en ligne séparé, ou les trophées actuels ? | Les trophées actuels en V1 (même calcul, `js/elo.js`), avec un bilan « En ligne : V-D » à part. Un classement séparé n'a d'intérêt que si on ferme aussi `POST /api/results`, que tout le monde peut appeler avec n'importe quels scores. |
 | D4 | Profil obligatoire ou invité accepté ? | Profil obligatoire. Sans profil il n'y a ni trophées pour apparier ni résultat à noter. |
 | D5 | Verrouiller un profil à un appareil pour l'en-ligne (clé d'appareil) ? | Pas en V1 : ça casse « un profil utilisable partout sans compte », ta décision du 16 décembre. À revoir avant d'ouvrir l'app au-delà du cercle actuel. |
-| D6 | TDB et Fion en ligne ? | Non en V1. Ce sont des règles « au premier qui crie », donc une course de latence. Le serveur peut arbitrer (premier message reçu), je le ferais en V2. |
+| D6 | TDB et Fion en ligne ? | TDB : non. Fion : oui depuis `PROTO = 2`, arbitré par le serveur. Règle « au premier qui crie » : dès qu'il reste 3 dés lancés (`canCallFion`), les deux places peuvent envoyer `fion` quel que soit le tour ; le premier message reçu gagne, l'autre arrive avec un `rev` dépassé (`no`, why `rev`). Le moteur tranche (`G.fion`) : lanceur juste → brelan, main chaude ; adversaire juste → tour du lanceur perdu ; lanceur à tort → tour perdu ; adversaire à tort → −500 sur son score (pas sous 0), le lanceur continue. Avec, des provocations (8 images + phrases, délai anti-spam imposé par le serveur), jamais stockées. |
 | D7 | Délai dépassé : tour perdu, ou encaissement automatique de ce qui est acquis ? | Tour perdu. C'est la seule règle qui ne se discute pas quand rien n'est sélectionné, et elle décourage de faire traîner. |
 | D8 | Délais : 30 s par décision, abandon après 2 dépassements de suite ou 60 s d'absence ? | Oui. À ajuster après les premières vraies parties. |
 | D9 | « Rien ne marque » : le joueur appuie lui-même, comme aujourd'hui ? | Oui, le serveur vérifie seulement que c'est vrai. Il ne l'applique de lui-même qu'au délai dépassé. |
@@ -196,10 +196,10 @@ Non relu, à vérifier par l'agent du lot serveur avant de coder :
 Oui, sans modifier `js/game.js`. La méthode, vérifiée par `sim.mjs` (900 parties terminées sur 900, aucun coup refusé) :
 
 1. Le `Match` garde l'état complet, graine comprise, dans son stockage.
-2. Avant toute action qui lance des dés (`rollDice`, `keepAndReroll`), il remplace `state.seed` par 32 bits tirés avec `crypto.getRandomValues`. Le moteur tire ensuite ses dés de cette graine fraîche (`game.js:699-702`). Le hasard d'un lancer ne dépend donc d'aucune valeur connue du client.
+2. Avant toute action qui lance des dés (`rollDice`, `keepAndReroll`, et `fion` : le lanceur qui a raison relance tous les dés), il remplace `state.seed` par 32 bits tirés avec `crypto.getRandomValues`. Le moteur tire ensuite ses dés de cette graine fraîche (`game.js:699-702`). Le hasard d'un lancer ne dépend donc d'aucune valeur connue du client.
 3. Il n'envoie aux clients que la « vue publique » : l'état sans `seed`.
-4. Il n'accepte que des intentions du joueur dont c'est le tour, et applique lui-même la fonction du moteur. Une fonction du moteur qui rend le même objet signifie « coup illégal » (convention déjà en place : `core.js:377`) : l'intention est refusée.
-5. Contrôles ajoutés autour du moteur, parce qu'il ne les fait pas : `farkle` accepté seulement si `turn.roll` existe et `rollScores(state)` est faux ; `tdb`, `fion`, `undo`, `reset` inconnus du protocole.
+4. Il n'accepte que des intentions du joueur dont c'est le tour (sauf `fion`, permis aux deux places depuis `PROTO = 2`), et applique lui-même la fonction du moteur. Une fonction du moteur qui rend le même objet signifie « coup illégal » (convention déjà en place : `core.js:377`) : l'intention est refusée.
+5. Contrôles ajoutés autour du moteur, parce qu'il ne les fait pas : `farkle` accepté seulement si `turn.roll` existe et `rollScores(state)` est faux ; `fion` accepté seulement si `canCallFion(state)` (sinon `no`, why `fion`) ; `tdb`, `undo`, `reset` inconnus du protocole.
 
 Le moteur est pur et synchrone : une intention coûte un `clone` JSON d'un état de 2 Ko. Aucun souci de temps processeur.
 
@@ -296,7 +296,7 @@ Ce que le serveur garantit en V1 : un `pid` n'est que dans une file ou un duel �
 
 ### 2.8 Protocole
 
-Version du protocole : `PROTO = 1`, envoyée dans `hello` et `join`. Un serveur qui ne la connaît plus répond `error: 'update'` ; le client affiche « Mets l'app à jour pour jouer en ligne » et déclenche la mise à jour du service worker. Comme le serveur tient les règles, un client en retard ne peut plus abîmer une partie : au pire il affiche mal.
+Version du protocole : `PROTO = 2` (2 : Fion en ligne, provocations), envoyée dans `hello` et `join`. Un client `PROTO = 1` est refusé (`error: 'update'`) au `hello` comme au `join`. Un serveur qui ne la connaît plus répond `error: 'update'` ; le client affiche « Mets l'app à jour pour jouer en ligne » et déclenche la mise à jour du service worker. Comme le serveur tient les règles, un client en retard ne peut plus abîmer une partie : au pire il affiche mal.
 
 **Lobby** (`/api/lobby`)
 
@@ -321,15 +321,22 @@ Version du protocole : `PROTO = 1`, envoyée dans `hello` et `join`. Un serveur 
 | C → S | `{t:'do', rev, a:'keep'}` | mettre de côté et relancer (`keepAndReroll`) |
 | C → S | `{t:'do', rev, a:'bank'}` | encaisser (`bank`) |
 | C → S | `{t:'do', rev, a:'farkle'}` | rien ne marque (`farkle`, contrôlé) |
+| C → S | `{t:'do', rev, a:'fion'}` | « Fion » (`fion`), des deux places, quel que soit le tour (PROTO 2) |
 | C → S | `{t:'resign'}` | abandonner |
 | C → S | `{t:'rematch'}` | demander la revanche |
+| C → S | `{t:'taunt', id}` | provocation (`id` : `TAUNTS`), en partie ou sur l'écran de fin (PROTO 2) |
 | S → C | `{t:'state', rev, phase, game, you, players, deadline, now, gone}` | état public complet ; `phase` : `ready`, `playing`, `over` ; `gone` : place absente et depuis quand |
 | S → C | `{t:'no', rev, why}` | intention refusée, suivie d'un `state` à jour |
 | S → C | `{t:'over', game, reason, winner, deltas, rematchUntil}` | fin ; `reason` : `score`, `resign`, `timeout`, `gone`, `cancel` |
 | S → C | `{t:'rematch', by}` | l'adversaire demande la revanche |
+| S → C | `{t:'taunt', seat, id}` | provocation d'une place, renvoyée aux deux places (émetteur compris) ; jamais stockée ni rejouée |
 | S → C | `{t:'error', code}` | `update`, `ticket`, `gone` (duel effacé) |
 
-Règles du serveur pour un `do` : la connexion porte une place (attachement posé par `join`) ; `rev` doit être le numéro courant ; la place doit être `game.current` ; la phase doit être `playing` ; l'action doit être dans la liste ; le moteur doit rendre un nouvel état. Sinon `no`.
+Règles du serveur pour un `do` : la connexion porte une place (attachement posé par `join`) ; `rev` doit être le numéro courant ; la place doit être `game.current` (sauf `fion`, permis aux deux places : `ANYONE`) ; la phase doit être `playing` ; l'action doit être dans la liste ; le moteur doit rendre un nouvel état. Sinon `no`.
+
+`fion` (PROTO 2) : recevable seulement si `canCallFion` (3 dés lancés, rien de choisi). Le contrôle de `rev` départage les deux places : le premier `fion` reçu passe et fait monter `rev`, le second reçoit `no` (why `rev`). Le serveur donne une graine fraîche, comme pour `roll` et `keep`. L'horloge de décision repart si des dés ont été relancés (lanceur juste) ou si le tour change ; un Fion à tort de l'adversaire (−500) ne la touche pas. La série de délais dépassés (`strikes`) n'est remise à 0 que pour le joueur dont c'est le tour quand c'est lui qui agit : un Fion de l'adversaire n'efface ni celle du lanceur, ni la sienne (sinon crier « Fion » entre deux tours laissés filer éviterait le forfait).
+
+`taunt` (PROTO 2) : passe si l'`id` est connu (`TAUNTS`), si la phase est `playing` ou `over` (pas `ready` ni `cancelled`) et si `T.taunt` (4 s) s'est écoulé depuis la dernière provocation acceptée de la même place. Sinon ignorée en silence (pas de `no`). Rien dans le duel : ni `rev`, ni stockage ; l'heure de la dernière est dans l'attachement de la connexion (survit à l'hibernation), reprise par un `join` qui remplace une connexion encore ouverte, remise à zéro sinon. `T.taunt` n'est pas réduit par `ONLINE_DEV_SCALE`.
 
 Côté client, `toggle` est appliqué tout de suite sur place (il n'a pas de hasard), les quatre autres attendent l'état du serveur : l'animation du lancer couvre l'aller-retour.
 
@@ -540,7 +547,7 @@ Les bannières sont celles du Classement (armoiries du profil). Sur ordinateur l
 
 L'écran de jeu actuel, en mode dés de l'app, avec quatre différences :
 - un compte à rebours sur le joueur dont c'est le tour (les 10 dernières secondes mises en avant) ;
-- pas d'« Annuler », pas de boutons TDB ni Fion ;
+- pas d'« Annuler », pas de bouton TDB ; le bouton Fion (PROTO 2) apparaît chez les deux joueurs dès qu'il reste 3 dés lancés ;
 - quand ce n'est pas mon tour, les commandes sont inertes (`isLocalTurn`, `core.js:142-150`, déjà prévu pour les tables) ;
 - un bandeau « Connexion perdue, Mathurin a 0:47 pour revenir » si l'adversaire est absent, et « Reconnexion… » si c'est moi.
 
@@ -591,7 +598,7 @@ Dépendances : 1 (contrat) → 2, 3 et 4a en parallèle → 4b après le lot 1, 
 - `grep -n "setTimeout\|setInterval" scripts/online.js` : 0.
 
 **Lot 4a** (écrit depuis le contrat, en même temps que le lot 1)
-- Arbitre : intention hors tour refusée ; `rev` périmé refusé ; `farkle` refusé quand le lancer marque ; `toggle` d'un dé absent refusé ; action inconnue (`tdb`, `fion`, `undo`) refusée ; la vue publique n'a pas de `seed` ; 500 parties jouées par intentions aléatoires légales se terminent ; délai dépassé = tour perdu ; deux de suite = forfait ; forfait noté 1 contre 0.
+- Arbitre : intention hors tour refusée ; `rev` périmé refusé ; `farkle` refusé quand le lancer marque ; `toggle` d'un dé absent refusé ; action inconnue (`tdb`, `undo`) refusée ; `fion` (PROTO 2) : juste ou à tort, du lanceur ou de l'adversaire hors de son tour, refusé sans 3 dés lancés, course départagée par `rev`, fin de partie sur un Fion ; provocations (id, délai, phase) ; la vue publique n'a pas de `seed` ; 500 parties jouées par intentions aléatoires légales se terminent ; délai dépassé = tour perdu ; deux de suite = forfait ; forfait noté 1 contre 0.
 - Appariement : écart 80 apparié tout de suite ; écart 180 apparié à 10 s et pas avant ; tout écart à 30 s ; trois joueurs : le plus ancien servi d'abord ; même `pid` jamais apparié avec lui-même ; instant de la prochaine alarme exact.
 - Noms : quelques noms refusés avec et sans accents, majuscules, espaces.
 
@@ -643,7 +650,7 @@ Les URL exactes dépendront de l'endroit où la préprod est servie (D16) : elle
 1. **Pas d'authentification.** Détaillé en 1.3 et 2.6. Le plan rend les dés et le résultat d'un duel infalsifiables, pas l'identité ni le reste du classement. À dire clairement avant d'inviter des inconnus.
 2. **File vide.** Avec peu de joueurs, la recherche échouera souvent. Le plan le traite honnêtement (D10) mais ne le résout pas : pas de notification quand quelqu'un arrive. Une notification web serait un chantier à part.
 3. **Latence du lancer.** Le lancer attend désormais le serveur. Estimation 50 à 150 ms, non mesurée. À juger à l'œil (4.3).
-4. **Règles de la maison absentes en ligne** (TDB, Fion) : le duel en ligne n'est pas tout à fait « ton » Farkle en V1 (D6).
+4. **Règles de la maison en ligne** : le Fion est arbitré par le serveur depuis `PROTO = 2` ; le TDB reste absent (D6). La course au Fion dépend de la latence de chacun : le premier message reçu par le serveur gagne.
 5. **Migration de production** irréversible sans migration de suppression (D16).
 6. **Hypothèses Cloudflare non relues** (1.5) : à vérifier par le lot 1 avant d'écrire le code qui en dépend, en particulier l'alarme unique et la facturation de la durée.
 7. **Trouvaille annexe** : les objets `Table` ne nettoient jamais leur stockage. Hors périmètre, à traiter un jour.

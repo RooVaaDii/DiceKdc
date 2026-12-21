@@ -1,0 +1,45 @@
+/* Provocations du duel en ligne (js/ui/taunts.js) : bouton d'ouverture, feuille de choix, bulles.
+   Jetons et composants communs : css/app.css (.icon-btn, .btn, .chip, .sheet-*). Préfixe : .tt-
+   Rien ne bouge : les bulles paraissent et s'effacent en fondu, sur place. */
+
+/* ---------- Bouton d'ouverture : à la place d'Annuler en partie, en haut à droite sur l'écran de fin ---------- */
+
+/* délai entre deux provocations (ou connexion perdue) : grisé, mais il ouvre encore la feuille (faire taire) */
+.tt-open.is-wait { opacity: 0.38; }
+.tt-open.is-muted { color: var(--muted); }
+
+/* ---------- Feuille de choix : deux colonnes de phrases, l'illustration au-dessus quand elle existe ---------- */
+
+.tt-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.tt-pick.btn { min-width: 0; min-height: 56px; padding: 6px 10px; gap: 4px; font-size: 19px; line-height: 1.1; }
+.tt-pick.has-art { padding-top: 8px; }
+.tt-pick-art { display: block; width: 48px; height: 48px; object-fit: cover; border-radius: 8px; }
+.tt-pick-t { overflow-wrap: anywhere; }
+.tt-mute.chip { display: flex; justify-content: center; width: 100%; margin-top: 14px; }
+
+/* ---------- Bulles : calque fixe au-dessus de l'écran, sous les feuilles (50) et les toasts (60), sans toucher ---------- */
+
+#taunt-layer { position: fixed; inset: 0; z-index: 45; pointer-events: none; }
+/* même voix que les annonces (toasts) : encre, texte clair ; la queue (10 px) mord le haut de la case de l'émetteur */
+.tt-bubble {
+  position: absolute; left: 0; top: 0;
+  display: flex; align-items: center; gap: 10px;
+  width: max-content; max-width: min(240px, calc(100vw - 16px));
+  padding: 8px 14px 9px;
+  border-radius: 14px;
+  background: var(--ink); color: var(--on-accent);
+  font: 700 21px / 1.1 var(--font-display);
+  box-shadow: 0 6px 20px rgba(59, 26, 18, 0.3);
+  animation: tt-in 160ms var(--ease) both;
+}
+.tt-bubble[hidden] { display: none; }
+.tt-bubble::after {
+  content: ""; position: absolute; top: calc(100% - 1px); left: calc(var(--tail, 28px) - 9px);
+  border: 9px solid transparent; border-top-color: var(--ink); border-bottom: 0;
+}
+.tt-bubble.has-art { padding: 6px 14px 6px 6px; }
+.tt-art { flex: none; display: block; width: 64px; height: 64px; object-fit: cover; border-radius: 9px; }
+.tt-say { min-width: 0; }
+.tt-bubble.is-out { animation: tt-out 220ms var(--ease-exit) forwards; }
+@keyframes tt-in { from { opacity: 0; } }
+@keyframes tt-out { to { opacity: 0; } }

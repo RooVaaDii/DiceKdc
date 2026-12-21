@@ -7,10 +7,10 @@
 // des intentions.
 
 /** Version du protocole, envoyée dans `hello` et `join`. Un serveur qui ne la connaît plus répond error 'update'. */
-export const PROTO = 1;
+export const PROTO = 2; // 2 : Fion en ligne, provocations
 
 /* ------------------------------------------------------------------ */
-/* Format du duel (décisions D2, D6 : duel à 2, 6 dés, 3 000, sans TDB ni Fion)                                  */
+/* Format du duel (décisions D2, D6 : duel à 2, 6 dés, 3 000, sans TDB ; Fion depuis PROTO 2)                      */
 /* ------------------------------------------------------------------ */
 
 export const PLAYERS = 2;
@@ -37,6 +37,8 @@ export const T = {
   sweep: 10 * 60_000,
   /** Recherche sans adversaire : au-delà, la page propose une table ou un bot (sans rien lancer). */
   lonely: 45_000,
+  /** Provocations : écart minimal entre deux provocations d'une même place (le serveur ignore les autres). */
+  taunt: 4_000,
 };
 
 /* ------------------------------------------------------------------ */
@@ -73,6 +75,7 @@ export const PAIR = {
 //   C → S  { t: 'do', rev, a, c? }                  a : ACTIONS ; c : dé, pour 'toggle'
 //   C → S  { t: 'resign' }
 //   C → S  { t: 'rematch' }
+//   C → S  { t: 'taunt', id }                       provocation (id : TAUNTS), en partie ou sur l'écran de fin
 //   S → C  { t: 'state', rev, phase, game, you, players, deadline, now, gone, strikes }
 //            phase : MATCH.* ; game : vue publique (sans seed) ; you : place de ce client (0 | 1) ;
 //            players : [{ pid, name, head, look, trophies }] ; deadline : heure serveur de l'échéance de décision
@@ -82,6 +85,8 @@ export const PAIR = {
 //   S → C  { t: 'over', game, reason, winner, deltas, rematchUntil }
 //            reason : END.* ; winner : place gagnante, ou null (égalité, annulation) ; deltas : [Δtrophées, Δtrophées]
 //   S → C  { t: 'rematch', by }                     une place demande la revanche
+//   S → C  { t: 'taunt', seat, id }                 provocation d'une place, renvoyée aux DEUX places (l'émetteur
+//            l'affiche à réception, pas avant) ; jamais stockée, jamais rejouée à la reconnexion
 //   S → C  { t: 'error', code }
 
 // Précisions du serveur (lot 1) :
@@ -106,8 +111,18 @@ export const MATCH_ID = /^[0-9a-f]{24}$/;
 /** Code de fermeture d'une connexion de duel remplacée par une autre connexion de la même place. */
 export const CLOSE_REPLACED = 4001;
 
-/** Intentions acceptées pendant une partie (tout le reste, dont tdb, fion, undo, reset, est refusé). */
-export const ACTIONS = ['roll', 'toggle', 'keep', 'bank', 'farkle'];
+/** Intentions acceptées pendant une partie (tout le reste, dont tdb, undo, reset, est refusé). */
+export const ACTIONS = ['roll', 'toggle', 'keep', 'bank', 'farkle', 'fion'];
+
+/**
+ * « Fion » (PROTO 2) : la seule intention permise aux DEUX places, quel que soit le tour. Recevable quand
+ * G.canCallFion(game) (3 dés lancés, rien de choisi) ; le moteur tranche (G.fion : juste ou à tort, lanceur ou
+ * adversaire). Le premier message reçu gagne : l'autre arrive avec un `rev` dépassé et reçoit `no` (why 'rev').
+ */
+export const ANYONE = ['fion'];
+
+/** Provocations (PROTO 2) : ids acceptés par le serveur. Textes et images : js/ui/taunts.js. */
+export const TAUNTS = ['tremble', 'rire', 'sante', 'salut', 'bailler', 'poule', 'veine', 'vielle'];
 
 /** Phases d'un duel côté serveur (champ `phase` de `state`). */
 export const MATCH = { ready: 'ready', playing: 'playing', over: 'over', cancelled: 'cancelled' };

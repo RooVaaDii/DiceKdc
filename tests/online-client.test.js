@@ -4,7 +4,8 @@ import assert from 'node:assert/strict';
 import * as G from '../js/game.js';
 import * as P from '../js/profiles.js';
 import { Online } from '../js/online.js';
-import { PROTO, T, CLIENT, MATCH, END, ERR, CLOSE_REPLACED } from '../js/online/proto.js';
+import { PROTO, T, CLIENT, MATCH, END, ERR, CLOSE_REPLACED, TAUNTS } from '../js/online/proto.js';
+import { LIST as TAUNT_LIST } from '../js/ui/taunts.js';
 
 const MATCH_ID = 'a1b2c3d4e5f6a7b8c9d0e1f2';
 const SERVER_AHEAD = 5_000; // l'horloge du serveur avance de 5 s sur celle de l'appareil
@@ -717,4 +718,163 @@ test('niveau de l’adversaire : celui de found reste après state (sans level),
   assert.equal(o.foe.level, 23);
   m.push({ ...state(clock, { rev: 0, phase: MATCH.ready }), players: PLAYERS.map((p, i) => ({ ...p, level: i ? 30 : 4 })) });
   assert.equal(o.foe.level, 30);
+});
+
+/* ---------- PROTO 2 : Fion en ligne, provocations ---------- */
+
+/** Trois dés relancés (une paire de 2 : Fion possible), au tour de `current`. */
+function threeLeft(g, values = [2, 2, 6]) {
+  const s = JSON.parse(JSON.stringify(g));
+  s.turn.points = 300;
+  s.turn.diceLeft = 3;
+  s.turn.rolls = 2;
+  s.turn.aside = [{ dice: [1, 1, 1], colors: [0, 1, 2] }];
+  s.turn.roll = values.map((v, k) => ({ c: 3 + k, v }));
+  s.last = { type: 'roll', player: s.current };
+  return s;
+}
+
+test('Fion : parti hors de son tour (les deux places), une seule fois, sans rien appliquer sur place', () => {
+  const c = makeClient();
+  const { m, game } = toPlaying(c, publicGame(1)); // l'adversaire joue
+  assert.equal(c.o.isMyTurn(), false);
+  assert.equal(c.o.canFion(), false, 'pas de lancer : pas de Fion');
+  assert.equal(c.o.intent('fion'), false);
+
+  const open = threeLeft(game);
+  assert.equal(G.canCallFion(open), true);
+  m.push(state(c.clock, { rev: 3, game: open }));
+  assert.equal(c.o.canFion(), true);
+  const sent0 = m.sent.length;
+  assert.equal(c.o.intent('fion'), true);
+  assert.deepEqual(m.sent.at(-1), { t: 'do', rev: 3, a: 'fion' });
+  assert.equal(c.o.game, c.o.base, 'rien n’est appliqué sur place');
+  assert.equal(c.o.intent('fion'), false, 'double appui : un seul Fion part');
+  assert.equal(c.o.canFion(), false);
+  assert.equal(m.sent.length, sent0 + 1);
+
+  // le moteur tranche (le serveur) : Fion juste de l'adversaire, le lanceur perd son tour
+  const judged = G.fion(open, 0);
+  m.push(state(c.clock, { rev: 4, game: judged }));
+  assert.equal(c.o.fionOut, false, 'Fion tranché');
+  assert.equal(c.o.game.last.type, 'fion');
+  assert.equal(c.o.late, null);
+});
+
+test('Fion : refusé ici quand G.canCallFion est faux (dé choisi) ou la connexion coupée', () => {
+  const c = makeClient();
+  const { m, game } = toPlaying(c, publicGame(0)); // mon tour
+  const open = threeLeft(game);
+  m.push(state(c.clock, { rev: 3, game: open }));
+  assert.equal(c.o.canFion(), true, 'le lanceur aussi');
+  assert.equal(c.o.intent('toggle', 5), true, 'un dé choisi (le 6) : la fenêtre se ferme');
+  assert.equal(G.canCallFion(c.o.game), false);
+  const sent = m.sent.length;
+  assert.equal(c.o.intent('fion'), false);
+  assert.equal(m.sent.length, sent);
+
+  const c2 = makeClient();
+  const t2 = toPlaying(c2, publicGame(1));
+  t2.m.push(state(c2.clock, { rev: 3, game: threeLeft(t2.game) }));
+  t2.m.drop();
+  assert.equal(c2.o.canFion(), false, 'connexion coupée');
+  assert.equal(c2.o.intent('fion'), false);
+});
+
+test('Fion : course perdue (state de l’autre puis `no`) : « trop tard », sans erreur ni avertissement', () => {
+  const c = makeClient();
+  const { m, game } = toPlaying(c, publicGame(1));
+  const open = threeLeft(game);
+  m.push(state(c.clock, { rev: 3, game: open }));
+  assert.equal(c.o.intent('fion'), true);
+  // l'autre (le lanceur) a touché le premier : son brelan arrive, puis mon refus
+  m.push(state(c.clock, { rev: 4, game: G.fion(open, 1) }));
+  assert.equal(c.o.fionOut, true, 'pas encore tranché pour moi');
+  const warn = console.warn;
+  let warned = 0;
+  console.warn = () => warned++;
+  try {
+    m.push({ t: 'no', rev: 4, why: 'rev' });
+  } finally {
+    console.warn = warn;
+  }
+  assert.equal(warned, 0);
+  assert.equal(c.o.phase, CLIENT.playing, 'pas d’erreur');
+  assert.equal(c.o.fionOut, false);
+  assert.equal(c.o.late, c.clock.now());
+  assert.equal(c.changes.at(-1), 'fion-late');
+  assert.equal(c.o.busy, false);
+  m.push(state(c.clock, { rev: 4, game: G.fion(open, 1) }));
+  assert.equal(c.o.game.last.type, 'fion');
+});
+
+test('provocations : envoyée, délai T.taunt côté client, reçue (les deux places), messages faux ignorés', () => {
+  const c = makeClient();
+  const { m } = toPlaying(c, publicGame(1));
+  assert.equal(c.o.canTaunt(), true);
+  assert.equal(c.o.taunt('inconnue'), false);
+  assert.equal(c.o.taunt('poule'), true);
+  assert.deepEqual(m.sent.at(-1), { t: 'taunt', id: 'poule' });
+  assert.equal(c.o.taunted, null, 'rien d’affiché avant le retour du serveur');
+  assert.equal(c.o.canTaunt(), false);
+  assert.equal(c.o.taunt('rire'), false, 'délai : rien ne part');
+  assert.equal(c.o.tauntReadyAt, c.clock.now() + T.taunt);
+  const sent = m.sent.length;
+  c.clock.tick(T.taunt - 1);
+  assert.equal(c.o.canTaunt(), false);
+  c.clock.tick(1);
+  assert.equal(c.changes.at(-1), 'taunt-ready');
+  assert.equal(c.o.canTaunt(), true);
+  assert.equal(m.sent.length, sent);
+
+  m.push({ t: 'taunt', seat: 0, id: 'poule' });
+  assert.deepEqual({ seat: c.o.taunted.seat, id: c.o.taunted.id }, { seat: 0, id: 'poule' });
+  assert.equal(c.changes.at(-1), 'taunt');
+  m.push({ t: 'taunt', seat: 1, id: 'tremble' });
+  assert.equal(c.o.taunted.seat, 1);
+  assert.equal(c.o.taunted.n, 2);
+  for (const bad of [{ t: 'taunt', seat: 2, id: 'rire' }, { t: 'taunt', seat: 1, id: 'nope' }, { t: 'quoi', x: 1 }]) m.push(bad);
+  assert.equal(c.o.taunted.n, 2, 'messages faux ou inconnus ignorés');
+  assert.equal(c.o.phase, CLIENT.playing);
+
+  // écran de fin : toujours possible
+  m.push({ t: 'over', game: { ...c.o.base, phase: 'over' }, reason: END.resign, winner: 0, deltas: [12, -12], rematchUntil: c.clock.now() + SERVER_AHEAD + T.rematch });
+  assert.equal(c.o.taunt('salut'), true);
+  m.drop();
+  c.clock.tick(T.taunt);
+  assert.equal(c.o.taunt('salut'), false, 'connexion coupée');
+});
+
+test('provocations : faire taire l’adversaire (les siennes restent), gardé à la revanche, oublié au duel suivant', () => {
+  const c = makeClient();
+  const { m, game } = toPlaying(c, publicGame(1));
+  assert.equal(c.o.mute, false);
+  assert.equal(c.o.setMute(true), true);
+  assert.equal(c.changes.at(-1), 'mute');
+  m.push({ t: 'taunt', seat: 1, id: 'rire' });
+  assert.equal(c.o.taunted, null, 'adversaire muet : ignorée');
+  m.push({ t: 'taunt', seat: 0, id: 'sante' });
+  assert.equal(c.o.taunted.id, 'sante', 'les miennes restent');
+
+  // revanche : même duel, toujours muet
+  m.push({ t: 'over', game: { ...game, phase: 'over', winners: [0] }, reason: END.score, winner: 0, deltas: [10, -10], rematchUntil: c.clock.now() + SERVER_AHEAD + T.rematch });
+  c.o.rematch();
+  m.push({ t: 'rematch', by: 1 });
+  m.push(state(c.clock, { rev: 9, game: publicGame(0) }));
+  assert.equal(c.o.phase, CLIENT.playing);
+  assert.equal(c.o.mute, true);
+
+  // nouveau duel : la voix revient
+  m.push({ t: 'over', game: { ...publicGame(0), phase: 'over', winners: [0] }, reason: END.score, winner: 0, deltas: [10, -10], rematchUntil: c.clock.now() + SERVER_AHEAD + T.rematch });
+  c.o.search();
+  assert.equal(c.o.mute, false);
+  assert.equal(c.o.taunted, null);
+});
+
+test('provocations : les textes de l’app suivent TAUNTS (mêmes ids, même ordre), phrases courtes', () => {
+  assert.deepEqual(TAUNT_LIST.map((t) => t.id), TAUNTS);
+  for (const t of TAUNT_LIST) {
+    assert.ok(t.text && t.text.length <= 24, t.id);
+    assert.equal(typeof t.art, 'boolean', t.id);
+  }
 });

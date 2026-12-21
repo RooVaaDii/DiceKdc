@@ -4,7 +4,8 @@
 //                    une table ou un bot proposés (rien n'est lancé tout seul)
 //   adversaire trouvé les deux bannières face à face, T.foundScreen (l'app envoie « prêt » d'elle-même)
 //   en partie        compte à rebours sur la case du joueur qui joue, bandeau (connexion perdue, délais dépassés)
-//   fin              motif, trophées gagnés ou perdus, Revanche, Nouvelle recherche, Retour
+//   fin              motif, trophées gagnés ou perdus, Revanche, Nouvelle recherche, Retour ; provocations
+//                    (js/ui/taunts.js : bouton en haut à droite, bulles sur les lignes [data-taunt-seat])
 //
 // Contrat : js/online/proto.js (« Contrat de l'app ») : tout passe par core.online (phases CLIENT.*, champs,
 // actions). Ce module ne parle jamais au serveur. La page vit dans l'écran Jouer (js/ui/setup.js la délègue ici),
@@ -20,6 +21,7 @@ import { lookOf } from '../unlocks.js';
 import { isHead } from '../heads.js';
 import { meName, meProfile, openAsk } from './me.js';
 import * as G from '../game.js';
+import { openButton as tauntButton } from './taunts.js';
 
 /* Illustration provisoire (décision D15 du plan) : l'art du mode Classique, en attendant une illustration propre à En ligne. */
 export const ART = new URL('../../img/modes/classic.webp', import.meta.url).href;
@@ -205,7 +207,7 @@ export function homeBand(core) {
 
 const DETAILS = [
   'Un duel à deux, avec les dés de l’app.',
-  `Objectif ${'3 000'}, ${DICE} dés. Sans Trou de bite ni Fion.`,
+  `Objectif ${'3 000'}, ${DICE} dés. Sans Trou de bite.`,
   '30 secondes par décision. Deux délais dépassés de suite, et le duel est perdu.',
   'Les trophées comptent, comme entre amis.',
 ];
@@ -452,7 +454,7 @@ export function overHtml(g, core) {
     ? G.ranking(g.players)
         .map((p) => {
           const i = g.players.indexOf(p) >= 0 ? g.players.indexOf(p) : g.players.findIndex((q) => q.name === p.name);
-          return `<li class="row rk ${p.rank === 1 && !cancelled ? 'first' : ''}">
+          return `<li class="row rk ${p.rank === 1 && !cancelled ? 'first' : ''}"${i === 0 || i === 1 ? ` data-taunt-seat="${i}"` : ''}>
           <span class="rk-pos num">${p.rank}</span>
           <span class="row-main"><span class="rk-name">${core.esc(p.name)}${i === seat ? ' <small class="ol-you">toi</small>' : ''}</span>
             <span class="row-sub rk-stats">Moyenne ${core.fmt(G.average(p))} par tour, meilleur tour ${core.fmt(p.bestTurn ?? 0)}</span></span>
@@ -485,6 +487,7 @@ export function overHtml(g, core) {
   return `
   <main class="screen over players-2 ol-over">
     <header class="stack over-head" style="--gap:4px">
+      ${cancelled ? '' : tauntButton(core, 'ol-over-taunt')}
       <h1 class="t-32 over-title">${title}</h1>
       <p class="muted over-sub">${motive(core, reason, winner, seat, foe)}</p>
     </header>

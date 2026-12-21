@@ -1,6 +1,7 @@
 /* En ligne : duel classé du mode Classique (js/ui/online.js ; plan : docs/plan-matchmaking.md, section 3).
    Accueil (bandeau de recherche, pastille de l'onglet Jouer), page En ligne, recherche, adversaire trouvé, compte à
-   rebours et bandeau en partie, fin du duel, étiquettes de l'historique et du profil.
+   rebours, bandeau et bouton Fion en partie, fin du duel, étiquettes de l'historique et du profil.
+   Provocations (bouton, feuille, bulles) : css/taunts.css.
    Jetons et composants communs : css/app.css. Grand écran : css/wide-online.css. Préfixe : .ol-
    Rien ici ne touche un écran hors En ligne : chaque règle passe par une classe .ol-* (ou .is-online, .s-search). */
 
@@ -119,6 +120,22 @@ body[data-screen="found"] #shell { padding-bottom: var(--safe-b); }
 .ol-gband b { font-variant-numeric: tabular-nums lining-nums; }
 .ol-no-undo, .ol-no-clear { visibility: hidden; }
 
+/* Fion (PROTO 2) : le bouton chez les deux joueurs, dans la ligne d'aide, à sa hauteur (rien ne bouge autour) ; la
+   place vide de « Vider la sélection » lui cède la sienne. Une lueur dorée qui vacille comme une chandelle : la
+   lumière scintille, la forme reste fixe. La consigne tient sur deux lignes au plus. */
+.game.is-online .sel-line:has(.ol-fion) .ol-no-clear { display: none; }
+.ol-fion.btn { flex: none; min-height: 44px; padding: 4px 20px; font-size: 25px; line-height: 1; white-space: nowrap; filter: drop-shadow(0 0 5px rgba(243, 207, 114, 0.7)); animation: ol-fion-glow 1.9s linear infinite; }
+.ol-fion.btn:disabled { animation: none; filter: none; }
+.sel-text.ol-fion-tip { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; }
+@keyframes ol-fion-glow {
+  0%, 100% { filter: drop-shadow(0 0 5px rgba(243, 207, 114, 0.7)); }
+  17% { filter: drop-shadow(0 0 7px rgba(243, 207, 114, 0.95)); }
+  31% { filter: drop-shadow(0 0 4px rgba(243, 207, 114, 0.5)); }
+  46% { filter: drop-shadow(0 0 7px rgba(243, 207, 114, 0.9)); }
+  63% { filter: drop-shadow(0 0 5px rgba(243, 207, 114, 0.62)); }
+  80% { filter: drop-shadow(0 0 8px rgba(243, 207, 114, 1)); }
+}
+
 /* ---------- Fin du duel ---------- */
 
 .ol-over-actions { flex-wrap: wrap; }
@@ -127,6 +144,9 @@ body[data-screen="found"] #shell { padding-bottom: var(--safe-b); }
 .ol-rematch.is-asked { animation: ol-ask 1.6s var(--ease) 2; }
 @keyframes ol-ask { 50% { transform: scale(1.02); } }
 .ol-you { font: 600 var(--fs-13) / 1 var(--font-label); letter-spacing: 0.03em; color: var(--accent); }
+/* provocations (js/ui/taunts.js) : le bouton en haut à droite de l'en-tête, le titre garde le centre */
+.ol-over .over-head:has(> .ol-over-taunt) { position: relative; padding-inline: 44px; }
+.ol-over-taunt { position: absolute; top: 4px; right: -8px; }
 
 /* ---------- Historique (Classement, Parties), profil, onglet Table ---------- */
 
@@ -145,4 +165,5 @@ body[data-screen="found"] #shell { padding-bottom: var(--safe-b); }
   .ol-face:first-child { opacity: 1; }
   .ol-side-me, .ol-side-foe, .ol-found-vs, .ol-rematch.is-asked { animation: none; }
   .ol-range-band, .ol-clock-bar::after { transition: none; }
+  .ol-fion.btn { animation: none; }
 }

@@ -10,7 +10,7 @@
 // coups à partir de l'état public reçu, comme le ferait l'app.
 import * as G from '../../js/game.js';
 import { plan } from '../../js/bot.js';
-import { PROTO, T, ERR, END, MATCH, CLOSE_REPLACED, resultId } from '../../js/online/proto.js';
+import { PROTO, T, ERR, END, MATCH, CLOSE_REPLACED, TAUNTS, resultId } from '../../js/online/proto.js';
 
 const BASE = (process.argv[2] || 'http://127.0.0.1:9051').replace(/\/$/, '');
 const SCALE = Number(process.argv[process.argv.indexOf('--scale') + 1]) || 0.1;
@@ -179,14 +179,14 @@ function move(g) {
 }
 
 /** Joue jusqu'à la fin de la manche ; `hook(state)` peut tenter des tricheries en route. */
-async function playOut(d, hook) {
+async function playOut(d, hook, pick = move) {
   const { a, byseat } = d;
   let st = a.lastState();
   let moves = 0;
   while (st.phase === MATCH.playing) {
     if (hook) await hook(st);
     st = a.lastState();
-    const mv = move(st.game);
+    const mv = pick(st.game);
     byseat[st.game.current].send({ t: 'do', rev: st.rev, ...mv });
     moves++;
     const rev = st.rev;
@@ -269,6 +269,7 @@ async function main() {
 
   /* ---------- Partie entière par intentions ---------- */
   let dA;
+  let tauntB = 0;
   {
     const before = { a: await trophiesOf(pa.id), b: await trophiesOf(pb.id) };
     dA = await duel(pa, pb);
@@ -288,6 +289,26 @@ async function main() {
     intr.send({ t: 'join', proto: PROTO, ticket: '0'.repeat(32) });
     ok((await intr.wait((m) => m.t === 'error')).code === ERR.ticket, 'join avec un mauvais jeton → error ticket');
     ok((await intr.closed) === 1000, 'et la connexion est fermée');
+    const old = new Client('ancien', `/api/match/${match}`);
+    await old.opened;
+    old.send({ t: 'join', proto: PROTO - 1, ticket: fa.ticket });
+    ok((await old.wait((m) => m.t === 'error')).code === ERR.update, `join avec PROTO ${PROTO - 1} (bon jeton) → error update`);
+    ok((await old.closed) === 1000, 'et la connexion est fermée');
+    // provocations (PROTO 2) : renvoyées aux deux places, délai par place, jamais dans rev
+    a.send({ t: 'taunt', id: TAUNTS[0] });
+    const ta = await a.wait((m) => m.t === 'taunt', 4000, 'taunt');
+    const tb = await b.wait((m) => m.t === 'taunt', 4000, 'taunt');
+    ok(ta.seat === fa.seat && ta.id === TAUNTS[0] && tb.seat === fa.seat && tb.id === TAUNTS[0], 'taunt → { t: taunt, seat, id } reçu par les deux places, émetteur compris');
+    a.send({ t: 'taunt', id: TAUNTS[1] }); // trop tôt
+    a.send({ t: 'taunt', id: 'inconnu' });
+    b.send({ t: 'taunt', id: TAUNTS[2] }); // l'autre place a son propre délai
+    tauntB = Date.now();
+    const tb2 = await a.wait((m) => m.t === 'taunt', 4000, 'taunt de B');
+    ok(tb2.seat === fb.seat && tb2.id === TAUNTS[2], 'taunt de l\'autre place aussitôt après : accepté');
+    await sleep(300);
+    ok(![...a.log, ...b.log].some((m) => m.t === 'taunt' && (m.id === TAUNTS[1] || m.id === 'inconnu')), 'taunt trop tôt ou id inconnu → ignoré');
+    ok(![...a.log, ...b.log].some((m) => m.t === 'no'), 'taunt refusé : aucun no');
+    ok(a.lastState().rev === st0.rev, 'les provocations ne font pas monter rev');
     const intr2 = new Client('intrus2', `/api/match/${match}`);
     await intr2.opened;
     intr2.send({ t: 'do', rev: st0.rev, a: 'roll' });
@@ -298,8 +319,28 @@ async function main() {
     const res = await lr.wait((m) => m.t === 'resume' || m.t === 'queued');
     ok(res.t === 'resume' && res.match === match, 'hello pendant un duel → resume { match }', res);
     let cheats = 0;
+    let fions = 0;
+    // « Fion » (PROTO 2) : la première fois qu'il reste 3 dés lancés, les deux places le crient au même rev
+    const race = async (st) => {
+      fions++;
+      const me = byseat[st.game.current];
+      const other = byseat[1 - st.game.current];
+      const [n1, n2] = [me.log.length, other.log.length];
+      me.send({ t: 'do', rev: st.rev, a: 'fion' });
+      other.send({ t: 'do', rev: st.rev, a: 'fion' });
+      const next = await a.wait((m) => m.t === 'state' && m.rev > st.rev, 4000, 'state après Fion');
+      await sleep(300);
+      const nos = [...me.log.slice(n1), ...other.log.slice(n2)].filter((m) => m.t === 'no');
+      const l = next.game.last ?? {};
+      ok(next.rev === st.rev + 1 && l.type === 'fion', `Fion crié par les deux au même rev : un seul appliqué (par ${l.by === st.game.current ? 'le lanceur' : 'l\'adversaire'}, ${l.wrong ? 'à tort' : 'juste'})`, l);
+      ok(nos.length === 1 && nos[0].why === 'rev', 'le second Fion → no (rev)', nos);
+      const after = a.log.filter((m) => m.t === 'state' && m.rev > st.rev + 1);
+      ok(after.length === 0, 'rien d\'autre n\'a été appliqué', after.length);
+      for (const c of [me, other]) c.mark = c.log.length; // le no et les state de la course sont lus
+    };
     const hook = async (st) => {
       const g = st.game;
+      if (!fions && G.canCallFion(g) && !g.finalRound) return race(st);
       if (cheats || !g.turn.roll || !G.rollScores(g) || g.turn.selection.length) return;
       cheats++;
       const me = byseat[g.current];
@@ -312,9 +353,15 @@ async function main() {
       ok((await me.wait((m) => m.t === 'no')).why === 'rev', 'do avec un rev périmé → no (rev)');
       me.send({ t: 'do', rev: st.rev, a: 'farkle' });
       ok((await me.wait((m) => m.t === 'no')).why === 'scores', '« rien ne marque » alors que le lancer marque → no (scores)');
-      for (const a2 of ['tdb', 'fion', 'undo']) {
+      for (const a2 of ['tdb', 'undo']) {
         me.send({ t: 'do', rev: st.rev, a: a2 });
         ok((await me.wait((m) => m.t === 'no')).why === 'action', `do ${a2} → no (action)`);
+      }
+      if (!G.canCallFion(g)) {
+        me.send({ t: 'do', rev: st.rev, a: 'fion' });
+        ok((await me.wait((m) => m.t === 'no')).why === 'fion', `do fion sans 3 dés lancés (${g.turn.diceLeft} en main) → no (fion)`);
+        other.send({ t: 'do', rev: st.rev, a: 'fion' });
+        ok((await other.wait((m) => m.t === 'no')).why === 'fion', 'do fion de l\'adversaire, hors de son tour, sans 3 dés → no (fion), pas (turn)');
       }
       me.send({ t: 'do', rev: st.rev, a: 'toggle', c: 42 });
       ok((await me.wait((m) => m.t === 'no')).why === 'illegal', 'toggle d\'un dé absent → no (illegal)');
@@ -327,9 +374,20 @@ async function main() {
     };
     const t0 = Date.now();
     const sentBefore = a.sent + b.sent;
-    const { st, moves } = await playOut(dA, hook);
+    // jusqu'à la course au Fion : garder un seul 1 ou 5 à la fois, pour arriver vite à 3 dés en main
+    const steer = (g) => {
+      if (fions || !g.turn.roll || !G.rollScores(g) || g.turn.diceLeft <= 3) return move(g);
+      const one = g.turn.roll.find((d) => d.v === 1 || d.v === 5);
+      const have = G.selectionColors(g);
+      if (!one) return move(g);
+      if (!have.length) return { a: 'toggle', c: one.c };
+      if (have.length === 1 && have[0] === one.c) return { a: 'keep' };
+      return move(g);
+    };
+    const { st, moves } = await playOut(dA, hook, steer);
     ok(st.phase === MATCH.over && Math.max(...st.game.players.map((p) => p.score)) >= 3000, `partie finie au score en ${moves} intentions (${Date.now() - t0} ms) : ${st.game.players.map((p) => p.score).join(' – ')}`);
     ok(cheats === 1, 'tricheries tentées en cours de partie');
+    ok(fions === 1, 'course au Fion jouée en cours de partie');
     const ov = await a.wait((m) => m.t === 'over', 6000, 'over');
     await b.wait((m) => m.t === 'over', 6000, 'over');
     ok(ov.reason === END.score && Array.isArray(ov.deltas) && ov.deltas.length === 2, `over : reason score, deltas ${JSON.stringify(ov.deltas)}`);
@@ -377,6 +435,11 @@ async function main() {
     ok(ov.deltas[loser] < 0 || ov.deltas[loser] === 0, `abandon : écart du perdant ${ov.deltas[loser]}`);
     const r = (await req('GET', '/api/results?limit=20')).data.results.find((x) => x.gameId === resultId(match, 2));
     ok(r && r.end === END.resign && r.players[loser].score === 0 && r.players[1 - loser].score === 1 && Number.isInteger(r.players[loser].real), 'résultat de forfait : scores de la note 1 et 0, vrais scores à part (real)', r?.players);
+    // provocation sur l'écran de fin (après la revanche : attendre T.taunt plus tôt ferait passer son délai)
+    await sleep(Math.max(0, tauntB + T.taunt + 200 - Date.now()));
+    b.send({ t: 'taunt', id: TAUNTS[3] });
+    const tov = await a.wait((m) => m.t === 'taunt', 4000, 'taunt (fin)');
+    ok(tov.seat === dA.fb.seat && tov.id === TAUNTS[3], `taunt sur l'écran de fin (après ${T.taunt} ms) → accepté`);
     await Promise.all([a.close(), b.close()]);
   }
 
@@ -402,11 +465,16 @@ async function main() {
     const moved = await a2.wait((m) => m.t === 'state' && m.rev === back.rev + 1, 4000, 'state après reprise');
     ok(!!moved.game.turn.roll, 'la partie se poursuit après la reprise');
     // une troisième connexion avec le même jeton remplace la précédente
+    a2.send({ t: 'taunt', id: TAUNTS[4] });
+    await b.wait((m) => m.t === 'taunt' && m.id === TAUNTS[4], 4000, 'taunt avant remplacement');
     const a3 = new Client('A3', `/api/match/${match}`);
     await a3.opened;
     a3.send({ t: 'join', proto: PROTO, ticket: fa.ticket });
     await a3.wait((m) => m.t === 'state');
     ok((await a2.closed) === CLOSE_REPLACED, `même place rejointe ailleurs : l'ancienne connexion est fermée (${CLOSE_REPLACED})`);
+    a3.send({ t: 'taunt', id: TAUNTS[5] });
+    await sleep(300);
+    ok(!b.log.some((m) => m.t === 'taunt' && m.id === TAUNTS[5]), 'connexion remplacée : le délai des provocations est repris (trop tôt → ignoré)');
     // absence : A part et ne revient pas
     const t0 = Date.now();
     a3.close();
@@ -433,6 +501,9 @@ async function main() {
     const d = await duel(pg, ph, { ready: false });
     const { a, b, fa, fb } = d;
     const sinceA = (d.la.log.find((m) => m.t === 'queued') || {}).since;
+    a.send({ t: 'taunt', id: TAUNTS[0] });
+    await sleep(300);
+    ok(![...a.log, ...b.log].some((m) => m.t === 'taunt'), 'taunt pendant l\'attente « prêt » → ignoré');
     a.send({ t: 'ready' });
     const ov = await a.wait((m) => m.t === 'over', TT.ready + 4000, 'over (annulé)');
     ok(ov.reason === END.cancel && ov.winner === null && JSON.stringify(ov.deltas) === '[0,0]', 'un seul prêt : duel annulé, rien de compté');

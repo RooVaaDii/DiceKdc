@@ -22,6 +22,7 @@ import * as profileView from './ui/profile.js';
 import * as mineView from './ui/mine.js';
 import * as meView from './ui/me.js';
 import * as onlineView from './ui/online.js';
+import * as taunts from './ui/taunts.js';
 import { revealPlayers, revealOpen } from './ui/reveal.js';
 import * as modals from './ui/modals.js';
 import * as gameScreen from './ui/game.js';
@@ -45,7 +46,7 @@ const PANES = { table: tableView, classement: rankingView, regles: rulesView, pr
 const ACTIONS = {};
 function mergeActions() {
   for (const k of Object.keys(ACTIONS)) delete ACTIONS[k];
-  for (const v of [gameView, setupView, draftView, campView, overView, tableView, rankingView, rulesView, profileView, meView, modals, onlineView, ossView]) Object.assign(ACTIONS, v.actions ?? {});
+  for (const v of [gameView, setupView, draftView, campView, overView, tableView, rankingView, rulesView, profileView, meView, modals, onlineView, taunts, ossView]) Object.assign(ACTIONS, v.actions ?? {});
 }
 
 /* ------------------------------------------------------------------ */
@@ -98,6 +99,7 @@ function render() {
   view.after?.(g, core);
   keys.decorate();
   onlineView.sync(core);
+  taunts.sync(core);
   if (prevScreen !== screen) deskScreen(screen);
   rankingView.sync(core, 'game');
   keepAwake(!!g && g.phase !== 'over');
@@ -246,9 +248,11 @@ function announce(ev) {
   } else if (ev.type === 'fion') {
     core.vibrate([40, 30, 120]);
     const by = game.players[ev.by]?.name ?? '';
+    // duel en ligne : le Fion se touche (bouton), il ne se crie pas
+    const first = game.online ? 'l’a touché le premier' : 'l\'a dit le premier';
     if (ev.wrong) say('Fion à tort !', { tone: 'bad', sub: ev.by === ev.player ? `${name} : pas de paire, rien ne marque${ev.points ? ` (${fmt(ev.points)} perdus)` : ''}` : `${by} : pas de paire, −${fmt(ev.penalty ?? 0)}`, ms: 2400, now: true });
     else if (ev.by === ev.player) say('Fion !', { tone: 'accent', sub: `${name} fait un brelan de ${ev.face}${ev.hot ? ' : main chaude, il relance tout' : ''}`, ms: 2400, now: true });
-    else say('Fion !', { tone: 'bad', sub: `${by} l'a dit le premier : ${name} perd tout${ev.points ? ` (${fmt(ev.points)})` : ''}`, ms: 2400, now: true });
+    else say('Fion !', { tone: 'bad', sub: `${by} ${first} : ${name} perd tout${ev.points ? ` (${fmt(ev.points)})` : ''}`, ms: 2400, now: true });
   } else if (ev.type === 'bank') {
     core.vibrate(ev.points >= 1500 ? [40, 30, 40, 30, 80] : 30);
     let sub = '';
@@ -293,6 +297,10 @@ function onLive() {
 /** core.online a changé : adversaire trouvé (fenêtres refermées, l'écran du duel au premier plan), pastille de
  *  l'onglet Jouer pendant une recherche, puis redessin. */
 function onOnline(kind) {
+  // provocation reçue : sa bulle (hors de #app), sans redessiner l'écran
+  if (kind === 'taunt') return taunts.onTaunt(core);
+  // « Fion » touché trop tard (l'autre l'a touché le premier, ou la main a changé) : rien de grave, l'état fait foi
+  if (kind === 'fion-late') core.toast('Trop tard !', { sub: 'La main a déjà changé.', ms: 1600 });
   const prev = onlineView.onChange(core, kind);
   const ph = core.online?.phase ?? 'idle';
   if (ph !== prev && (ph === 'found' || (ph === 'playing' && prev !== 'over'))) {

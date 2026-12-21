@@ -33,7 +33,9 @@ function devScale(env) {
 function timesFor(env) {
   const k = devScale(env);
   if (!k) return T;
-  const t = Object.fromEntries(Object.entries(T).map(([key, v]) => [key, key === 'strikes' ? v : Math.round(v * k)]));
+  // strikes : un nombre, pas un délai ; taunt : anti-spam des provocations, sans rien qui l'attende (le réduire ferait
+  // accepter sous wrangler dev des rafales que la production refuse)
+  const t = Object.fromEntries(Object.entries(T).map(([key, v]) => [key, key === 'strikes' || key === 'taunt' ? v : Math.round(v * k)]));
   // l'app envoie `ready` T.foundScreen après `found` (délai non réduit, il est dans l'app) : une fenêtre plus courte
   // annulerait tout duel joué depuis l'app sous wrangler dev
   t.ready = Math.max(t.ready, T.foundScreen + 2_000);
@@ -421,6 +423,15 @@ export class Match extends DurableObject {
       if (r.ended) await this.finish();
       return;
     }
+    if (msg.t === 'taunt') {
+      // Provocation : jamais stockée dans le duel ni rejouée. L'heure de la dernière acceptée est dans l'attachement
+      // de la connexion (survit à l'hibernation). Refusée (id inconnu, trop tôt, mauvaise phase) : ignorée en silence.
+      const a = attachment(ws) ?? { seat };
+      if (!R.taunt(m, seat, msg.id, now, a.taunt, this.t).ok) return;
+      ws.serializeAttachment({ ...a, taunt: now });
+      this.broadcast({ t: 'taunt', seat, id: msg.id });
+      return;
+    }
     if (msg.t === 'resign') {
       const r = R.resign(m, seat, now, this.t);
       if (!r.changed) return;
@@ -457,8 +468,11 @@ export class Match extends DurableObject {
     if (!m) return refuse(ERR.gone);
     const seat = R.seatOf(m, msg.ticket);
     if (seat < 0) return refuse(ERR.ticket);
+    // délai des provocations : repris de la connexion remplacée si elle est encore ouverte (sinon, il repart de zéro)
+    const prev = [ws, ...this.sockets(seat)].map((w) => attachment(w)).filter((x) => x?.seat === seat && Number.isFinite(x.taunt));
+    const taunt = prev.length ? Math.max(...prev.map((x) => x.taunt)) : null;
     for (const w of this.sockets(seat)) if (w !== ws) close(w, CLOSE_REPLACED, 'remplacée');
-    ws.serializeAttachment({ seat });
+    ws.serializeAttachment(taunt === null ? { seat } : { seat, taunt });
     const x = R.connect(m, seat);
     if (x !== m) await this.save(x);
     send(ws, R.stateMsg(this.m, seat, Date.now()));

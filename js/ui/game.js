@@ -2,8 +2,10 @@
 // pouvoirs, actions, relance tenue. Rendu simple sur les composants de css/app.css ; la mise en page
 // propre à l'écran va dans css/game.css.
 // Duel en ligne (game.online, js/ui/online.js) : compte à rebours sur la case du joueur qui joue, bandeau sur le
-// tapis (connexion perdue, délais dépassés) ; ni Annuler, ni Trou de bite ni Fion, ni vidage de la sélection
-// (le serveur ne connaît que lancer, garder un dé, relancer, encaisser, rien ne marque).
+// tapis (connexion perdue, délais dépassés) ; ni Annuler, ni Trou de bite, ni vidage de la sélection (le serveur ne
+// connaît que lancer, garder un dé, relancer, encaisser, rien ne marque, et Fion). Fion (PROTO 2) : bouton chez les
+// deux joueurs, une fois les dés posés, quel que soit le tour ; le premier qui le touche (core.online.intent).
+// Provocations (js/ui/taunts.js) : bouton à la place d'Annuler ; leurs bulles s'ancrent sur [data-taunt-seat].
 //
 // Contrat avec app.js : render(game, core) -> html, after(game, core), actions { 'game-*' },
 // onAct(), settle(), leave(), busyUntil() (fin du lancer affiché, les bots attendent), rollsShown().
@@ -30,6 +32,7 @@ import * as C from '../campaign/engine.js';
 import { isDesk, isWide } from './wide.js';
 import { logHtml } from './ranking.js';
 import { clockHtml, bandHtml, isOnlineGame } from './online.js';
+import * as taunts from './taunts.js';
 
 const $app = () => document.getElementById('app');
 const reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -201,6 +204,7 @@ function scoreboard(core, g) {
   const queue = G.lastTurnQueue(g);
   const me = core.mySeat();
   const duel = g.players.length === 2;
+  const online = isOnlineGame(g);
   const items = g.players
     .map((p, i) => {
       const on = i === g.current;
@@ -212,7 +216,7 @@ function scoreboard(core, g) {
       const mine = i === me ? '<span class="score-me">vous</span>' : '';
       const name = `<span class="score-name">${start}${bot}<span class="score-n">${core.esc(p.name)}</span>${mine}</span>`;
       const crest = headHtml(core.headOf(p), `score-crest${on ? ' on' : ''}`).replace(/<\/span>$/, `${start}${bot}${mine}</span>`);
-      return `<button class="score ${on ? 'is-current' : ''} ${last ? 'is-last' : ''}${duel ? ` duel-${i ? 'r' : 'l'}` : ''}" type="button" data-key="p${i}" data-act="game-profile" data-i="${i}" ${on ? 'aria-current="true"' : ''} aria-label="${core.esc(p.name)}${i === g.starter ? ' (a commencé)' : ''}, ${core.fmt(p.score)} points${last ? ', dernier tour' : ''}">
+      return `<button class="score ${on ? 'is-current' : ''} ${last ? 'is-last' : ''}${duel ? ` duel-${i ? 'r' : 'l'}` : ''}" type="button" data-key="p${i}" data-act="game-profile" data-i="${i}"${online ? ` data-taunt-seat="${i}"` : ''} ${on ? 'aria-current="true"' : ''} aria-label="${core.esc(p.name)}${i === g.starter ? ' (a commencé)' : ''}, ${core.fmt(p.score)} points${last ? ', dernier tour' : ''}">
         ${crest}<span class="score-txt">${name}<span class="score-pts" data-pts="${p.score}">${core.fmt(p.score)}</span></span>${clockHtml(core, g, i)}
       </button>`;
     });
@@ -222,7 +226,7 @@ function scoreboard(core, g) {
     <button id="game-burger" class="icon-btn" type="button" data-act="menu-open" aria-haspopup="dialog" aria-label="Menu de la partie">${core.ico('menu')}</button>
     ${`<p class="goal" aria-label="${g.finalRound ? 'Dernier tour' : `Objectif ${core.fmt(g.target)} points`}">${lys('goal-lys')}${g.finalRound ? '<span class="goal-last">Dernier tour</span>' : `<span class="goal-k">Objectif</span> <span class="goal-v num">${core.fmt(g.target)}</span>`}${lys('goal-lys')}</p>`}
     <button class="icon-btn sel-open" type="button" data-act="game-bareme" aria-haspopup="dialog" aria-label="Barème des points">${core.ico('book')}</button>
-    ${isOnlineGame(g) ? '<span class="icon-btn ol-no-undo" aria-hidden="true"></span>' : `<button id="btn-undo" class="icon-btn" type="button" data-act="undo" ${core.canUndo() ? '' : 'disabled'} aria-label="Annuler la dernière action">${core.ico('undo')}</button>`}
+    ${online ? taunts.openButton(core) || '<span class="icon-btn ol-no-undo" aria-hidden="true"></span>' : `<button id="btn-undo" class="icon-btn" type="button" data-act="undo" ${core.canUndo() ? '' : 'disabled'} aria-label="Annuler la dernière action">${core.ico('undo')}</button>`}
   </header>
   <div class="scores${duel ? ' is-duel' : ''}" aria-label="Scores">${board}</div>`;
 }
@@ -281,10 +285,16 @@ export function render(g, core) {
   const virtual = !!g.virtual;
   const powered = G.isPowers(g);
   const duel = isOnlineGame(g);
-  // en ligne : pas de règles orales (décision D6 du plan matchmaking)
+  // en ligne : pas de Trou de bite (décision D6 du plan matchmaking) ; Fion depuis PROTO 2 (fionDuel, plus bas)
   const tdbOn = !duel && G.canTdb(g);
   // règles orales : « Trou de bite » ou « Fion », le premier qui le dit
   const oral = duel ? null : tdbOn ? 'tdb' : G.canFion(g) || G.canCallFion(g) ? 'fion' : null;
+  // duel : « Fion » chez les deux, une fois les dés posés (rien de révélé avant l'arrêt du lancer, mêmes chances) ;
+  // retiré pour qui vient de le toucher à tort sur ce lancer (le moteur l'accepterait encore : −500 de plus)
+  const mySeat = g.online?.seat;
+  const fionOpen = duel && virtual && G.canCallFion(g) && !(g.last?.type === 'fion' && g.last.wrong && g.last.by === mySeat);
+  const fionDuel = fionOpen && landed(g);
+  fionWait = fionOpen && !fionDuel;
   const info = G.selectionInfo(g);
   if (picking !== null && (!powered || virtual || !G.colorFree(g, picking))) picking = null;
   const dead = virtual && t.roll && !G.rollScores(g);
@@ -309,6 +319,9 @@ export function render(g, core) {
   } else if (virtual && oral === 'fion') {
     selText = g.campaign ? 'Une paire sur 3 dés : le premier qui le dit !' : 'Une paire ? Le premier qui crie « Fion »… à tort, ça coûte';
     selCls = 'tdb';
+  } else if (fionDuel) {
+    selText = `Une paire ? Le premier qui touche Fion… À tort : ${g.current === mySeat ? 'tour perdu' : `−${core.fmt(G.FION_WRONG)}`}`;
+    selCls = 'tdb ol-fion-tip';
   } else if (cur.bot) selText = `${core.esc(cur.name)} ${t.roll ? 'réfléchit…' : 'prend les dés…'}`;
   else if (!local && (core.live.active || duel)) selText = `${core.esc(cur.name)} joue${virtual ? '…' : ' sur son appareil…'}`;
   else if (dead) {
@@ -335,7 +348,11 @@ export function render(g, core) {
   const cols = [1, 1, 2, 3, 2, 3, 3][nDice] ?? 3;
   const canClear = t.selection.length > 0 && local && !(virtual && dead);
   // « Trou de bite » : bouton en vue quand les dés de l'app font 2-2, 4-4, 6-6 ; discret avec les vrais dés
-  const tdbBtn = oral && virtual ? `<button class="chip tdb-btn is-on" type="button" data-act="game-oral">${oral === 'tdb' ? 'Trou de bite !' : 'Fion !'}</button>` : '';
+  const tdbBtn = oral && virtual
+    ? `<button class="chip tdb-btn is-on" type="button" data-act="game-oral">${oral === 'tdb' ? 'Trou de bite !' : 'Fion !'}</button>`
+    : fionDuel
+      ? `<button class="btn btn-primary ol-fion" type="button" data-act="game-fion" data-key="ol-fion"${core.online?.canFion?.() ? '' : ' disabled'}>Fion !</button>`
+      : '';
   // vrais dés (hors campagne et duel) : le bouton reste toujours là ; la feuille dit ce qui s'applique
   const realOral = !virtual && !duel && !g.campaign && g.phase === 'playing';
   const tdbAct = (oral || realOral) && !virtual ? `<button id="btn-tdb" class="btn btn-secondary" type="button" data-act="game-oral">${g.campaign ? 'Cri de guerre' : 'Règles orales'}</button>` : '';
@@ -378,6 +395,14 @@ export function render(g, core) {
 /* ------------------------------------------------------------------ */
 
 const rollKey = (g) => `${g.id}:${g.current}:${g.round}:${g.turn.rolls}:${g.turn.hotDice}:${g.turn.roll ? 'r' : 'h'}`;
+
+/** Le lancer affiché est posé : déjà passé par after() (lancé ou posé), ni en vol, ni en attente de la mise de côté. */
+function landed(g) {
+  const rk = rollKey(g);
+  return rk === lastKey && !V3.flying(rk) && wait3d !== rk && Date.now() >= busyUntil();
+}
+let fionWait = false; // duel : Fion possible, bouton retenu jusqu'à l'arrêt des dés (redessin prévu dans after)
+let fionTimer = 0;
 
 // Dame Fortune relance tout le lancer sous la même clé : nouveau lancer affiché, une seule fois par coup.
 let fortuneSeen = '';
@@ -768,6 +793,10 @@ export function after(g, core) {
   V3.prune(key, keep);
   // lancer à l'écran sans cubes ni lancer prévu : il part en 3D (jamais de dés 2D tant que la 3D marche)
   if (g.turn.roll && wait3d !== key && !(fresh && sameGame && !settling) && !V3.flying(key) && !V3.placed(key)) queueMicrotask(rescue3d);
+  // duel, Fion possible : le bouton paraît au redessin qui suit l'arrêt des dés (lancer 2D compris, sans redessin à lui)
+  clearTimeout(fionTimer);
+  fionTimer = 0;
+  if (fionWait) fionTimer = setTimeout(() => coreRef?.render(), Math.max(80, busyUntil() - Date.now() + 40));
 }
 
 /* ------------------------------------------------------------------ */
@@ -785,6 +814,9 @@ export function settle() {
 }
 
 export function leave() {
+  clearTimeout(fionTimer);
+  fionTimer = 0;
+  fionWait = false;
   shownPts.clear();
   clearInterval(faceTimer);
   clearTimeout(setTimer);
@@ -867,6 +899,8 @@ export const actions = {
     if (!g?.campaign) return modals.openOral(core);
     CUI.openCry(core, G.canTdb(g) && G.canFion(g) && !g.virtual ? null : G.canTdb(g) ? 'tdb' : 'fion');
   },
+  // duel : le premier qui touche Fion (les deux places, quel que soit le tour) ; le serveur tranche
+  'game-fion': (_el, core) => core.online?.intent('fion'),
   'game-bareme': (_el, core) => openBareme(core),
   'game-profile': (el, core) => openProfile(core, Number(el.dataset.i)),
 };

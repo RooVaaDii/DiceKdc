@@ -11,10 +11,21 @@
 // notice, target, busy, skew (ajouts, voir plus bas). Actions : search, cancel, resign, rematch, leave,
 // refreshCount (contrat), plus intent, isMyTurn, resume, serverNow (ajouts).
 //
+// PROTO 2 :
+//   Fion      intent('fion') part des DEUX places, quel que soit le tour (ANYONE), quand G.canCallFion(vue) ;
+//             rien n'est appliqué sur place, l'état du serveur tranche. canFion() : le bouton peut partir.
+//             Course perdue (ou fenêtre refermée) : `no` -> changement 'fion-late' (late : heure locale), pas
+//             d'erreur ; l'état qui suit fait foi.
+//   Provoc.   taunt(id) (TAUNTS), en partie ou sur l'écran de fin, T.taunt entre deux (le serveur arbitre) ;
+//             canTaunt(), tauntReadyAt ; changement 'taunt-sent' puis 'taunt-ready' à la fin du délai.
+//             Reçue : taunted = { seat, id, at, n } et changement 'taunt' (info : { seat, id }).
+//             mute : provocations de l'adversaire ignorées ; setMute(on). Remis à faux à chaque nouveau duel
+//             (found, reprise, sortie), gardé pendant la revanche (même adversaire, même duel).
+//
 // Testable sous Node : WebSocket, fetch, horloge, minuteries et stockage s'injectent (tests/online-client.test.js).
 import * as S from './store.js';
-import { toggleRolled } from './game.js';
-import { PROTO, T, TARGET, LOBBY_PATH, MATCH_PATH, ONLINE_PATH, MATCH_ID, CLOSE_REPLACED, ACTIONS, MATCH, END, ERR, CLIENT } from './online/proto.js';
+import { toggleRolled, canCallFion } from './game.js';
+import { PROTO, T, TARGET, LOBBY_PATH, MATCH_PATH, ONLINE_PATH, MATCH_ID, CLOSE_REPLACED, ACTIONS, ANYONE, TAUNTS, MATCH, END, ERR, CLIENT } from './online/proto.js';
 
 /** Même rythme que la table (js/live.js) : ping toutes les 15 s, connexion jugée morte après 40 s de silence. */
 const PING_EVERY = 15_000;
@@ -149,6 +160,27 @@ export class Online {
     return this.env.now() + this.skew;
   }
 
+  /** Une intention à hasard (autre que toggle) est partie ou attend : un double appui ne part pas deux fois. */
+  get gesturing() {
+    return [this.inflight, ...this.queue].some((it) => it && it.a !== 'toggle');
+  }
+
+  /** « Fion » peut partir d'ici : partie en cours, connecté, G.canCallFion(vue), aucun geste à hasard en attente. */
+  canFion() {
+    const g = this.view;
+    return this.phase === CLIENT.playing && this.link === 'online' && !!g && canCallFion(g) && !this.fionOut && !this.gesturing;
+  }
+
+  /** Heure locale à partir de laquelle une provocation peut repartir (0 : tout de suite). */
+  get tauntReadyAt() {
+    return this.tauntAt == null ? 0 : this.tauntAt + T.taunt;
+  }
+
+  /** Une provocation peut partir : partie ou écran de fin, connexion ouverte, délai T.taunt écoulé. */
+  canTaunt() {
+    return (this.phase === CLIENT.playing || this.phase === CLIENT.over) && this.seat != null && this.mws?.readyState === OPEN && this.env.now() >= this.tauntReadyAt;
+  }
+
   /** C'est à cet appareil de jouer : partie en cours, son tour, connexion au duel ouverte. */
   isMyTurn() {
     const g = this.view;
@@ -252,7 +284,17 @@ export class Online {
    * l'état qui a répondu à la précédente. Rend false si refusée ici (pas son tour, coup impossible, déjà en cours).
    */
   intent(a, c) {
-    if (!ACTIONS.includes(a) || !this.isMyTurn()) return false;
+    if (!ACTIONS.includes(a)) return false;
+    // « Fion » : les deux places, quel que soit le tour ; rien sur place, on attend l'état (premier reçu, premier servi)
+    if (ANYONE.includes(a)) {
+      if (!this.canFion()) return false;
+      this.fionOut = true;
+      this.queue.push({ a });
+      this.pump();
+      this.changed('sent');
+      return true;
+    }
+    if (!this.isMyTurn()) return false;
     if (a === 'toggle') {
       const prev = this.view;
       const next = toggleRolled(prev, c);
@@ -264,10 +306,36 @@ export class Online {
       return true;
     }
     // un seul geste à hasard en attente : un double appui ne part pas deux fois
-    if ([this.inflight, ...this.queue].some((it) => it && it.a !== 'toggle')) return false;
+    if (this.gesturing) return false;
     this.queue.push({ a });
     this.pump();
     this.changed('sent');
+    return true;
+  }
+
+  /**
+   * Provocation `id` (TAUNTS) : en partie ou sur l'écran de fin, connexion ouverte, T.taunt après la précédente (ici
+   * pour griser le bouton ; le serveur reste l'arbitre). Rien n'est affiché avant le retour du serveur.
+   */
+  taunt(id) {
+    if (!TAUNTS.includes(id) || !this.canTaunt()) return false;
+    if (!this.transmit(this.mws, { t: 'taunt', id })) return false;
+    this.tauntAt = this.env.now();
+    this.env.clearTimeout(this.tauntTimer);
+    this.tauntTimer = this.env.setTimeout(() => {
+      this.tauntTimer = 0;
+      this.changed('taunt-ready');
+    }, T.taunt);
+    this.changed('taunt-sent');
+    return true;
+  }
+
+  /** Faire taire l'adversaire (ses provocations sont ignorées) pour ce duel. Les siennes restent affichées. */
+  setMute(on) {
+    const v = !!on;
+    if (v === this.mute) return false;
+    this.mute = v;
+    this.changed('mute');
     return true;
   }
 
@@ -290,6 +358,7 @@ export class Online {
     this.stopLobby();
     this.closeMatch();
     this.env.clearTimeout(this.readyTimer);
+    this.env.clearTimeout(this.tauntTimer);
   }
 
   /* ---------------------------------------------------------------- */
@@ -313,6 +382,13 @@ export class Online {
     this.rematchBy = new Set();
     this.queue = [];
     this.inflight = null;
+    this.fionOut = false; // « Fion » parti (ou en file), pas encore tranché : ni accepté ni refusé
+    this.late = null; // heure locale du dernier « Fion » arrivé trop tard (`no`)
+    this.mute = false; // provocations de l'adversaire ignorées (nouveau duel : remis à faux)
+    this.taunted = null; // dernière provocation reçue : { seat, id, at, n }
+    this.tauntAt = null; // heure locale de la dernière provocation envoyée
+    if (this.env) this.env.clearTimeout(this.tauntTimer);
+    this.tauntTimer = 0;
     this.readyAt = null;
     this.readyDue = false;
     this.readySent = false;
@@ -604,6 +680,7 @@ export class Online {
     // aucun coup n'attend la reconnexion : l'état du serveur fera foi (toggles pas confirmés compris)
     this.queue = [];
     this.inflight = null;
+    this.fionOut = false;
     const prev = this.view;
     this.view = this.base;
     this.link = 'offline';
@@ -644,14 +721,19 @@ export class Online {
     if (msg.t === 'state') this.onState(msg);
     else if (msg.t === 'over') this.onOver(msg);
     else if (msg.t === 'no') {
-      // intention refusée : l'état qui suit remet tout d'aplomb
-      console.warn('[en ligne] intention refusée', msg.why ?? '');
+      // intention refusée : l'état qui suit remet tout d'aplomb. « Fion » refusé : course perdue (l'autre a touché
+      // le premier) ou fenêtre refermée ; pas une erreur, juste « trop tard »
+      const late = this.fionOut;
+      if (!late) console.warn('[en ligne] intention refusée', msg.why ?? '');
       this.inflight = null;
       this.queue = [];
+      this.fionOut = false;
+      if (late) this.late = this.env.now();
       const prev = this.view;
       this.view = this.base;
-      this.changed('no', { prev, next: this.view, announce: false, why: msg.why ?? null });
-    } else if (msg.t === 'rematch') {
+      this.changed(late ? 'fion-late' : 'no', { prev, next: this.view, announce: false, why: msg.why ?? null });
+    } else if (msg.t === 'taunt') this.onTaunt(msg);
+    else if (msg.t === 'rematch') {
       if (msg.by === 0 || msg.by === 1) this.rematchBy.add(msg.by);
       this.changed('rematch');
     } else if (msg.t === 'error') this.onMatchError(msg.code ?? 'error');
@@ -692,6 +774,9 @@ export class Online {
     this.rev = Number.isInteger(msg.rev) ? msg.rev : this.rev;
     this.base = this.tag(msg.game);
     this.view = this.replay(this.base);
+    // mon « Fion » tranché par le moteur (juste ou à tort) ; refusé, c'est `no` qui le dira
+    const judged = this.base?.last;
+    if (this.fionOut && judged?.type === 'fion' && judged.by === this.seat && JSON.stringify(judged) !== JSON.stringify(prevBase?.last)) this.fionOut = false;
 
     const before = this.phase;
     if (msg.phase === MATCH.ready) {
@@ -732,6 +817,7 @@ export class Online {
     const prev = this.view;
     this.queue = [];
     this.inflight = null;
+    this.fionOut = false;
     if (msg.game) this.base = this.tag(msg.game);
     this.view = this.base;
     const deltas = Array.isArray(msg.deltas) ? msg.deltas : null;
@@ -754,6 +840,16 @@ export class Online {
       }
     }
     this.changed('over', { prev, next: this.view, announce: false });
+  }
+
+  /** Provocation reçue (les deux places la reçoivent, l'émetteur compris) ; celles de l'adversaire muet sont ignorées. */
+  onTaunt(msg) {
+    const seat = msg.seat;
+    if ((seat !== 0 && seat !== 1) || !TAUNTS.includes(msg.id)) return;
+    if (this.phase !== CLIENT.playing && this.phase !== CLIENT.over) return;
+    if (seat !== this.seat && this.mute) return;
+    this.taunted = { seat, id: msg.id, at: this.env.now(), n: (this.taunted?.n ?? 0) + 1 };
+    this.changed('taunt', { seat, id: msg.id });
   }
 
   /** Duel annulé avant de commencer : celui qui était prêt retourne en file ; l'autre revient à idle. */

@@ -1,5 +1,5 @@
 // Service worker : tout est mis en cache pour jouer hors ligne.
-const CACHE = 'des-de-taverne-v97-banniere-2';
+const CACHE = 'des-de-taverne-v98-fion-provocations';
 // Liste générée depuis le disque par tools/assets/gen-precache.cjs : ne pas éditer à la main.
 // precache:start
 const ASSETS = [
@@ -29,6 +29,7 @@ const ASSETS = [
   'css/pointer.css',
   'css/profile.css',
   'css/setup.css',
+  'css/taunts.css',
   'css/wide-game.css',
   'css/wide-online.css',
   'css/wide-panes.css',
@@ -146,6 +147,7 @@ const ASSETS = [
   'js/ui/setup.js',
   'js/ui/shell.js',
   'js/ui/table.js',
+  'js/ui/taunts.js',
   'js/ui/wide.js',
   'js/unlocks.js',
   'js/vendor/dice3d-lib.js',
