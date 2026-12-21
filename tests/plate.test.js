@@ -98,3 +98,36 @@ test('vignettes : cadre et effet en petite bannière, meuble seul, cartes de pre
   }
   assert.match(prestigeCard('baron', 'locked', '3 niveaux'), /verrouillé, encore 3 niveaux/);
 });
+
+test('effet du classement posé par le contrôleur (data-fxh) ; ailleurs dans la chaîne (morph) ; liveShine sans effet', async () => {
+  const lazy = plateHtml(veteran, look({ fx: 'lueur-3' }), { h: 68, rankN: 4 });
+  assert.match(lazy, /data-fx="lueur-3" data-fxh="68"/);
+  assert.ok(!lazy.includes('bfx-lay'));
+  // profil, en ligne, aperçu : sous un conteneur mis à jour sur place, l'effet est dans le modèle
+  const eager = plateHtml(veteran, look({ fx: 'lueur-3' }), { h: 80 });
+  assert.ok(eager.includes('bfx-lay') && !eager.includes('data-fxh'));
+  assert.ok(plateHtml(veteran, look({ fx: 'lueur-3' }), { h: 80, lazyFx: true }).includes('data-fxh="80"'));
+  assert.ok(!plateHtml(veteran, look({ fx: 'aucun' }), { rankN: 1 }).includes('data-fxh'));
+  assert.ok(!plateHtml(veteran, look({ fx: 'lueur-3' }), { fx: false, rankN: 1 }).includes('data-fxh'));
+  const mini = partPreview('fx', 'givre-1', look());
+  assert.ok(mini.includes('bfx-lay') && !mini.includes('data-fxh'));
+  const { liveShine } = await import('../js/ui/plate.js');
+  assert.equal(liveShine(true), undefined);
+  assert.equal(liveShine.length, 0);
+});
+
+test('gemmes : éclats en quatre groupes de deux calques (8 animations), même nombre d’éclats ; rangées de pierres partagées', () => {
+  for (const h of [80, 68]) {
+    const html = plateHtml(veteran, look({ field: 'gemmes', frame: 'royal', fx: 'aucun' }), { h });
+    assert.equal((html.match(/class="rf-glints rf-gl-[sb]"/g) ?? []).length, 8, `h${h}`);
+    assert.ok(!html.includes('rf-glint"'));
+    const big = [...html.matchAll(/class="rf-glints rf-gl-b"[^>]*>(.*?)<\/svg>/g)].reduce((n, m) => n + (m[1].match(/<use href="#rfg/g) ?? []).length, 0);
+    assert.equal(big, h === 80 ? 32 : 28, `éclats h${h}`);
+    // fond et cadre : au plus 16 animations (contrat 5.1) avec le cadre Royal (reflet + 7 étincelles)
+    const anims = (html.match(/class="rf-glints /g) ?? []).length + (html.match(/class="plate-shine"/g) ?? []).length + (html.match(/<i style="--i:\d"><\/i>/g) ?? []).length;
+    assert.equal(anims, 16, `h${h}`);
+    // pierres : deux rangées en defs, reprises par <use y>
+    assert.match(html, /<g id="rf[a-z]*\d+ra">/);
+    assert.ok((html.match(/<use href="#rf\d+r[ab]" y=/g) ?? []).length >= 8);
+  }
+});

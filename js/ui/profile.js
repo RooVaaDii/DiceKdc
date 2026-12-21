@@ -1,6 +1,8 @@
-// Page profil (panneau « profil », arg { id, from }) : la bannière, puis, sur son propre profil, deux onglets
+// Page profil (panneau « profil », arg { id, from, local }) : la bannière, puis, sur un profil de l'appareil, deux onglets
 // Statistiques (ouvert d'office) et Exploits (route des trophées, paliers), et Campagnes dans l'onglet Moi.
-// Le profil de quelqu'un d'autre montre sa bannière et ses statistiques, rien d'autre.
+// Profil de l'appareil (isLocal) : le joueur de l'appareil, le profil d'essai, ou un joueur connu ici (habitués, joueurs
+// de l'écran Jouer) ; sa bannière, son nom et sa tête se modifient. Le profil d'un joueur absent de l'appareil (ouvert
+// depuis le Classement) montre sa bannière et ses statistiques, rien d'autre.
 // La bannière se modifie dans la fenêtre « Ma bannière » (st.edit) : aperçu collé en haut, rubriques collées dessous.
 // Elle est validée par le serveur (PATCH /api/profiles/:id { look }) d'après les paliers atteints.
 import * as U from '../unlocks.js';
@@ -15,6 +17,7 @@ import { statsHtml, scrollRoot } from './ranking.js';
 import { onlineRecord, recordText } from './online.js';
 import { revealFor } from './reveal.js';
 import { meName } from './me.js';
+import * as S from '../store.js';
 import * as CSTORE from '../campaign/store.js';
 import { actions as setupActions } from './setup.js';
 
@@ -60,7 +63,7 @@ function fresh(id) {
   // swap : le contenu glisse à l'arrivée et au changement d'onglet, pas à chaque retouche ;
   // bar : barre Enregistrer déjà montrée (elle ne remonte qu'à son apparition) ;
   // edit : fenêtre « Ma bannière » ouverte, ed : sa rubrique ; draft / head : brouillon du look et de la tête
-  return { id, from: null, load: 'idle', data: null, tab: 'stats', edit: id === ESSAI, ed: 'perso', draft: null, head: null, navX: 0, jump: false, top: false, saving: false, entered: false, swap: true, bar: false };
+  return { id, from: null, local: false, load: 'idle', data: null, tab: 'stats', edit: id === ESSAI, ed: 'perso', draft: null, head: null, navX: 0, jump: false, top: false, saving: false, entered: false, swap: true, bar: false };
 }
 
 const ESSAI_KEY = 'des-de-taverne.essai.v1';
@@ -86,10 +89,27 @@ function essai() {
 const isEssai = () => st.id === ESSAI;
 const profileOf = (core) => (isEssai() ? essai() : core.profiles.get(st.id) ?? st.data?.profile ?? null);
 const headOfP = (core, p) => (p.essai ? p.head : core.headOf(p.name));
+/** Paliers atteints (exploits, médailles, compteurs). */
 const unlockedOf = (p) => new Set(p?.unlocks ?? []);
+/** Droits sur les pièces et les têtes : paliers atteints et droits acquis figés (js/unlocks.js, rightsOf). */
+const rightsOf = (p) => U.rightsOf(p);
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
-/** Son propre profil : l'onglet Moi, le profil d'essai, ou le profil au nom du joueur de l'appareil. */
-const isOwn = (core, p) => !!p && (p.essai || core.paneName() === 'moi' || (!!meName(core) && meName(core).toLowerCase() === p.name.toLowerCase()));
+const fold = (n) => String(n ?? '').trim().toLowerCase();
+/** Profil du joueur de l'appareil (« C'est toi »). */
+const isMe = (core, p) => !!p && !!meName(core) && fold(meName(core)) === fold(p.name);
+/**
+ * Profil de l'appareil, donc modifiable (bannière, nom, tête) et avec ses exploits : l'onglet Moi, le profil d'essai,
+ * le joueur de l'appareil, un habitué de l'appareil, un joueur de l'écran Jouer, ou un profil ouvert depuis l'écran
+ * Jouer (« Profil et bannière »). Un joueur absent de l'appareil (Classement) : lecture seule.
+ */
+const isLocal = (core, p) => {
+  if (!p) return false;
+  if (p.essai || core.paneName() === 'moi' || st.local || isMe(core, p)) return true;
+  const k = fold(p.name);
+  if (S.loadRoster().some((n) => fold(n) === k)) return true;
+  const s = core.getGame?.() ? null : core.getSetup?.();
+  return !!s && (s.names ?? []).some((n, i) => !s.bots?.[i] && fold(n) === k);
+};
 /** Look envoyé au serveur : la forme v2 exacte (les clés de DEFAULT_LOOK, rien d'autre). */
 const lookV2 = (l) => ({ ...Object.fromEntries(Object.keys(U.DEFAULT_LOOK).map((k) => [k, k === 'medals' ? [...(l.medals ?? [])] : l[k] ?? U.DEFAULT_LOOK[k]])), v: U.LOOK_VERSION });
 
@@ -143,7 +163,8 @@ function edButton(core, k, v, inner, { on = false, need = null, label = '', cls 
 function edPanel(core, p, look, head) {
   const { esc } = core;
   const unlocked = unlockedOf(p);
-  const part = (kind, x) => (U.owns(kind, x.id, unlocked) ? null : x.need ?? null);
+  const rights = rightsOf(p);
+  const part = (kind, x) => (U.owns(kind, x.id, rights) ? null : x.need ?? null);
   const tinctRow = (k, title) =>
     `<h4 class="pro-ed-sub">${title}</h4><div class="pro-grid pro-grid-tincture">${U.PARTS.tincture
       .map((t) => edButton(core, k, t.id, `${partSwatch('tincture', t.id, look)}<span>${esc(t.label)}</span>`, { on: look[k] === t.id, need: part('tincture', t), label: `${title} : ${t.label}` }))
@@ -152,7 +173,7 @@ function edPanel(core, p, look, head) {
     case 'perso': {
       const cur = headOfP(core, p);
       return `<div class="pro-grid pro-ed-heads">${HEADS.map((h) =>
-        edButton(core, 'head', h.id, `${headHtml(h.id)}<span>${esc(h.label)}</span>`, { on: head === h.id, need: h.id === cur || U.ownsHead(h.id, unlocked) ? null : U.headNeed(h.id), label: h.label })
+        edButton(core, 'head', h.id, `${headHtml(h.id)}<span>${esc(h.label)}</span>`, { on: head === h.id, need: h.id === cur || U.ownsHead(h.id, rights) ? null : U.headNeed(h.id), label: h.label })
       ).join('')}</div>`;
     }
     case 'cadre':
@@ -305,6 +326,7 @@ export function render(_game, core, arg) {
   const id = arg?.id ?? st.id;
   if (id !== st.id) st = fresh(id);
   if (arg?.from !== undefined) st.from = arg.from;
+  if (arg?.local) st.local = true;
   if (arg?.tab) {
     st.tab = arg.tab;
     arg.tab = null;
@@ -312,7 +334,7 @@ export function render(_game, core, arg) {
   const mine = core.paneName() === 'moi';
   if (!mine && st.tab === 'camps') st.tab = 'stats';
   const p = profileOf(core);
-  const own = isOwn(core, p);
+  const own = isLocal(core, p);
   if (p && !own) st.edit = false;
   if (st.edit && p) {
     return `<div class="pro pro-ed-view" data-view="edit">
@@ -327,7 +349,7 @@ export function render(_game, core, arg) {
       : mine
       ? `<span class="pro-top-r"><button class="btn btn-ghost pro-try" type="button" data-act="me-switch">${core.ico('people', 'pro-top-ico')}Changer de joueur</button></span>`
       : `<span class="pro-top-r">${
-          p && !own
+          p && !isMe(core, p)
             ? `<button class="btn btn-ghost pro-try" type="button" data-act="me-set" data-name="${core.esc(p.name)}">C’est moi</button>`
             : p
               ? '<span class="pro-me-tag">C’est toi</span>'
@@ -669,7 +691,7 @@ export const actions = {
   },
   'pro-rename': (_el, core) => {
     const p = profileOf(core);
-    if (p && isOwn(core, p)) openRename(core, p);
+    if (p && isLocal(core, p)) openRename(core, p);
   },
 };
 

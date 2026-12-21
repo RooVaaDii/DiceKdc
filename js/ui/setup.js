@@ -8,7 +8,7 @@ import { minPlayers } from '../core.js';
 import * as G from '../game.js';
 import { lys, frameHtml, drawFrames } from './art.js';
 import { headHtml, headGridHtml, canPickHead } from '../heads.js';
-import { headNeed, RULE } from '../unlocks.js';
+import { headNeed, RULE, rightsOf } from '../unlocks.js';
 import { PSEUDO_MAX } from '../elo.js';
 import * as S from '../store.js';
 import * as BOT from '../bot.js';
@@ -313,8 +313,8 @@ function openHeads(core, i) {
   core.openModal(
     `<h2 class="sheet-title">La tête de ${core.esc(name)}</h2>
     <p class="sheet-text">Elle suit ce nom à chaque partie, sur tous les appareils.</p>
-    <div class="head-grid">${lockedTappable(headGridHtml({ cur, unlocked: new Set(core.profiles.byName(name)?.unlocks ?? []), act: 'setup-head-pick', extra: `data-i="${i}"` }))}</div>
-    ${core.profiles.byName(name) ? `<button class="btn btn-secondary btn-block" type="button" data-act="setup-profile" data-id="${core.profiles.byName(name).id}">${core.ico('edit')}Profil et armoiries</button>` : ''}`,
+    <div class="head-grid">${lockedTappable(headGridHtml({ cur, unlocked: rightsOf(core.profiles.byName(name)), act: 'setup-head-pick', extra: `data-i="${i}"` }))}</div>
+    ${core.profiles.byName(name) ? `<button class="btn btn-secondary btn-block" type="button" data-act="setup-profile" data-id="${core.profiles.byName(name).id}">${core.ico('edit')}Profil et bannière</button>` : ''}`,
     'heads'
   );
 }
@@ -332,11 +332,11 @@ export const actions = {
   'setup-head': (el, core) => openHeads(core, Number(el.dataset.i)),
   'setup-profile': (el, core) => {
     core.closeModal();
-    core.openPane('profil', { id: el.dataset.id });
+    core.openPane('profil', { id: el.dataset.id, local: true }); // joueur de l'écran Jouer : profil de l'appareil, modifiable
   },
   'setup-head-pick': (el, core) => {
     const name = rowName(core, Number(el.dataset.i));
-    if (!canPickHead(el.dataset.h, new Set(core.profiles.byName(name)?.unlocks ?? []), core.headOf(name))) return lockedHeadToast(core, el.dataset.h);
+    if (!canPickHead(el.dataset.h, rightsOf(core.profiles.byName(name)), core.headOf(name))) return lockedHeadToast(core, el.dataset.h);
     core.closeModal();
     core.pickHead(name, el.dataset.h);
   },

@@ -37,6 +37,7 @@ export function createMatch({ id, now, seats }, t = T) {
       head: s.head ?? null,
       look: s.look ?? null,
       trophies: s.trophies,
+      level: Number.isFinite(s.level) && s.level >= 1 ? s.level : null, // niveau donné par le Lobby (bannière)
       ticket: s.ticket,
       since: s.since ?? now,
       ready: false,
@@ -67,7 +68,7 @@ export function publicGame(game) {
 }
 
 /** Fiche publique d'une place (jamais le jeton). */
-const pubSeat = (s) => ({ pid: s.pid, name: s.name, head: s.head ?? null, look: s.look ?? null, trophies: s.trophies });
+const pubSeat = (s) => ({ pid: s.pid, name: s.name, head: s.head ?? null, look: s.look ?? null, trophies: s.trophies, level: s.level ?? null });
 
 /** Message `state` pour la place `seat` (null : spectateur, inutilisé en V1). */
 export function stateMsg(m, seat, now) {

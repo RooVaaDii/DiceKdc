@@ -6,7 +6,8 @@
 
 /* ---------- Calques ---------- */
 /* débord de --mx (flancs) et --my (haut, bas) unités ; 3 unités = 1cqw (la bannière fait 300 unités de large).
-   Chaque calque est sa propre couche de composition (will-change), rendue quand la bannière est figée. */
+   Chaque calque est sa propre couche de composition (will-change) tant que la bannière s'anime : ce qui bouge dans
+   ses <g> ne fait repeindre que lui (Safari ne compose pas l'intérieur d'un SVG). Rendue quand la bannière est figée. */
 .plate > .bfx-lay {
   --wx: calc(var(--mx, 10) * 1cqw / 3);
   --wy: calc(var(--my, 10) * 1cqw / 3);
@@ -23,7 +24,8 @@
   width: calc(100% + 2 * var(--bw, 0px)); height: calc(100% + 2 * var(--bw, 0px)); pointer-events: none;
   will-change: transform;
 }
-.plate.is-still > .bfx-lay, .plate.is-still .bfx-field,
+.plate.is-still > .bfx-lay, .plate.is-still .bfx-field, .bfx-still .plate > .bfx-lay, .bfx-still .plate .bfx-field,
+.plate.bfx-still > .bfx-lay, .plate.bfx-still .bfx-field,
 html.bfx-hidden .plate > .bfx-lay, html.bfx-hidden .plate .bfx-field { will-change: auto; }
 
 /* ---------- Animations : opacité et transform seulement ---------- */
@@ -120,7 +122,12 @@ html.bfx-hidden .plate > .bfx-lay, html.bfx-hidden .plate .bfx-field { will-chan
 .plate.is-still *, html.bfx-hidden .plate * { animation-play-state: paused !important; }
 .bfx-still .bfx-a, .bfx-a.bfx-still, .bfx-still .plate *, .plate.bfx-still * { animation-play-state: paused !important; }
 /* mouvement réduit : figé, jamais animation: none (les pièces dont la première image vaut opacity 0 disparaîtraient).
-   --sb : image figée choisie quand celle du temps 0 serait vide (givre posé, éclair allumé). */
+   --sb : image figée choisie quand celle du temps 0 serait vide (givre posé, éclair allumé). css/app.css ramène toute
+   animation à 1 ms sans retard (sélecteur *, !important) : durée et retard sont reposés ici, plus précis. */
 @media (prefers-reduced-motion: reduce) {
-  .bfx-a { animation-play-state: paused !important; animation-delay: var(--sb, var(--b, 0s)); }
+  .bfx-a { animation-play-state: paused !important; animation-duration: var(--t, 4s) !important; animation-delay: var(--sb, var(--b, 0s)) !important; }
 }
+/* bannière figée depuis un moment (hors écran, hors budget, mouvement réduit) : chaque pièce animée garde en style
+   propre la valeur de son image figée et son animation est retirée, ce qui rend sa couche de composition ; elle
+   reprend au même instant quand la bannière repart (js/ui/fx.js, bake et unbake). */
+.plate.is-baked * { animation-name: none !important; }

@@ -174,8 +174,11 @@ function seatProfile(core, f) {
   };
 }
 
-/** Niveau de l'adversaire : celui que donne le serveur (message found : foe.level) ; 1 avec un ancien serveur. */
-const foeLevel = (o, seat) => [o.foe?.level, o.players?.[1 - seat]?.level].find((n) => Number.isFinite(n) && n >= 1) ?? 1;
+/**
+ * Niveau de l'adversaire : celui que donne le serveur (found : foe.level, puis state : players[i].level) ; inconnu
+ * (ancien serveur) : undefined, la bannière le calcule alors d'après le profil connu ici (plateHtml, levelOf).
+ */
+const foeLevel = (o, seat) => [o.foe?.level, o.players?.[1 - seat]?.level].find((n) => Number.isFinite(n) && n >= 1);
 
 /* ------------------------------------------------------------------ */
 /* Écran Jouer : bannière, bandeau de recherche, page, recherche       */

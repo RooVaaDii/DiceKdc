@@ -126,7 +126,9 @@ test('fixLook : ne rend jamais null ; pièces verrouillées au défaut, médaill
 test('lookOf : bannière du profil réparée pièce par pièce ; paliers inconnus = confiance', () => {
   const look = { ...U.defaultLook('A'), frame: 'fer' };
   assert.equal(U.lookOf('A', { look, unlocks: ['c-fight'] }).frame, 'fer');
-  assert.equal(U.lookOf('A', { look, unlocks: ['x-streak3'] }).frame, 'fer'); // droits acquis
+  assert.deepEqual(U.lookOf('A', { look, unlocks: ['x-streak3'] }), U.defaultLook('A')); // ancien palier seul : rien
+  assert.equal(U.lookOf('A', { look, unlocks: ['x-streak3'], legacy: ['frame:fer'] }).frame, 'fer'); // droit acquis figé
+  assert.deepEqual(U.lookOf('A', { look, legacy: ['frame:fer'] }), { ...U.defaultLook('A'), frame: 'fer' }); // unlocks absent : confiance
   assert.deepEqual(U.lookOf('A', { look, unlocks: [] }), U.defaultLook('A'));
   assert.equal(U.lookOf('A', { look }).frame, 'fer'); // adversaire en ligne : unlocks absent
   assert.deepEqual(U.lookOf('A', { unlocks: [] }), U.defaultLook('A'));
@@ -134,15 +136,19 @@ test('lookOf : bannière du profil réparée pièce par pièce ; paliers inconnu
   assert.equal(U.lookOf('A', { look: { ...V1 }, unlocks: ['g50'] }).frame, 'or');
 });
 
-test('owns / ownsHead : droits acquis par LEGACY_NEED', () => {
+test('owns / ownsHead : un ancien palier seul ne donne plus rien ; seuls les droits figés (legacy) comptent', () => {
   assert.ok(!U.owns('frame', 'royal', new Set()));
   assert.ok(U.owns('frame', 'royal', new Set(['w100'])));
-  assert.ok(U.owns('frame', 'royal', new Set(['tr1000']))); // ancien palier
-  assert.ok(U.owns('field', 'constellations', new Set(['c-won'])));
-  assert.ok(U.owns('tincture', 'vair', new Set(['c-act'])));
-  assert.ok(U.ownsHead('roi', new Set(['tr500'])));
-  assert.ok(U.ownsHead('mage', new Set(['w1'])));
-  assert.ok(!U.ownsHead('mage', new Set(['g5'])));
+  // nouveau joueur qui atteint l'ancien palier : rien (un palier, un élément)
+  assert.ok(!U.owns('frame', 'royal', new Set(['tr1000'])));
+  assert.ok(!U.owns('field', 'marbre', new Set(['x-clean'])));
+  assert.ok(!U.owns('frame', 'braise', new Set(['x-hot'])));
+  assert.ok(!U.ownsHead('roi', new Set(['tr500'])));
+  assert.ok(!U.ownsHead('mage', new Set(['w1'])));
+  // droits figés à la migration : 'kind:id' dans le Set des droits
+  assert.ok(U.owns('field', 'marbre', new Set(['field:marbre'])));
+  assert.ok(U.ownsHead('roi', new Set(['head:roi'])));
+  assert.ok(!U.owns('field', 'gironne', new Set(['field:marbre'])));
   assert.ok(U.owns('charge', 'hache', new Set())); // devenue libre
   assert.ok(!U.owns('fx', 'flammes', new Set(['tr700']))); // effet v1 : n'existe plus
   assert.ok(!U.owns('shape', 'classique', new Set()));
@@ -154,10 +160,32 @@ test('owns / ownsHead : droits acquis par LEGACY_NEED', () => {
     assert.ok(U.RULE[old], key);
     assert.notEqual(need, old, key);
     assert.ok(!key.startsWith('fx:'), key);
+    // ancien palier seul : plus rien ; droit figé : la pièce
+    const has = (set) => (kind === 'head' ? U.ownsHead(id, set) : U.owns(kind, id, set));
+    assert.ok(!has(new Set([old])), key);
+    assert.ok(has(new Set([key])), key);
   }
   assert.ok(Object.isFrozen(U.LEGACY_NEED));
-  // une pièce verrouillée tenue par droit acquis passe cleanLook
-  assert.equal(U.cleanLook({ ...U.defaultLook(), frame: 'runique' }, new Set(['c-won'])).frame, 'runique');
+  // une pièce verrouillée tenue par droit figé passe cleanLook ; l'ancien palier seul : 403
+  assert.equal(U.cleanLook({ ...U.defaultLook(), frame: 'runique' }, U.rightsOf({ unlocks: ['c-won'], legacy: ['frame:runique'] })).frame, 'runique');
+  assert.deepEqual(U.cleanLook({ ...U.defaultLook(), frame: 'runique' }, new Set(['c-won'])), { locked: ['frame:runique'] });
+});
+
+test('legacyOf / rightsOf : droits v1 figés à la migration, sans toucher aux paliers ni à l’XP', () => {
+  assert.deepEqual(U.legacyOf([]), []);
+  assert.deepEqual(U.legacyOf(null), []);
+  assert.ok(U.legacyOf(['x-clean']).includes('field:marbre'));
+  assert.ok(U.legacyOf(['x-clean']).includes('head:ombre'));
+  assert.deepEqual(U.legacyOf(['tr500']), ['head:roi']);
+  // toutes les clés pour qui avait tous les anciens paliers
+  assert.deepEqual(U.legacyOf(Object.values(U.LEGACY_NEED)).sort(), Object.keys(U.LEGACY_NEED).sort());
+  const p = { games: 4, wins: 2, unlocks: ['x-clean', 'tr500'], legacy: U.legacyOf(['x-clean', 'tr500']) };
+  assert.equal(U.xpOf(p), U.xpOf({ ...p, legacy: undefined })); // l'XP ne compte que les paliers
+  const r = U.rightsOf(p);
+  assert.ok(r.has('x-clean') && r.has('field:marbre') && r.has('head:roi'));
+  assert.equal(U.rightsOf(null).size, 0);
+  // médailles : un droit figé n'est pas un palier
+  assert.deepEqual(U.cleanLook({ ...U.defaultLook(), medals: ['x-clean'] }, U.rightsOf({ legacy: ['field:marbre'] })), { locked: ['medal:x-clean'] });
 });
 
 /* ------------------------------------------------------------------ */

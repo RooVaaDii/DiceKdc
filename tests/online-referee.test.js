@@ -294,3 +294,13 @@ test('ménage : échéance après la fin, aucune pendant l\'attente « prêt » 
   assert.equal(R.seatOf(m0, 'faux'), -1);
   assert.equal(R.seatOf(m0, ''), -1);
 });
+
+test('niveau des places : gardé par le duel et transmis dans state (inconnu : null)', () => {
+  const m = R.createMatch({ id: 'x', now: 0, seats: [{ ...seats()[0], level: 17 }, seats()[1]] });
+  assert.equal(m.seats[0].level, 17);
+  assert.equal(m.seats[1].level, null);
+  const msg = R.stateMsg(m, 0, 0);
+  assert.equal(msg.players[0].level, 17);
+  assert.equal(msg.players[1].level, null);
+  assert.ok(!('ticket' in msg.players[0]));
+});

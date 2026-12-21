@@ -221,7 +221,7 @@ export class Lobby extends DurableObject {
       const a = queue[i];
       const b = queue[j];
       const id = hex(12);
-      const seats = [a, b].map((p) => ({ pid: p.pid, name: p.name, head: p.head, look: p.look, trophies: p.trophies, level: p.level ?? 1, since: p.since, ticket: hex(16) }));
+      const seats = [a, b].map((p) => ({ pid: p.pid, name: p.name, head: p.head, look: p.look, trophies: p.trophies, level: p.level ?? null, since: p.since, ticket: hex(16) }));
       try {
         const ok = await this.env.MATCHES.get(this.env.MATCHES.idFromName(id)).setup({ id, seats });
         if (!ok) continue;

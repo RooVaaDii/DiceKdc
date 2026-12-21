@@ -78,6 +78,50 @@ function gemGlints(W, H) {
 }
 const glintPath = (s) =>
   `M0 ${-s}Q${r1(s * 0.14)} ${r1(-s * 0.14)} ${s} 0Q${r1(s * 0.14)} ${r1(s * 0.14)} 0 ${s}Q${r1(-s * 0.14)} ${r1(s * 0.14)} ${-s} 0Q${r1(-s * 0.14)} ${r1(-s * 0.14)} 0 ${-s}Z`;
+/**
+ * Éclats des gemmes sur la bannière, en GLINT_GROUPS groupes entrelacés (chaque éclat rejoint le groupe le plus proche
+ * de son heure, à un quart de boucle près) : un groupe s'allume d'un bloc. L'éclat grandissait en s'allumant
+ * (échelle animée, propre à chaque éclat) ; un calque de groupe ne peut que se fondre, donc chaque groupe a deux
+ * calques, l'étoile à GLINT_SMALL de sa taille puis l'étoile entière, fondus l'un dans l'autre (css/plate.css,
+ * pl-glint-s et pl-glint-b). Quatre groupes, huit animations au lieu d'une par éclat (28 à 32).
+ * --sb : image figée du mouvement réduit, le premier groupe au plus fort.
+ */
+const GLINT_GROUPS = 4;
+const GLINT_SMALL = 0.6;
+function gemGlintLayers(W, H) {
+  const r3 = (n) => Math.round(n * 1000) / 1000;
+  const groups = Array.from({ length: GLINT_GROUPS }, () => ['', '']);
+  // l'étoile de chaque taille écrite une fois (defs du premier calque), reprise par <use> (id en lettres : plateKey)
+  const shapes = new Map();
+  let dur = 5.2;
+  for (const g of gemGlints(W, H)) {
+    dur = g.dur;
+    // même place et même taille que l'ancien élément par éclat (positions en % arrondies au millième)
+    const left = (r1(((g.x - g.s) / W) * 1000) / 10 / 100) * W;
+    const top = (r1(((g.y - g.s) / H) * 1000) / 10 / 100) * H;
+    const size = (r1(((g.s * 2) / W) * 1000) / 10 / 100) * W;
+    const k = size / (2 * g.s);
+    const at = `translate(${r3(left + size / 2)} ${r3(top + size / 2)})`;
+    const q = Math.round((r1(g.begin) / g.dur) * GLINT_GROUPS) % GLINT_GROUPS;
+    if (!shapes.has(g.s)) shapes.set(g.s, `rfg${++uid}${'abcdefghij'[shapes.size % 10]}`);
+    const ref = shapes.get(g.s);
+    groups[q][0] += `<use href="#${ref}" transform="${at} scale(${r3(k * GLINT_SMALL)})"/>`;
+    groups[q][1] += `<use href="#${ref}" transform="${at} scale(${r3(k)})"/>`;
+  }
+  const defs = `<defs>${[...shapes].map(([s, ref]) => `<path id="${ref}" d="${glintPath(s)}"/>`).join('')}</defs>`;
+  const peak = dur * 1.58; // le groupe 0 au sommet (58 % de la boucle), une boucle plus loin
+  let first = true;
+  return groups
+    .map(([small, big], q) => {
+      if (!big) return '';
+      const style = `--t:${dur}s;--d:${r3((q * dur) / GLINT_GROUPS)}s;--sb:${r3((q * dur) / GLINT_GROUPS - peak)}s`;
+      const svg = (cls, inner) => `<svg class="rf-glints ${cls}" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" fill="#fff" style="${style}">${inner}</svg>`;
+      const out = svg('rf-gl-s', (first ? defs : '') + small) + svg('rf-gl-b', big);
+      first = false;
+      return out;
+    })
+    .join('');
+}
 
 /** Marbre : veines grises et filons d'or (même tirage à chaque rendu). */
 function marbleVeins(W, H) {
@@ -255,18 +299,22 @@ const DRAW = {
     const pts = gemPoints(W, H);
     const glints = mode === 'live' ? gemGlints(W, H).map((g) => glint(g.x, g.y, g.s, g.begin, g.dur)).join('') : '';
     for (const [x, y] of pts) lines += `M${r1(x)} ${r1(y)}L${r1(x + s / 2)} ${r1(y + s / 2)}M${r1(x)} ${r1(y)}L${r1(x - s / 2)} ${r1(y + s / 2)}`;
-    // une pierre dessinée une fois (defs), reprise à chaque nœud du treillis : même rendu, cinq fois moins de texte
-    pts.forEach(([x, y]) => {
-      if (x < -4 || y < -4 || x > W + 4 || y > H + 4) return;
-      gems += `<use href="#${id}p" x="${r1(x)}" y="${r1(y)}"/>`;
-    });
-    return `<defs>${linear(`${id}m`, M, 0.3, 1)}
+    // une pierre dessinée une fois (defs), reprise à chaque nœud du treillis : même rendu, cinq fois moins de texte.
+    // Les rangées paires et impaires (décalées d'une demi-maille) sont posées une fois chacune (defs, id en lettres :
+    // js/core.js, plateKey), puis reprises à chaque hauteur : mêmes places (simples translations), six fois moins de nœuds.
+    const kept = pts.filter(([x, y]) => !(x < -4 || y < -4 || x > W + 4 || y > H + 4));
+    const ys = [...new Set(kept.map(([, y]) => y))];
+    const odd = (y) => Math.round(y / (s / 2)) % 2 !== 0; // rangée décalée (gemPoints : j impair)
+    const row = [false, true].map((o) => kept.filter(([, y]) => y === ys.find((yy) => odd(yy) === o)).map(([x]) => `<use href="#${id}p" x="${r1(x)}"/>`).join(''));
+    gems = ys.map((y) => `<use href="#${id}r${odd(y) ? 'b' : 'a'}" y="${r1(y)}"/>`).join('');
+    // le treillis, écrit une fois (defs) et tracé deux fois par <use> (métal, puis ombre décalée) : même rendu, moitié moins de texte
+    return `<defs>${linear(`${id}m`, M, 0.3, 1)}<path id="${id}t" d="${lines}"/><g id="${id}ra">${row[0]}</g><g id="${id}rb">${row[1]}</g>
       <radialGradient id="${id}j" cx=".35" cy=".3" r=".85"><stop offset="0" stop-color="${mix(stone, '#ffffff', 0.55)}"/><stop offset=".5" stop-color="${stone}"/><stop offset="1" stop-color="${mix(stone, '#000000', 0.6)}"/></radialGradient>
       <g id="${id}p"><circle r="4.4" fill="url(#${id}m)" stroke="#2a1208" stroke-width=".5"/>
         <path d="M-2.9 -1.2L-1.2 -2.9H1.2L2.9 -1.2V1.2L1.2 2.9H-1.2L-2.9 1.2Z" fill="url(#${id}j)" stroke="#000" stroke-opacity=".35" stroke-width=".35"/>
         <path d="M-1.2 -1.2H1.2V1.2H-1.2Z" fill="#fff" fill-opacity=".22"/><path d="M-1.2 -2.9L-.4 -1.2M1.2 -2.9L.4 -1.2M-2.9 -1.2L-1.2 -.4" stroke="#fff" stroke-opacity=".45" stroke-width=".3"/></g></defs>
       <rect x="-2" y="-2" width="${W + 4}" height="${H + 4}" fill="${ground}"/>
-      <path d="${lines}" stroke="url(#${id}m)" stroke-width="1.5" fill="none"/><path d="${lines}" stroke="#000" stroke-opacity=".3" stroke-width=".4" fill="none" transform="translate(0 .7)"/>
+      <use href="#${id}t" stroke="url(#${id}m)" stroke-width="1.5" fill="none"/><use href="#${id}t" stroke="#000" stroke-opacity=".3" stroke-width=".4" fill="none" transform="translate(0 .7)"/>
       ${gems}${glints}`;
   },
 
@@ -371,19 +419,15 @@ export function richLayers(field, W, H) {
     const id = `rfl${++uid}`;
     return [{ cls: 'rf-breathe', style: 'mix-blend-mode:screen', svg: `<defs>${glassLight(id)}</defs><rect x="-2" y="-2" width="${W + 4}" height="${H + 4}" fill="url(#${id})"/>` }];
   }
-  if (field === 'gemmes') {
-    // un élément par éclat : il s'allume et grandit seul (opacité, échelle), au même rythme qu'avant
-    const glints = gemGlints(W, H)
-      .map((g) => `<i class="rf-glint" style="left:${pc1(g.x - g.s, W)};top:${pc1(g.y - g.s, H)};width:${pc1(g.s * 2, W)};--t:${g.dur}s;--d:${r1(g.begin)}s"><svg viewBox="${-g.s} ${-g.s} ${g.s * 2} ${g.s * 2}"><path d="${glintPath(g.s)}" fill="#fff"/></svg></i>`)
-      .join('');
-    return [{ html: box(W, H, glints) }];
-  }
+  if (field === 'gemmes') return [{ html: box(W, H, gemGlintLayers(W, H)) }];
   if (field === 'marbre') {
     // le reflet court dans les filons d'or : chaque filon est un masque, une lueur glisse derrière
+    // --sb : image figée du mouvement réduit, la lueur posée au quart, à la moitié et aux trois quarts de la largeur
     const veins = marbleVeins(W, H)
       .gold.map((v, i) => {
         const m = maskUrl(W, H, `<path d="${v.d}" fill="none" stroke="#000" stroke-width="1.3" stroke-linecap="round"/>`);
-        return `<span class="rf-vein" style="-webkit-mask-image:${m};mask-image:${m};--t:${r1(5 + i * 1.3)}s;--d:${r1(i * 1.7)}s"><i></i></span>`;
+        const t = r1(5 + i * 1.3);
+        return `<span class="rf-vein" style="-webkit-mask-image:${m};mask-image:${m};--t:${t}s;--d:${r1(i * 1.7)}s;--sb:${-r1(t * (0.12 + 0.18 * i))}s"><i></i></span>`;
       })
       .join('');
     return [{ html: box(W, H, veins) }];

@@ -678,7 +678,7 @@ export class Online {
       const keep = msg.phase === MATCH.over && this.players?.length === msg.players.length;
       this.players = keep ? msg.players.map((p, i) => ({ ...p, trophies: this.players[i]?.trophies ?? p.trophies })) : msg.players;
       const f = msg.players[1 - this.seat];
-      if (f) this.foe = { name: f.name, head: f.head, look: f.look, trophies: f.trophies };
+      if (f) this.foe = { name: f.name, head: f.head, look: f.look, trophies: f.trophies, level: f.level ?? this.foe?.level };
     }
     this.deadline = this.toLocal(msg.deadline);
     this.gone = Array.isArray(msg.gone) ? msg.gone.map((t) => this.toLocal(t)) : [null, null];

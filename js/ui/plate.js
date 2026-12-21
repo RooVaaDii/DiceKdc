@@ -63,17 +63,11 @@ function ensureDefs() {
   document.body.insertAdjacentHTML('beforeend', DEFS);
 }
 /**
- * Reflet des cadres en marche ou à l'arrêt. Le reflet est un calque CSS (.plate-shine) : il se fige avec le reste de
- * la bannière (.is-still, html.bfx-hidden, css/banner-fx.css). Gardée pour les écrans et le contrôleur de mouvement
- * (js/ui/fx.js) : plus aucun reflet SMIL ne reste à mettre en pause (le seul servait au décor « cité », retiré).
+ * Sans effet, gardée pour ses appelants (js/ui/profile.js, ranking.js, reveal.js). Le reflet des cadres est un calque
+ * CSS (.plate-shine) qui se fige avec le reste de la bannière (.is-still, html.bfx-hidden : js/ui/fx.js) ; plus aucun
+ * reflet SMIL ne reste à mettre en pause (le seul servait au décor « cité », retiré).
  */
-export function liveShine(on) {
-  if (typeof document === 'undefined') return;
-  for (const svg of document.querySelectorAll('.plate-defs-live')) {
-    if (on) svg.unpauseAnimations?.();
-    else svg.pauseAnimations?.();
-  }
-}
+export function liveShine() {}
 
 /* ------------------------------------------------------------------ */
 /* Géométrie du cadre                                                  */
@@ -436,8 +430,10 @@ function fieldHtml(look, field, base, alt, h, mini) {
  * @param p   { name, head, trophies, games, wins, unlocks? } (niveau = levelOf(p) sauf o.level)
  * @param look look v2 (js/unlocks.js : lookOf / fixLook) ; un id inconnu revient au défaut
  * @param o   { h: 80 | 68, cls, edit (tête et nom cliquables), mini (vignette fixe), fx (false : sans effet),
- *            level (niveau déjà calculé), rankN (numéro de classement, pastille sur le bord gauche) }
- * @returns <div class="plate fr-<frame> …" data-fx="<id>" style="--lbh:<h>;…">…</div>
+ *            level (niveau déjà calculé), rankN (numéro de classement, pastille sur le bord gauche),
+ *            lazyFx (effet posé à l'approche de l'écran par mountBanners ; défaut : oui avec rankN) }
+ * @returns <div class="plate fr-<frame> …" data-fx="<id>" style="--lbh:<h>;…">…</div> ; avec lazyFx, l'effet est posé
+ *          par mountBanners (js/ui/fx.js), qui doit donc couvrir la liste
  */
 export function plateHtml(p, look, o = {}) {
   ensureDefs();
@@ -462,7 +458,13 @@ export function plateHtml(p, look, o = {}) {
   const over = F.over ? `<svg class="plate-over plate-over-${frame}" viewBox="0 0 300 ${H}" preserveAspectRatio="none" aria-hidden="true" focusable="false">${sharedSvg(`over:${frame}`, F.over)}</svg>` : '';
   const top = `<svg class="plate-lay plate-lay-top" viewBox="0 0 300 ${h}" preserveAspectRatio="none" aria-hidden="true" focusable="false">${sup ? `<g transform="scale(1 ${f1(k)})">${sharedSvg(`support:${frame}`, () => sup)}</g>` : ''}<g class="plate-meuble">${meubleAt(look.charge, look.ct, 150, my * k, ms)}</g></svg>`;
   const rkn = o.rankN ? `<span class="plate-rkn${o.rankN <= 3 ? ` plate-rkn-${o.rankN}` : ''}" aria-hidden="true">${esc(o.rankN)}</span>` : '';
-  const html = `<div class="plate fr-${frame}${h < 80 ? ' plate-h68' : ''}${light ? ' is-light' : ''}${o.cls ? ` ${o.cls}` : ''}" data-fx="${esc(look.fx ?? 'aucun')}" style="--lbh:${h};--a:${base};--b:${alt};--bw:${f1(F.w / 3)}cqw;--ot:${ot};--ob:${ob}" role="img" aria-label="Bannière de ${esc(p.name)}, niveau ${level}, ${esc(rank?.label ?? 'Sans rang')}">
+  // effet : posé dans la chaîne ; pour les bannières en liste (lazyFx, par défaut celles du classement : rankN), posé
+  // par le contrôleur de mouvement (js/ui/fx.js, mountBanners) quand la bannière approche de l'écran (data-fxh : sa
+  // hauteur), pour ne pas construire d'un coup les effets de tout un classement. Jamais sous un conteneur mis à jour
+  // sur place (js/ui/morph.js : #app, feuilles) : le modèle sans calques les retirerait.
+  const fx = o.fx !== false && look.fx && look.fx !== 'aucun';
+  const lazy = fx && !o.mini && (o.lazyFx ?? !!o.rankN);
+  const html = `<div class="plate fr-${frame}${h < 80 ? ' plate-h68' : ''}${light ? ' is-light' : ''}${o.cls ? ` ${o.cls}` : ''}" data-fx="${esc(look.fx ?? 'aucun')}"${lazy ? ` data-fxh="${h}"` : ''} style="--lbh:${h};--a:${base};--b:${alt};--bw:${f1(F.w / 3)}cqw;--ot:${ot};--ob:${ob}" role="img" aria-label="Bannière de ${esc(p.name)}, niveau ${level}, ${esc(rank?.label ?? 'Sans rang')}">
     <span class="plate-in f-${field}${BUSY.has(field) ? ' is-busy' : ''}" aria-hidden="true">${fieldHtml(look, field, base, alt, h, !!o.mini)}<i class="plate-light"></i></span>
     <svg class="plate-frame" viewBox="0 0 300 ${H}" preserveAspectRatio="none" aria-hidden="true" focusable="false">${sharedSvg(`frame:${frame}`, F.svg)}</svg>
     ${SHINY.has(frame) && !o.mini ? shineHtml(F.w) : ''}${over}
@@ -477,7 +479,7 @@ export function plateHtml(p, look, o = {}) {
     <ul class="plate-medals">${slots}</ul>
     ${F.fx === 'sparks' && !o.mini ? SPARKS : ''}${medallionSvg(rank, level, { h })}${top}${rkn}
   </div>`;
-  return o.fx === false || !look.fx || look.fx === 'aucun' ? html : injectFx(html, look.fx, { h });
+  return fx && !lazy ? injectFx(html, look.fx, { h }) : html;
 }
 
 /** Vignette d'une pièce : cadres et effets sur une petite bannière figée, le reste en pastille (arms.js). */

@@ -124,3 +124,38 @@ test('sans document (node) : rien ne casse', () => {
   assert.doesNotThrow(() => setMotion(null, false));
   assert.equal(typeof mountBanners(null), 'function');
 });
+
+test('anneaux de runes : préfixe de session sans chiffre (js/core.js, plateKey, reconnaît la bannière redessinée)', () => {
+  const a = injectFx(PLATE, 'arcanes-2', { h: 68 });
+  const b = injectFx(PLATE, 'arcanes-2', { h: 68 });
+  const id = a.match(/id="(bfx-rr-[^"]+)"/)[1];
+  assert.match(id, /^bfx-rr-[a-z]{5}-\d+$/);
+  // même règle que plateKey : seuls les chiffres de fin changent d'une pose à l'autre
+  const key = (s) => s.replace(/(id="|#)([A-Za-z_-]+)\d+([A-Za-z_-]*)(?=["),\s])/g, '$1$2~$3');
+  assert.notEqual(a, b);
+  assert.equal(key(a), key(b));
+});
+
+test('mouvement réduit : durée et image figée reposées plus précises que css/app.css (*)', () => {
+  const css = readFileSync(new URL('../css/banner-fx.css', import.meta.url), 'utf8');
+  const reduce = css.match(/@media \(prefers-reduced-motion: reduce\) \{([\s\S]*?)\n\}/)[1];
+  assert.match(reduce, /\.bfx-a \{[^}]*animation-duration: var\(--t, 4s\) !important/);
+  assert.match(reduce, /\.bfx-a \{[^}]*animation-delay: var\(--sb, var\(--b, 0s\)\) !important/);
+  const plate = readFileSync(new URL('../css/plate.css', import.meta.url), 'utf8');
+  const pr = plate.match(/@media \(prefers-reduced-motion: reduce\) \{([\s\S]*?)\n\}/)[1];
+  for (const sel of ['.rf-glints', '.rf-vein i', '.rf-sheen', '.plate-shine svg', '.plate-sparks i']) assert.ok(pr.includes(sel), sel);
+});
+
+test('bannière cuite : animations retirées sous .is-baked seulement, will-change rendu quand elle est figée', () => {
+  const css = readFileSync(new URL('../css/banner-fx.css', import.meta.url), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+  assert.deepEqual([...css.matchAll(/([^{}]+)\{[^}]*animation-name: none/g)].map((m) => m[1].trim()), ['.plate.is-baked *']);
+  for (const sel of ['.plate.is-still > .bfx-lay', '.bfx-still .plate > .bfx-lay', 'html.bfx-hidden .plate > .bfx-lay']) assert.ok(css.includes(sel), sel);
+  // les calques qui s'animent eux-mêmes n'ont pas de will-change permanent
+  const plate = readFileSync(new URL('../css/plate.css', import.meta.url), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+  assert.ok(!/will-change/.test(plate));
+});
+
+test('sans document (node) : plus de reflet SMIL ni d’import à la volée', () => {
+  const src = readFileSync(new URL('../js/ui/fx.js', import.meta.url), 'utf8');
+  assert.ok(!/plate-defs-live|liveShine|import\(/.test(src));
+});

@@ -700,3 +700,21 @@ test('profiles.applyOnline : trophées rangés tout de suite, une seule fois par
   assert.equal(P.pending(), 0, 'rien n’est envoyé');
   P.stop();
 });
+
+test('niveau de l’adversaire : celui de found reste après state (sans level), suit celui de state s’il y en a un', () => {
+  const c = makeClient();
+  const { o, sockets, clock } = c;
+  o.search();
+  const lobby = sockets.last();
+  lobby.open();
+  lobby.push({ t: 'queued', since: clock.now() + SERVER_AHEAD, online: { queue: 1, playing: 0 } });
+  lobby.push({ t: 'found', match: MATCH_ID, ticket: 'secret-ticket', seat: 0, target: 3000, foe: { name: 'Mathurin', head: 'moine', look: null, trophies: 455, level: 23 } });
+  const m = sockets.last();
+  m.open();
+  assert.equal(o.foe.level, 23);
+  m.push(state(clock, { rev: 0, phase: MATCH.ready })); // ancien arbitre : players sans level
+  assert.equal(o.phase, CLIENT.found);
+  assert.equal(o.foe.level, 23);
+  m.push({ ...state(clock, { rev: 0, phase: MATCH.ready }), players: PLAYERS.map((p, i) => ({ ...p, level: i ? 30 : 4 })) });
+  assert.equal(o.foe.level, 30);
+});

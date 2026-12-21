@@ -9,7 +9,7 @@ import { DurableObject } from 'cloudflare:workers';
 import { LOBBY_PATH, MATCH_PATH, ONLINE_PATH, MATCH_ID, RESULT_PREFIX, END } from './online/proto.js';
 import { rate, ranks, nameKey, cleanProfileName, START } from './elo.js';
 import { cleanStats, summarize } from './stats.js';
-import { UNLOCK_RULES, CAMP_FEATS, SEAL_FEATS, sealsOfFeats, factsOf, unlockedOf, cleanLook } from './unlocks.js';
+import { UNLOCK_RULES, CAMP_FEATS, SEAL_FEATS, sealsOfFeats, factsOf, unlockedOf, cleanLook, legacyOf, rightsOf, LOOK_VERSION } from './unlocks.js';
 
 export { Lobby, Match } from './online.js';
 
@@ -333,6 +333,7 @@ const publicProfile = (r, seals = []) => ({
   name: r.name,
   look: parse(r.look, null),
   unlocks: parse(r.unlocks, []),
+  legacy: parse(r.legacy, []),
   crest: r.crest,
   head: r.head ?? null,
   trophies: r.trophies,
@@ -375,6 +376,18 @@ export class Profiles extends DurableObject {
     // v84 : campagnes gardées avec les profils de leurs joueurs (reprises depuis n'importe quel appareil)
     this.sql.exec(`CREATE TABLE IF NOT EXISTS campaigns(id TEXT PRIMARY KEY, saved_at INTEGER NOT NULL, sum TEXT NOT NULL, game TEXT NOT NULL)`);
     this.sql.exec(`CREATE TABLE IF NOT EXISTS campaign_players(cid TEXT NOT NULL, pid TEXT NOT NULL, PRIMARY KEY(cid, pid))`);
+    // v97 : droits acquis de la bannière v1, figés une seule fois (avant le recalcul des paliers v2 ci-dessous) :
+    // pièces et têtes que chaque profil avait par ses paliers v1 (js/unlocks.js : legacyOf). Un profil créé après n'en a pas.
+    if (!this.rows(`PRAGMA table_info(profiles)`).some((c) => c.name === 'legacy')) this.sql.exec(`ALTER TABLE profiles ADD COLUMN legacy TEXT`);
+    if (this.row(`SELECT v FROM meta WHERE k = 'legacy'`)?.v !== '1')
+      this.ctx.storage.transactionSync(() => {
+        for (const p of this.rows(`SELECT id, unlocks FROM profiles`)) {
+          const legacy = legacyOf(parse(p.unlocks, []));
+          if (legacy.length) this.sql.exec(`UPDATE profiles SET legacy = ? WHERE id = ?`, JSON.stringify(legacy), p.id);
+        }
+        this.sql.exec(`INSERT OR REPLACE INTO meta(k, v) VALUES('legacy', '1')`);
+        this.bump();
+      });
     if (this.row(`SELECT v FROM meta WHERE k = 'unlocks'`)?.v !== String(UNLOCK_RULES))
       this.ctx.storage.transactionSync(() => {
         for (const p of this.rows(`SELECT * FROM profiles`)) this.refreshUnlocks(p);
@@ -693,7 +706,10 @@ export class Profiles extends DurableObject {
       if (!p) throw new HttpError(404, 'not_found');
       let look;
       if (b.look !== undefined) {
-        look = b.look === null ? null : cleanLook(b.look, new Set(parse(p.unlocks, [])));
+        // client resté en cache (look v1) : il écraserait la bannière v2 enregistrée, qu'il ne sait pas afficher
+        const obj = !!b.look && typeof b.look === 'object' && !Array.isArray(b.look);
+        if (obj && (b.look.v === undefined || b.look.v === 1) && parse(p.look, null)?.v === LOOK_VERSION) throw new HttpError(409, 'client_outdated');
+        look = b.look === null ? null : cleanLook(b.look, rightsOf({ unlocks: parse(p.unlocks, []), legacy: parse(p.legacy, []) }));
         if (b.look !== null && !look) throw bad('look');
         if (look?.locked) throw new HttpError(403, 'locked', { locked: look.locked });
         look = look ? JSON.stringify(look) : null;
@@ -749,7 +765,7 @@ export class Profiles extends DurableObject {
   profileFor(pid) {
     if (typeof pid !== 'string' || !pid || pid.length > 64) return null;
     const r = this.byId(pid);
-    return r ? { pid: r.id, name: r.name, head: r.head ?? null, look: parse(r.look, null), trophies: r.trophies, games: r.games, wins: r.wins, unlocks: parse(r.unlocks, []) } : null;
+    return r ? { pid: r.id, name: r.name, head: r.head ?? null, look: parse(r.look, null), trophies: r.trophies, games: r.games, wins: r.wins, unlocks: parse(r.unlocks, []), legacy: parse(r.legacy, []) } : null;
   }
 
   /** Enregistre un résultat validé (dry : calcul seul, sans écriture). */

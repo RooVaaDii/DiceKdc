@@ -33,8 +33,10 @@ const between = (r, a, b) => a + r() * (b - a);
 const pick = (r, list) => list[Math.floor(r() * list.length)];
 const deg = (a) => f1((a * 180) / Math.PI);
 let uid = 0;
-/** Préfixe des id propres à une bannière (anneaux de runes) : unique par chargement du module. */
-const SID = Math.random().toString(36).slice(2, 7);
+/** Préfixe des id propres à une bannière (anneaux de runes) : unique par chargement du module. Lettres seules :
+ *  js/core.js (plateKey) gomme les chiffres de fin des id pour reconnaître une bannière redessinée à l'identique,
+ *  ce qu'un chiffre dans le préfixe empêchait (l'anneau repartait de zéro à chaque rafraîchissement). */
+const SID = Array.from({ length: 5 }, () => String.fromCharCode(97 + Math.floor(Math.random() * 26))).join('');
 
 /* ------------------------------------------------------------------ */
 /* Petites pièces                                                      */
@@ -794,19 +796,47 @@ function layer(kind, m, sx, inner, L) {
 export function injectFx(html, fxId, { h = 80 } = {}) {
   const src = String(html);
   const out0 = src.replace(LAY_RE, '');
-  const L = Object.hasOwn(FX, fxId) ? FX[fxId] : null;
-  if (!L) return out0 === src ? html : out0;
+  const d = fxParts(fxId, h);
+  if (!d) return out0 === src ? html : out0;
   let out = out0;
+  if (d.field) {
+    if (out.includes('<i class="plate-light"></i>')) out = out.replace('<i class="plate-light"></i>', `<i class="plate-light"></i>${d.field}`);
+    else out = out.replace(/<span class="plate-in\b[^>]*>/, (m0) => `${m0}${d.field}`);
+  }
+  return out.replace(/<\/div>\s*$/, `${d.lays}</div>`);
+}
+/** Calques de l'effet fxId à la hauteur h : { field (SVG du fond, ou ''), lays (calques back, around, over) } ; null si
+ *  l'id est inconnu ou « aucun ». */
+function fxParts(fxId, h) {
+  const L = Object.hasOwn(FX, fxId) ? FX[fxId] : null;
+  if (!L) return null;
   H = +h > 0 ? +h : 80;
   const d = L.draw();
   const sx = L.side ?? L.m;
+  return {
+    field: d.field ? `<svg class="bfx-field" viewBox="0 0 300 ${H}" preserveAspectRatio="none" aria-hidden="true" focusable="false">${d.field}</svg>` : '',
+    lays: `${d.back ? layer('back', L.m, sx, d.back, L) : ''}${d.around ? layer('around', L.m, sx, d.around, L) : ''}${d.over ? layer('over', L.m, sx, d.over, L) : ''}`,
+  };
+}
+
+/**
+ * Effet posé plus tard (js/ui/plate.js, plateHtml : data-fxh="<h>" sur la bannière, effet data-fx) : posé dans le
+ * DOM par le contrôleur de mouvement quand la bannière approche de l'écran, aux mêmes places que injectFx (le calque
+ * de fond après .plate-light, les autres en fin de bannière). Même dessin, mêmes nœuds. Renvoie true s'il a posé.
+ */
+function injectInto(p) {
+  const h = p.getAttribute('data-fxh');
+  if (h == null) return false;
+  p.removeAttribute('data-fxh');
+  const d = fxParts(p.getAttribute('data-fx'), +h);
+  if (!d) return false;
   if (d.field) {
-    const svg = `<svg class="bfx-field" viewBox="0 0 300 ${H}" preserveAspectRatio="none" aria-hidden="true" focusable="false">${d.field}</svg>`;
-    if (out.includes('<i class="plate-light"></i>')) out = out.replace('<i class="plate-light"></i>', `<i class="plate-light"></i>${svg}`);
-    else out = out.replace(/<span class="plate-in\b[^>]*>/, (m0) => `${m0}${svg}`);
+    const light = p.querySelector(':scope > .plate-in > .plate-light');
+    if (light) light.insertAdjacentHTML('afterend', d.field);
+    else p.querySelector(':scope > .plate-in')?.insertAdjacentHTML('afterbegin', d.field);
   }
-  const lays = `${d.back ? layer('back', L.m, sx, d.back, L) : ''}${d.around ? layer('around', L.m, sx, d.around, L) : ''}${d.over ? layer('over', L.m, sx, d.over, L) : ''}`;
-  return out.replace(/<\/div>\s*$/, `${lays}</div>`);
+  if (d.lays) p.insertAdjacentHTML('beforeend', d.lays);
+  return true;
 }
 
 /* ------------------------------------------------------------------ */
@@ -840,6 +870,10 @@ export function ensureFx(doc = typeof document !== 'undefined' ? document : null
 // Une seule mécanique de pause : la classe .is-still sur .plate (css/banner-fx.css : animation-play-state paused,
 // jamais animation: none) ; html.bfx-hidden quand l'onglet est caché ; et, pour le SMIL des anneaux de runes qui
 // n'obéit pas à animation-play-state, pauseAnimations() / unpauseAnimations() sur chaque calque qui en porte.
+// Une animation en pause garde sa couche de composition : une bannière figée depuis un moment est « cuite » (bake) :
+// chaque animation CSS écrit sa valeur du moment en style propre (commitStyles : la même image, au pixel près), puis
+// .is-baked retire les animations, et les couches avec. Quand la bannière repart, ses animations reviennent au même
+// instant (currentTime) et le style propre est rendu : la reprise est celle d'une pause.
 
 const reduceOf = (doc) => doc?.defaultView?.matchMedia?.('(prefers-reduced-motion: reduce)') ?? null;
 const smilLays = (root) => [...(root.matches?.('svg.bfx-lay') ? [root] : []), ...(root.querySelectorAll?.('svg.bfx-lay') ?? [])].filter((svg) => svg.querySelector('animate'));
@@ -852,12 +886,6 @@ function syncSmil(svg) {
   } else if (doc.documentElement.classList.contains('bfx-hidden') || svg.closest('.is-still, .bfx-still')) svg.pauseAnimations?.();
   else svg.unpauseAnimations?.();
 }
-/** Reflet SMIL des cadres (plate.js) : chargé à la demande (pas d'import circulaire au chargement, ni sous node). */
-const shine = (on) => import('./plate.js').then((m) => m.liveShine?.(on)).catch(() => {});
-const shineRunning = (doc) => {
-  const svg = doc.querySelector('.plate-defs-live');
-  return !!svg && !svg.animationsPaused?.();
-};
 
 /** Fige (on = false) ou relance tout ce qui est sous root : animations CSS (classe bfx-still) et SMIL. */
 export function setMotion(root, on) {
@@ -867,42 +895,75 @@ export function setMotion(root, on) {
   for (const svg of smilLays(el)) syncSmil(svg);
 }
 
+/* --- bannières cuites : image figée en style propre, sans animation ni couche --- */
+const BAKED = new WeakMap(); // .plate → [{ el, name, t, was: [opacity, transform] du style propre d'avant }]
+const COMMITTED = ['opacity', 'transform'];
+const restore = (el, was) => COMMITTED.forEach((k, i) => (was[i] ? el.style.setProperty(k, was[i]) : el.style.removeProperty(k)));
+/** Cuite, et toujours : une mise à jour sur place (js/ui/morph.js) remet classes et styles du modèle, les animations
+ *  repartent d'elles-mêmes ; l'état gardé ne vaut plus rien. */
+function isBaked(p) {
+  if (!BAKED.has(p)) return false;
+  if (p.classList.contains('is-baked')) return true;
+  BAKED.delete(p);
+  return false;
+}
+/** Cuit une bannière figée et rendue ; false si elle ne l'est pas (rendu suspendu, hors du document). */
+function bake(p) {
+  if (isBaked(p)) return true;
+  if (!p.isConnected || (p.checkVisibility && !p.checkVisibility({ contentVisibilityAuto: true }))) return false;
+  const list = [];
+  for (const a of p.getAnimations({ subtree: true })) {
+    const el = a.effect?.target;
+    if (!a.animationName || !el?.style) continue; // animations CSS seulement
+    const was = COMMITTED.map((k) => el.style.getPropertyValue(k));
+    try {
+      a.commitStyles();
+    } catch {
+      restore(el, was);
+      for (const b of list) restore(b.el, b.was);
+      return false;
+    }
+    list.push({ el, name: a.animationName, t: a.currentTime, was });
+  }
+  BAKED.set(p, list);
+  p.classList.add('is-baked');
+  return true;
+}
+/** Rend ses animations à une bannière cuite, chacune au même instant, puis son style propre d'avant. */
+function unbake(p) {
+  if (!isBaked(p)) return;
+  const list = BAKED.get(p);
+  BAKED.delete(p);
+  p.classList.remove('is-baked');
+  const left = new Map();
+  for (const b of list) (left.get(b.el) ?? left.set(b.el, []).get(b.el)).push(b);
+  // getAnimations met le style à jour : les animations sont recréées (au temps 0), on les remet à leur instant
+  for (const a of p.getAnimations({ subtree: true })) {
+    const mine = left.get(a.effect?.target);
+    const k = mine?.findIndex((b) => b.name === a.animationName) ?? -1;
+    if (k < 0) continue;
+    const [b] = mine.splice(k, 1);
+    if (b.t != null) a.currentTime = b.t;
+  }
+  for (const b of list) restore(b.el, b.was);
+}
+
 /* --- écoutes globales, une fois par document --- */
-const DOCS = new WeakMap(); // document → { ctrls: Set, shineWas }
+const DOCS = new WeakMap(); // document → { ctrls: Set }
 function docState(doc) {
   let st = DOCS.get(doc);
   if (st) return st;
-  st = { ctrls: new Set(), shineHidden: null, shineReduce: null };
+  st = { ctrls: new Set() };
   DOCS.set(doc, st);
   const applyAll = () => {
     for (const c of [...st.ctrls]) c.apply();
     for (const svg of smilLays(doc.documentElement)) syncSmil(svg);
   };
   doc.addEventListener('visibilitychange', () => {
-    const hidden = doc.visibilityState === 'hidden';
-    doc.documentElement.classList.toggle('bfx-hidden', hidden);
-    if (hidden) {
-      st.shineHidden = shineRunning(doc);
-      if (st.shineHidden) shine(false);
-    } else if (st.shineHidden) {
-      st.shineHidden = null;
-      if (!reduceOf(doc)?.matches) shine(true);
-    }
+    doc.documentElement.classList.toggle('bfx-hidden', doc.visibilityState === 'hidden');
     for (const svg of smilLays(doc.documentElement)) syncSmil(svg);
   });
-  const reduce = reduceOf(doc);
-  const onReduce = () => {
-    if (reduce.matches) {
-      st.shineReduce = shineRunning(doc);
-      if (st.shineReduce) shine(false);
-    } else if (st.shineReduce) {
-      st.shineReduce = null;
-      shine(true);
-    }
-    applyAll();
-  };
-  reduce?.addEventListener?.('change', onReduce);
-  if (reduce?.matches) onReduce();
+  reduceOf(doc)?.addEventListener?.('change', applyAll);
   if (doc.visibilityState === 'hidden') doc.documentElement.classList.add('bfx-hidden');
   return st;
 }
@@ -910,16 +971,34 @@ function docState(doc) {
 const CTRL = new WeakMap(); // root → contrôleur
 const platesUnder = (root) => [...(root.matches?.('.plate') ? [root] : []), ...root.querySelectorAll('.plate')];
 function setStill(p, still) {
+  if (!still) unbake(p);
   if (p.classList.contains('is-still') !== still) p.classList.toggle('is-still', still);
   for (const svg of smilLays(p)) syncSmil(svg);
 }
+/** Pose l'effet en attente d'une bannière (data-fxh) ; une bannière cuite est d'abord rendue à ses animations, pour
+ *  que les calques posés partent figés au temps 0 comme les autres. */
+function inject(p) {
+  if (!p.hasAttribute('data-fxh')) return false;
+  const baked = isBaked(p);
+  if (baked) unbake(p);
+  injectInto(p);
+  for (const svg of smilLays(p)) syncSmil(svg);
+  return baked;
+}
+/** Tâche de fond, quand le navigateur est libre (sinon peu après). */
+const idle = (win, fn) => (win.requestIdleCallback ? win.requestIdleCallback(fn, { timeout: 2000 }) : win.setTimeout(() => fn(null), 200));
+/** Une bannière est cuite après être restée figée ce temps (ms) : pas de va-et-vient pendant un défilement. */
+const BAKE_AFTER = 600;
 
 /**
  * Contrôleur de mouvement unique des bannières (.plate) sous root :
  *  - IntersectionObserver (root = scroller, rootMargin 0) : une bannière hors écran passe .is-still ;
  *  - au plus max bannières animées à la fois, les premières dans l'ordre du document parmi les visibles ;
- *  - onglet caché : html.bfx-hidden, reflet des cadres (liveShine) et SMIL en pause, puis reprise ;
+ *  - onglet caché : html.bfx-hidden et SMIL en pause, puis reprise ;
  *  - mouvement réduit (suivi en direct) : tout .is-still, SMIL figé au temps 0 ;
+ *  - bannière figée depuis BAKE_AFTER : cuite (couches rendues), reprise au même instant quand elle repart ;
+ *  - effet en attente (data-fxh) : posé tout de suite si la bannière est à moins d'un écran de la zone visible, sinon
+ *    dès qu'elle s'en approche, ou plus tôt quand le navigateur est libre ;
  *  - bannières ajoutées ou retirées sous root (nouveau rendu) : suivies d'elles-mêmes ;
  *  - idempotent : un second appel sur le même root remplace le premier. Renvoie de quoi l'arrêter.
  */
@@ -932,13 +1011,74 @@ export function mountBanners(root, { scroller = null, max = 6 } = {}) {
   ensureFx(doc);
   const st = docState(doc);
   let plates = [];
+  let live = true;
   const seen = new Set();
-  const io = typeof win?.IntersectionObserver === 'function'
-    ? new win.IntersectionObserver((entries) => {
+  const IO = typeof win?.IntersectionObserver === 'function' ? win.IntersectionObserver : null;
+  const io = IO
+    ? new IO((entries) => {
       for (const e of entries) (e.isIntersecting ? seen.add(e.target) : seen.delete(e.target));
       ctrl.apply();
     }, { root: scroller, rootMargin: '0px' })
     : null;
+  // effets en attente (data-fxh) : place de chaque bannière lue au montage (y, dans le contenu qui défile). Posés au
+  // défilement dès qu'elle est à moins de deux écrans de la zone visible (dans l'événement de défilement, avant la
+  // peinture), et en attendant, une par tâche, les plus proches d'abord : tout est posé peu après l'ouverture. Pas
+  // d'IntersectionObserver ici : les rangées hors de l'écran du classement sont en content-visibility: hidden, où il
+  // ne voit rien.
+  const pending = new Map(); // .plate → y
+  const scrollTop = () => (scroller ? scroller.scrollTop : win.scrollY);
+  const span = () => (scroller ? scroller.clientHeight : win.innerHeight) || 800;
+  const target = scroller ?? win;
+  let pumping = 0;
+  const unwait = (p) => {
+    if (!pending.delete(p)) return false;
+    if (!pending.size) target.removeEventListener('scroll', onScroll);
+    return true;
+  };
+  const place = (p) => {
+    if (!unwait(p) || !p.isConnected) return false;
+    return inject(p);
+  };
+  function onScroll() {
+    if (!live) return;
+    const top = scrollTop();
+    const v = span();
+    let any = false;
+    for (const [p, y] of pending) if (y > top - 2 * v && y < top + 3 * v) any = place(p) || any;
+    if (any) ctrl.apply();
+  }
+  const pump = () => {
+    pumping = 0;
+    if (!live || !pending.size) return;
+    const top = scrollTop() + span() / 2;
+    let best = null;
+    for (const [p, y] of pending) if (!best || Math.abs(y - top) < Math.abs(best[1] - top)) best = [p, y];
+    if (place(best[0])) ctrl.apply();
+    if (pending.size) pumping = win.setTimeout(pump, 16);
+  };
+  const wait = (p, y) => {
+    if (!pending.size) target.addEventListener('scroll', onScroll, { passive: true });
+    pending.set(p, y);
+    if (!pumping) pumping = win.setTimeout(pump, 50);
+  };
+  // cuisson des bannières figées, en tâche de fond, une ou quelques-unes à la fois
+  const toBake = new Set();
+  let bakeTimer = 0;
+  const bakeIdle = (deadline) => {
+    bakeTimer = 0;
+    if (!live) return;
+    for (const p of toBake) {
+      if (deadline && deadline.timeRemaining() < 4 && !deadline.didTimeout) break;
+      toBake.delete(p);
+      if (p.isConnected && p.classList.contains('is-still') && !doc.documentElement.classList.contains('bfx-hidden')) bake(p);
+      if (!deadline) break;
+    }
+    if (toBake.size) bakeSoon(0);
+  };
+  const bakeSoon = (wait = BAKE_AFTER) => {
+    if (bakeTimer || !win) return;
+    bakeTimer = win.setTimeout(() => idle(win, bakeIdle), wait);
+  };
   const ctrl = {
     apply() {
       if (!el.isConnected) return ctrl.stop();
@@ -948,20 +1088,48 @@ export function mountBanners(root, { scroller = null, max = 6 } = {}) {
         const run = !still && (!io || seen.has(p)) && n < max;
         if (run) n++;
         setStill(p, !run);
+        if (run) toBake.delete(p);
+        else if (!isBaked(p)) toBake.add(p);
       }
+      if (toBake.size) bakeSoon();
     },
     scan() {
       const now = platesUnder(el);
       const keep = new Set(now);
-      for (const p of plates) if (!keep.has(p)) { io?.unobserve(p); seen.delete(p); }
+      for (const p of plates) if (!keep.has(p)) { io?.unobserve(p); unwait(p); seen.delete(p); toBake.delete(p); }
       const had = new Set(plates);
-      for (const p of now) if (!had.has(p)) { if (io) p.classList.add('is-still'); io?.observe(p); }
+      const fresh = now.filter((p) => !had.has(p));
+      for (const p of fresh) { if (io) p.classList.add('is-still'); io?.observe(p); }
+      // effets en attente : posés tout de suite près de la zone visible (aucune image sans effet), sinon plus tard ;
+      // toutes les positions sont lues avant de rien poser (une seule mise en page)
+      const later = fresh.filter((p) => p.hasAttribute('data-fxh'));
+      if (later.length && win?.setTimeout) {
+        const top = scroller ? scroller.getBoundingClientRect().top : 0;
+        const v = span();
+        const at = scrollTop();
+        const rects = later.map((p) => p.getBoundingClientRect());
+        later.forEach((p, k) => {
+          const r = rects[k];
+          const y = r.top - top + at;
+          // près de la zone visible (ou sans place connue : panneau caché) : posé tout de suite, avant la première image
+          if (!r.height || (r.bottom - top > -v && r.top - top < 2 * v)) injectInto(p);
+          else wait(p, y);
+        });
+      } else later.forEach(injectInto);
       plates = now;
       ctrl.apply();
     },
     stop() {
+      live = false;
       io?.disconnect();
       mo?.disconnect();
+      if (bakeTimer) win.clearTimeout(bakeTimer);
+      bakeTimer = 0;
+      if (pumping) win.clearTimeout(pumping);
+      pumping = 0;
+      // effets encore en attente : un contrôleur qui reprend ces bannières (nouveau rendu) les posera
+      if (pending.size) target.removeEventListener('scroll', onScroll);
+      pending.clear();
       st.ctrls.delete(ctrl);
       if (CTRL.get(el) === ctrl) CTRL.delete(el);
     },

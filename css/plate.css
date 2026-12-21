@@ -48,10 +48,12 @@
 /* fourrures (hermine, vair) : calque du motif sous le reste du fond (js/ui/arms.js : furLayer) */
 .plate-fur { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
 
-/* rayons du fond Rayonnant : calque carré centré au point des rayons (26cqw, mi-hauteur), qui tourne en entier */
+/* rayons du fond Rayonnant : calque carré centré au point des rayons (26cqw, mi-hauteur), qui tourne en entier.
+   Pas de will-change sur les calques qui s'animent eux-mêmes (rayons, reflets, lumière du vitrail, runes, braises) :
+   l'animation en cours suffit à en faire une couche, et une bannière figée la rend (js/ui/fx.js, mountBanners). */
 .plate-rays {
   position: absolute; left: calc(26cqw - 80cqw); top: calc(50% - 80cqw); width: 160cqw; height: 160cqw; pointer-events: none;
-  transform-origin: 50% 50%; will-change: transform; animation: pl-rays 150s linear infinite;
+  transform-origin: 50% 50%; animation: pl-rays 150s linear infinite;
 }
 @keyframes pl-rays { to { transform: rotate(360deg); } }
 
@@ -61,15 +63,18 @@
 .rf-layer { pointer-events: none; }
 .rf-box { position: absolute; left: 0; top: 50%; width: 100%; transform: translateY(-50%); pointer-events: none; }
 /* reflet des fonds damassé et feuille d'or : le calque de la bande traverse le fond, puis attend */
-.rf-sheen { will-change: transform; animation: pl-sheen var(--t) linear infinite; }
+.rf-sheen { animation: pl-sheen var(--t) linear infinite; }
 @keyframes pl-sheen { 0% { transform: translateX(var(--x0)); } 45%, 100% { transform: translateX(var(--x1)); } }
 /* lumière derrière le vitrail */
-.rf-breathe { will-change: opacity; animation: pl-breathe 6s linear infinite; }
+.rf-breathe { animation: pl-breathe 6s linear infinite; }
 @keyframes pl-breathe { 0%, 100% { opacity: 0.55; } 50% { opacity: 1; } }
-/* éclats des gemmes : chacun s'allume et grandit à son heure */
-.rf-glint { position: absolute; display: block; aspect-ratio: 1; opacity: 0; transform: scale(0.2); animation: pl-glint var(--t) linear var(--d) infinite; }
-.rf-glint svg { display: block; width: 100%; height: 100%; }
-@keyframes pl-glint { 0%, 50% { opacity: 0; transform: scale(0.2); } 58% { opacity: 1; transform: scale(1); } 70% { opacity: 0; transform: scale(0.3); } 100% { opacity: 0; transform: scale(0.2); } }
+/* éclats des gemmes (js/ui/fields.js, gemGlintLayers) : quatre groupes entrelacés, chacun en deux calques fondus l'un
+   dans l'autre, l'étoile réduite puis l'étoile entière, pour l'éclat qui grandissait en s'allumant (ancienne pl-glint :
+   opacité 0 → 1 → 0 et échelle 0,2 → 1 → 0,3 de 50 à 70 % de la boucle, linéaires). Opacité seule. */
+.rf-glints { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; animation: pl-glint-b var(--t) linear var(--d) infinite; }
+.rf-glints.rf-gl-s { animation-name: pl-glint-s; }
+@keyframes pl-glint-s { 0%, 50% { opacity: 0; } 51% { opacity: 0.04; } 52% { opacity: 0.12; } 53% { opacity: 0.26; } 54% { opacity: 0.5; } 55% { opacity: 0.58; } 56% { opacity: 0.64; } 57%, 58% { opacity: 0.68; } 59% { opacity: 0.66; } 60% { opacity: 0.64; } 61% { opacity: 0.6; } 62% { opacity: 0.56; } 63% { opacity: 0.52; } 64% { opacity: 0.48; } 65% { opacity: 0.4; } 66% { opacity: 0.26; } 67% { opacity: 0.16; } 68% { opacity: 0.08; } 69% { opacity: 0.02; } 70%, 100% { opacity: 0; } }
+@keyframes pl-glint-b { 0%, 54% { opacity: 0; } 55% { opacity: 0.12; } 56% { opacity: 0.32; } 57% { opacity: 0.62; } 58% { opacity: 1; } 59% { opacity: 0.76; } 60% { opacity: 0.54; } 61% { opacity: 0.38; } 62% { opacity: 0.24; } 63% { opacity: 0.12; } 64% { opacity: 0.04; } 65%, 100% { opacity: 0; } }
 /* filons du marbre : une lueur glisse derrière le masque du filon */
 .rf-vein { position: absolute; inset: 0; overflow: hidden; -webkit-mask-size: 100% 100%; mask-size: 100% 100%; -webkit-mask-repeat: no-repeat; mask-repeat: no-repeat; }
 .rf-vein i { position: absolute; inset: 0; background: linear-gradient(90deg, transparent, #fffbe8 2%, #fffbe8 3%, transparent 5%); transform: translateX(-6%); animation: pl-vein var(--t) linear var(--d) infinite; }
@@ -86,15 +91,15 @@
 /* cadre (SVG) et calque qui pulse en entier, en opacité (runes du cadre Runique, braises du cadre Braise) */
 .plate-frame { inset: 0; z-index: 2; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
 .plate-over { inset: 0; z-index: 2; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
-.plate-over-runique { will-change: opacity; animation: pl-runes 3.2s ease-in-out infinite alternate; }
-.plate-over-braise { will-change: opacity; animation: pl-ember 2.4s ease-in-out infinite alternate; }
+.plate-over-runique { animation: pl-runes 3.2s ease-in-out infinite alternate; }
+.plate-over-braise { animation: pl-ember 2.4s ease-in-out infinite alternate; }
 @keyframes pl-runes { from { opacity: 0.62; } to { opacity: 1; } }
 @keyframes pl-ember { from { opacity: 0.45; } to { opacity: 1; } }
 .plate-fthumb { overflow: visible; }
 
 /* reflet de la bande du cadre (js/ui/plate.js, shineHtml) : le calque glisse d'un bloc */
 .plate-shine { inset: 0; z-index: 2; overflow: hidden; pointer-events: none; mix-blend-mode: overlay; -webkit-mask-size: 100% 100%; mask-size: 100% 100%; -webkit-mask-repeat: no-repeat; mask-repeat: no-repeat; }
-.plate-shine svg { position: absolute; inset: 0; width: 100%; height: 100%; will-change: transform; animation: pl-shine 4.2s linear infinite; }
+.plate-shine svg { position: absolute; inset: 0; width: 100%; height: 100%; animation: pl-shine 4.2s linear infinite; }
 @keyframes pl-shine { 0% { transform: translateX(-46.67%); } 42%, 100% { transform: translateX(140%); } }
 
 /* calques de toute la bannière (300 × --lbh) : médaillon de prestige à gauche, support et meuble en haut */
@@ -222,7 +227,15 @@
 .sw-tinct > .sw-furdot { display: block; width: 100%; height: 100%; }
 
 /* ============ Mouvement réduit ============ */
-/* tout se fige sur place : rayons, ciels, reflets, étincelles, runes, braises, habits de prestige */
+/* tout se fige sur place : rayons, ciels, reflets, étincelles, runes, braises, habits de prestige.
+   css/app.css ramène toute animation à 1 ms et sans retard (sélecteur *) : chaque calque qui serait vide à son
+   temps 0 (reflet hors du cadre, éclat éteint, étincelle pas encore partie) reprend sa durée et une image figée
+   choisie : éclats des gemmes et lueur des filons à leur --sb (js/ui/fields.js), reflets au milieu de leur passage,
+   étincelles telles qu'à la fin de leur première boucle. */
 @media (prefers-reduced-motion: reduce) {
   .plate, .plate *, .prs-card * { animation-play-state: paused !important; }
+  .plate .rf-glints, .plate .rf-vein i { animation-duration: var(--t) !important; animation-delay: var(--sb) !important; }
+  .plate .rf-sheen { animation-duration: var(--t) !important; animation-delay: calc(var(--t) * -0.225) !important; }
+  .plate .plate-shine svg { animation-duration: 4.2s !important; animation-delay: -0.5s !important; }
+  .plate .plate-sparks i { animation-duration: 3.2s !important; animation-delay: calc(var(--i) * 0.45s - 3.2s) !important; }
 }

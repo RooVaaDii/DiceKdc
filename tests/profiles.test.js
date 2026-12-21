@@ -375,3 +375,94 @@ test('Worker : un look v1 complet est migré en v2 par patchProfile (ni 400 ni 4
     cleanup();
   }
 });
+
+test('Worker : migration 1 -> 2, droits v1 figés une fois (legacy) ; nouveau profil sans droits ; XP inchangée', async () => {
+  const U = await import('../js/unlocks.js');
+  const { db, make, call, cleanup } = await workerProfiles();
+  try {
+    let DO = make();
+    const created = await call(DO, 'POST', '/api/profiles', { names: ['Ancien', 'Complet'] });
+    const [old, full] = created.data.profiles.map((p) => p.id);
+    // base telle qu'avant la v2 : paliers v1 stockés, règles 1, pas de droits figés
+    db.prepare(`UPDATE profiles SET unlocks = ?, games = 12, wins = 5 WHERE id = ?`).run(JSON.stringify(['x-clean', 'tr500', 'g5']), old);
+    db.prepare(`UPDATE profiles SET unlocks = ? WHERE id = ?`).run(JSON.stringify([...new Set(Object.values(U.LEGACY_NEED))]), full);
+    db.prepare(`UPDATE meta SET v = '1' WHERE k = 'unlocks'`).run();
+    db.prepare(`DELETE FROM meta WHERE k = 'legacy'`).run();
+    const xpBefore = U.xpOf(DO.profileFor(old));
+    DO = make();
+    assert.equal(db.prepare(`SELECT v FROM meta WHERE k = 'unlocks'`).get().v, '2');
+    assert.equal(db.prepare(`SELECT v FROM meta WHERE k = 'legacy'`).get().v, '1');
+    const a = DO.profileFor(old);
+    assert.deepEqual(a.unlocks, ['x-clean', 'tr500', 'g5']); // paliers intacts
+    assert.deepEqual([...a.legacy].sort(), U.legacyOf(['x-clean', 'tr500', 'g5']).sort());
+    assert.ok(a.legacy.includes('field:marbre') && a.legacy.includes('head:roi'));
+    assert.equal(U.xpOf(a), xpBefore); // XP inchangée
+    assert.equal(U.levelOf(a).level, U.levelOf({ ...a, legacy: undefined }).level);
+    const list = await call(DO, 'GET', '/api/profiles');
+    assert.ok(list.data.profiles.find((p) => p.id === old).legacy.includes('field:marbre')); // transmis avec le profil
+
+    // profil v1 qui avait marbre par x-clean : le garde (200), et le client le voit (lookOf)
+    const marbre = { ...U.defaultLook(), field: 'marbre' };
+    const okA = await call(DO, 'PATCH', `/api/profiles/${old}`, { look: marbre });
+    assert.equal(okA.status, 200, JSON.stringify(okA.data));
+    assert.equal(U.lookOf('Ancien', okA.data.profile).field, 'marbre');
+    // aucune pièce v1 possédée ne donne 403
+    for (const key of Object.keys(U.LEGACY_NEED).filter((k) => !k.startsWith('head:'))) {
+      const [kind, id] = key.split(':');
+      const lk = { ...U.defaultLook() };
+      for (const [k, kd] of Object.entries(U.LOOK_KEYS)) if (kd === kind) { lk[k] = id; break; }
+      const r = await call(DO, 'PATCH', `/api/profiles/${full}`, { look: lk });
+      assert.equal(r.status, 200, `${key} ${JSON.stringify(r.data)}`);
+    }
+
+    // nouveau profil, créé après la migration, qui atteint x-clean : pas de marbre
+    const nw = (await call(DO, 'POST', '/api/profiles', { names: ['Nouveau'] })).data.profiles[0].id;
+    db.prepare(`UPDATE profiles SET unlocks = ? WHERE id = ?`).run(JSON.stringify(['x-clean', 'tr500']), nw);
+    DO = make(); // la migration ne repasse pas
+    assert.deepEqual(DO.profileFor(nw).legacy, []);
+    const no = await call(DO, 'PATCH', `/api/profiles/${nw}`, { look: marbre });
+    assert.equal(no.status, 403);
+    assert.deepEqual(no.data.locked, ['field:marbre']);
+    // même relevé de règles plus tard : les droits figés ne bougent pas
+    db.prepare(`UPDATE meta SET v = '1' WHERE k = 'unlocks'`).run();
+    DO = make();
+    assert.deepEqual(DO.profileFor(nw).legacy, []);
+  } finally {
+    cleanup();
+  }
+});
+
+test('Worker : look v1 d’un client resté en cache sur une bannière v2 : 409 client_outdated, rien d’écrasé ; PATCH v2 : 200', async () => {
+  const U = await import('../js/unlocks.js');
+  const { db, make, call, cleanup } = await workerProfiles();
+  try {
+    const DO = make();
+    const id = (await call(DO, 'POST', '/api/profiles', { names: ['Bertrand'] })).data.profiles[0].id;
+    db.prepare(`UPDATE profiles SET unlocks = ? WHERE id = ?`).run(JSON.stringify(U.RULES.map((r) => r.id)), id);
+    const v2 = { ...U.defaultLook(), field: 'gemmes', charge: 'tour', frame: 'royal', fx: 'lueur-3', prestige: 'baron', medals: ['w100', 'tr1000'] };
+    const ok = await call(DO, 'PATCH', `/api/profiles/${id}`, { look: v2 });
+    assert.equal(ok.status, 200, JSON.stringify(ok.data));
+    const stored = () => JSON.parse(db.prepare(`SELECT look FROM profiles WHERE id = ?`).get(id).look);
+    assert.deepEqual(stored(), v2);
+
+    const v1 = { v: 1, shape: 'rond', field: 'plein', t1: 'azur', t2: 'or', charge: 'lys', ct: 'or', frame: 'royal', decor: 'aucun', crown: 'aucune', fx: 'aucun', medals: ['w100'] };
+    for (const look of [v1, (({ v, ...rest }) => rest)(v1)]) {
+      const r = await call(DO, 'PATCH', `/api/profiles/${id}`, { look });
+      assert.equal(r.status, 409);
+      assert.equal(r.data.error, 'client_outdated');
+      assert.deepEqual(stored(), v2); // intact
+    }
+    // un renommage seul (sans look) passe toujours
+    assert.equal((await call(DO, 'PATCH', `/api/profiles/${id}`, { name: 'Bertrande' })).status, 200);
+    // PATCH v2 normal : 200
+    const next = { ...v2, charge: 'lys' };
+    const r2 = await call(DO, 'PATCH', `/api/profiles/${id}`, { look: next });
+    assert.equal(r2.status, 200);
+    assert.deepEqual(stored(), next);
+    // look v1 sur un profil sans bannière v2 enregistrée : toujours migré (200)
+    const other = (await call(DO, 'POST', '/api/profiles', { names: ['Clothilde'] })).data.profiles[0].id;
+    assert.equal((await call(DO, 'PATCH', `/api/profiles/${other}`, { look: { ...v1, frame: 'parchemin', medals: [] } })).status, 200);
+  } finally {
+    cleanup();
+  }
+});

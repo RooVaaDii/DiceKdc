@@ -7,7 +7,8 @@
 //  - PRESTIGE : rangs affichés sur le médaillon, d'après le niveau ;
 //  - factsOf(rows, extra) : les chiffres d'un profil, d'après ses parties (mêmes lignes que la fiche du Worker) ;
 //  - unlockedOf(facts) : paliers atteints ; cleanLook(look, unlocked) : bannière validée (serveur, sauvegarde) ;
-//    fixLook(look, unlocked) : bannière affichable (ne rend jamais null).
+//    fixLook(look, unlocked) : bannière affichable (ne rend jamais null) ; unlocked y est rightsOf(profil) : paliers
+//    atteints et droits acquis figés à la migration v1 -> v2 (profil.legacy, legacyOf).
 
 export const UNLOCK_RULES = 2; // version : un changement fait recalculer les paliers de tous les profils
 
@@ -225,8 +226,9 @@ export const HEAD_UNLOCKS = [
 ];
 
 /**
- * Droits acquis : palier v1 (UNLOCK_RULES 1) des pièces et des têtes dont le palier a changé en v2.
- * Qui avait l'ancien palier garde la pièce. Table figée : elle ne suit plus les changements de PARTS.
+ * Ancienne table (UNLOCK_RULES 1) : palier v1 des pièces et des têtes dont le palier a changé en v2. Elle ne sert
+ * qu'à la migration 1 -> 2 du Worker (legacyOf), qui fige une fois pour toutes les droits acquis de chaque profil
+ * dans profiles.legacy ; ensuite, atteindre un ancien palier ne donne plus rien (un palier, un élément).
  * Les effets v1 n'y sont pas (ils n'existent plus) ; les pièces devenues libres non plus (inutile).
  */
 export const LEGACY_NEED = Object.freeze({
@@ -256,14 +258,30 @@ export const LEGACY_NEED = Object.freeze({
   'head:mousquetaire': 'x-streak3',
   'head:eveque': 'c-act',
 });
-/** Palier libre, atteint, ou ancien palier atteint (droits acquis). */
-const hasNeed = (need, key, unlocked) => need == null || unlocked.has(need) || (Object.hasOwn(LEGACY_NEED, key) && unlocked.has(LEGACY_NEED[key]));
+/**
+ * Droits acquis figés à la migration 1 -> 2 (Worker) : ['kind:id' | 'head:id', …], d'après les paliers v1 du profil.
+ * Un profil créé après la migration n'en a aucun.
+ */
+export const legacyOf = (unlocks) => {
+  const had = new Set(Array.isArray(unlocks) ? unlocks : []);
+  return Object.keys(LEGACY_NEED).filter((key) => had.has(LEGACY_NEED[key]));
+};
+
+/**
+ * Droits d'un profil, pour owns, ownsHead, cleanLook et fixLook : ses paliers atteints (ids de RULES) et ses droits
+ * acquis figés ('kind:id'). Les deux ne se confondent pas (un id de palier n'a jamais de « : »). À ne pas compter
+ * comme des paliers : xpOf et les écrans d'exploits lisent p.unlocks seul.
+ */
+export const rightsOf = (p) => new Set([...(Array.isArray(p?.unlocks) ? p.unlocks : []), ...(Array.isArray(p?.legacy) ? p.legacy : [])]);
+
+/** Palier libre, palier atteint, ou droit acquis figé ('kind:id' dans le Set). */
+const hasNeed = (need, key, unlocked) => need == null || unlocked.has(need) || unlocked.has(key);
 
 const HEAD_NEED = Object.fromEntries(HEAD_UNLOCKS.map((h) => [h.id, h.need ?? null]));
 export const FREE_HEADS = HEAD_UNLOCKS.filter((h) => !h.need).map((h) => h.id);
 /** Palier qui débloque une tête (null : libre). */
 export const headNeed = (id) => (Object.hasOwn(HEAD_NEED, id) ? HEAD_NEED[id] : null);
-/** Tête utilisable avec ces paliers ? (palier v2, ou palier v1 : droits acquis) */
+/** Tête utilisable avec ces droits (rightsOf) ? palier atteint, ou droit acquis figé 'head:id'. */
 export const ownsHead = (id, unlocked) => Object.hasOwn(HEAD_NEED, id) && hasNeed(HEAD_NEED[id], `head:${id}`, unlocked);
 
 const PART = Object.fromEntries(PART_KINDS.map((k) => [k, Object.fromEntries(PARTS[k].map((p) => [p.id, p]))]));
@@ -278,7 +296,7 @@ export function rewardsOf(ruleId) {
   return out;
 }
 
-/** Pièce utilisable avec ces paliers ? (palier v2, ou palier v1 : droits acquis) */
+/** Pièce utilisable avec ces droits (rightsOf) ? palier atteint, ou droit acquis figé 'kind:id'. */
 export const owns = (kind, id, unlocked) => {
   const p = partOf(kind, id);
   return !!p && hasNeed(p.need, `${kind}:${id}`, unlocked);
@@ -396,7 +414,7 @@ const isPlain = (x) => !!x && typeof x === 'object' && !Array.isArray(x) && [Obj
  * Lecture commune de cleanLook et fixLook, élément par élément (migration v1 -> v2 comprise) :
  * une pièce absente, mal typée ou inconnue (fond ou effet retiré…) revient au défaut pour cette clé seulement ;
  * les clés en trop (pièces retirées de la v1, ou n'importe quoi d'autre) sont ignorées. Sortie : exactement les clés de DEFAULT_LOOK.
- * @param unlocked Set des paliers, ou null (pas de contrôle de déblocage)
+ * @param unlocked Set des droits (rightsOf), ou null (pas de contrôle de déblocage)
  * @param fix true : une pièce verrouillée revient au défaut, une médaille non atteinte est retirée ;
  *            false : elles sont listées dans { locked }
  */
@@ -428,7 +446,7 @@ function readLook(look, unlocked, fix) {
 /**
  * Bannière reçue, validée (serveur, sauvegarde) : chaque pièce inconnue revient au défaut (migration v1),
  * médailles connues, sans doublon, MEDALS_MAX au plus (les suivantes sont coupées).
- * @param unlocked Set des paliers atteints
+ * @param unlocked Set des droits (rightsOf : paliers atteints et droits acquis figés)
  * @returns le look v2 nettoyé ; null si look n'est pas un objet simple ;
  *          { locked: ['kind:id' | 'medal:id', …] } si une pièce gardée n'est pas débloquée ou une médaille pas atteinte
  */
@@ -440,7 +458,7 @@ export function cleanLook(look, unlocked = new Set()) {
 /**
  * Bannière affichable (ne rend jamais null) : comme cleanLook, mais une pièce verrouillée revient au défaut
  * et une médaille non atteinte est retirée.
- * @param unlocked Set des paliers, ou null : paliers inconnus (adversaire en ligne…), le look est cru tel quel
+ * @param unlocked Set des droits (rightsOf), ou null : paliers inconnus (adversaire en ligne…), le look est cru tel quel
  *        (le serveur l'a validé à l'écriture)
  */
 export function fixLook(look, unlocked = null) {
@@ -468,6 +486,6 @@ export function levelOf(p) {
 
 /** Bannière affichée : celle du profil, réparée pièce par pièce (fixLook), sinon la bannière par défaut. */
 export function lookOf(name, profile = null) {
-  const u = Array.isArray(profile?.unlocks) ? new Set(profile.unlocks) : null;
+  const u = Array.isArray(profile?.unlocks) ? rightsOf(profile) : null;
   return profile?.look ? fixLook(profile.look, u) : defaultLook(name);
 }
