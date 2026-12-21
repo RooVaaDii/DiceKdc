@@ -40,8 +40,10 @@
 .ler-flash { animation-name: ler-flash; animation-timing-function: linear; opacity: 0.4; }
 .ler-billow { animation-name: ler-billow; animation-timing-function: ease-out; }
 .ler-flare { animation-name: ler-flare; animation-timing-function: ease-out; opacity: 0.6; }
-/* Lueur dorée niveaux 1 et 2 : un groupe de rayons se gonfle autour du centre de la bannière (origine posée en ligne) */
-.ler-starpulse { transform-box: view-box; animation-name: ler-starpulse; animation-timing-function: ease-in-out; }
+/* Lueur dorée niveaux 1 et 2 : étoile fixe qui scintille par groupes (opacité seule) */
+.ler-tipglow { animation-name: ler-tipglow; animation-timing-function: ease-in-out; }
+.ler-glowin { animation-name: ler-glowin; animation-timing-function: ease-in-out; opacity: 0; }
+.ler-glowout { animation-name: ler-glowout; animation-timing-function: ease-in-out; opacity: 0; }
 /* Arcanes niveau 2 : rune qui naît d'un coup sur la tuile dans un éclat, reste, s'efface sur place (deux au plus) */
 .ler-pop { animation-name: ler-pop; animation-timing-function: ease-out; opacity: 0; }
 .ler-popflash { animation-name: ler-popflash; animation-timing-function: ease-out; opacity: 0; }
@@ -64,7 +66,9 @@
   70% { opacity: calc(var(--hi, 0.9) * 0.7); }
   100% { transform: translate(var(--x, 180px), var(--y, -20px)) scale(1.5); opacity: 0; }
 }
-@keyframes ler-starpulse { 0%, 100% { transform: scale(var(--s0, 0.9)); opacity: var(--o0, 0.45); } 50% { transform: scale(var(--s1, 1.1)); opacity: 1; } }
+@keyframes ler-tipglow { 0%, 100% { opacity: var(--lo, 0.3); } 42% { opacity: var(--hi, 0.8); } 50% { opacity: 0.55; } 58% { opacity: var(--hi, 0.8); } }
+@keyframes ler-glowin { 0% { opacity: 0; } 18% { opacity: var(--hi, 0.4); } 40%, 100% { opacity: 0; } }
+@keyframes ler-glowout { 0%, 14% { opacity: 0; } 34% { opacity: var(--hi, 0.5); } 56%, 100% { opacity: 0; } }
 @keyframes ler-flare { 0%, 100% { opacity: var(--lo, 0.2); } 7% { opacity: 1; } 24% { opacity: var(--lo, 0.2); } }
 @keyframes ler-pop { 0% { transform: scale(0.4); opacity: 0; } 1.5% { transform: scale(1.2); opacity: 1; } 4% { transform: scale(1); opacity: 1; } 12% { transform: scale(1); opacity: 1; } 17%, 100% { transform: scale(1); opacity: 0; } }
 @keyframes ler-popflash { 0% { transform: scale(0.3); opacity: 0; } 1.5% { transform: scale(1.3); opacity: 1; } 5%, 100% { transform: scale(0.5); opacity: 0; } }
