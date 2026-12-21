@@ -392,7 +392,7 @@ function aureole2(r, o) {
   const cx = W / 2;
   const cy = H / 2;
   const groups = [[], [], []];
-  let rays = '';
+  const pulseGroups = ['', ''];
   for (let k = 0; k < o.n; k++) {
     const a = (k / o.n) * Math.PI * 2 + (o.turn ?? 0.03);
     const ux = Math.cos(a);
@@ -405,13 +405,16 @@ function aureole2(r, o) {
     const bx = ex - ux * 3;
     const by = ey - uy * 3;
     if (o.pulse) {
-      // chaque rayon dans son repère (base sur le bord, pointe vers +x) : il respire et s'allonge un peu, par paires
-      // de rayons, deux groupes en alternance (demi-boucle d'écart)
-      const ray = `<path d="M0 ${f1(-wd)}L${f1(L + 3)} 0L0 ${f1(wd)}Z" fill="${o.col}" fill-opacity="${o.op}" stroke="#b07d22" stroke-opacity=".35" stroke-width=".4"/>`;
-      rays += T(bx, by, `<g class="ler-a ler-raypulse ler-o" style="${vars({ t: o.pulse.t, b: -((k >> 1) % 2) * (o.pulse.t / 2) })}">${ray}</g>`, `rotate(${deg(a)})`);
+      // base enfoncée de o.pulse.depth sous la plaque : quand l'étoile se gonfle, les rayons restent attachés au cadre
+      const ix = ex - ux * o.pulse.depth;
+      const iy = ey - uy * o.pulse.depth;
+      // même rayon visible qu'avant (base de demi-largeur wd sur le bord), prolongé en bande sous la plaque
+      pulseGroups[o.pulse.groups > 1 ? (k >> 1) % o.pulse.groups : 0] += `M${f1(ix - uy * wd)} ${f1(iy + ux * wd)}L${f1(bx - uy * wd)} ${f1(by + ux * wd)}L${f1(ex + ux * L)} ${f1(ey + uy * L)}L${f1(bx + uy * wd)} ${f1(by - ux * wd)}L${f1(ix + uy * wd)} ${f1(iy - ux * wd)}Z`;
     } else groups[k % 3].push(`M${f1(bx - uy * wd)} ${f1(by + ux * wd)}L${f1(ex + ux * L)} ${f1(ey + uy * L)}L${f1(bx + uy * wd)} ${f1(by - ux * wd)}Z`);
   }
-  if (o.pulse) return rays;
+  // l'étoile respire par groupes entiers : chaque groupe se gonfle autour du centre de la bannière (150, H/2), ce qui
+  // pousse toutes ses pointes vers l'extérieur d'un même geste ; les groupes alternent (décalage d'une demi-boucle)
+  if (o.pulse) return pulseGroups.slice(0, o.pulse.groups).map((d, g) => `<g class="ler-a ler-starpulse" style="${vars({ t: o.pulse.t, b: -g * (o.pulse.t / Math.max(2, o.pulse.groups)), s0: String(o.pulse.s0), s1: String(o.pulse.s1), o0: String(o.pulse.o0) })};transform-origin:150px ${f1(H / 2)}px"><path d="${d}" fill="${o.col}" fill-opacity="${o.op}" stroke="#b07d22" stroke-opacity=".35" stroke-width=".4"/></g>`).join('');
   return groups.map((g, k) => A('breathe', { t: o.t ?? 3.6, b: -k * 1.2 + (o.b ?? 0), lo: o.lo }, `<path d="${g.join('')}" fill="${o.col}" fill-opacity="${o.op}" stroke="#b07d22" stroke-opacity=".35" stroke-width=".4"/>`)).join('');
 }
 function lueur(p) {
@@ -446,15 +449,16 @@ function lueurN(base, p) {
   return d;
 }
 // niveau 2 : « un peu moins de branches à l'étoile » (48 rayons au tour 3, 32 ici)
-// L'étoile du niveau 2 vit, calmement (catalogue, tours 1 et 2 : « je ne vois toujours pas d'animation ») : chaque
-// rayon respire de 0,55 à 1 d'opacité en s'allongeant de 0,92 à 1,06, lentement (4,4 s), par paires, deux groupes en
-// alternance. Bien en dessous du niveau 3 : ni trait qui file, ni éclat de pointe, ni rotation, ni liseré.
-const LUEUR2 = { pulse: { t: 4.4 }, n: 32, len: 16, op: 0.7, lo: 0.45, halo: 4, second: false, warm: 0.7, inner: false, glints: 4, shafts: 2, shaftOp: 0.12, motes: 6, sweep: false };
+// L'étoile du niveau 2 respire (catalogue, tours 1 à 3 : « aucun effet visible ») : deux groupes de rayons, par
+// paires, qui se gonflent autour du centre de la bannière (échelle 0,88 à 1,1, opacité 0,4 à 1) en alternance, boucle
+// de 4,4 s. Plus calme que le niveau 3 : ni trait qui file, ni éclat de pointe. Ni rotation, ni liseré.
+const LUEUR2 = { pulse: { t: 4.4, groups: 2, s0: 0.88, s1: 1.1, o0: 0.4, depth: 24 }, n: 32, len: 16, op: 0.7, lo: 0.45, halo: 4, second: false, warm: 0.7, inner: false, glints: 4, shafts: 2, shaftOp: 0.12, motes: 6, sweep: false };
 const LUEUR4 = { n: 72, len: 32, op: 0.95, lo: 0.5, halo: 8, second: true, warm: 1, inner: true, glints: 8, shafts: 4, shaftOp: 0.2, motes: 16, sweep: true };
-/** Niveau 1 : « on doit voir quand même une petite étoile » : seize rayons courts derrière le cadre, qui respirent. */
+/** Niveau 1 : « on doit voir quand même une petite étoile » : seize rayons courts derrière le cadre ; l'étoile entière
+ *  respire d'un seul groupe autour du centre de la bannière (échelle 0,85 à 1,12, opacité 0,45 à 1, 3,5 s). */
 function lueurUn() {
   return {
-    back: `${A('breathe', { t: 4.8, lo: 0.5 }, rim(-2, '#e8b94a', 4, 0.4))}${aureole2(rng(9), { n: 16, len: 9, w: 2, op: 0.9, lo: 0.55, col: '#e7ad36' })}`,
+    back: `${A('breathe', { t: 4.8, lo: 0.5 }, rim(-2, '#e8b94a', 4, 0.4))}${aureole2(rng(9), { n: 16, len: 13, w: 2, op: 0.9, lo: 0.55, col: '#e7ad36', pulse: { t: 3.5, groups: 1, s0: 0.85, s1: 1.12, o0: 0.45, depth: 24 } })}`,
     around: `${A('breathe', { t: 4.8, lo: 0.35 }, rim(-0.6, '#ffe6a6', 1.4, 0.5))}${glint(4, 3, 3.4, 4.4, 0)}${glint(296, H - 3, 3.4, 4.4, -2.2)}`,
     field: lightField(rng(5), { waves: 1, waveOp: 0.8, reflet: false, dust: 0 }),
   };
@@ -657,8 +661,9 @@ const LEVELS = {
   // anciens id (« Arcanes, autre veine ») : toujours acceptés par injectEffect
   couronne: { iii: ARCANES.couronne, complete: ARCANES.complete },
   lueur: {
-    un: { m: 14, draw: lueurUn },
-    deux: { m: 22, draw: lueurDeux },
+    // débord : l'étoile gonflée autour du centre pousse ses pointes jusqu'à ~34 unités sur les flancs, ~23 en haut et en bas
+    un: { m: 22, side: 36, draw: lueurUn },
+    deux: { m: 24, side: 36, draw: lueurDeux },
     trois: { m: 42, draw: lueurTrois },
   },
   givre: {

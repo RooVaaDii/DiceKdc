@@ -40,8 +40,8 @@
 .ler-flash { animation-name: ler-flash; animation-timing-function: linear; opacity: 0.4; }
 .ler-billow { animation-name: ler-billow; animation-timing-function: ease-out; }
 .ler-flare { animation-name: ler-flare; animation-timing-function: ease-out; opacity: 0.6; }
-/* Lueur dorée niveau 2 : rayon de l'étoile qui respire et s'allonge un peu, autour de sa base sur le bord */
-.ler-raypulse { animation-name: ler-raypulse; animation-timing-function: ease-in-out; }
+/* Lueur dorée niveaux 1 et 2 : un groupe de rayons se gonfle autour du centre de la bannière (origine posée en ligne) */
+.ler-starpulse { transform-box: view-box; animation-name: ler-starpulse; animation-timing-function: ease-in-out; }
 /* Arcanes niveau 2 : rune qui naît d'un coup sur la tuile dans un éclat, reste, s'efface sur place (deux au plus) */
 .ler-pop { animation-name: ler-pop; animation-timing-function: ease-out; opacity: 0; }
 .ler-popflash { animation-name: ler-popflash; animation-timing-function: ease-out; opacity: 0; }
@@ -64,7 +64,7 @@
   70% { opacity: calc(var(--hi, 0.9) * 0.7); }
   100% { transform: translate(var(--x, 180px), var(--y, -20px)) scale(1.5); opacity: 0; }
 }
-@keyframes ler-raypulse { 0%, 100% { transform: scaleX(0.92); opacity: 0.55; } 50% { transform: scaleX(1.06); opacity: 1; } }
+@keyframes ler-starpulse { 0%, 100% { transform: scale(var(--s0, 0.9)); opacity: var(--o0, 0.45); } 50% { transform: scale(var(--s1, 1.1)); opacity: 1; } }
 @keyframes ler-flare { 0%, 100% { opacity: var(--lo, 0.2); } 7% { opacity: 1; } 24% { opacity: var(--lo, 0.2); } }
 @keyframes ler-pop { 0% { transform: scale(0.4); opacity: 0; } 1.5% { transform: scale(1.2); opacity: 1; } 4% { transform: scale(1); opacity: 1; } 12% { transform: scale(1); opacity: 1; } 17%, 100% { transform: scale(1); opacity: 0; } }
 @keyframes ler-popflash { 0% { transform: scale(0.3); opacity: 0; } 1.5% { transform: scale(1.3); opacity: 1; } 5%, 100% { transform: scale(0.5); opacity: 0; } }
