@@ -1,4 +1,4 @@
-// L'Ossuaire : dessins du mode (js/ui/ossuaire/art.js, img/modes/ossuaire.svg).
+// L'Ossuaire : dessins du mode (js/ui/ossuaire/art.js, img/modes/ossuaire.webp).
 // Chaque id de contenu produit un SVG non vide, bien formé (balises équilibrées, attributs entre guillemets),
 // masqué aux lecteurs d'écran, à la taille demandée ; même id → même dessin ; deux ennemis → deux sceaux distincts.
 // Portraits peints : chaque ennemi, héritage et le Passeur ont leur WebP sur disque, et l'URL produite pointe dessus.
@@ -172,13 +172,12 @@ test('classe en plus : nettoyée, ajoutée à oss-art', () => {
   assert.match(out, /class="oss-art oss-art-relic x-ascript"/);
 });
 
-test('bannière : BANNER_URL pointe sur img/modes/ossuaire.svg, fichier SVG bien formé', () => {
-  assert.match(ART.BANNER_URL, /\/img\/modes\/ossuaire\.svg$/);
-  const file = readFileSync(fileURLToPath(ART.BANNER_URL), 'utf8').trim();
-  assert.ok(file.startsWith('<svg xmlns="http://www.w3.org/2000/svg"'), 'espace de noms SVG (fichier servi en <img>)');
-  assert.match(file, /viewBox="0 0 96 96"/);
-  assert.ok(!/<image|href="http|data:image/.test(file), 'aucune image raster ni ressource externe');
-  wellFormed(file);
+test('bannière : BANNER_URL pointe sur img/modes/ossuaire.webp, image WebP présente', () => {
+  assert.match(ART.BANNER_URL, /\/img\/modes\/ossuaire\.webp$/);
+  const file = fileURLToPath(ART.BANNER_URL);
+  assert.ok(existsSync(file) && statSync(file).size > 1000, 'fichier présent et non vide');
+  const head = readFileSync(file).subarray(0, 12).toString('latin1');
+  assert.ok(head.startsWith('RIFF') && head.slice(8) === 'WEBP', 'signature WebP');
 });
 
 /* ------------------------------------------------------------------ */

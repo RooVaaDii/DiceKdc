@@ -47,7 +47,7 @@ cet équilibrage : **interdit** (sauf bug avéré, signalé dans le rapport).
 | **socle** | `js/ui/ossuaire.js` (façade), `js/ui/ossuaire/session.js`, `js/ui/ossuaire/kit.js`, `js/ui/ossuaire/home.js`, `prerun.js`, `chapel.js`, `end.js`, `passeur.js`, `css/ossuaire-kit.css`, `css/ossuaire-home.css` ; **modifs minimales** de `js/app.js`, `js/ui/setup.js`, `index.html` |
 | **combat** | `js/ui/ossuaire/combat.js` (+ `combat-*.js` si besoin), `css/ossuaire-combat.css` ; **modif minimale** de `js/ui/dice3d.js` (face Joker) |
 | **route** | `js/ui/ossuaire/map.js`, `reward.js`, `shop.js`, `forge.js`, `event.js`, `treasure.js`, `cursed.js`, `sanctuary.js`, `gamble.js`, `css/ossuaire-route.css` |
-| **art** | `js/ui/ossuaire/art.js`, `img/modes/ossuaire.svg` |
+| **art** | `js/ui/ossuaire/art.js`, `img/modes/ossuaire.webp` |
 | intégration (après) | tout, pour recoller ; `sw.js` (CACHE + gen-precache), `tools/check/ossuaire.cjs` |
 
 Interdit à tous : `js/rules.js`, `js/unlocks.js`, `js/core.js`, `js/campaign/**`, `js/ui/camp/**`,

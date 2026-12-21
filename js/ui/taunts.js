@@ -17,14 +17,14 @@ import { TAUNTS } from '../online/proto.js';
 
 /** Les huit, dans l'ordre de TAUNTS. Passer `art` à vrai quand img/taunts/<id>.webp existe. */
 export const LIST = [
-  { id: 'tremble', text: 'Tremble, manant !', art: false },
-  { id: 'rire', text: 'Ha ! Ha ! Ha !', art: false },
-  { id: 'sante', text: 'À ta santé !', art: false },
-  { id: 'salut', text: 'Bien joué.', art: false },
-  { id: 'bailler', text: 'Tu joues ou tu dors ?', art: false },
-  { id: 'poule', text: 'Cot cot !', art: false },
-  { id: 'veine', text: 'Quelle veine…', art: false },
-  { id: 'vielle', text: 'Pleure pas, va.', art: false },
+  { id: 'tremble', text: 'Tremble, manant !', art: true },
+  { id: 'rire', text: 'Ha ! Ha ! Ha !', art: true },
+  { id: 'sante', text: 'À ta santé !', art: true },
+  { id: 'salut', text: 'Bien joué.', art: true },
+  { id: 'bailler', text: 'Tu joues ou tu dors ?', art: true },
+  { id: 'poule', text: 'Cot cot !', art: true },
+  { id: 'veine', text: 'Quelle veine…', art: true },
+  { id: 'vielle', text: 'Pleure pas, va.', art: true },
 ].filter((t) => TAUNTS.includes(t.id));
 
 const BY_ID = new Map(LIST.map((t) => [t.id, t]));

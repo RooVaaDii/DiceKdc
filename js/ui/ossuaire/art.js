@@ -12,7 +12,7 @@
 //   runeIcon(runeId, opts)       pierre gravée de son signe (trait, couleur du texte, grille 24)
 //   traitMark(traitId, opts)     petite marque colorée du trait (grille 16), lisible à 14 px sur un dé
 //   heritageCrest(heritageId, o) écu de l'héritage (48 × 48), émail et meuble propres
-//   BANNER_URL                   img/modes/ossuaire.svg (bannière du mode dans l'écran Jouer)
+//   BANNER_URL                   img/modes/ossuaire.webp (bannière du mode dans l'écran Jouer)
 //   enemyPortrait, heritagePortrait, npcPortrait, rankBanner, portraitUrl : portraits peints (img/ossuaire/**),
 //                                médaillon selon le rang, repli sur les dessins ci-dessus (voir la fin du fichier) ;
 //                                opts.sticker : en autocollant (figure détourée, bordure blanche) ; stickerCls
@@ -32,7 +32,7 @@
 
 import { ENEMIES, BIOMES, RELICS, EVENTS } from '../../ossuaire/content/index.js';
 
-export const BANNER_URL = new URL('../../../img/modes/ossuaire.svg', import.meta.url).href;
+export const BANNER_URL = new URL('../../../img/modes/ossuaire.webp', import.meta.url).href;
 
 /* ------------------------------------------------------------------ */
 /* Couleurs (jetons de css/app.css et de css/ossuaire-kit.css)          */

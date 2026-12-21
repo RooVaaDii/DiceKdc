@@ -1,5 +1,5 @@
 // Service worker : tout est mis en cache pour jouer hors ligne.
-const CACHE = 'des-de-taverne-v98-fion-provocations';
+const CACHE = 'des-de-taverne-v98-fion-provocations-3';
 // Liste générée depuis le disque par tools/assets/gen-precache.cjs : ne pas éditer à la main.
 // precache:start
 const ASSETS = [
@@ -215,8 +215,16 @@ const ASSETS = [
   'img/heads/viking.webp',
   'img/modes/adventure.webp',
   'img/modes/classic.webp',
-  'img/modes/ossuaire.svg',
+  'img/modes/ossuaire.webp',
   'img/modes/powers.webp',
+  'img/taunts/bailler.webp',
+  'img/taunts/poule.webp',
+  'img/taunts/rire.webp',
+  'img/taunts/salut.webp',
+  'img/taunts/sante.webp',
+  'img/taunts/tremble.webp',
+  'img/taunts/veine.webp',
+  'img/taunts/vielle.webp',
 ];
 // precache:end
 

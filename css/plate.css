@@ -13,6 +13,7 @@
   --txt: #fdf6ea;
   --mix: color-mix(in srgb, var(--b) 36%, var(--a));
   position: relative; container-type: inline-size; display: block; width: 100%; aspect-ratio: 300 / var(--lbh, 80);
+  min-width: 0; /* en grille ou en flex, le minimum automatique d'un bloc à aspect-ratio débordait de la carte */
   color: var(--txt); isolation: isolate; text-align: left; line-height: 1;
 }
 /* place réservée à ce qui dépasse (tête, support du meuble, pointes : js/ui/plate.js, room) ; en % de la largeur,
