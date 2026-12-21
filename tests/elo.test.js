@@ -1,12 +1,18 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { rate, expected, nameKey, cleanProfileName, ranks, xpBonus, K, START, XP_GAMES } from '../js/elo.js';
+import { rate, expected, nameKey, cleanProfileName, ranks, xpBonus, K, START, XP_GAMES, NAME_MAX, PSEUDO_MAX } from '../js/elo.js';
 
 const byId = (out) => Object.fromEntries(out.map((d) => [d.id, d]));
 
 test('constantes : K = 32, départ 300', () => {
   assert.equal(K, 32);
   assert.equal(START, 300);
+});
+
+test('pseudo : saisie à 14 caractères, noms acceptés jusqu’à 18 (anciens pseudos gardés)', () => {
+  assert.equal(PSEUDO_MAX, 14);
+  assert.equal(NAME_MAX, 18);
+  assert.equal(cleanProfileName('x'.repeat(18)).length, NAME_MAX); // un pseudo existant de 18 caractères reste entier
 });
 
 test('deux joueurs à égalité de trophées : ±16', () => {

@@ -13,6 +13,7 @@ import { PROTO, T, PAIR, TARGET, MATCH, ERR, CLOSE_REPLACED } from './online/pro
 import { pair, nextAlarm } from './online/pairing.js';
 import { nameAllowed } from './online/names.js';
 import * as R from './online/referee.js';
+import { levelOf } from './unlocks.js';
 
 const MAX_MSG = 2048; // un message client tient en quelques dizaines d'octets
 const DUEL_TTL = 3 * 3600 * 1000; // un duel que le Lobby croit en cours depuis plus longtemps est oublié
@@ -181,7 +182,7 @@ export class Lobby extends DurableObject {
     const credit = await this.ctx.storage.get(`credit:${pid}`);
     if (credit) await this.ctx.storage.delete(`credit:${pid}`);
     const since = credit && credit.until > now && credit.since <= now ? credit.since : now;
-    ws.serializeAttachment({ pid, name: prof.name, head: prof.head ?? null, look: prof.look ?? null, trophies: prof.trophies, since });
+    ws.serializeAttachment({ pid, name: prof.name, head: prof.head ?? null, look: prof.look ?? null, trophies: prof.trophies, level: levelOf(prof).level, since });
     send(ws, { t: 'queued', since, online: await this.count(now) });
     return this.match();
   }
@@ -220,7 +221,7 @@ export class Lobby extends DurableObject {
       const a = queue[i];
       const b = queue[j];
       const id = hex(12);
-      const seats = [a, b].map((p) => ({ pid: p.pid, name: p.name, head: p.head, look: p.look, trophies: p.trophies, since: p.since, ticket: hex(16) }));
+      const seats = [a, b].map((p) => ({ pid: p.pid, name: p.name, head: p.head, look: p.look, trophies: p.trophies, level: p.level ?? 1, since: p.since, ticket: hex(16) }));
       try {
         const ok = await this.env.MATCHES.get(this.env.MATCHES.idFromName(id)).setup({ id, seats });
         if (!ok) continue;
@@ -232,7 +233,7 @@ export class Lobby extends DurableObject {
       for (const p of [a, b]) await this.ctx.storage.put(`pid:${p.pid}`, { match: id, at: now });
       [a, b].forEach((p, seat) => {
         const foe = seats[1 - seat];
-        send(p.ws, { t: 'found', match: id, ticket: seats[seat].ticket, seat, target: TARGET, foe: { name: foe.name, head: foe.head, look: foe.look, trophies: foe.trophies } });
+        send(p.ws, { t: 'found', match: id, ticket: seats[seat].ticket, seat, target: TARGET, foe: { name: foe.name, head: foe.head, look: foe.look, trophies: foe.trophies, level: foe.level } });
         close(p.ws, 1000, 'found');
       });
       used.add(i).add(j);

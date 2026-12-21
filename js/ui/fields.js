@@ -1,20 +1,11 @@
-// Fonds riches des armoiries : damassé, feuille d'or, gemmes serties, vitrail, ciel étoilé, marbre veiné d'or.
+// Fonds riches des armoiries : damassé, feuille d'or, gemmes serties, vitrail, ciels de nuit, marbre veiné d'or.
 // Un même dessin sert à l'écu (boîte 100 × 120) et à la bannière (boîte 300 × 80) : richField(id, a, b, W, H)
 // rend le contenu SVG (motifs, reflets animés en SMIL, discrets) pour une boîte W × H aux couleurs a et b (hex).
+// Les deux ciels (Ciel étoilé, Constellations) forment une famille : nightSky(lv, a, b, W, H, { mini }), lv = SKY_LV.
 
-export const RICH = new Set(['damas', 'dore', 'gemmes', 'vitrail', 'etoiles', 'constellations', 'firmament', 'marbre']);
-
-/**
- * Ciels étoilés, du plus courant au plus rare, de plus en plus brillants : densité de la poussière d'étoiles (une
- * pour dust unités²), petites étoiles qui scintillent (une pour tw), grandes étoiles à branches (une pour big, taille
- * z0 + aléa z1), éclat de la voie lactée, lignes de constellation, nuées colorées, étoiles filantes.
- */
-const SKIES = {
-  etoiles: { tier: 0, dust: 110, tw: 1000, big: 4000, z0: 2.6, z1: 2.4, milky: 0.22, lines: false, neb: false, shoots: 1 },
-  constellations: { tier: 1, dust: 80, tw: 650, big: 2400, z0: 3.1, z1: 2.8, milky: 0.34, lines: true, neb: false, shoots: 2 },
-  firmament: { tier: 2, dust: 55, tw: 420, big: 1600, z0: 3.6, z1: 3.4, milky: 0.48, lines: true, neb: true, shoots: 3 },
-};
-export const SKY_FIELDS = Object.keys(SKIES);
+export const RICH = new Set(['damas', 'dore', 'gemmes', 'vitrail', 'etoiles', 'constellations', 'marbre']);
+/** Ciels de nuit : un seul ciel, deux degrés (0 : Ciel étoilé, le plus courant ; 1 : Constellations, le plus rare). */
+export const SKY_LV = { etoiles: 0, constellations: 1 };
 
 let uid = 0;
 const r1 = (n) => Math.round(n * 10) / 10;
@@ -61,31 +52,6 @@ const glint = (x, y, s, begin, dur = 4.2, color = '#fff') =>
   `<g transform="translate(${r1(x)} ${r1(y)})"><path d="M0 ${-s}Q${r1(s * 0.14)} ${r1(-s * 0.14)} ${s} 0Q${r1(s * 0.14)} ${r1(s * 0.14)} 0 ${s}Q${r1(-s * 0.14)} ${r1(s * 0.14)} ${-s} 0Q${r1(-s * 0.14)} ${r1(-s * 0.14)} 0 ${-s}Z" fill="${color}" opacity="0">
     <animate attributeName="opacity" values="0;0;1;0;0" keyTimes="0;.5;.58;.7;1" dur="${dur}s" begin="${r1(begin)}s" repeatCount="indefinite"/>
     <animateTransform attributeName="transform" type="scale" values=".2;.2;1;.3;.2" keyTimes="0;.5;.58;.7;1" dur="${dur}s" begin="${r1(begin)}s" repeatCount="indefinite"/></path></g>`;
-
-const starTint = (r) => (r() > 0.82 ? '#ffe7a3' : r() > 0.85 ? '#cfe0ff' : '#fff');
-const ray = (s, w) => `M0 ${r1(-s)}Q${r1(s * w)} ${r1(-s * w)} ${r1(s)} 0Q${r1(s * w)} ${r1(s * w)} 0 ${r1(s)}Q${r1(-s * w)} ${r1(s * w)} ${r1(-s)} 0Q${r1(-s * w)} ${r1(-s * w)} 0 ${r1(-s)}Z`;
-/**
- * Étoiles qui scintillent, réparties en deux groupes (un par calque) : petites étoiles nettes et quelques grandes
- * étoiles à quatre branches avec leur halo. Même tirage à chaque rendu.
- */
-function twinkleStars(W, H, sky = SKIES.etoiles) {
-  const r = rng(29);
-  const out = ['', ''];
-  out.pts = [];
-  const nt = Math.round((W * H) / sky.tw);
-  for (let i = 0; i < nt; i++)
-    out[i % 2] += `<circle cx="${r1(r() * W)}" cy="${r1(r() * H)}" r="${r1(0.6 + r() * 0.75)}" fill="${starTint(r)}"/>`;
-  const ns = Math.max(2, Math.round((W * H) / sky.big));
-  for (let i = 0; i < ns; i++) {
-    const x = r1(((i + 0.2 + r() * 0.6) / ns) * W);
-    const y = r1((0.12 + r() * 0.76) * H);
-    const z = sky.z0 + r() * sky.z1;
-    const col = i % 3 === 1 ? '#ffe7a3' : '#ffffff';
-    out.pts.push([x, y]);
-    out[i % 2] += `<g transform="translate(${x} ${y}) rotate(${r1(r() * 30)})"><circle r="${r1(z * 0.6)}" fill="${col}" fill-opacity=".28"/><path d="${ray(z, 0.12)}" fill="${col}"/><path d="${ray(z * 0.5, 0.18)}" transform="rotate(45)" fill="${col}" fill-opacity=".8"/><circle r="${r1(z * 0.16)}" fill="#fff"/></g>`;
-  }
-  return out;
-}
 
 /** Reflets des fonds damassé et feuille d'or : force, durée d'un passage, fusion. */
 const SHEEN = { damas: { op: 0.28, dur: 8, blend: 'soft-light' }, dore: { op: 0.75, dur: 5.5, blend: 'overlay' } };
@@ -143,44 +109,96 @@ function marbleVeins(W, H) {
   return { grey, gold };
 }
 
-/**
- * Ciel étoilé (fond fixe) : nuit à la teinte des armoiries, voie lactée, poussière d'étoiles de tailles variées ;
- * selon le palier, lignes de constellation et nuées colorées. Sur la bannière, les étoiles qui scintillent et les
- * étoiles filantes sont des calques à part (richLayers) ; sur l'écu, elles sont posées à mi-éclat, sans animation.
+/* ------------------------------------------------------------------ */
+/* Ciels de nuit (Ciel étoilé, Constellations)                         */
+/* ------------------------------------------------------------------ */
+/*
+ * Un seul ciel, deux degrés. Même dégradé de nuit, même poussière (même graine : le Ciel étoilé en est le début),
+ * mêmes étoiles (nightStar), même scintillement (opacité seulement, figé en mouvement réduit).
+ *  - Ciel étoilé (niveau 0, le moins rare) : poussière fine, 14 étoiles, 4 qui scintillent doucement.
+ *  - Constellations (niveau 1, le plus rare) : le même ciel, deux fois plus de poussière, une voie lactée discrète,
+ *    cinq figures (Cassiopée, Grande Ourse, Orion, Cygne, Lyre) reliées par des traits fins, un éclat doré sur les
+ *    étoiles principales, et un scintillement plus présent (plus d'étoiles, plus ample, plus vif).
  */
-function skyField(sky, a, b, W, H, id, mode) {
-  const still = mode !== 'layered';
-  const r = rng(5);
-  const top = mix(a, '#0b0d22', 0.62 - sky.tier * 0.04);
-  const bot = mix(a, '#020208', 0.82 - sky.tier * 0.04);
-  let stars = '';
-  // vignette (mode mini : aperçus des récompenses, plusieurs dizaines par page) : un ciel trois fois plus léger
-  const mini = mode === 'mini';
-  const n = Math.round(((W * H) / sky.dust) * (mini ? 0.15 : 1));
+const SKY = {
+  top: '#03051a', topK: 0.8, bot: '#010104', botK: 0.9, // dégradé : la teinte du fond, plongée dans la nuit
+  stars: ['#ffffff', '#d6e4ff'], gold: '#ffd98a', line: '#e3ecff',
+  dust: [0.55, 1.1], // poussière, par niveau (× surface / 70)
+  zField: [1.3, 2.1], zMain: 2.6,
+};
+const CST_FIGS = [
+  { pts: [[0.2, 0.24], [0.235, 0.1], [0.27, 0.26], [0.305, 0.12], [0.34, 0.27]], e: [[0, 1], [1, 2], [2, 3], [3, 4]], tw: [1, 3] },
+  { pts: [[0.4, 0.62], [0.47, 0.6], [0.475, 0.82], [0.405, 0.86], [0.53, 0.52], [0.585, 0.47], [0.64, 0.36]], e: [[0, 1], [1, 2], [2, 3], [3, 0], [1, 4], [4, 5], [5, 6]], tw: [6] },
+  { pts: [[0.7, 0.14], [0.785, 0.12], [0.722, 0.46], [0.745, 0.43], [0.768, 0.4], [0.69, 0.82], [0.8, 0.78]], e: [[0, 1], [0, 2], [1, 4], [2, 3], [3, 4], [2, 5], [4, 6]], tw: [0, 6] },
+  { pts: [[0.915, 0.1], [0.895, 0.4], [0.875, 0.7], [0.83, 0.32], [0.96, 0.46]], e: [[0, 1], [1, 2], [3, 1], [1, 4]], tw: [0] },
+  { pts: [[0.55, 0.1], [0.565, 0.24], [0.6, 0.2], [0.585, 0.33]], e: [[0, 1], [0, 2], [1, 3], [2, 3]], tw: [0] },
+];
+/** Mélange de deux couleurs hex (k = part de c) ; teinte inconnue : c. */
+const hexMix = (h, c, k) => (/^#[0-9a-f]{6}$/i.test(h) ? mix(h, c, k) : c);
+const skySpark = (s) => `M0 ${r1(-s)}Q${r1(s * 0.14)} ${r1(-s * 0.14)} ${r1(s)} 0Q${r1(s * 0.14)} ${r1(s * 0.14)} 0 ${r1(s)}Q${r1(-s * 0.14)} ${r1(s * 0.14)} ${r1(-s)} 0Q${r1(-s * 0.14)} ${r1(-s * 0.14)} 0 ${r1(-s)}Z`;
+/** Une étoile de la famille : halo, rayons fins, cœur blanc ; halo doré pour les étoiles principales des figures. */
+const nightStar = (x, y, z, col, gold = false) =>
+  `<g transform="translate(${r1(x)} ${r1(y)})">${gold ? `<circle r="${r1(z * 1.25)}" fill="${SKY.gold}" fill-opacity=".3"/>` : ''}<circle r="${r1(z * 0.75)}" fill="${col}" fill-opacity=".22"/><path d="${skySpark(z)}" fill="${col}"/><circle r="${r1(z * 0.22)}" fill="#fff"/></g>`;
+const twinkle = (live, delay, star) => `<g class="plate-sky-tw ${live ? 'plate-sky-live' : 'plate-sky-soft'}" style="animation-delay:${r1(delay)}s">${star}</g>`;
+/**
+ * Ciel de nuit (boîte W × H) au niveau lv (0 Ciel étoilé, 1 Constellations) : { base, tw }.
+ * base : le ciel fixe ; tw : les étoiles qui scintillent (calque à part sur la bannière). mini : vignette fixe, plus
+ * légère, les étoiles qui scintillent posées dans base, sans animation.
+ */
+export function nightSky(lv, a, b, W, H, { mini = false } = {}) {
+  const id = `sk${++uid}`;
+  const top = hexMix(a, SKY.top, SKY.topK);
+  const bot = hexMix(a, SKY.bot, SKY.botK);
+  const k = Math.min(W / 300, H / 80) || 1;
+  const r = rng(7);
+  // poussière : un point par grain (trait nul à bout rond, du diamètre du grain), regroupés par taille et par éclat
+  // dans un seul tracé chacun ; même tirage et même dessin que des cercles, cinq fois moins de texte
+  const grains = new Map();
+  const n = Math.round(((W * H) / 70) * SKY.dust[lv] * (mini ? 0.3 : 1));
   for (let i = 0; i < n; i++) {
-    const k = r();
-    stars += `<circle cx="${r1(r() * W)}" cy="${r1(r() * H)}" r="${r1(0.22 + k * k * k * (1.05 + sky.tier * 0.25))}" fill="${starTint(r)}" fill-opacity="${r1(0.3 + sky.tier * 0.1 + r() * (0.65 - sky.tier * 0.05))}"/>`;
+    const q = r();
+    const [x, y] = [r1(r() * W), r1(r() * H)];
+    const key = `${r1((0.18 + q * q * 0.45) * Math.max(0.8, k))}|${r1(0.22 + r() * 0.45)}`;
+    grains.set(key, `${grains.get(key) ?? ''}M${x} ${y}h0`);
   }
-  const tw = twinkleStars(W, H, sky);
+  let dust = '';
+  for (const [key, d] of grains) {
+    const [rad, op] = key.split('|');
+    dust += `<path d="${d}" stroke="#fff" stroke-opacity="${op}" stroke-width="${r1(rad * 2)}" stroke-linecap="round"/>`;
+  }
+  // les 14 étoiles du Ciel étoilé, les mêmes aux deux niveaux (graine à part)
+  const rs = rng(31);
+  let stars = '';
+  let tw = '';
+  for (let i = 0; i < 14; i++) {
+    const [x, y, q, c] = [rs() * W, rs() * H, rs(), rs()];
+    const z = (SKY.zField[0] + q * (SKY.zField[1] - SKY.zField[0])) * Math.max(0.9, k);
+    const st = nightStar(x, y, z, SKY.stars[c < 0.3 ? 1 : 0]);
+    if (i % 4 === 1 && !mini) tw += twinkle(lv > 0, -i * 1.1, st);
+    else stars += st;
+  }
   let lines = '';
-  if (sky.lines) {
-    // relie les grandes étoiles voisines, de gauche à droite : un tracé de constellation, fin et discret
-    const pts = [...tw.pts].sort((p, q) => p[0] - q[0]);
-    lines = `<path d="M${pts.map(([x, y]) => `${x} ${y}`).join('L')}" fill="none" stroke="#dfe8ff" stroke-opacity="${0.28 + sky.tier * 0.08}" stroke-width=".45" stroke-dasharray="${sky.tier > 1 ? 'none' : '2 1.4'}"/>`;
+  let milky = '';
+  if (lv > 0) {
+    milky = `<ellipse cx="${r1(W * 0.55)}" cy="${r1(H * 0.5)}" rx="${r1(W * 0.62)}" ry="${r1(H * 0.2)}" transform="rotate(-14 ${r1(W / 2)} ${r1(H / 2)})" fill="url(#${id}m)"/>
+      <ellipse cx="${r1(W * 0.5)}" cy="${r1(H * 0.52)}" rx="${r1(W * 0.34)}" ry="${r1(H * 0.07)}" transform="rotate(-14 ${r1(W / 2)} ${r1(H / 2)})" fill="url(#${id}m)" opacity=".8"/>`;
+    CST_FIGS.forEach((F, fi) => {
+      const P = F.pts.map(([x, y]) => [x * W, y * H]);
+      lines += F.e.map(([i, j]) => `M${r1(P[i][0])} ${r1(P[i][1])}L${r1(P[j][0])} ${r1(P[j][1])}`).join('');
+      P.forEach(([x, y], pi) => {
+        const main = pi === 0 || F.tw.includes(pi);
+        const z = (main ? SKY.zMain : SKY.zField[1]) * Math.max(0.9, k * 1.1);
+        const st = nightStar(x, y, z, SKY.stars[(fi + pi) % 5 === 2 ? 1 : 0], main);
+        if (F.tw.includes(pi) && !mini) tw += twinkle(true, -(fi * 1.3 + pi * 0.7), st);
+        else stars += st;
+      });
+    });
   }
-  const neb = sky.neb
-    ? `<radialGradient id="${id}a" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="${mix(b, '#ff9ad6', 0.55)}" stop-opacity=".42"/><stop offset="1" stop-color="${b}" stop-opacity="0"/></radialGradient>
-       <radialGradient id="${id}b" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="${mix(a, '#6fe0ff', 0.6)}" stop-opacity=".36"/><stop offset="1" stop-color="${a}" stop-opacity="0"/></radialGradient>`
-    : '';
-  const clouds = sky.neb
-    ? `<ellipse cx="${r1(W * 0.26)}" cy="${r1(H * 0.38)}" rx="${r1(W * 0.3)}" ry="${r1(H * 0.42)}" fill="url(#${id}a)"/>
-       <ellipse cx="${r1(W * 0.74)}" cy="${r1(H * 0.64)}" rx="${r1(W * 0.32)}" ry="${r1(H * 0.4)}" fill="url(#${id}b)"/>`
-    : '';
-  return `<defs>${linear(`${id}n`, [top, bot], 0, 1)}
-      <radialGradient id="${id}m" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="${mix(b, '#ffffff', 0.5)}" stop-opacity="${sky.milky}"/><stop offset="1" stop-color="${b}" stop-opacity="0"/></radialGradient>${neb}</defs>
-      <rect x="-2" y="-2" width="${W + 4}" height="${H + 4}" fill="url(#${id}n)"/>${clouds}
-      <ellipse cx="${r1(W * 0.5)}" cy="${r1(H * 0.5)}" rx="${r1(W * 0.7)}" ry="${r1(H * (0.18 + sky.tier * 0.04))}" transform="rotate(-18 ${r1(W / 2)} ${r1(H / 2)})" fill="url(#${id}m)"/>
-      ${stars}${lines}${still ? `<g opacity="${0.6 + sky.tier * 0.15}">${(mini ? tw.slice(0, Math.ceil(tw.length / 4)) : tw).join('')}</g>` : ''}`;
+  const base = `<defs><linearGradient id="${id}n" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${top}"/><stop offset="1" stop-color="${bot}"/></linearGradient>
+      <radialGradient id="${id}m" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="${hexMix(b, '#ffffff', 0.6)}" stop-opacity=".16"/><stop offset="1" stop-color="${b}" stop-opacity="0"/></radialGradient></defs>
+    <rect x="-2" y="-2" width="${W + 4}" height="${H + 4}" fill="url(#${id}n)"/>${milky}
+    ${dust}${lines ? `<path d="${lines}" fill="none" stroke="${SKY.line}" stroke-opacity=".62" stroke-width="${r1(0.55 * Math.max(1, k))}" stroke-linecap="round"/>` : ''}${stars}`;
+  return { base, tw };
 }
 
 const DRAW = {
@@ -237,14 +255,16 @@ const DRAW = {
     const pts = gemPoints(W, H);
     const glints = mode === 'live' ? gemGlints(W, H).map((g) => glint(g.x, g.y, g.s, g.begin, g.dur)).join('') : '';
     for (const [x, y] of pts) lines += `M${r1(x)} ${r1(y)}L${r1(x + s / 2)} ${r1(y + s / 2)}M${r1(x)} ${r1(y)}L${r1(x - s / 2)} ${r1(y + s / 2)}`;
-    pts.forEach(([x, y], k) => {
+    // une pierre dessinée une fois (defs), reprise à chaque nœud du treillis : même rendu, cinq fois moins de texte
+    pts.forEach(([x, y]) => {
       if (x < -4 || y < -4 || x > W + 4 || y > H + 4) return;
-      gems += `<g transform="translate(${r1(x)} ${r1(y)})"><circle r="4.4" fill="url(#${id}m)" stroke="#2a1208" stroke-width=".5"/>
-        <path d="M-2.9 -1.2L-1.2 -2.9H1.2L2.9 -1.2V1.2L1.2 2.9H-1.2L-2.9 1.2Z" fill="url(#${id}j)" stroke="#000" stroke-opacity=".35" stroke-width=".35"/>
-        <path d="M-1.2 -1.2H1.2V1.2H-1.2Z" fill="#fff" fill-opacity=".22"/><path d="M-1.2 -2.9L-.4 -1.2M1.2 -2.9L.4 -1.2M-2.9 -1.2L-1.2 -.4" stroke="#fff" stroke-opacity=".45" stroke-width=".3"/></g>`;
+      gems += `<use href="#${id}p" x="${r1(x)}" y="${r1(y)}"/>`;
     });
     return `<defs>${linear(`${id}m`, M, 0.3, 1)}
-      <radialGradient id="${id}j" cx=".35" cy=".3" r=".85"><stop offset="0" stop-color="${mix(stone, '#ffffff', 0.55)}"/><stop offset=".5" stop-color="${stone}"/><stop offset="1" stop-color="${mix(stone, '#000000', 0.6)}"/></radialGradient></defs>
+      <radialGradient id="${id}j" cx=".35" cy=".3" r=".85"><stop offset="0" stop-color="${mix(stone, '#ffffff', 0.55)}"/><stop offset=".5" stop-color="${stone}"/><stop offset="1" stop-color="${mix(stone, '#000000', 0.6)}"/></radialGradient>
+      <g id="${id}p"><circle r="4.4" fill="url(#${id}m)" stroke="#2a1208" stroke-width=".5"/>
+        <path d="M-2.9 -1.2L-1.2 -2.9H1.2L2.9 -1.2V1.2L1.2 2.9H-1.2L-2.9 1.2Z" fill="url(#${id}j)" stroke="#000" stroke-opacity=".35" stroke-width=".35"/>
+        <path d="M-1.2 -1.2H1.2V1.2H-1.2Z" fill="#fff" fill-opacity=".22"/><path d="M-1.2 -2.9L-.4 -1.2M1.2 -2.9L.4 -1.2M-2.9 -1.2L-1.2 -.4" stroke="#fff" stroke-opacity=".45" stroke-width=".3"/></g></defs>
       <rect x="-2" y="-2" width="${W + 4}" height="${H + 4}" fill="${ground}"/>
       <path d="${lines}" stroke="url(#${id}m)" stroke-width="1.5" fill="none"/><path d="${lines}" stroke="#000" stroke-opacity=".3" stroke-width=".4" fill="none" transform="translate(0 .7)"/>
       ${gems}${glints}`;
@@ -283,21 +303,12 @@ const DRAW = {
       <path d="${lead}" fill="none" stroke="#24140c" stroke-width="1.7" stroke-linejoin="round"/><path d="${lead}" fill="none" stroke="#fff" stroke-opacity=".16" stroke-width=".4" transform="translate(-.4 -.4)"/>`;
   },
 
-  /**
-   * Ciel étoilé (fond fixe) : nuit à la teinte des armoiries, voie lactée, poussière d'étoiles de tailles variées.
-   * Sur la bannière, les étoiles qui scintillent et l'étoile filante sont des calques à part (richLayers) ;
-   * sur l'écu, elles sont posées à mi-éclat, sans animation.
-   */
+  /** Ciels de nuit (écu, vignettes) : le ciel fixe, étoiles posées sans animation ; la bannière appelle nightSky. */
   etoiles(a, b, W, H, id, mode) {
-    return skyField(SKIES.etoiles, a, b, W, H, id, mode);
+    return nightSky(SKY_LV.etoiles, a, b, W, H, { mini: mode !== 'layered' }).base;
   },
-  /** Constellations : ciel plus dense et plus vif, grandes étoiles reliées par des traits fins. */
   constellations(a, b, W, H, id, mode) {
-    return skyField(SKIES.constellations, a, b, W, H, id, mode);
-  },
-  /** Firmament : le plus rare ; nuées colorées, voie lactée éclatante, étoiles d'or, constellations. */
-  firmament(a, b, W, H, id, mode) {
-    return skyField(SKIES.firmament, a, b, W, H, id, mode);
+    return nightSky(SKY_LV.constellations, a, b, W, H, { mini: mode !== 'layered' }).base;
   },
 
   /** Marbre veiné d'or : veines grises et filons d'or où court un reflet. */
@@ -377,32 +388,7 @@ export function richLayers(field, W, H) {
       .join('');
     return [{ html: box(W, H, veins) }];
   }
-  const sky = SKIES[field];
-  if (!sky) return [];
-  const tw = twinkleStars(W, H, sky);
-  // étoiles filantes : un petit calque (la traînée, tête en 0 0, queue vers le haut à droite) posé au départ, qui
-  // glisse vers le bas à gauche ; positions en % du fond, déplacement en cqw (300 unités = 100cqw). Plus le ciel est
-  // rare, plus elles sont nombreuses (décalées dans le temps) et longues.
-  const L = 20 + sky.tier * 6;
-  const ex = r1(L * 0.94 + 2);
-  const ey = r1(L * 0.34 + 2);
-  const pc = (n, of) => `${r1((n / of) * 1000) / 10}%`;
-  const START = [[0.75, 0.15], [0.42, 0.1], [0.95, 0.35]];
-  const shoots = START.slice(0, sky.shoots).map(([fx, fy], i) => {
-    const hx = W * fx;
-    const hy = H * fy;
-    return {
-      cls: 'rf-shoot',
-      box: `-1 ${-r1(L * 0.34 + 1)} ${ex} ${ey}`,
-      style: `left:${pc(hx - 1, W)};top:${pc(hy - L * 0.34 - 1, H)};width:${pc(ex, W)};height:${pc(ey, H)};--sx:${r1((-0.94 * W * 0.42) / 3)}cqw;--sy:${r1((0.34 * W * 0.42) / 3)}cqw;animation-delay:${-r1(i * 3.1)}s`,
-      svg: `<defs><linearGradient id="rfs${++uid}" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#fff"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient></defs>
-        <rect x="0" y="-.4" width="${L}" height="${r1(0.8 + sky.tier * 0.2)}" rx=".4" fill="url(#rfs${uid})" transform="rotate(-20)"/>`,
-    };
-  });
-  return [
-    { cls: `rf-tw rf-tw-1${sky.tier ? ` rf-tw-hi${sky.tier}` : ''}`, svg: tw[0] },
-    { cls: `rf-tw rf-tw-2${sky.tier ? ` rf-tw-hi${sky.tier}` : ''}`, svg: tw[1] },
-    ...shoots,
-  ];
+  // ciels de nuit : leurs étoiles qui scintillent viennent de nightSky (js/ui/plate.js)
+  return [];
 }
 

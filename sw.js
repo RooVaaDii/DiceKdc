@@ -1,5 +1,5 @@
 // Service worker : tout est mis en cache pour jouer hors ligne.
-const CACHE = 'des-de-taverne-v96-ossuaire-6';
+const CACHE = 'des-de-taverne-v97-banniere-1';
 // Liste générée depuis le disque par tools/assets/gen-precache.cjs : ne pas éditer à la main.
 // precache:start
 const ASSETS = [
@@ -7,6 +7,7 @@ const ASSETS = [
   'index.html',
   'manifest.webmanifest',
   'css/app.css',
+  'css/banner-fx.css',
   'css/camp-fight.css',
   'css/camp-kit.css',
   'css/camp-rewards.css',
@@ -24,6 +25,7 @@ const ASSETS = [
   'css/ossuaire-route.css',
   'css/ossuaire-tuto.css',
   'css/panes.css',
+  'css/plate.css',
   'css/pointer.css',
   'css/profile.css',
   'css/setup.css',
@@ -136,6 +138,7 @@ const ASSETS = [
   'js/ui/over.js',
   'js/ui/plate.js',
   'js/ui/power-icons.js',
+  'js/ui/prestige.js',
   'js/ui/profile.js',
   'js/ui/ranking.js',
   'js/ui/reveal.js',

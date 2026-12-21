@@ -95,7 +95,7 @@
   /* ---------- Principal et panneau ---------- */
   #app { grid-column: 2 / 4; grid-row: 1; }
   #pane { grid-column: 3; grid-row: 1; background: linear-gradient(var(--dock-fill), var(--dock-fill)) var(--bg); }
-  /* jamais de défilement de côté : l'effet d'une bannière (.plate-fx) qui dépasserait de la colonne est rogné au
+  /* jamais de défilement de côté : l’effet d’une bannière (calques bfx-) qui dépasserait de la colonne est rogné au
      bord. Les marges qui le laissent entier (PLAN 4.3 : 34 px en colonne, 40 px dans le Profil) sont aux feuilles
      des écrans (wide-panes.css, wide-profile.css). */
   #pane { overflow-x: hidden; }

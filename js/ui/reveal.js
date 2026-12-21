@@ -4,13 +4,14 @@
 import * as U from '../unlocks.js';
 import { medalSvg } from './arms.js';
 import { partPreview, liveShine } from './plate.js';
+import { ensureFx, mountBanners } from './fx.js';
 import { headHtml } from '../heads.js';
 
 /** Vignette d'une nouveauté : une tête (capybara) ou une pièce de la bannière. */
 const preview = (x, look) => (x.kind === 'head' ? headHtml(x.id, 'rv-head') : partPreview(x.kind, x.id, look));
 
 export const SEEN_KEY = 'des-de-taverne.vus.v1';
-const KIND_LABEL = { head: 'Tête', shape: 'Écu', field: 'Fond', tincture: 'Couleur', charge: 'Meuble', frame: 'Cadre', decor: 'Décor', crown: 'Ornement', fx: 'Effet' };
+const KIND_LABEL = { head: 'Tête', field: 'Fond', tincture: 'Couleur', charge: 'Meuble', frame: 'Cadre', fx: 'Effet' };
 
 function readSeen() {
   try {
@@ -71,7 +72,7 @@ function summary(core, item) {
       <p class="rv-who">${core.esc(item.name)}</p>
       <h2 class="rv-title">${item.ids.length} paliers atteints</h2>
       <ul class="rv-medals">${item.ids.map((id, i) => `<li style="--i:${i}" title="${core.esc(U.RULE[id].label)}">${medalSvg(id, 'rv-mini')}</li>`).join('')}</ul>
-      ${shown.length ? `<p class="rv-desc">Débloqués pour vos armoiries :</p><ul class="rv-rewards">${shown.map((x, i) => `<li style="--i:${i + item.ids.length / 2}">${preview(x, item.look)}<small>${KIND_LABEL[x.kind]}<b>${core.esc(x.label)}</b></small></li>`).join('')}</ul>${rewards.length > shown.length ? `<p class="rv-desc">et ${rewards.length - shown.length} de plus.</p>` : ''}` : ''}
+      ${shown.length ? `<p class="rv-desc">Débloqués pour votre bannière :</p><ul class="rv-rewards">${shown.map((x, i) => `<li style="--i:${i + item.ids.length / 2}">${preview(x, item.look)}<small>${KIND_LABEL[x.kind]}<b>${core.esc(x.label)}</b></small></li>`).join('')}</ul>${rewards.length > shown.length ? `<p class="rv-desc">et ${rewards.length - shown.length} de plus.</p>` : ''}` : ''}
     </div>
     <p class="rv-tap">Touchez pour continuer</p>`;
 }
@@ -132,6 +133,9 @@ function show(core) {
   stage.classList.remove('is-pop');
   void stage.offsetWidth;
   stage.classList.add('is-pop');
+  // vignettes figées, sauf une : la carte montrée (cadre ou effet débloqué)
+  ensureFx();
+  mountBanners(stage, { scroller: open.querySelector('.rv-scroll'), max: 1 });
   try {
     navigator.vibrate?.([18, 40, 26]);
   } catch {

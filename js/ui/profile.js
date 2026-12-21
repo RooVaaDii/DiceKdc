@@ -1,12 +1,16 @@
-// Page profil (panneau « profil », arg { id, from }) : vitrine (bannière, effet, médailles, tête, nom, trophées),
-// puis trois onglets : Armoiries (éditeur), Exploits (route des trophées, paliers) et Statistiques.
-// Les armoiries sont validées par le serveur (PATCH /api/profiles/:id { look }) d'après les paliers atteints.
+// Page profil (panneau « profil », arg { id, from }) : la bannière, puis, sur son propre profil, deux onglets
+// Statistiques (ouvert d'office) et Exploits (route des trophées, paliers), et Campagnes dans l'onglet Moi.
+// Le profil de quelqu'un d'autre montre sa bannière et ses statistiques, rien d'autre.
+// La bannière se modifie dans la fenêtre « Ma bannière » (st.edit) : aperçu collé en haut, rubriques collées dessous.
+// Elle est validée par le serveur (PATCH /api/profiles/:id { look }) d'après les paliers atteints.
 import * as U from '../unlocks.js';
-import { RULE, headNeed } from '../unlocks.js';
-import { headHtml, headGridHtml, canPickHead } from '../heads.js';
-import { medalSvg, pruneShared } from './arms.js';
-import { plateHtml, partPreview, liveShine } from './plate.js';
-import { mountFx } from './fx.js';
+import { RULE } from '../unlocks.js';
+import { PSEUDO_MAX } from '../elo.js';
+import { HEADS, headHtml } from '../heads.js';
+import { medalSvg, partSwatch, pruneShared } from './arms.js';
+import { plateHtml, partPreview, frameThumb, liveShine } from './plate.js';
+import { prestigeCard } from './prestige.js';
+import { ensureFx, mountBanners, FX_BLEED } from './fx.js';
 import { statsHtml, scrollRoot } from './ranking.js';
 import { onlineRecord, recordText } from './online.js';
 import { revealFor } from './reveal.js';
@@ -23,44 +27,42 @@ const onlineLine = (d) => {
 };
 
 const TABS = [
-  ['exploits', 'Exploits'],
   ['stats', 'Statistiques'],
-  ['armes', 'Armoiries'],
+  ['exploits', 'Exploits'],
 ];
 // Onglet « Moi » (panneau moi, js/ui/mine.js) : la même page pour le joueur de l'appareil, avec ses campagnes
-const MINE_TABS = [TABS[0], ['camps', 'Campagnes'], ...TABS.slice(1)];
+const MINE_TABS = [...TABS, ['camps', 'Campagnes']];
 const SHOWN = new Set(['profil', 'moi']);
 const here = (core) => (core.paneName() === 'moi' ? 'moi' : 'profil');
 const ROMAN = ['I', 'II', 'III', 'IV', 'V', 'VI'];
 
-const KINDS = [
-  ['frame', 'Cadre'],
-  ['field', 'Fond'],
-  ['tincture', 'Couleurs'],
-  ['shape', 'Écu'],
-  ['charge', 'Meuble'],
-  ['crown', 'Ornement'],
-  ['decor', 'Décor'],
-  ['fx', 'Effet'],
-  ['medals', 'Médailles'],
+/** Rubriques de la fenêtre « Ma bannière ». */
+const ED_TABS = [
+  ['perso', 'Personnage'],
+  ['cadre', 'Cadre'],
+  ['fond', 'Fond'],
+  ['couleurs', 'Couleurs'],
+  ['meuble', 'Meuble'],
+  ['prestige', 'Prestige'],
+  ['effet', 'Effet'],
+  ['medailles', 'Médailles'],
 ];
-const TARGETS = [
-  ['t1', 'Couleur 1'],
-  ['t2', 'Couleur 2'],
-  ['ct', 'Meuble'],
-];
-const KIND_LABEL = { head: 'Tête', shape: 'Écu', field: 'Fond', tincture: 'Couleur', charge: 'Meuble', frame: 'Cadre', decor: 'Décor', crown: 'Ornement', fx: 'Effet' };
+const KIND_LABEL = { head: 'Tête', field: 'Fond', tincture: 'Couleur', charge: 'Meuble', frame: 'Cadre', fx: 'Effet' };
+// familles de cadres (les effets portent la leur : PARTS.fx[i].fam) : Fer puis Fer de braise, Or puis Royal
+const FRAME_FAM = { braise: 'fer', royal: 'or' };
+
+// Profil d'essai : tout est débloqué, rien ne part au serveur (bannière, nom et tête gardés sur l'appareil).
+export const ESSAI = 'essai';
 
 // état du panneau (un seul profil ouvert à la fois)
 let st = fresh(null);
 function fresh(id) {
-  // swap : le contenu glisse à l'arrivée et au changement d'onglet, pas à chaque retouche (vignette, enregistrement) ;
-  // bar : barre Enregistrer déjà montrée (elle ne remonte qu'à son apparition)
-  return { id, from: null, load: 'idle', data: null, tab: id === 'essai' ? 'armes' : 'exploits', kind: 'field', target: 't1', draft: null, saving: false, entered: false, swap: true, bar: false };
+  // swap : le contenu glisse à l'arrivée et au changement d'onglet, pas à chaque retouche ;
+  // bar : barre Enregistrer déjà montrée (elle ne remonte qu'à son apparition) ;
+  // edit : fenêtre « Ma bannière » ouverte, ed : sa rubrique ; draft / head : brouillon du look et de la tête
+  return { id, from: null, load: 'idle', data: null, tab: 'stats', edit: id === ESSAI, ed: 'perso', draft: null, head: null, navX: 0, jump: false, top: false, saving: false, entered: false, swap: true, bar: false };
 }
 
-// Profil d'essai : tout est débloqué, rien ne part au serveur (armoiries, nom et tête gardés sur l'appareil).
-export const ESSAI = 'essai';
 const ESSAI_KEY = 'des-de-taverne.essai.v1';
 const essaiStore = {
   get() {
@@ -86,67 +88,141 @@ const profileOf = (core) => (isEssai() ? essai() : core.profiles.get(st.id) ?? s
 const headOfP = (core, p) => (p.essai ? p.head : core.headOf(p.name));
 const unlockedOf = (p) => new Set(p?.unlocks ?? []);
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
-
-/** Pièce affichée dans l'éditeur pour une sorte (Couleurs : la cible t1 / t2 / ct). */
-const fieldKey = (kind) => (kind === 'tincture' ? st.target : kind);
+/** Son propre profil : l'onglet Moi, le profil d'essai, ou le profil au nom du joueur de l'appareil. */
+const isOwn = (core, p) => !!p && (p.essai || core.paneName() === 'moi' || (!!meName(core) && meName(core).toLowerCase() === p.name.toLowerCase()));
+/** Look envoyé au serveur : la forme v2 exacte (les clés de DEFAULT_LOOK, rien d'autre). */
+const lookV2 = (l) => ({ ...Object.fromEntries(Object.keys(U.DEFAULT_LOOK).map((k) => [k, k === 'medals' ? [...(l.medals ?? [])] : l[k] ?? U.DEFAULT_LOOK[k]])), v: U.LOOK_VERSION });
 
 /* ------------------------------------------------------------------ */
 /* Vitrine                                                             */
 /* ------------------------------------------------------------------ */
 
-function showcase(core, p, look) {
-  const unlocked = unlockedOf(p);
-  const peak = st.data?.peak ?? p.trophies ?? 0;
-  return `<header class="pro-show">
-    ${plateHtml({ ...p, head: headOfP(core, p) }, look, { edit: true, cls: 'pro-plate' })}
+function showcase(core, p, look, own) {
+  return `<header class="pro-show" style="--fxb:${FX_BLEED}">
+    ${plateHtml({ ...p, head: headOfP(core, p) }, look, { h: 80, edit: own, cls: 'pro-plate' })}
     ${p.essai ? '<p class="pro-essai">Profil d’essai : tout est débloqué, rien n’est enregistré en ligne.</p>' : ''}
-    <p class="pro-got"><span class="pro-got-bar" style="--at:${unlocked.size / U.RULES.length}"></span><small>${unlocked.size} / ${U.RULES.length} paliers${peak > (p.trophies ?? 0) ? ` · record ${core.fmt(peak)} trophées` : ''}</small></p>
+    ${own ? `<button class="btn btn-secondary btn-block pro-ed-open" type="button" data-act="pro-ed-open">${core.ico('edit')}Ma bannière</button>` : ''}
   </header>`;
 }
 
+/** Avancée des paliers (en tête des Exploits). */
+function got(core, p) {
+  const unlocked = unlockedOf(p);
+  const peak = st.data?.peak ?? p.trophies ?? 0;
+  return `<p class="pro-got"><span class="pro-got-bar" style="--at:${unlocked.size / U.RULES.length}"></span><small>${unlocked.size} / ${U.RULES.length} paliers${peak > (p.trophies ?? 0) ? ` · record ${core.fmt(peak)} trophées` : ''}</small></p>`;
+}
+
 /* ------------------------------------------------------------------ */
-/* Armoiries                                                           */
+/* Fenêtre « Ma bannière »                                             */
 /* ------------------------------------------------------------------ */
 
-function editor(core, p, look) {
-  const { esc, ico } = core;
+/** Cadres et effets : regroupés par famille (la famille la plus commune d'abord), puis par rareté. */
+function byFamily(list, famOf) {
+  const tier = (x) => U.tierOf(x.need);
+  const fams = new Map();
+  list.forEach((x, i) => {
+    const f = famOf(x);
+    if (!fams.has(f)) fams.set(f, { min: 9, first: i, items: [] });
+    const g = fams.get(f);
+    g.min = Math.min(g.min, tier(x));
+    g.items.push([x, i]);
+  });
+  return [...fams.values()]
+    .sort((a, b) => a.min - b.min || a.first - b.first)
+    .flatMap((g) => g.items.sort((a, b) => tier(a[0]) - tier(b[0]) || a[1] - b[1]).map(([x]) => x));
+}
+
+const lockTag = (core, need) => `<i class="sw-lock">${core.ico('lock')}</i><small class="pro-ed-need">${core.esc(RULE[need]?.label ?? '')}</small>`;
+
+/** Case d'une rubrique : verrouillée (désactivée, cadenas et palier) si `need` est donné. */
+function edButton(core, k, v, inner, { on = false, need = null, label = '', cls = '' } = {}) {
+  const open = !need || on;
+  return `<button type="button" class="sw${cls ? ` ${cls}` : ''}${open ? '' : ' is-locked'}" data-act="pro-ed-set" data-k="${k}" data-v="${core.esc(v)}" aria-pressed="${on}"${open ? '' : ' disabled'} aria-label="${core.esc(label)}${open ? '' : ` : verrouillé, ${core.esc(RULE[need]?.label ?? '')}`}">${inner}${open ? '' : lockTag(core, need)}</button>`;
+}
+
+function edPanel(core, p, look, head) {
+  const { esc } = core;
   const unlocked = unlockedOf(p);
-  const kinds = `<div class="pro-kinds" role="tablist">${KINDS.map(
-    ([k, label]) => `<button type="button" role="tab" class="chip pro-kind" data-act="pro-kind" data-kind="${k}" aria-selected="${k === st.kind}">${label}</button>`
-  ).join('')}</div>`;
-  let body;
-  if (st.kind === 'medals') {
-    const got = U.RULES.filter((r) => unlocked.has(r.id));
-    body = `<p class="hint">Épinglez jusqu’à ${U.MEDALS_MAX} médailles sous votre bannière.</p>
-      ${got.length ? '' : '<p class="empty">Aucun palier atteint pour l’instant : voyez l’onglet Exploits.</p>'}
-      <div class="pro-grid pro-grid-medals">${U.RULES.map((r) => {
-        const own = unlocked.has(r.id);
-        const on = look.medals.includes(r.id);
-        return `<button type="button" class="sw sw-medal${own ? '' : ' is-locked'}" data-act="${own ? 'pro-medal' : 'pro-locked'}" data-rule="${r.id}" aria-pressed="${on}">
-          ${medalSvg(r.id, 'sw-m')}<span>${esc(r.label)}</span>${own ? '' : `<i class="sw-lock">${ico('lock')}</i>`}</button>`;
-      }).join('')}</div>`;
-  } else {
-    const kind = st.kind;
-    const key = fieldKey(kind);
-    const targets =
-      kind === 'tincture'
-        ? `<div class="seg pro-targets" role="tablist">${TARGETS.map(([t, label]) => `<button type="button" role="tab" data-act="pro-target" data-t="${t}" aria-selected="${t === st.target}"><i class="pro-dot t-${look[t]}"></i>${label}</button>`).join('')}</div>`
-        : '';
-    body = `${targets}<div class="pro-grid pro-grid-${kind}">${U.PARTS[kind]
-      .map((part) => {
-        const own = U.owns(kind, part.id, unlocked);
-        const on = look[key] === part.id;
-        return `<button type="button" class="sw${own ? '' : ' is-locked'}" data-act="${own ? 'pro-part' : 'pro-locked'}" data-kind="${kind}" data-id="${part.id}"${part.need ? ` data-rule="${part.need}"` : ''} aria-pressed="${on}">
-          ${partPreview(kind, part.id, look)}<span>${esc(part.label)}</span>${own ? '' : `<i class="sw-lock">${ico('lock')}</i>`}</button>`;
-      })
+  const part = (kind, x) => (U.owns(kind, x.id, unlocked) ? null : x.need ?? null);
+  const tinctRow = (k, title) =>
+    `<h4 class="pro-ed-sub">${title}</h4><div class="pro-grid pro-grid-tincture">${U.PARTS.tincture
+      .map((t) => edButton(core, k, t.id, `${partSwatch('tincture', t.id, look)}<span>${esc(t.label)}</span>`, { on: look[k] === t.id, need: part('tincture', t), label: `${title} : ${t.label}` }))
       .join('')}</div>`;
+  switch (st.ed) {
+    case 'perso': {
+      const cur = headOfP(core, p);
+      return `<div class="pro-grid pro-ed-heads">${HEADS.map((h) =>
+        edButton(core, 'head', h.id, `${headHtml(h.id)}<span>${esc(h.label)}</span>`, { on: head === h.id, need: h.id === cur || U.ownsHead(h.id, unlocked) ? null : U.headNeed(h.id), label: h.label })
+      ).join('')}</div>`;
+    }
+    case 'cadre':
+      return `<div class="pro-grid pro-grid-frame">${byFamily(U.PARTS.frame, (f) => f.fam ?? FRAME_FAM[f.id] ?? f.id)
+        .map((f) => edButton(core, 'frame', f.id, `${frameThumb(f.id, look)}<span>${esc(f.label)}</span>`, { on: look.frame === f.id, need: part('frame', f), label: `Cadre ${f.label}` }))
+        .join('')}</div>`;
+    case 'fond':
+      return `<div class="pro-grid pro-grid-field">${U.PARTS.field
+        .map((f) => edButton(core, 'field', f.id, `${partSwatch('field', f.id, look)}<span>${esc(f.label)}</span>`, { on: look.field === f.id, need: part('field', f), label: `Fond ${f.label}` }))
+        .join('')}</div>`;
+    case 'couleurs':
+      return `${tinctRow('t1', 'Couleur du fond')}${tinctRow('t2', 'Seconde couleur')}`;
+    case 'meuble':
+      return `<div class="pro-grid pro-grid-charge">${U.PARTS.charge
+        .map((c) => edButton(core, 'charge', c.id, `${partSwatch('charge', c.id, look)}<span>${esc(c.label)}</span>`, { on: look.charge === c.id, need: part('charge', c), label: `Meuble ${c.label}` }))
+        .join('')}</div>${tinctRow('ct', 'Couleur du meuble')}`;
+    case 'prestige': {
+      const L = U.levelOf(p).level;
+      const worn = U.prestigeOf(look, L);
+      const wid = typeof worn === 'string' ? worn : worn?.id ?? null;
+      return `<p class="pro-ed-hint">Ton niveau : ${L}. Le médaillon porte toujours ton niveau ; tu choisis l’habit parmi les rangs atteints.</p>
+        <div class="pro-ed-cards">${U.PRESTIGE.map((R) => {
+          const open = L >= R.lvl;
+          const n = R.lvl - L;
+          const state = !open ? 'locked' : R.id === wid ? 'worn' : 'open';
+          return `<button type="button" class="pro-ed-card" data-act="pro-ed-set" data-k="prestige" data-v="${R.id}" aria-pressed="${R.id === wid}"${open ? '' : ' disabled'} aria-label="Prestige ${esc(R.label)}, niveau ${R.lvl}${open ? '' : ', verrouillé'}">${prestigeCard(R.id, state, open ? '' : `${n} niveau${n > 1 ? 'x' : ''}`)}</button>`;
+        }).join('')}</div>`;
+    }
+    case 'effet': {
+      const none = edButton(core, 'fx', 'aucun', '<span class="pro-ed-fxname">Aucun effet</span>', { on: look.fx === 'aucun', label: 'Aucun effet' });
+      const list = byFamily(U.PARTS.fx.filter((x) => x.id !== 'aucun'), (x) => x.fam ?? x.id);
+      return `<p class="pro-ed-hint">L’effet se voit sur l’aperçu, en haut.</p><div class="pro-grid pro-ed-fxlist">${none}${list
+        .map((x) => {
+          const need = part('fx', x);
+          return edButton(core, 'fx', x.id, `<span class="pro-ed-fxname">${esc(x.label)}</span>${!need && x.need ? `<small class="pro-ed-fxneed">${esc(RULE[x.need]?.label ?? '')}</small>` : ''}`, { on: look.fx === x.id, need, label: `Effet ${x.label}` });
+        })
+        .join('')}</div>`;
+    }
+    case 'medailles': {
+      const mine = U.RULES.filter((r) => unlocked.has(r.id));
+      return `<p class="pro-ed-hint">Jusqu’à ${U.MEDALS_MAX} sur ta bannière.</p>
+        ${mine.length ? '' : '<p class="empty">Aucun palier atteint pour l’instant : vois l’onglet Exploits.</p>'}
+        <div class="pro-grid pro-grid-medals">${mine.map((r) => {
+          const at = look.medals.indexOf(r.id);
+          return edButton(core, 'medal', r.id, `${medalSvg(r.id, 'sw-m')}<span>${esc(r.label)}</span>${at >= 0 ? `<b class="pro-ed-medn">${at + 1}</b>` : ''}`, { on: at >= 0, label: `Médaille ${r.label}` });
+        }).join('')}</div>`;
+    }
   }
-  const dirty = st.draft && !same(st.draft, U.lookOf(p.name, p));
+  return '';
+}
+
+function editor(core, p) {
+  const base = U.lookOf(p.name, p);
+  const look = st.draft ?? base;
+  const head = st.head ?? headOfP(core, p);
+  const title = ED_TABS.find(([k]) => k === st.ed)?.[1] ?? '';
+  const nav = `<div class="pro-ed-nav"><div class="seg pro-ed-seg" role="tablist" aria-label="Rubriques">${ED_TABS.map(
+    ([k, t]) => `<button type="button" role="tab" data-act="pro-ed-tab" data-ed="${k}" aria-selected="${k === st.ed}">${t}</button>`
+  ).join('')}</div></div>`;
+  const dirty = !!(st.draft || st.head);
   const bar = dirty
     ? `<div class="pro-save${st.bar ? '' : ' is-new'}"><button class="btn btn-secondary" type="button" data-act="pro-cancel">Annuler</button><button class="btn btn-primary" type="button" data-act="pro-save"${st.saving ? ' disabled' : ''}>${st.saving ? 'Envoi…' : 'Enregistrer'}</button></div>`
     : '';
-  st.bar = !!dirty;
-  return `${kinds}<div class="pro-edit" data-kind="${st.kind}">${body}</div>${bar}`;
+  st.bar = dirty;
+  return `<div class="pro-ed" style="--fxb:${FX_BLEED}">
+      <div class="pro-ed-prev"><div class="pro-ed-plate">${plateHtml({ ...p, head }, look, { h: 80, cls: 'pro-ed-preview' })}</div></div>
+      ${nav}
+      <section class="pro-ed-panel" role="tabpanel" aria-label="${core.esc(title)}"><h3 class="pro-ed-h">${core.esc(title)}</h3>${edPanel(core, p, look, head)}</section>
+      ${bar}
+    </div>`;
 }
 
 /* ------------------------------------------------------------------ */
@@ -160,7 +236,7 @@ function rewardChips(core, ruleId, look) {
   const r = U.rewardsOf(ruleId);
   if (!r.length) return '';
   return `<ul class="pro-rewards">${r
-    .map((x) => `<li class="pro-reward" title="${core.esc(`${KIND_LABEL[x.kind]} : ${x.label}`)}">${rewardPreview(x, look)}<small>${core.esc(x.label)}</small></li>`)
+    .map((x) => `<li class="pro-reward" title="${core.esc(`${KIND_LABEL[x.kind] ?? ''} : ${x.label}`)}">${rewardPreview(x, look)}<small>${core.esc(x.label)}</small></li>`)
     .join('')}</ul>`;
 }
 
@@ -211,12 +287,19 @@ function exploits(core, p, look) {
     })
     .join('');
   const wait = st.load === 'loading' && !facts ? '<p class="hint">Calcul des avancées…</p>' : '';
-  return `${road(core, p, facts, look)}${wait}${groups}`;
+  return `${got(core, p)}${road(core, p, facts, look)}${wait}${groups}`;
 }
 
 /* ------------------------------------------------------------------ */
 /* Vue                                                                 */
 /* ------------------------------------------------------------------ */
+
+function statsBody(core) {
+  if (isEssai()) return '<p class="hint">Le profil d’essai n’a pas de statistiques.</p>';
+  return st.load === 'ok'
+    ? `${onlineLine(st.data)}${statsHtml(core, st.data)}`
+    : `<p class="hint">${st.load === 'err' ? 'Statistiques indisponibles hors ligne.' : 'Chargement des statistiques…'}</p>`;
+}
 
 export function render(_game, core, arg) {
   const id = arg?.id ?? st.id;
@@ -227,15 +310,24 @@ export function render(_game, core, arg) {
     arg.tab = null;
   }
   const mine = core.paneName() === 'moi';
-  if (!mine && st.tab === 'camps') st.tab = 'exploits';
+  if (!mine && st.tab === 'camps') st.tab = 'stats';
   const p = profileOf(core);
+  const own = isOwn(core, p);
+  if (p && !own) st.edit = false;
+  if (st.edit && p) {
+    return `<div class="pro pro-ed-view" data-view="edit">
+      <div class="pro-top"><button class="btn btn-ghost pf-back" type="button" data-act="pro-ed-close">${core.ico('back')}Profil</button><h2 class="pro-ed-title">Ma bannière</h2></div>
+      ${editor(core, p)}
+    </div>`;
+  }
+  st.bar = false;
   const back = `<div class="pro-top">${st.from ? `<button class="btn btn-ghost pf-back" type="button" data-act="pro-back">${core.ico('back')}Retour</button>` : '<i></i>'}${
     isEssai()
       ? ''
       : mine
       ? `<span class="pro-top-r"><button class="btn btn-ghost pro-try" type="button" data-act="me-switch">${core.ico('people', 'pro-top-ico')}Changer de joueur</button></span>`
       : `<span class="pro-top-r">${
-          p && meName(core).toLowerCase() !== p.name.toLowerCase()
+          p && !own
             ? `<button class="btn btn-ghost pro-try" type="button" data-act="me-set" data-name="${core.esc(p.name)}">C’est moi</button>`
             : p
               ? '<span class="pro-me-tag">C’est toi</span>'
@@ -245,20 +337,20 @@ export function render(_game, core, arg) {
   if (!p) {
     return `<div class="pro">${back}<p class="empty">${st.load === 'err' ? 'Profil introuvable (hors ligne ?).' : 'Chargement du profil…'}</p></div>`;
   }
-  const look = st.draft ?? U.lookOf(p.name, p);
+  const look = U.lookOf(p.name, p);
+  // quelqu'un d'autre : sa bannière et ses statistiques, sans onglets ni exploits
+  if (!own) {
+    return `<div class="pro${st.entered ? '' : ' pro-enter'}" data-tab="stats">${back}
+    ${showcase(core, p, look, false)}
+    <h3 class="pro-h">Statistiques</h3>
+    <div class="pro-body${st.swap ? ' is-swap' : ''}">${statsBody(core)}</div></div>`;
+  }
   let body;
-  if (st.tab !== 'armes') st.bar = false;
-  if (st.tab === 'armes') body = editor(core, p, look);
-  else if (st.tab === 'exploits') body = exploits(core, p, look);
+  if (st.tab === 'exploits') body = exploits(core, p, look);
   else if (st.tab === 'camps') body = campaigns(core, p);
-  else if (isEssai()) body = '<p class="hint">Le profil d’essai n’a pas de statistiques.</p>';
-  else
-    body =
-      st.load === 'ok'
-        ? `${onlineLine(st.data)}${statsHtml(core, st.data)}`
-        : `<p class="hint">${st.load === 'err' ? 'Statistiques indisponibles hors ligne.' : 'Chargement des statistiques…'}</p>`;
+  else body = statsBody(core);
   return `<div class="pro${st.entered ? '' : ' pro-enter'}" data-tab="${st.tab}">${back}
-    ${showcase(core, p, look)}
+    ${showcase(core, p, look, true)}
     <div class="seg pro-tabs" role="tablist">${(mine ? MINE_TABS : TABS).map(([k, label]) => `<button type="button" role="tab" data-act="pro-tab" data-tab="${k}" aria-selected="${k === st.tab}">${label}</button>`).join('')}</div>
     <div class="pro-body${st.swap ? ' is-swap' : ''}">${body}</div></div>`;
 }
@@ -301,7 +393,7 @@ async function load(core) {
 
 /** Compteur de trophées qui défile jusqu'à sa valeur. */
 function countUp(el) {
-  const b = el.querySelector('.plate-troph [data-count]');
+  const b = el.querySelector('.pro-plate .plate-troph [data-count]');
   if (!b || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
   const to = Number(b.dataset.count) || 0;
   const t0 = performance.now();
@@ -316,25 +408,45 @@ function countUp(el) {
 }
 
 /**
- * Vignettes de récompense (bannières miniatures, ~20 par page) : hors de l'écran, leurs animations sont retirées
- * (css/profile.css : .is-idle), elles reprennent à l'approche. La racine est le conteneur qui défile (#pane) : avec
- * la fenêtre pour racine, la marge ne servait à rien (le panneau rogne ce qui dépasse). Sur la route des trophées,
- * qui défile de côté, ce qui sort de la route est rogné par elle et compte comme hors de l'écran.
+ * Fenêtre « Ma bannière » : la barre des rubriques se colle juste sous l'aperçu (lui-même collé en haut) ; sa hauteur
+ * est suivie (--edprev). La barre défile de côté dans sa bande : sa position est gardée d'un rendu à l'autre et la
+ * rubrique choisie y reste en vue. Au changement de rubrique, le haut de la rubrique revient juste sous la barre.
  */
-let idleIo = null;
-function idleOffscreen(el) {
-  idleIo?.disconnect();
-  idleIo = null;
-  if (typeof IntersectionObserver === 'undefined') return;
-  const minis = el.querySelectorAll('.pro-body .plate-mini');
-  if (!minis.length) return;
-  idleIo = new IntersectionObserver((list) => {
-    for (const e of list) e.target.classList.toggle('is-idle', !e.isIntersecting);
-  }, { root: scrollRoot(el.querySelector('.pro-body')), rootMargin: '120px 0px' });
-  for (const m of minis) {
-    m.classList.add('is-idle');
-    idleIo.observe(m);
+let prevRo = null;
+function editorAfter(el) {
+  prevRo?.disconnect();
+  prevRo = null;
+  const ed = el.querySelector('.pro-ed');
+  if (!ed) return;
+  const prev = ed.querySelector('.pro-ed-prev');
+  const set = () => ed.style.setProperty('--edprev', `${prev.getBoundingClientRect().height.toFixed(2)}px`);
+  set();
+  if ('ResizeObserver' in window) {
+    prevRo = new ResizeObserver(set);
+    prevRo.observe(prev);
   }
+  const nav = ed.querySelector('.pro-ed-nav');
+  if (nav) {
+    nav.scrollLeft = st.navX;
+    const b = nav.querySelector('[aria-selected="true"]');
+    if (b) {
+      const nr = nav.getBoundingClientRect();
+      const br = b.getBoundingClientRect();
+      const l = br.left - nr.left + nav.scrollLeft - 14;
+      const r = br.right - nr.left + nav.scrollLeft + 14 - nav.clientWidth;
+      if (nav.scrollLeft > l) nav.scrollLeft = l;
+      else if (nav.scrollLeft < r) nav.scrollLeft = r;
+    }
+    st.navX = nav.scrollLeft;
+    nav.addEventListener('scroll', () => (st.navX = nav.scrollLeft), { passive: true });
+  }
+  const box = scrollRoot(ed);
+  if (st.jump && box && nav) {
+    const panel = ed.querySelector('.pro-ed-panel');
+    const gap = nav.getBoundingClientRect().bottom - panel.getBoundingClientRect().top;
+    if (gap > 0) box.scrollTop -= gap;
+  }
+  st.jump = false;
 }
 
 export function after(el, core) {
@@ -342,11 +454,18 @@ export function after(el, core) {
   st.swap = false;
   pruneShared();
   liveShine(true);
-  mountFx(el);
-  idleOffscreen(el);
+  ensureFx();
+  // une seule bannière animée : la mienne (ou l'aperçu de l'éditeur) ; les vignettes restent figées
+  mountBanners(el, { scroller: scrollRoot(el.querySelector('.pro')), max: 1 });
+  if (st.top) {
+    st.top = false;
+    const box = scrollRoot(el.querySelector('.pro'));
+    if (box) box.scrollTop = 0;
+  }
+  editorAfter(el);
   if ((st.load === 'idle' || st.stale) && !isEssai()) load(core);
   const p = profileOf(core);
-  if (!st.entered && p) {
+  if (!st.entered && p && !st.edit) {
     st.entered = true;
     countUp(el);
     // nouveautés de ce profil, une fois la bannière arrivée
@@ -362,24 +481,14 @@ export function after(el, core) {
 }
 
 /* ------------------------------------------------------------------ */
-/* Feuilles : tête, nom, palier verrouillé                             */
+/* Feuilles : nom, palier                                              */
 /* ------------------------------------------------------------------ */
-
-function openHeads(core, p) {
-  const cur = headOfP(core, p);
-  core.openModal(
-    `<h2 class="sheet-title">La tête de ${core.esc(p.name)}</h2>
-    <p class="sheet-text pro-head-say" role="status">Elle suit ce profil à chaque partie, sur tous les appareils.</p>
-    <div class="head-grid">${headGridHtml({ cur, unlocked: unlockedOf(p), act: 'pro-head-pick' }).replace(/\sdisabled>/g, ' aria-disabled="true">')}</div>`,
-    'heads'
-  );
-}
 
 function openRename(core, p, err = '') {
   core.openModal(
     `<h2 class="sheet-title">Renommer</h2>
     <form class="pro-rename-form" data-form="pro-rename" autocomplete="off">
-      <input class="input" name="name" maxlength="24" value="${core.esc(p.name)}" aria-label="Nouveau nom" enterkeyhint="done">
+      <input class="input" name="name" maxlength="${PSEUDO_MAX}" value="${core.esc(p.name)}" aria-label="Nouveau nom" enterkeyhint="done">
       <p class="join-err" role="alert">${core.esc(err)}</p>
       <div class="sheet-actions"><button class="btn btn-secondary" type="button" data-act="close">Annuler</button><button class="btn btn-primary" type="submit">Renommer</button></div>
     </form>`,
@@ -394,7 +503,10 @@ function openRename(core, p, err = '') {
 export async function submit(form, core) {
   const p = profileOf(core);
   if (!p) return;
-  const name = String(form.elements.name.value ?? '').trim().replace(/\s+/g, ' ');
+  const typed = String(form.elements.name.value ?? '').trim().replace(/\s+/g, ' ');
+  if (typed === p.name) return core.closeModal();
+  // 14 caractères au plus (les noms plus longs déjà pris sont gardés tant qu'on n'y touche pas)
+  const name = typed.slice(0, PSEUDO_MAX).trim();
   const err = form.querySelector('.join-err');
   if (!name) return void (err.textContent = 'Un nom, s’il vous plaît.');
   if (name === p.name) return core.closeModal();
@@ -425,7 +537,7 @@ function openRule(core, ruleId) {
   const own = unlockedOf(p).has(r.id);
   const facts = st.data?.facts;
   const pr = facts ? U.progressOf(r, facts) : null;
-  const look = st.draft ?? U.lookOf(p.name, p);
+  const look = U.lookOf(p.name, p);
   const rewards = U.rewardsOf(r.id);
   core.openModal(
     `<div class="pro-rulesheet${own ? ' is-done' : ''}">
@@ -433,7 +545,7 @@ function openRule(core, ruleId) {
       <h2 class="sheet-title">${core.esc(r.label)}</h2>
       <p class="sheet-text">${core.esc(r.desc)}</p>
       ${own ? '<p class="pro-rs-ok">Atteint</p>' : pr ? `<span class="pro-bar pro-rs-bar" style="--at:${pr.cur / pr.goal}"><small class="num">${core.fmt(pr.cur)} / ${core.fmt(pr.goal)}</small></span>` : ''}
-      ${rewards.length ? `<h3 class="pf-h">Débloque</h3><ul class="pro-rewards pro-rs-rewards">${rewards.map((x) => `<li class="pro-reward">${rewardPreview(x, look)}<small>${KIND_LABEL[x.kind]} · ${core.esc(x.label)}</small></li>`).join('')}</ul>` : '<p class="hint">Une médaille à épingler sous sa bannière.</p>'}
+      ${rewards.length ? `<h3 class="pf-h">Débloque</h3><ul class="pro-rewards pro-rs-rewards">${rewards.map((x) => `<li class="pro-reward">${rewardPreview(x, look)}<small>${KIND_LABEL[x.kind] ?? ''} · ${core.esc(x.label)}</small></li>`).join('')}</ul>` : '<p class="hint">Une médaille à épingler sous sa bannière.</p>'}
     </div>`,
     'rule'
   );
@@ -446,10 +558,18 @@ function openRule(core, ruleId) {
 function edit(core, fn) {
   const p = profileOf(core);
   if (!p) return;
-  const next = structuredClone(st.draft ?? U.lookOf(p.name, p));
+  const base = U.lookOf(p.name, p);
+  const next = structuredClone(st.draft ?? base);
   next.medals = [...(next.medals ?? [])];
-  fn(next);
-  st.draft = same(next, U.lookOf(p.name, p)) ? null : next;
+  fn(next, p);
+  st.draft = same(next, base) ? null : next;
+  core.refreshPane(here(core));
+}
+
+function openEditor(core, ed = null) {
+  st.edit = true;
+  if (ed) st.ed = ed;
+  st.top = true;
   core.refreshPane(here(core));
 }
 
@@ -476,72 +596,80 @@ export const actions = {
     // comme la bannière « Campagne » de l'écran Jouer : la page du mode, prête à partir
     setupActions['setup-opt']({ dataset: { key: 'mode', v: 'adventure', tab: 'new' } }, core);
   },
-  'pro-kind': (el, core) => {
-    st.kind = el.dataset.kind;
+  // fenêtre « Ma bannière » : le bouton sous la bannière, ou la tête de la bannière (rubrique Personnage)
+  'pro-ed-open': (_el, core) => openEditor(core),
+  'pro-head': (_el, core) => openEditor(core, 'perso'),
+  'pro-ed-close': (_el, core) => {
+    // le brouillon est gardé : il revient à la prochaine ouverture (Annuler l'efface)
+    st.edit = false;
+    st.swap = true;
+    st.top = true;
     core.refreshPane(here(core));
   },
-  'pro-target': (el, core) => {
-    st.target = el.dataset.t;
+  'pro-ed-tab': (el, core) => {
+    if (st.ed === el.dataset.ed) return;
+    st.ed = el.dataset.ed;
+    st.jump = true;
     core.refreshPane(here(core));
   },
-  'pro-part': (el, core) => edit(core, (l) => (l[fieldKey(el.dataset.kind)] = el.dataset.id)),
-  'pro-medal': (el, core) =>
-    edit(core, (l) => {
-      const id = el.dataset.rule;
-      if (l.medals.includes(id)) l.medals = l.medals.filter((m) => m !== id);
-      else if (l.medals.length < U.MEDALS_MAX) l.medals.push(id);
-      else {
-        l.medals.shift();
-        l.medals.push(id);
-      }
-    }),
-  'pro-locked': (el, core) => openRule(core, el.dataset.rule),
+  'pro-ed-set': (el, core) => {
+    if (el.disabled) return;
+    const { k, v } = el.dataset;
+    if (k === 'head') {
+      const p = profileOf(core);
+      if (!p) return;
+      st.head = v === headOfP(core, p) ? null : v;
+      return core.refreshPane(here(core));
+    }
+    edit(core, (l, p) => {
+      if (k === 'medal') {
+        if (l.medals.includes(v)) l.medals = l.medals.filter((m) => m !== v);
+        else l.medals = [...l.medals, v].slice(-U.MEDALS_MAX);
+      } else if (k === 'prestige') {
+        // le plus haut rang atteint : « auto », pour suivre les prochains rangs
+        const top = U.rankOfLevel(U.levelOf(p).level);
+        l.prestige = v === (typeof top === 'string' ? top : top?.id) ? 'auto' : v;
+      } else if (k in U.LOOK_KEYS) l[k] = v;
+    });
+  },
   'pro-rule': (el, core) => openRule(core, el.dataset.rule),
   'pro-cancel': (_el, core) => {
     st.draft = null;
+    st.head = null;
     core.refreshPane(here(core));
   },
   'pro-save': async (_el, core) => {
     const p = profileOf(core);
-    if (!p || !st.draft || st.saving) return;
+    if (!p || !(st.draft || st.head) || st.saving) return;
     st.saving = true;
     core.refreshPane(here(core));
-    const r = p.essai ? (essaiStore.set({ look: st.draft }), { ok: true }) : await core.profiles.patch(p.id, { look: st.draft });
+    let r = { ok: true };
+    if (p.essai) {
+      essaiStore.set({ ...(st.head ? { head: st.head } : {}), ...(st.draft ? { look: lookV2(st.draft) } : {}) });
+      st.head = null;
+    } else {
+      // la tête d'abord (gardée sur l'appareil, puis envoyée), puis le look
+      if (st.head) {
+        await core.pickHead(p.name, st.head);
+        st.head = null;
+      }
+      if (st.draft) r = await core.profiles.patch(p.id, { look: lookV2(st.draft) });
+    }
     st.saving = false;
     if (r?.ok) {
       st.draft = null;
-      core.toast('Armoiries enregistrées', { now: true });
+      core.toast('Bannière enregistrée', { now: true });
     } else {
       core.toast(r?.status === 0 ? 'Hors ligne' : r?.status === 403 ? 'Pièce pas encore débloquée' : 'Enregistrement refusé', {
-        sub: r?.status === 0 ? 'Les armoiries s’enregistrent une fois en ligne.' : '',
+        sub: r?.status === 0 ? 'La bannière s’enregistre une fois en ligne.' : '',
         now: true,
       });
     }
     core.refreshPane(here(core));
   },
-  'pro-head': (_el, core) => {
-    const p = profileOf(core);
-    if (p) openHeads(core, p);
-  },
-  'pro-head-pick': (el, core) => {
-    const p = profileOf(core);
-    if (!p) return;
-    if (!canPickHead(el.dataset.h, unlockedOf(p), headOfP(core, p))) {
-      // tête verrouillée (touchable, aria-disabled) : la feuille dit ce qui la débloque (un toast passerait dessous)
-      const r = RULE[headNeed(el.dataset.h)];
-      const name = (el.getAttribute('aria-label') ?? '').split(' : ')[0] || 'Cette tête';
-      const say = document.querySelector('.pro-head-say');
-      if (say) say.textContent = `${name} est verrouillée${r ? ` : à débloquer avec le palier « ${r.label} »` : ''}.`;
-      return;
-    }
-    core.closeModal();
-    if (p?.essai) essaiStore.set({ head: el.dataset.h });
-    else if (p) core.pickHead(p.name, el.dataset.h).then(() => core.refreshPane(here(core)));
-    core.refreshPane(here(core));
-  },
   'pro-rename': (_el, core) => {
     const p = profileOf(core);
-    if (p) openRename(core, p);
+    if (p && isOwn(core, p)) openRename(core, p);
   },
 };
 

@@ -4,12 +4,13 @@
    @media (min-width: 1100px). Jetons et coquille : css/app.css, css/wide-shell.css.
 
    Tablette (règles hors bloc @media) : une colonne de 680 px (wide-shell.css), cibles et textes à la mesure de la
-   souris et du doigt, cadres et décors par 3, tuiles du haut par 4.
+   souris et du doigt, cadres par 3, tuiles du haut par 4.
    Ordinateur (bloc @media) : le Profil et Moi sont toujours en page (#pane sur les colonnes 2 et 3). Deux colonnes :
      à gauche (460 px), la vitrine : bannière de 380 px avec 40 px de part et d'autre pour l'effet, avancée des
        paliers ; collée sous l'en-tête, elle ne défile pas ;
      à droite (680 px au plus), les onglets puis leur contenu, seul à défiler.
-   En-tête (Retour, C'est moi, Tout essayer | onglets) collé en haut du panneau, bouton fermer collé au coin. */
+   En-tête (Retour, C'est moi, Tout essayer | onglets) collé en haut du panneau, bouton fermer collé au coin.
+   Fenêtre « Ma bannière » (.pro-ed) : à gauche l'aperçu, collé ; à droite les rubriques, collées, puis leur contenu. */
 
 /* ============================================================================= */
 /* Tablette et ordinateur                                                         */
@@ -17,8 +18,7 @@
 
 /* cibles de 44 px (36 et 38 au téléphone) */
 .pro .pf-back,
-.pro .pro-try,
-.pro .pro-kind { min-height: 44px; }
+.pro .pro-try { min-height: 44px; }
 
 /* textes de 13 px au moins */
 .pro-got small,
@@ -29,10 +29,9 @@
 .pro .pf-rivals .row-main small,
 .pro-camp-note { font-size: var(--fs-13); }
 
-/* armoiries : cadres et décors par 3 (par 2 au téléphone) ; les autres vignettes suivent leur grille auto-fill
+/* Ma bannière : cadres par 3 (par 2 au téléphone) ; les autres vignettes suivent leur grille auto-fill
    de 78 px (7 par rangée à 680 px, 8 dans la colonne de l'ordinateur) */
-.pro-grid-frame,
-.pro-grid-decor { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.pro-grid-frame { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 
 /* statistiques : les quatre tuiles du haut sur une rangée, les six de la manière de jouer par 3 */
 .pro-body > .pf-tiles { grid-template-columns: repeat(4, minmax(0, 1fr)); }
@@ -99,6 +98,32 @@
     padding: 22px 40px 0;
   }
   #pane .pro:not(.moi-none) > .pro-body { grid-area: body; }
+  /* profil de quelqu'un d'autre : le titre « Statistiques » à la place des onglets */
+  #pane .pro:not(.moi-none) > .pro-h { grid-area: tabs; align-self: end; margin: 0; padding-top: 19px; }
+
+  /* Ma bannière : l'en-tête sur toute la largeur, puis l'aperçu (collé, 460 px) et les rubriques */
+  #pane .pro.pro-ed-view {
+    grid-template-columns: minmax(0, 1172px);
+    grid-template-areas: "top" "ed";
+  }
+  #pane .pro.pro-ed-view > .pro-ed { grid-area: ed; }
+  #pane .pro-ed {
+    display: grid;
+    grid-template-columns: 460px minmax(0, 680px);
+    grid-template-areas:
+      "prev nav"
+      "prev panel"
+      "prev save";
+    grid-template-rows: auto auto 1fr;
+    justify-content: center;
+    align-items: start;
+    column-gap: 32px;
+    overflow-x: visible;
+  }
+  #pane .pro-ed > .pro-ed-prev { grid-area: prev; top: 80px; margin: 0; padding: 22px 40px 0; }
+  #pane .pro-ed > .pro-ed-nav { grid-area: nav; top: 66px; z-index: 3; margin: 0; padding: 3px 0 10px; box-shadow: none; }
+  #pane .pro-ed > .pro-ed-panel { grid-area: panel; }
+  #pane .pro-ed > .pro-save { grid-area: save; align-self: end; margin-inline: 0; padding-inline: 0; }
 
   /* barre Enregistrer : dans la colonne de droite */
   #pane .pro:not(.moi-none) .pro-save { margin-inline: 0; padding-inline: 0; }

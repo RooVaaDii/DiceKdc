@@ -276,3 +276,102 @@ test('les autres clés locales ne sont pas touchées', async () => {
   const written = [...st.raw.keys()].filter((k) => !keys.includes(k)).sort();
   assert.deepEqual(written, [P.OUTBOX_KEY, P.MIGRATED_KEY, P.CACHE_KEY].sort());
 });
+
+/* ------------------------------------------------------------------ */
+/* Worker : la bannière passe par le vrai chemin cleanLook du Durable Object Profiles (INTEGRATION.md, 6.3).   */
+/* worker/ est reconstitué dans un dossier temporaire comme le fait scripts/build.mjs ; SQLite par node:sqlite ; */
+/* cloudflare:workers est remplacé par une classe DurableObject minimale.                                      */
+/* ------------------------------------------------------------------ */
+
+async function workerProfiles() {
+  const { registerHooks } = await import('node:module');
+  const { DatabaseSync } = await import('node:sqlite');
+  const fs = await import('node:fs');
+  const os = await import('node:os');
+  const path = await import('node:path');
+  const root = path.resolve(import.meta.dirname, '..');
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'dicekdc-worker-'));
+  // mêmes copies que scripts/build.mjs
+  fs.cpSync(path.join(root, 'scripts/worker.js'), path.join(dir, 'index.js'));
+  for (const f of ['elo.js', 'stats.js', 'unlocks.js', 'game.js', 'rules.js', 'powers.js']) fs.cpSync(path.join(root, 'js', f), path.join(dir, f));
+  fs.cpSync(path.join(root, 'scripts/online.js'), path.join(dir, 'online.js'));
+  fs.cpSync(path.join(root, 'js/online'), path.join(dir, 'online'), { recursive: true });
+  const stub = `data:text/javascript,${encodeURIComponent('export class DurableObject { constructor(ctx, env) { this.ctx = ctx; this.env = env; } }')}`;
+  registerHooks({ resolve: (spec, ctx, next) => (spec === 'cloudflare:workers' ? { url: stub, shortCircuit: true } : next(spec, ctx)) });
+  globalThis.WebSocketRequestResponsePair ??= class {}; // global des Workers, lu au chargement de online.js
+  const W = await import(path.join(dir, 'index.js'));
+  const db = new DatabaseSync(':memory:');
+  let sp = 0;
+  const sql = {
+    exec(q, ...args) {
+      if (!args.length && q.trim().replace(/;\s*$/, '').includes(';')) {
+        db.exec(q);
+        return { toArray: () => [] };
+      }
+      const rows = db.prepare(q).all(...args).map((r) => ({ ...r }));
+      return { toArray: () => rows };
+    },
+  };
+  const storage = {
+    sql,
+    transactionSync(fn) {
+      const name = `t${sp++}`;
+      db.exec(`SAVEPOINT ${name}`);
+      try {
+        const out = fn();
+        db.exec(`RELEASE ${name}`);
+        return out;
+      } catch (e) {
+        db.exec(`ROLLBACK TO ${name}; RELEASE ${name}`);
+        throw e;
+      }
+    },
+  };
+  const make = () => new W.Profiles({ storage }, {});
+  const call = async (obj, method, url, body) => {
+    const res = await obj.fetch(new Request(`http://x${url}`, { method, ...(body === undefined ? {} : { body: JSON.stringify(body) }) }));
+    return { status: res.status, data: await res.json() };
+  };
+  const cleanup = () => fs.rmSync(dir, { recursive: true, force: true });
+  return { W, db, make, call, cleanup };
+}
+
+test('Worker : un look v1 complet est migré en v2 par patchProfile (ni 400 ni 403) ; verrouillé 403 ; non-objet 400', async () => {
+  const { db, make, call, cleanup } = await workerProfiles();
+  try {
+    const DO = make();
+    const created = await call(DO, 'POST', '/api/profiles', { names: ['Aldric'] });
+    assert.equal(created.status, 200);
+    const id = created.data.profiles[0].id;
+    db.prepare(`UPDATE profiles SET unlocks = ?, wins = 3, games = 7 WHERE id = ?`).run(JSON.stringify(['w1', 'g5', 'b1', 'g50']), id);
+
+    const v1 = { v: 1, shape: 'rond', field: 'chevron', t1: 'azur', t2: 'argent', charge: 'cle', ct: 'argent', frame: 'or', decor: 'dragon', crown: 'ailes', fx: 'flammes', medals: ['w1', 'g5', 'b1'] };
+    const ok = await call(DO, 'PATCH', `/api/profiles/${id}`, { look: v1 });
+    assert.equal(ok.status, 200, JSON.stringify(ok.data));
+    const want = { v: 2, field: 'plein', t1: 'azur', t2: 'argent', charge: 'cle', ct: 'argent', frame: 'or', fx: 'aucun', prestige: 'auto', medals: ['w1', 'g5'] };
+    assert.deepEqual(ok.data.profile.look, want);
+    const stored = JSON.parse(db.prepare(`SELECT look FROM profiles WHERE id = ?`).get(id).look);
+    assert.deepEqual(stored, want);
+
+    const locked = await call(DO, 'PATCH', `/api/profiles/${id}`, { look: { ...want, frame: 'royal', medals: ['w100'] } });
+    assert.equal(locked.status, 403);
+    assert.deepEqual(locked.data.locked, ['frame:royal', 'medal:w100']);
+
+    for (const look of ['x', [1], 7]) assert.equal((await call(DO, 'PATCH', `/api/profiles/${id}`, { look })).status, 400);
+    assert.equal((await call(DO, 'PATCH', `/api/profiles/${id}`, { look: null })).status, 200); // effacer reste permis
+
+    // profileFor (Lobby) : wins et unlocks en plus
+    const prof = DO.profileFor(id);
+    assert.equal(prof.wins, 3);
+    assert.equal(prof.games, 7);
+    assert.deepEqual(prof.unlocks, ['w1', 'g5', 'b1', 'g50']);
+    assert.equal(DO.profileFor('inconnu'), null);
+
+    // UNLOCK_RULES relevé : le constructeur recalcule les paliers et note la version
+    db.prepare(`UPDATE meta SET v = '1' WHERE k = 'unlocks'`).run();
+    make();
+    assert.equal(db.prepare(`SELECT v FROM meta WHERE k = 'unlocks'`).get().v, '2');
+  } finally {
+    cleanup();
+  }
+});

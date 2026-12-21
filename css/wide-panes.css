@@ -12,10 +12,12 @@
 /* Classement : bannières                                                         */
 /* ============================================================================= */
 
-/* Effet d'une bannière (.plate-fx) : il dépasse de 9 % de sa largeur de chaque côté (PLAN 4.3). En colonne, la marge de
-   droite le laisse entier : 30 px de rangée + la marge du panneau (16 px) pour une bannière de 330 px au plus. */
+/* Effets d'une bannière (calques .bfx-lay, css/banner-fx.css) : ils dépassent du cadre de FX_BLEED % de sa largeur
+   (js/ui/fx.js, posé sur la liste en --fxb par js/ui/ranking.js). En colonne, la marge de droite les laisse entiers :
+   la rangée garde à droite FX_BLEED % de la bannière (la largeur de la liste, moins les 28 px du rang), la marge du
+   panneau (16 px) en plus. Au téléphone, la liste va chercher les bords et rogne ce qui dépasse (css/profile.css). */
 @media (min-width: 1100px) {
-  #pane .troph-row.is-plate { padding-right: 30px; }
+  #pane .troph-row.is-plate { padding-right: max(8px, calc((100% - 28px) * var(--fxb, 9) / (100 + var(--fxb, 9)) - 16px)); }
   /* la liste mord un peu sur la marge du panneau : quelques pixels de bannière en plus (à gauche, le rang et sa
      marge, 42 px, couvrent l'effet) */
   body[data-pane="col"] #pane .troph-list { margin-inline: -6px -10px; }
@@ -25,7 +27,7 @@
    recouvre jamais la bannière) et paraît au survol et au focus de la rangée. Elle est dans l'ordre de tabulation
    (js/ui/ranking.js). Le glissé reste possible. */
 @media (hover: hover) and (pointer: fine) {
-  #pane .troph-row.is-plate { padding-right: 52px; }
+  #pane .troph-row.is-plate { padding-right: max(52px, calc((100% - 28px) * var(--fxb, 9) / (100 + var(--fxb, 9)) - 16px)); }
   .troph-row.is-plate .tr-del { right: 4px; color: var(--muted); }
   .troph-row.is-plate:is(:hover, :focus-within) .tr-del { --so: 1; pointer-events: auto; }
   .troph-row.is-plate .tr-del:is(:hover, :focus-visible) { color: var(--bad); }
@@ -70,8 +72,8 @@
   body[data-pane="page"] #pane .pane-classement .rank-essai { justify-self: center; }
 
   /* ---------- Trophées : grille de bannières (2 colonnes à 1 280 et 1 440, 3 à partir de 1 600) ----------
-     Lecture de gauche à droite puis de haut en bas (ordre du DOM). La gouttière (48 px) loge l'effet des deux
-     voisines, qui peuvent s'y croiser. */
+     Lecture de gauche à droite puis de haut en bas (ordre du DOM). La gouttière (48 px) loge les effets des deux
+     voisines (FX_BLEED), qui peuvent s'y croiser. */
   body[data-pane="page"] #pane .troph-list {
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(440px, 1fr));

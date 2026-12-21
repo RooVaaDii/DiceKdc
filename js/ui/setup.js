@@ -9,6 +9,7 @@ import * as G from '../game.js';
 import { lys, frameHtml, drawFrames } from './art.js';
 import { headHtml, headGridHtml, canPickHead } from '../heads.js';
 import { headNeed, RULE } from '../unlocks.js';
+import { PSEUDO_MAX } from '../elo.js';
 import * as S from '../store.js';
 import * as BOT from '../bot.js';
 import * as ONLINE from './online.js';
@@ -37,7 +38,7 @@ function row(core, setup, i, value, name) {
         aria-label="Tête de ${core.esc(value.trim() || name)} (toucher pour changer)">${headHtml(core.headOf(value.trim() || name))}</button>
       <button class="icon-btn p-crown" type="button" data-act="setup-starter" data-i="${i}" aria-pressed="${setup.starter === i}"
         aria-label="${core.esc(name)} commence">${crownIcon(core)}</button>
-      <input class="input name" data-i="${i}" value="${core.esc(value)}" placeholder="${core.esc(name)}" maxlength="18" enterkeyhint="done"
+      <input class="input name" data-i="${i}" value="${core.esc(value)}" placeholder="${core.esc(name)}" maxlength="${PSEUDO_MAX}" enterkeyhint="done"
         autocomplete="off" autocapitalize="words" spellcheck="false" aria-label="Nom du joueur ${i + 1}">
       <span class="p-troph num" aria-label="${prof ? `${core.fmt(prof.trophies)} trophées` : ''}">${trophyHtml(core, prof)}</span>
       ${
@@ -88,7 +89,7 @@ function adder(core, setup) {
   const more = all.length - KNOWN_SHOWN;
   return `<div class="p-adder">
     <form class="pa-form" data-form="setup-add" autocomplete="off">
-      <input class="input pa-input" name="who" value="${core.esc(draft)}" placeholder="Nom d’un joueur…" maxlength="18" enterkeyhint="done"
+      <input class="input pa-input" name="who" value="${core.esc(draft)}" placeholder="Nom d’un joueur…" maxlength="${PSEUDO_MAX}" enterkeyhint="done"
         autocomplete="off" autocapitalize="words" spellcheck="false" aria-label="Nom du joueur à ajouter">
       <button class="btn btn-secondary pa-go" type="button" data-act="setup-add">${core.ico('plus')}Ajouter</button>
     </form>
@@ -423,12 +424,21 @@ export const actions = {
   'setup-powers-rules': (_el, core) => core.openPane('regles', { powers: true }),
 };
 
+/**
+ * Nom tapé : 14 caractères au plus (js/elo.js, PSEUDO_MAX). Le nom d'un profil existant, plus long, est gardé tel
+ * quel : le couper changerait de joueur.
+ */
+function pseudo(core, name) {
+  if (name.length <= PSEUDO_MAX || core.profiles.byName(name)) return name;
+  return name.slice(0, PSEUDO_MAX).trim();
+}
+
 /** Ajoute le nom tapé dans le champ d'ajout (place vide d'abord), ou une place au nom proposé si le champ est vide. */
 function addTyped(core) {
   const st = core.getSetup();
   const raw = String(document.querySelector('#app .pa-input')?.value ?? draft).trim();
   if (raw) {
-    const typed = G.cleanName(raw, st.names.length);
+    const typed = pseudo(core, G.cleanName(raw, st.names.length));
     const taken = core.placeholders(st.names, st.bots).some((x) => x.trim().toLowerCase() === typed.toLowerCase());
     if (taken) return core.toast(`${typed} est déjà à table`, { now: true });
     // un habitué au nom proche (casse, accents) : on reprend son nom tel quel
@@ -479,7 +489,7 @@ export function onInput(e, core) {
 export function onFocusOut(e, core) {
   if (!e.target.matches('#app input.name')) return;
   const i = Number(e.target.dataset.i);
-  const clean = e.target.value.trim() ? G.cleanName(e.target.value, i) : '';
+  const clean = e.target.value.trim() ? pseudo(core, G.cleanName(e.target.value, i)) : '';
   if (clean !== e.target.value) {
     e.target.value = clean;
     const s = core.getSetup();

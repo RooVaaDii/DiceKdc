@@ -10,11 +10,76 @@
 //   rays / sparkles                vides, gardés tant que js/ui/camp/rewards.js (lot D) les appelle
 import * as D from '../campaign/data.js';
 import { placeIcon } from './camp-art.js';
-import { DECORS } from './plate.js';
 
 const f1 = (n) => Math.round(n * 10) / 10;
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 
+
+/* ------------------------------------------------------------------ */
+/* Décors de la carte (boîte 160 × 80, silhouettes)                    */
+/* ------------------------------------------------------------------ */
+
+// Venus de la bannière (js/ui/plate.js, où il n'y a plus de décor) : les sept décors des actes (ACT_DECOR).
+// Trois plans : s1 lointain, s2 milieu, s3 proche (silhouettes à la couleur du texte, plus ou moins estompées),
+// et des touches de couleur qui vivent : fenêtres qui vacillent, lune, vitrail, phare, aurore, dômes dorés.
+const crenels = (x, y, w, n) => Array.from({ length: n }, (_, k) => `M${f1(x + (k * w) / n)} ${y}h${f1(w / n / 2)}v-4h-${f1(w / n / 2)}Z`).join('');
+const tower = (x, y, w, h) => `M${x} ${y + h}V${y}H${x + w}V${y + h}Z${crenels(x, y, w, 3)}`;
+const spire = (x, y, w, h, tip) => `M${x} ${y + h}V${y}L${x + w / 2} ${y - tip}L${x + w} ${y}V${y + h}Z`;
+const flagAt = (x, y, k = 0) => `<path d="M${x} ${y}v-14h1.4v14Z"/><path class="dc-flag" style="--d:${k * 0.3}s" d="M${x + 1.4} ${y - 14}l9 2.4-9 3.6Z"/>`;
+const win = (x, y, w = 2.2, h = 3.4, k = 0) => `<rect class="dc-win" style="--d:${f1(k * 0.7)}s" x="${x}" y="${y}" width="${w}" height="${h}" rx=".8"/>`;
+const FAR = 'M0 80V60Q18 50 40 56T86 52Q114 44 160 54V80Z';
+const HILLS = 'M0 80Q30 64 64 70T128 66Q146 62 160 68V80Z';
+const CASTLE = `${tower(62, 34, 18, 34)}${tower(80, 24, 22, 44)}${tower(102, 36, 16, 32)}${tower(52, 46, 10, 22)}${tower(118, 44, 10, 24)}M84 68v-10a7 7 0 0 1 14 0v10Z`;
+const CASTLE_FLAGS = `${flagAt(90, 24)}${flagAt(68, 34, 1)}${flagAt(108, 36, 2)}`;
+const CASTLE_WIN = `${win(85, 32, 2.2, 3.4, 0)}${win(94.6, 32, 2.2, 3.4, 1)}${win(89.8, 42, 2.2, 3.4, 2)}${win(69.6, 42, 2.2, 3.4, 3)}${win(108.6, 44, 2.2, 3.4, 4)}`;
+const cloud = (x, y, s = 1) => `<path d="M${x} ${y}a${8 * s} ${5 * s} 0 0 1 ${16 * s} 0a${6 * s} ${4 * s} 0 0 1 ${10 * s} 2H${f1(x - 2 * s)}a${4 * s} ${3 * s} 0 0 1 ${2 * s} -2Z"/>`;
+const pine = (x, b, h) => `M${x} ${f1(b - h)}L${f1(x + h * 0.22)} ${f1(b - h * 0.62)}H${f1(x + h * 0.12)}L${f1(x + h * 0.32)} ${f1(b - h * 0.28)}H${f1(x + h * 0.2)}L${f1(x + h * 0.4)} ${b}H${f1(x - h * 0.4)}L${f1(x - h * 0.2)} ${f1(b - h * 0.28)}H${f1(x - h * 0.32)}L${f1(x - h * 0.12)} ${f1(b - h * 0.62)}H${f1(x - h * 0.22)}Z`;
+const starDots = (pts) => pts.map(([x, y, r], k) => `<circle class="dc-star" style="--d:${f1(k * 0.37)}s" cx="${x}" cy="${y}" r="${r}"/>`).join('');
+
+const DECORS = {
+  chateau: `<g class="s1"><path d="${FAR}"/><g class="dc-cloud">${cloud(14, 24)}${cloud(126, 14, 0.8)}</g></g>
+    <g class="s2"><path d="${CASTLE}"/>${CASTLE_FLAGS}</g>${CASTLE_WIN}<path class="s3" d="${HILLS}"/>`,
+  moulin: `<path class="s1" d="${FAR}"/>
+    <g class="s2"><path d="M86 72L94 34H116L124 72Z"/><path d="M91 34L105 21L119 34Z"/><path d="M26 72V58H40V72ZM24 58L33 50L42 58Z"/><path d="M44 72V63H52V72ZM43 63L48 58L53 63Z"/></g>
+    ${win(103, 44, 4, 5, 0)}${win(31, 62, 3, 3.4, 2)}
+    <g class="s2 dc-blades"><path d="M105 36L101 2H109ZM105 36L139 32V40ZM105 36L109 70H101ZM105 36L71 40V32Z"/><path d="M102 8H108M102 14H108M102 20H108M131 33V39M125 33V39M119 33V39" stroke="currentColor" stroke-width=".6" opacity=".6"/></g>
+    <circle class="s3" cx="105" cy="36" r="3"/>
+    <g class="s2 dc-birds"><path d="M16 22q2.4-2.6 4.8 0q2.4-2.6 4.8 0M34 14q1.8-2 3.6 0q1.8-2 3.6 0M52 26q1.6-1.8 3.2 0q1.6-1.8 3.2 0" fill="none" stroke="currentColor" stroke-width="1.1"/></g>
+    <path class="s3" d="M0 80V72Q40 66 80 72T160 70V80Z"/>`,
+  lune: `<circle cx="112" cy="30" r="36" fill="url(#co-moonglow)"/>${starDots([[18, 12, 0.8], [40, 24, 0.6], [62, 8, 0.9], [76, 22, 0.5], [144, 10, 0.7], [150, 40, 0.6], [28, 40, 0.5]])}
+    <g class="dc-moon"><circle cx="112" cy="30" r="20"/><circle cx="104" cy="24" r="3.4" fill="#000" opacity=".07"/><circle cx="118" cy="36" r="4.6" fill="#000" opacity=".06"/><circle cx="116" cy="22" r="2" fill="#000" opacity=".06"/></g>
+    <path class="dc-sil s1" d="${FAR}"/><g class="dc-sil"><path d="${CASTLE}"/>${CASTLE_FLAGS}</g>${CASTLE_WIN}<path class="dc-sil" d="${HILLS}"/>`,
+  dragon: `<path class="s1" d="M0 80V54L22 36L38 52L60 30L84 56L104 40L126 58L148 44L160 52V80Z"/>
+    <g class="s2"><path d="${tower(18, 40, 16, 32)}"/><path d="M16 40H36L26 28Z"/></g>${win(24, 48, 3, 4, 1)}
+    <g class="dc-drake s3"><path d="M70 40C84 30 100 34 108 40C116 46 128 44 136 38C132 48 120 54 108 50C100 48 92 50 84 56L76 50Z"/>
+      <path class="dc-wing" d="M90 40C92 22 104 10 122 4C114 14 114 22 120 28C110 26 102 32 98 42Z"/><path d="M136 38L148 33L143 43Z"/><path d="M70 40L62 44L72 47Z"/>
+      <path class="dc-fire" d="M62 44C54 40 46 44 38 42C44 46 50 48 56 47C50 50 44 54 36 54C46 56 56 52 62 46Z"/></g>
+    ${[0, 1, 2, 3, 4].map((k) => `<circle class="dc-ember" style="--d:${k * 0.5}s;--x:${(k % 2 ? 1 : -1) * (2 + k)}px" cx="${24 + k * 2}" cy="38" r="${0.8 + (k % 3) * 0.3}"/>`).join('')}
+    <path class="s3" d="${HILLS}"/>`,
+  foret: `<g class="s1">${[8, 22, 36, 52, 68, 84, 100, 116, 132, 148].map((x, k) => `<path d="${pine(x, 70, 26 + (k % 3) * 6)}"/>`).join('')}</g>
+    <g class="s2">${[16, 44, 76, 108, 140].map((x, k) => `<path d="${pine(x, 78, 38 + (k % 2) * 8)}"/>`).join('')}</g>
+    ${[[30, 50], [58, 40], [86, 58], [112, 44], [128, 62], [70, 66], [146, 54], [40, 64]].map(([x, y], k) => `<circle class="dc-fly" style="--d:${f1(k * 0.55)}s;--x:${(k % 2 ? 1 : -1) * 5}px;--y:${-3 - (k % 3) * 2}px" cx="${x}" cy="${y}" r="1.1"/>`).join('')}
+    <path class="s3" d="M0 80V74Q40 70 80 74T160 72V80Z"/>`,
+  cathedrale: `<path class="s1" d="${FAR}"/>
+    <g class="s2"><path d="${spire(56, 28, 16, 44, 22)}${spire(108, 28, 16, 44, 22)}M72 72V36L90 22L108 36V72Z${spire(40, 48, 16, 24, 8)}${spire(124, 48, 16, 24, 8)}"/><path d="M90 22V8M86 12H94" stroke="currentColor" stroke-width="1.4"/></g>
+    <g class="dc-rose"><circle cx="90" cy="44" r="9" fill="#2a1208" opacity=".5"/>${Array.from({ length: 8 }, (_, k) => `<path d="M90 44L${f1(90 + 8 * Math.cos((k * Math.PI) / 4))} ${f1(44 + 8 * Math.sin((k * Math.PI) / 4))}A8 8 0 0 1 ${f1(90 + 8 * Math.cos(((k + 1) * Math.PI) / 4))} ${f1(44 + 8 * Math.sin(((k + 1) * Math.PI) / 4))}Z" fill="${['#c0392b', '#2e5c8e', '#e3b246', '#3e7549'][k % 4]}" stroke="#2a1208" stroke-width=".6"/>`).join('')}<circle cx="90" cy="44" r="2.4" fill="#ffe7a3" stroke="#2a1208" stroke-width=".6"/></g>
+    ${win(61, 44, 3, 8, 0)}${win(67, 44, 3, 8, 1)}${win(111, 44, 3, 8, 2)}${win(117, 44, 3, 8, 3)}${win(87.5, 62, 5, 8, 1)}
+    <path class="s3" d="${HILLS}"/>`,
+  montagnes: `<path class="dc-aurora" d="M-10 30C20 10 50 34 80 18S130 6 170 22V34C130 20 110 34 80 30S20 24 -10 42Z" fill="url(#co-aurora)"/>
+    ${starDots([[20, 8, 0.6], [48, 14, 0.7], [100, 6, 0.6], [140, 12, 0.8], [70, 4, 0.5]])}
+    <path class="s1" d="M0 80V56L24 32L44 50L70 22L96 52L118 30L144 50L160 40V80Z"/>
+    <path d="M70 22L62 32L68 30L72 34L76 30L80 32ZM118 30L112 37L117 36L121 38L124 36Z" fill="#fff" opacity=".45"/>
+    <path class="s2" d="M0 80V64L18 52L36 66L58 48L84 68L110 54L134 68L160 58V80Z"/><path class="s3" d="M0 80V74Q40 70 80 74T160 72V80Z"/>`,
+};
+/** Dégradés des décors (lune, aurore), posés une fois dans la page au premier usage. */
+const DECOR_DEFS = `<svg class="co-defs" width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false"><defs>
+  <radialGradient id="co-moonglow"><stop offset="0" stop-color="#ffe7a3" stop-opacity=".55"/><stop offset=".55" stop-color="#ffe7a3" stop-opacity=".12"/><stop offset="1" stop-color="#ffe7a3" stop-opacity="0"/></radialGradient>
+  <linearGradient id="co-aurora" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#5dffb0" stop-opacity="0"/><stop offset=".3" stop-color="#5dffb0" stop-opacity=".55"/><stop offset=".65" stop-color="#b07cff" stop-opacity=".5"/><stop offset="1" stop-color="#b07cff" stop-opacity="0"/></linearGradient>
+</defs></svg>`;
+function ensureDecorDefs() {
+  if (typeof document === 'undefined' || !document.body || document.querySelector('.co-defs')) return;
+  document.body.insertAdjacentHTML('beforeend', DECOR_DEFS);
+}
 
 /* ------------------------------------------------------------------ */
 /* Lieux                                                               */
@@ -36,7 +101,7 @@ export function placeName(act, place) {
 /* Carte de l'acte                                                     */
 /* ------------------------------------------------------------------ */
 
-/** Décor estompé de chaque acte sur la carte (js/ui/plate.js : DECORS). */
+/** Décor estompé de chaque acte sur la carte (DECORS, ci-dessus). */
 const ACT_DECOR = { foret: ['foret', 'chateau'], marais: ['lune', 'moulin'], pic: ['montagnes', 'dragon'], crypte: ['cathedrale', 'lune'] };
 export const MW = 340;
 const ROW = 92;
@@ -85,6 +150,7 @@ export function mapHtml(g, core, { nodeAct = 'camp-place-node' } = {}) {
   route[0].forEach((_, j) => road(curve(S, at(0, j)), { from: null, k2: 0, j2: j }));
   for (let k = 0; k < steps - 1; k++) route[k].forEach((_, j) => route[k + 1].forEach((__, j2) => road(curve(at(k, j), at(k + 1, j2)), { from: j, k2: k + 1, j2 })));
   const [d1, d2] = ACT_DECOR[act.id] ?? ['foret', 'chateau'];
+  ensureDecorDefs();
   const decor = (id, x, y, w, flip) => (DECORS[id] ? `<svg class="map-decor" x="${x}" y="${y}" width="${w}" height="${f1(w / 2)}" viewBox="0 0 160 80"><g ${flip ? 'transform="translate(160 0) scale(-1 1)"' : ''}>${DECORS[id]}</g></svg>` : '');
   const svg = `<svg class="map-svg" viewBox="0 0 ${MW} ${h}" preserveAspectRatio="none" aria-hidden="true">
     ${decor(d1, 150, 6, 200, false)}${decor(d2, -14, f1(h * 0.42), 170, true)}${decor(d1, 160, f1(h - 150), 190, false)}
@@ -142,6 +208,7 @@ const firs = (list) => list.map(([x, b, h]) => fir(x, b, h)).join('');
 /** Paysage de l'acte en trois plans d'encre sous un soleil rouille (décor de l'acte au centre). */
 export function actLandscape(actId) {
   const [d1, d2] = ACT_DECOR[actId] ?? ['foret', 'chateau'];
+  ensureDecorDefs();
   const focal = d2 === 'lune' ? d1 : d2;
   const sun = actId === 'crypte' || actId === 'marais' ? 'al-moon' : 'al-sun';
   return `<svg class="act-land" viewBox="0 0 360 190" preserveAspectRatio="xMidYMax slice" aria-hidden="true">

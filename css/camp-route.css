@@ -161,7 +161,35 @@ button.map-node.is-later { width: 44px; height: 44px; place-items: center; }
 .ck-treasure .ck-choice-lead .relic-ico .ico { width: 28px; height: 28px; color: var(--accent); }
 .ck-treasure .icon.ck-gold-ico { width: 28px; height: 28px; color: var(--gold); }
 
+/* ---------- Décors des actes (js/ui/camp-orn.js : DECORS), sur la carte et l'ouverture d'acte ----------
+   Venus de la bannière (l'ancien css/profile.css), où il n'y a plus de décor : même dessin, mêmes mouvements. */
+:is(.map-decor, .al-focal) .dc-flag { transform-box: fill-box; transform-origin: 0 50%; animation: dc-flag 1.6s ease-in-out infinite alternate; animation-delay: var(--d); }
+:is(.map-decor, .al-focal) .dc-cloud { animation: dc-drift 26s ease-in-out infinite alternate; }
+:is(.map-decor, .al-focal) .dc-blades { transform-box: fill-box; transform-origin: 50% 50%; animation: spin 16s linear infinite; }
+:is(.map-decor, .al-focal) .dc-birds { animation: dc-birds 9s ease-in-out infinite alternate; }
+:is(.map-decor, .al-focal) .dc-moon { fill: #ffe7a3; opacity: 0.95; }
+:is(.map-decor, .al-focal) .dc-sil { color: #1d0f0a; opacity: 0.55; }
+:is(.map-decor, .al-focal) .dc-drake { animation: drake 5s ease-in-out infinite alternate; }
+:is(.map-decor, .al-focal) .dc-wing { transform-box: fill-box; transform-origin: 20% 100%; animation: dc-wing 0.9s ease-in-out infinite alternate; }
+:is(.map-decor, .al-focal) .dc-fire { fill: #ff8a2a; opacity: 0.85; transform-box: fill-box; transform-origin: 100% 50%; animation: dc-fire 0.5s ease-in-out infinite alternate; }
+:is(.map-decor, .al-focal) .dc-ember { fill: #ff9a3d; animation: dc-ember 2.4s ease-out infinite; animation-delay: var(--d); }
+:is(.map-decor, .al-focal) .dc-fly { fill: #eaff8a; filter: drop-shadow(0 0 1.5px #d8ff5a); animation: dc-fly 3.6s ease-in-out infinite alternate; animation-delay: var(--d); }
+:is(.map-decor, .al-focal) .dc-rose { animation: dc-rose 4s ease-in-out infinite; }
+:is(.map-decor, .al-focal) .dc-aurora { animation: dc-aurora 7s ease-in-out infinite alternate; }
+@keyframes dc-flag { from { transform: skewY(-8deg) scaleX(0.9); } to { transform: skewY(6deg) scaleX(1.05); } }
+@keyframes dc-drift { from { transform: translateX(-6px); } to { transform: translateX(8px); } }
+@keyframes dc-birds { from { transform: translate(0, 0); } to { transform: translate(18px, -4px); } }
+@keyframes dc-wing { from { transform: scaleY(1); } to { transform: scaleY(0.55); } }
+@keyframes dc-fire { from { transform: scaleX(0.75); opacity: 0.6; } to { transform: scaleX(1.1); opacity: 0.95; } }
+@keyframes dc-ember { from { transform: translate(0, 0); opacity: 1; } to { transform: translate(var(--x), -22px); opacity: 0; } }
+@keyframes dc-fly { 0% { transform: translate(0, 0); opacity: 0.2; } 50% { opacity: 1; } 100% { transform: translate(var(--x), var(--y)); opacity: 0.35; } }
+@keyframes dc-rose { 0%, 100% { opacity: 0.75; } 50% { opacity: 1; } }
+@keyframes dc-aurora { from { opacity: 0.55; transform: translateX(-6px); } to { opacity: 1; transform: translateX(6px); } }
+@keyframes spin { to { transform: rotate(360deg); } }
+@keyframes drake { from { transform: translate(-3px, 2px); } to { transform: translate(4px, -3px); } }
+
 /* ---------- Mouvement réduit : rien ne bat ---------- */
 @media (prefers-reduced-motion: reduce) {
   .map-node.is-now .ck-place { animation: none; }
+  :is(.map-decor, .al-focal) * { animation-play-state: paused !important; }
 }

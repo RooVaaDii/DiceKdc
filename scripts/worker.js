@@ -744,11 +744,12 @@ export class Profiles extends DurableObject {
     return this.ctx.storage.transactionSync(() => this.record(body, false, true));
   }
 
-  /** Fiche d'un profil pour le Lobby : nom, tête, armoiries, trophées (la valeur du serveur), ou null. */
+  /** Fiche d'un profil pour le Lobby : nom, tête, bannière, trophées (la valeur du serveur), parties, victoires et paliers
+   *  (niveau et rang du médaillon), ou null. */
   profileFor(pid) {
     if (typeof pid !== 'string' || !pid || pid.length > 64) return null;
     const r = this.byId(pid);
-    return r ? { pid: r.id, name: r.name, head: r.head ?? null, look: parse(r.look, null), trophies: r.trophies, games: r.games } : null;
+    return r ? { pid: r.id, name: r.name, head: r.head ?? null, look: parse(r.look, null), trophies: r.trophies, games: r.games, wins: r.wins, unlocks: parse(r.unlocks, []) } : null;
   }
 
   /** Enregistre un résultat validé (dry : calcul seul, sans écriture). */

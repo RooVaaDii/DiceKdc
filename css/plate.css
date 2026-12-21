@@ -1,0 +1,228 @@
+/* Bannière de joueur (js/ui/plate.js), médaillons et cartes de prestige (js/ui/prestige.js), médailles et pastilles
+   (js/ui/arms.js). Les effets animés sont dans css/banner-fx.css ; les écrans (profil, classement, en ligne,
+   révélation) surchargent dans leurs propres feuilles, chargées après celle-ci.
+   Animations : opacity et transform seulement, chacune sur son propre calque ; aucun filtre animé.
+   Mouvement réduit : tout est figé sur place (animation-play-state), jamais retiré (animation: none ferait
+   disparaître ce qui commence invisible). Keyframes préfixées pl-. */
+
+/* ============ Bannière ============ */
+/* Plaque 300 × --lbh (80, ou 68 au classement) ; 100cqw = largeur. Colonnes : médaillon 3–14 · buste 12–42 (dépasse
+   en haut) · séparateur 43.5 · nom 45.5–69 · séparateur 70.4 · deux médailles 72.4–94.8. */
+
+.plate {
+  --txt: #fdf6ea;
+  --mix: color-mix(in srgb, var(--b) 36%, var(--a));
+  position: relative; container-type: inline-size; display: block; width: 100%; aspect-ratio: 300 / var(--lbh, 80);
+  color: var(--txt); isolation: isolate; text-align: left; line-height: 1;
+}
+/* place réservée à ce qui dépasse (tête, support du meuble, pointes : js/ui/plate.js, room) ; en % de la largeur,
+   donc proportionnelle à la bannière. Les vignettes (.plate-mini) gardent leur case. */
+.plate:not(.plate-mini) { margin-block: calc(var(--ot, 0) * 100% / 300) calc(var(--ob, 0) * 100% / 300); }
+.plate.is-light { --txt: #3b1a12; --mix: color-mix(in srgb, var(--b) 30%, var(--a)); }
+.plate > * { position: absolute; }
+
+/* fond : couleur 1, partition des armoiries en sourdine, lumière derrière le buste, vignettage */
+.plate-in {
+  inset: var(--bw); z-index: 0; overflow: hidden; background: var(--a);
+  clip-path: polygon(2cqw 0, calc(100% - 2cqw) 0, 100% 2cqw, 100% calc(100% - 2cqw), calc(100% - 2cqw) 100%, 2cqw 100%, 0 calc(100% - 2cqw), 0 2cqw);
+}
+.plate-in::after { content: ""; position: absolute; inset: 0; background: radial-gradient(120% 140% at 50% 50%, transparent 55%, rgba(20, 8, 4, 0.32)); pointer-events: none; }
+.is-light .plate-in::after { background: radial-gradient(120% 140% at 50% 50%, transparent 60%, rgba(90, 43, 20, 0.16)); }
+.plate-light { position: absolute; left: -4cqw; top: -20cqw; width: 62cqw; height: 66cqw; background: radial-gradient(closest-side, rgba(255, 236, 190, 0.2), rgba(255, 236, 190, 0.07) 55%, transparent); }
+.is-light .plate-light { background: radial-gradient(closest-side, rgba(255, 255, 255, 0.5), rgba(255, 255, 255, 0.15) 55%, transparent); }
+
+/* fonds : partition des armoiries en sourdine (couleur 2 fondue dans la couleur 1) */
+.f-parti { background: linear-gradient(90deg, var(--a) 50%, var(--mix) 50%); }
+.f-coupe { background: linear-gradient(var(--a) 50%, var(--mix) 50%); }
+.f-fasce { background: repeating-linear-gradient(var(--a) 0 12.5%, var(--mix) 12.5% 25%); }
+.f-pale { background: repeating-linear-gradient(90deg, var(--a) 0 5cqw, var(--mix) 5cqw 10cqw); }
+.f-cercle { background: radial-gradient(circle at 26cqw 50%, var(--mix) 0 11cqw, var(--a) calc(11cqw + 1px)); }
+.f-echiquete { background: conic-gradient(var(--mix) 25%, var(--a) 0 50%, var(--mix) 0 75%, var(--a) 0) 0 0 / 6cqw 6cqw; }
+.f-tranche { background: linear-gradient(112deg, var(--a) 50%, var(--mix) 50%); }
+.f-ecartele { background: conic-gradient(from 90deg at 50% 50%, var(--mix) 25%, var(--a) 0 50%, var(--mix) 0 75%, var(--a) 0); }
+.f-losange { background: linear-gradient(135deg, var(--mix) 25%, transparent 25%) -3cqw 0 / 6cqw 6cqw, linear-gradient(225deg, var(--mix) 25%, transparent 25%) -3cqw 0 / 6cqw 6cqw, linear-gradient(315deg, var(--mix) 25%, transparent 25%) 0 0 / 6cqw 6cqw, linear-gradient(45deg, var(--mix) 25%, var(--a) 25%) 0 0 / 6cqw 6cqw; }
+.f-gironne { background: repeating-conic-gradient(from 0deg at 26cqw 50%, var(--mix) 0 22.5deg, var(--a) 0 45deg); }
+/* Rayonnant : les rayons tournent (calque .plate-rays) ; le fond reste la couleur 1 */
+.plate-in.f-rayons { background: var(--a); }
+
+/* fourrures (hermine, vair) : calque du motif sous le reste du fond (js/ui/arms.js : furLayer) */
+.plate-fur { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+
+/* rayons du fond Rayonnant : calque carré centré au point des rayons (26cqw, mi-hauteur), qui tourne en entier */
+.plate-rays {
+  position: absolute; left: calc(26cqw - 80cqw); top: calc(50% - 80cqw); width: 160cqw; height: 160cqw; pointer-events: none;
+  transform-origin: 50% 50%; will-change: transform; animation: pl-rays 150s linear infinite;
+}
+@keyframes pl-rays { to { transform: rotate(360deg); } }
+
+/* fonds riches (js/ui/fields.js) */
+.plate-rich { position: absolute; inset: 0; width: 100%; height: 100%; }
+.plate-in.is-busy::before { content: ""; position: absolute; inset: 0; z-index: 1; background: linear-gradient(90deg, transparent 38%, rgba(12, 6, 4, 0.5) 46% 72%, rgba(12, 6, 4, 0.3) 80%, transparent 97%); pointer-events: none; }
+.rf-layer { pointer-events: none; }
+.rf-box { position: absolute; left: 0; top: 50%; width: 100%; transform: translateY(-50%); pointer-events: none; }
+/* reflet des fonds damassé et feuille d'or : le calque de la bande traverse le fond, puis attend */
+.rf-sheen { will-change: transform; animation: pl-sheen var(--t) linear infinite; }
+@keyframes pl-sheen { 0% { transform: translateX(var(--x0)); } 45%, 100% { transform: translateX(var(--x1)); } }
+/* lumière derrière le vitrail */
+.rf-breathe { will-change: opacity; animation: pl-breathe 6s linear infinite; }
+@keyframes pl-breathe { 0%, 100% { opacity: 0.55; } 50% { opacity: 1; } }
+/* éclats des gemmes : chacun s'allume et grandit à son heure */
+.rf-glint { position: absolute; display: block; aspect-ratio: 1; opacity: 0; transform: scale(0.2); animation: pl-glint var(--t) linear var(--d) infinite; }
+.rf-glint svg { display: block; width: 100%; height: 100%; }
+@keyframes pl-glint { 0%, 50% { opacity: 0; transform: scale(0.2); } 58% { opacity: 1; transform: scale(1); } 70% { opacity: 0; transform: scale(0.3); } 100% { opacity: 0; transform: scale(0.2); } }
+/* filons du marbre : une lueur glisse derrière le masque du filon */
+.rf-vein { position: absolute; inset: 0; overflow: hidden; -webkit-mask-size: 100% 100%; mask-size: 100% 100%; -webkit-mask-repeat: no-repeat; mask-repeat: no-repeat; }
+.rf-vein i { position: absolute; inset: 0; background: linear-gradient(90deg, transparent, #fffbe8 2%, #fffbe8 3%, transparent 5%); transform: translateX(-6%); animation: pl-vein var(--t) linear var(--d) infinite; }
+@keyframes pl-vein { 0% { transform: translateX(-6%); } 62%, 100% { transform: translateX(100%); } }
+
+/* ciels de nuit (js/ui/fields.js : nightSky) : le ciel fixe, et à part le calque des étoiles qui scintillent
+   (opacité seulement) ; doux pour le Ciel étoilé, plus présent pour Constellations */
+.plate-sky-twl { pointer-events: none; }
+.plate-sky-soft { animation: pl-sky-soft 5.2s ease-in-out infinite; }
+.plate-sky-live { animation: pl-sky-live 3.2s ease-in-out infinite; }
+@keyframes pl-sky-soft { 0%, 100% { opacity: 0.55; } 50% { opacity: 1; } }
+@keyframes pl-sky-live { 0%, 100% { opacity: 0.25; } 50% { opacity: 1; } }
+
+/* cadre (SVG) et calque qui pulse en entier, en opacité (runes du cadre Runique, braises du cadre Braise) */
+.plate-frame { inset: 0; z-index: 2; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
+.plate-over { inset: 0; z-index: 2; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
+.plate-over-runique { will-change: opacity; animation: pl-runes 3.2s ease-in-out infinite alternate; }
+.plate-over-braise { will-change: opacity; animation: pl-ember 2.4s ease-in-out infinite alternate; }
+@keyframes pl-runes { from { opacity: 0.62; } to { opacity: 1; } }
+@keyframes pl-ember { from { opacity: 0.45; } to { opacity: 1; } }
+.plate-fthumb { overflow: visible; }
+
+/* reflet de la bande du cadre (js/ui/plate.js, shineHtml) : le calque glisse d'un bloc */
+.plate-shine { inset: 0; z-index: 2; overflow: hidden; pointer-events: none; mix-blend-mode: overlay; -webkit-mask-size: 100% 100%; mask-size: 100% 100%; -webkit-mask-repeat: no-repeat; mask-repeat: no-repeat; }
+.plate-shine svg { position: absolute; inset: 0; width: 100%; height: 100%; will-change: transform; animation: pl-shine 4.2s linear infinite; }
+@keyframes pl-shine { 0% { transform: translateX(-46.67%); } 42%, 100% { transform: translateX(140%); } }
+
+/* calques de toute la bannière (300 × --lbh) : médaillon de prestige à gauche, support et meuble en haut */
+.plate > .plate-lay { inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
+.plate > .plate-lay-med { z-index: 3; }
+.plate > .plate-lay-top { z-index: 3; }
+
+/* buste : grand, posé sur le bord intérieur du cadre, le haut peut déborder */
+.plate-head { z-index: 4; left: 12.4cqw; bottom: var(--bw); width: 30cqw; height: 30cqw; padding: 0; border: 0; background: none; color: inherit; }
+.plate-face { position: absolute; inset: 0; width: 100%; filter: drop-shadow(0 0.4cqw 0.5cqw rgba(0, 0, 0, 0.28)); }
+.plate-face img { object-position: 50% 100%; }
+.plate-pen { position: absolute; right: 8%; bottom: 6%; z-index: 2; display: grid; place-items: center; width: 6cqw; height: 6cqw; border-radius: 50%; background: var(--accent); color: var(--on-accent); box-shadow: 0 0 0 0.5cqw #fdf6ea; }
+.plate-pen .icon { width: 58%; height: 58%; }
+
+.plate-sep { z-index: 3; top: 22%; bottom: 22%; width: 0.3cqw; background: linear-gradient(transparent, color-mix(in srgb, var(--txt) 40%, transparent) 20% 80%, transparent); }
+.plate-sep-1 { left: 43.5cqw; }
+.plate-sep-2 { left: 70.4cqw; }
+
+/* nom, trophées, expérience */
+.plate-main { z-index: 5; left: 45.5cqw; width: 23.4cqw; top: 0; bottom: 0; display: grid; align-content: center; gap: 1.1cqw; }
+.plate-name {
+  display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis;
+  font: 800 min(6.6cqw, calc(39cqw / var(--n))) / 1.05 var(--font-display);
+  text-shadow: 0 0.35cqw 0 rgba(0, 0, 0, 0.3);
+}
+.is-light .plate-name { text-shadow: 0 0.3cqw 0 rgba(255, 255, 255, 0.5); }
+.plate-rename { position: relative; display: flex; align-items: center; gap: 1cqw; min-width: 0; padding: 0; border: 0; background: none; color: inherit; text-align: left; }
+/* zone de toucher de 44 px de haut au moins, centrée sur le nom, sans rien changer au dessin */
+.plate-rename::before { content: ""; position: absolute; inset: min(0px, calc(50% - 22px)) 0; }
+.plate-pen-ico { width: 3.6cqw; height: 3.6cqw; flex: none; opacity: 0.65; }
+.plate-troph { display: inline-flex; align-items: center; gap: 1.2cqw; font: 700 5.6cqw / 1 var(--font-display); }
+.plate-troph .icon { width: 5cqw; height: 5cqw; color: #f2c14e; filter: drop-shadow(0 0.25cqw 0 rgba(0, 0, 0, 0.3)); }
+.is-light .plate-troph .icon { color: #94502c; filter: none; }
+.plate-xp { display: grid; gap: 0.6cqw; margin-top: 0.4cqw; opacity: 0.85; }
+.plate-bar { position: relative; display: block; height: 1.2cqw; border-radius: 999px; background: color-mix(in srgb, var(--txt) 16%, transparent); overflow: hidden; }
+.is-light .plate-bar { background: rgba(59, 26, 18, 0.12); }
+.plate-bar i { position: absolute; inset: 0; border-radius: inherit; transform-origin: 0 50%; transform: scaleX(var(--at)); background: color-mix(in srgb, #e6b54a 85%, var(--txt)); }
+.is-light .plate-bar i { background: #a8541f; }
+.plate-xp small { font: 600 2.2cqw / 1 var(--font); opacity: 0.7; justify-self: end; }
+/* support du meuble au milieu du bord haut (Or, Royal : écusson ou rondelle plus hauts) : le texte descend un peu */
+.fr-or .plate-main, .fr-royal .plate-main { padding-top: 3.6cqw; gap: 0.7cqw; }
+
+/* deux médailles, agrandies jusqu'à la place libre, centrées en hauteur */
+.plate-medals { list-style: none; z-index: 5; left: 72.4cqw; width: 22.4cqw; top: 50%; display: flex; justify-content: space-between; margin: 0; padding: 0; transform: translateY(-50%); }
+.pane .plate-medals li { margin: 0; padding: 0; }
+.plate-medals li { width: 10.5cqw; }
+.plate-medal { display: block; width: 100%; height: auto; filter: drop-shadow(0 0.4cqw 0.4cqw rgba(0, 0, 0, 0.35)); }
+
+/* bannière basse (300 × 68 : classement, en ligne) : le personnage rétrécit d'autant, sans barre d'expérience */
+.plate-h68 .plate-head { --hw: calc(30cqw * var(--lbh, 68) / 80); left: calc(12.4cqw + (30cqw - var(--hw)) / 2); width: var(--hw); height: var(--hw); }
+.plate-h68 .plate-xp { display: none; }
+.plate.plate-h68 .plate-main { gap: 0.8cqw; }
+.plate-h68 .plate-light { top: -17cqw; height: 58cqw; }
+
+/* numéro de classement par-dessus le cadre, à cheval sur le bord gauche, dans le coin bas (le médaillon et ses
+   ornements occupent la hauteur jusqu'à 52/68 ; le bas du coin reste libre) */
+.plate > .plate-rkn {
+  z-index: 12; left: 0; bottom: 0; transform: translate(-50%, 40%);
+  display: grid; place-items: center; min-width: 7cqw; height: 7cqw; padding: 0 0.9cqw; border-radius: 99px;
+  background: #f6ecdc; color: #3b1a12; font: 700 4.8cqw / 1 var(--font-display); font-variant-numeric: tabular-nums lining-nums;
+  box-shadow: 0 0 0 0.45cqw #3b1a12, 0 0.7cqw 0 0.2cqw rgba(30, 10, 4, 0.35);
+}
+.plate > .plate-rkn-1 { background: radial-gradient(circle at 35% 30%, #fff1b8, #e2ae3a 55%, #9a6c1c); }
+.plate > .plate-rkn-2 { background: radial-gradient(circle at 35% 30%, #ffffff, #c9d0d6 55%, #7d8a94); }
+.plate > .plate-rkn-3 { background: radial-gradient(circle at 35% 30%, #f6c79a, #b8733a 55%, #74401d); color: #fff4e6; }
+
+/* scintillements (givre, royal) */
+.plate-sparks { z-index: 8; inset: 0; pointer-events: none; }
+.plate-sparks i { position: absolute; width: 2.2cqw; height: 2.2cqw; background: #fff4c4; clip-path: polygon(50% 0, 60% 40%, 100% 50%, 60% 60%, 50% 100%, 40% 60%, 0 50%, 40% 40%); opacity: 0; animation: pl-twinkle 3.2s ease-in-out infinite; animation-delay: calc(var(--i) * 0.45s); }
+.fr-givre .plate-sparks i { background: #eaf7ff; }
+.plate-sparks i:nth-child(1) { left: 1%; top: 10%; }
+.plate-sparks i:nth-child(2) { left: 28%; top: -2%; }
+.plate-sparks i:nth-child(3) { left: 66%; top: -1%; }
+.plate-sparks i:nth-child(4) { left: 98%; top: 24%; }
+.plate-sparks i:nth-child(5) { left: 86%; top: 94%; }
+.plate-sparks i:nth-child(6) { left: 44%; top: 97%; }
+.plate-sparks i:nth-child(7) { left: -1%; top: 76%; }
+@keyframes pl-twinkle { 0%, 100% { opacity: 0; transform: scale(0.2) rotate(0deg); } 40% { opacity: 1; transform: scale(1) rotate(45deg); } 70% { opacity: 0; } }
+
+/* vignette (éditeur, révélation) : figée ; seuls les effets (css/banner-fx.css) restent à leur contrôleur */
+.plate-mini { pointer-events: none; }
+.plate-mini .plate-pen { display: none; }
+.plate-mini :is(.plate-rays, .prs-a) { animation-play-state: paused !important; }
+.sw-plate { width: 100%; }
+
+/* ============ Prestige (js/ui/prestige.js) ============ */
+/* mouvements de l'habit du rang, autour de l'origine locale de chaque groupe (le médaillon est son propre calque) */
+.prs-a { transform-box: view-box; transform-origin: 0 0; animation-duration: var(--t, 4s); animation-delay: var(--b, 0s); animation-iteration-count: infinite; animation-timing-function: ease-in-out; }
+.prs-pulse { animation-name: pl-pulse; }
+.prs-shim { animation-name: pl-shim; }
+.prs-tw { animation-name: pl-tw; opacity: 0; }
+.prs-wave { animation-name: pl-wave; }
+.prs-flap { animation-name: pl-flap; }
+.prs-rise { animation-name: pl-rise; animation-timing-function: linear; opacity: 0; }
+.prs-sweep { animation-name: pl-sweep; animation-timing-function: linear; opacity: 0; }
+@keyframes pl-pulse { 0%, 100% { opacity: var(--lo, 0.4); } 50% { opacity: 1; } }
+@keyframes pl-shim { 0%, 100% { opacity: 0.25; } 50% { opacity: 1; } }
+@keyframes pl-tw { 0% { opacity: 0; transform: scale(0.2); } 15% { opacity: 1; transform: scale(1); } 35%, 100% { opacity: 0; transform: scale(0.2); } }
+@keyframes pl-wave { 0%, 100% { transform: skewY(0deg); } 50% { transform: skewY(var(--r, 8deg)); } }
+@keyframes pl-flap { 0%, 100% { transform: rotate(0deg); } 50% { transform: rotate(var(--r, -4deg)); } }
+@keyframes pl-rise { 0% { transform: translateY(0); opacity: 0; } 15%, 80% { opacity: var(--hi, 0.9); } 100% { transform: translateY(var(--y, -80px)); opacity: 0; } }
+@keyframes pl-sweep { 0% { transform: translateX(var(--x0, -60px)); opacity: 1; } 45% { transform: translateX(var(--x1, 60px)); opacity: 1; } 46%, 100% { transform: translateX(var(--x1, 60px)); opacity: 0; } }
+
+/* carte de prestige de l'éditeur (330 × 74) : l'habit en grand, l'intitulé à gauche, cadenas ou « Porté » à droite */
+.prs-card {
+  position: relative; container-type: inline-size; aspect-ratio: 330 / 74; width: 100%;
+  margin-block: calc(var(--ot, 3) * 100% / 330) calc(var(--ob, 3) * 100% / 330);
+}
+.prs-card-svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.prs-card-t { position: absolute; z-index: 2; left: 5cqw; top: 50%; translate: 0 -50%; display: grid; gap: 1cqw; color: #fdf6ea; text-shadow: 0 0.35cqw 0 rgba(0, 0, 0, 0.5), 0 0 2cqw rgba(0, 0, 0, 0.45); pointer-events: none; }
+.prs-card-t b { font: 700 6.6cqw / 1 var(--font-display); }
+.prs-card-t small { font: 500 3.6cqw / 1 var(--font-label); opacity: 0.92; }
+.prs-card.is-light .prs-card-t { color: var(--ink); text-shadow: 0 0.3cqw 0 rgba(255, 255, 255, 0.55); }
+.prs-lock { position: absolute; z-index: 3; right: 3.6cqw; top: 50%; translate: 0 -50%; display: grid; place-items: center; width: 9.5cqw; aspect-ratio: 1; border-radius: 2.2cqw; background: rgba(20, 10, 6, 0.78); color: #f4e6c8; box-shadow: 0 0 0 0.45cqw rgba(244, 230, 200, 0.4); }
+.prs-lock .icon { width: 58%; height: 58%; }
+.prs-worn { position: absolute; z-index: 3; right: 3.6cqw; top: 50%; translate: 0 -50%; padding: 1.2cqw 2.6cqw; border-radius: 99px; background: var(--accent); color: #fdf6ea; font: 600 3.6cqw / 1 var(--font-label); box-shadow: 0 0 0 0.45cqw rgba(253, 246, 234, 0.6); }
+.prs-card.is-locked .prs-card-svg { filter: saturate(0.45) brightness(0.68); }
+.prs-card.is-locked .prs-card-t { opacity: 0.85; }
+.prs-card.is-worn { outline: 2px solid var(--accent); outline-offset: 5px; border-radius: 4px; }
+/* cartes fermées : figées */
+.prs-card.is-locked .prs-a { animation: none; }
+
+/* ============ Pastilles de l'éditeur (js/ui/arms.js : partSwatch) ============ */
+/* fourrure : le motif seul, cadré dans la pastille */
+.sw-tinct > .sw-furdot { display: block; width: 100%; height: 100%; }
+
+/* ============ Mouvement réduit ============ */
+/* tout se fige sur place : rayons, ciels, reflets, étincelles, runes, braises, habits de prestige */
+@media (prefers-reduced-motion: reduce) {
+  .plate, .plate *, .prs-card * { animation-play-state: paused !important; }
+}

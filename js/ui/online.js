@@ -13,6 +13,7 @@
 // sans redessiner : les éléments portent data-ol-tick.
 import { T, TARGET, PAIR, CLIENT, END, ERR } from '../online/proto.js';
 import { plateHtml } from './plate.js';
+import { ensureFx, mountBanners } from './fx.js';
 import { pennant } from './art.js';
 import { dieHtml } from './die.js';
 import { lookOf } from '../unlocks.js';
@@ -128,11 +129,25 @@ async function loadStats(core) {
 }
 
 /* ------------------------------------------------------------------ */
-/* Bannières (armoiries) : la mienne, celle de l'adversaire            */
+/* Bannières : la mienne, celle de l'adversaire                        */
 /* ------------------------------------------------------------------ */
 
-function plateOf(core, p, cls) {
-  return plateHtml({ ...p, head: isHead(p.head) ? p.head : core.headOf(p.name) }, lookOf(p.name, p), { slim: true, cls: `ol-plate ${cls}` });
+/** Bannière basse (300 × 68), comme au classement. level : niveau donné par le serveur (adversaire), sinon calculé. */
+function plateOf(core, p, cls, level) {
+  return plateHtml({ ...p, head: isHead(p.head) ? p.head : core.headOf(p.name) }, lookOf(p.name, p), { h: 68, cls: `ol-plate ${cls}`, ...(level ? { level } : {}) });
+}
+
+/** Les deux bannières (moi, l'adversaire) animées, figées hors de l'écran : remontées quand elles changent. */
+let olPlates = [];
+function mountPlates() {
+  const now = [...document.querySelectorAll('#app .ol-plate')];
+  if (now.length === olPlates.length && now.every((el, i) => el === olPlates[i])) return;
+  olPlates = now;
+  if (!now.length) return;
+  const root = now[0].closest('.screen') ?? document.getElementById('app');
+  if (!root) return;
+  ensureFx();
+  mountBanners(root, { scroller: root.matches('.screen') ? root : null, max: 2 });
 }
 
 function myPlate(core, cls = '') {
@@ -140,12 +155,27 @@ function myPlate(core, cls = '') {
   return p ? plateOf(core, p, cls) : '';
 }
 
-/** Fiche d'un joueur du duel ({ pid, name, head, look, trophies }) : complétée par son profil s'il est connu ici. */
+/**
+ * Fiche d'un joueur du duel ({ pid, name, head, look, trophies, level? } du Lobby) : complétée par son profil s'il est
+ * connu ici. Paliers inconnus : laissés absents (pas []), le look validé par le serveur est gardé tel quel
+ * (js/unlocks.js, lookOf).
+ */
 function seatProfile(core, f) {
   if (!f?.name) return null;
   const prof = (f.pid && core.profiles.get(f.pid)) || core.profiles.byName(f.name) || null;
-  return { ...(prof ?? {}), name: f.name, trophies: Number.isFinite(f.trophies) ? f.trophies : prof?.trophies ?? 0, head: f.head ?? prof?.head, look: f.look ?? prof?.look, unlocks: prof?.unlocks ?? [] };
+  const { unlocks, ...rest } = prof ?? {};
+  return {
+    ...rest,
+    ...(Array.isArray(unlocks) ? { unlocks } : {}),
+    name: f.name,
+    trophies: Number.isFinite(f.trophies) ? f.trophies : prof?.trophies ?? 0,
+    head: f.head ?? prof?.head,
+    look: f.look ?? prof?.look,
+  };
 }
+
+/** Niveau de l'adversaire : celui que donne le serveur (message found : foe.level) ; 1 avec un ancien serveur. */
+const foeLevel = (o, seat) => [o.foe?.level, o.players?.[1 - seat]?.level].find((n) => Number.isFinite(n) && n >= 1) ?? 1;
 
 /* ------------------------------------------------------------------ */
 /* Écran Jouer : bannière, bandeau de recherche, page, recherche       */
@@ -318,7 +348,7 @@ export const foundView = {
     <div class="ol-stage">
       <div class="ol-side ol-side-me">${plateOf(core, me, 'ol-plate-me')}</div>
       <span class="ol-found-vs" aria-hidden="true">${pennant('VS')}</span>
-      <div class="ol-side ol-side-foe">${plateOf(core, foe, 'ol-plate-foe')}</div>
+      <div class="ol-side ol-side-foe">${plateOf(core, foe, 'ol-plate-foe', foeLevel(o, seat))}</div>
     </div>
     <p class="ol-found-meta">Objectif ${core.fmt(Number(o.target) || TARGET)}, ${DICE} dés</p>
     <p class="hint ol-found-sub">${started ? 'Les dés arrivent…' : firstTxt}</p>
@@ -613,6 +643,7 @@ export function sync(core) {
     ticker = 0;
   }
   if (page && !core.getGame() && !searching(core)) refreshCount(core);
+  mountPlates();
 }
 
 /* ------------------------------------------------------------------ */

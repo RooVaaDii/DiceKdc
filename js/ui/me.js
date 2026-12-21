@@ -3,6 +3,7 @@
 // Gardé sur l'appareil : { id, name } (le nom suit le profil s'il est renommé).
 import * as S from '../store.js';
 import { headHtml } from '../heads.js';
+import { PSEUDO_MAX } from '../elo.js';
 
 const KEY = 'des-de-taverne.moi.v1';
 const LATER = 'des-de-taverne.moi-plus-tard';
@@ -113,7 +114,7 @@ export function openAsk(core, opts) {
         : ''
     }
     <form class="me-new" data-form="me-new" autocomplete="off">
-      <input class="input" name="name" maxlength="18" value="${core.esc(typed)}" placeholder="${names.length ? 'Ou un nouveau nom' : 'Ton nom'}" aria-label="Nouveau nom" enterkeyhint="done" autocapitalize="words" spellcheck="false">
+      <input class="input" name="name" maxlength="${PSEUDO_MAX}" value="${core.esc(typed)}" placeholder="${names.length ? 'Ou un nouveau nom' : 'Ton nom'}" aria-label="Nouveau nom" enterkeyhint="done" autocapitalize="words" spellcheck="false">
       <button class="btn btn-primary" type="submit">C’est moi</button>
     </form>
     <button class="btn btn-ghost btn-block me-later" type="button" data-act="me-later">Plus tard</button>`,
@@ -124,7 +125,8 @@ export function openAsk(core, opts) {
 
 /** Formulaire « nouveau nom » (app.js : submit). */
 export function submit(form, core) {
-  const name = String(form.elements.name.value ?? '').trim();
+  // nouveau nom : 14 caractères au plus (les profils existants, choisis dans la grille, gardent le leur)
+  const name = String(form.elements.name.value ?? '').trim().replace(/\s+/g, ' ').slice(0, PSEUDO_MAX).trim();
   if (!name) return form.elements.name.focus();
   setMe(core, name);
   core.closeModal();

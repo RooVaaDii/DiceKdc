@@ -1,6 +1,6 @@
 /* =============================================================================
-   Page profil (js/ui/profile.js), armoiries (js/ui/arms.js), effets (js/ui/fx.js),
-   révélation des paliers (js/ui/reveal.js).
+   Page profil et fenêtre « Ma bannière » (js/ui/profile.js), rangées du classement (js/ui/ranking.js),
+   révélation des paliers (js/ui/reveal.js). La bannière elle-même : css/plate.css ; ses effets : css/banner-fx.css.
    Moments de récompense : ressorts appuyés (--spring) ; le reste suit --ease.
    ============================================================================= */
 
@@ -15,8 +15,6 @@
 
 .arms { display: block; overflow: visible; }
 
-/* ---------- Classement : écu derrière la tête ---------- */
-
 /* ---------- Page ---------- */
 
 .pro { display: grid; gap: 14px; }
@@ -27,12 +25,17 @@
 .pro .pf-back { justify-self: start; gap: 6px; min-height: 44px; padding: 4px 10px 4px 6px; font-size: 15px; }
 .pro .pf-back .icon { width: 18px; height: 18px; }
 
-/* vitrine : la bannière, puis l'avancée des paliers */
+/* vitrine : la bannière, puis (son propre profil) le bouton « Ma bannière » */
 .pro-show { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; padding: 22px 10px 0; }
-/* place de l'effet le plus large (FX_MARGIN_MAX de js/ui/fx.js : 27 unités = 9 % de la bannière) de chaque côté de la
-   bannière, dans la marge du panneau (16px) : sur téléphone, la bannière se resserre d'autant ; au-delà de 620px,
-   le panneau (560px au plus) laisse assez de place autour. */
-@media (max-width: 619px) { .pro-show { padding-inline: max(10px, calc(7.7% - 13.5px)); } }
+/* place du débord des effets (--fxb : FX_BLEED de js/ui/fx.js, en % de la largeur de la bannière) de chaque côté,
+   dans la marge du panneau (16px) : sur téléphone, la bannière se resserre d'autant ; au-delà de 620px, le panneau
+   (560px au plus) laisse assez de place autour. Ce qui dépasserait encore est rogné, jamais de défilement de côté. */
+@media (max-width: 619px) { .pro-show { padding-inline: max(10px, calc(100% * var(--fxb, 0) / (100 + 2 * var(--fxb, 0)) - 14px)); } }
+.pro-show { overflow-x: clip; }
+.pro-ed-open { gap: 8px; }
+.pro-ed-open .icon { width: 20px; height: 20px; }
+/* titre « Statistiques » du profil de quelqu'un d'autre (pas d'onglets) */
+.pane .pro-h { margin: 2px 0 -4px; font-size: 26px; }
 .pro-got { display: grid; gap: 3px; margin: 0; padding: 0 4px; }
 .pro-got small { font-size: var(--fs-13); color: var(--muted); }
 .pro-got-bar { position: relative; height: 8px; border-radius: 999px; background: var(--zone-2); overflow: hidden; }
@@ -48,210 +51,12 @@
 @keyframes head-pop { 0% { opacity: 0; transform: translateY(30%) scale(0.6); } 100% { opacity: 1; transform: none; } }
 @keyframes medal-drop { 0% { opacity: 0; transform: translateY(-26px) rotate(-14deg) scale(0.6); } 100% { opacity: 1; transform: none; } }
 @keyframes bar-fill { from { transform: scaleX(0); } }
-
-/* ============ Bannière de joueur (js/ui/plate.js) ============ */
-/* Plaque 15 : 4 ; 100cqw = largeur. Colonnes : écu 3–14 · buste 12–42 (dépasse en haut) · séparateur 43.5 · nom 45.5–70 · séparateur 71.5 · médailles 73–95. */
-
-.plate {
-  --txt: #fdf6ea;
-  --mix: color-mix(in srgb, var(--b) 36%, var(--a));
-  position: relative; container-type: inline-size; display: block; width: 100%; aspect-ratio: 15 / 4;
-  color: var(--txt); isolation: isolate; text-align: left; line-height: 1;
-}
-/* place réservée à ce qui dépasse (tête, cimier, pointes, effet : js/ui/plate.js, room) ; en % de la largeur,
-   donc proportionnelle à la bannière. Les vignettes (.plate-mini) gardent leur case. */
-.plate:not(.plate-mini) { margin-block: calc(var(--ot, 0) * 100% / 300) calc(var(--ob, 0) * 100% / 300); }
-.plate.is-light { --txt: #3b1a12; --mix: color-mix(in srgb, var(--b) 30%, var(--a)); }
-.plate > * { position: absolute; }
-
-/* fond : couleur 1, partition des armoiries en sourdine, lumière derrière le buste, vignettage */
-.plate-in {
-  inset: var(--bw); z-index: 0; overflow: hidden; background: var(--a);
-  clip-path: polygon(2cqw 0, calc(100% - 2cqw) 0, 100% 2cqw, 100% calc(100% - 2cqw), calc(100% - 2cqw) 100%, 2cqw 100%, 0 calc(100% - 2cqw), 0 2cqw);
-}
-.plate-in::after { content: ""; position: absolute; inset: 0; background: radial-gradient(120% 140% at 50% 50%, transparent 55%, rgba(20, 8, 4, 0.32)); pointer-events: none; }
-.is-light .plate-in::after { background: radial-gradient(120% 140% at 50% 50%, transparent 60%, rgba(90, 43, 20, 0.16)); }
-.plate-light { position: absolute; left: -4cqw; top: -20cqw; width: 62cqw; height: 66cqw; background: radial-gradient(closest-side, rgba(255, 236, 190, 0.2), rgba(255, 236, 190, 0.07) 55%, transparent); }
-.is-light .plate-light { background: radial-gradient(closest-side, rgba(255, 255, 255, 0.5), rgba(255, 255, 255, 0.15) 55%, transparent); }
-.has-rays .plate-light {
-  background: repeating-conic-gradient(from 0deg, rgba(255, 226, 150, 0.5) 0 5deg, transparent 5deg 14deg);
-  -webkit-mask: radial-gradient(closest-side, #000 20%, transparent); mask: radial-gradient(closest-side, #000 20%, transparent);
-  width: 60cqw; height: 60cqw; left: -3cqw; top: -18cqw; animation: rays 40s linear infinite;
-}
-
-/* fonds : partition des armoiries en sourdine (couleur 2 fondue dans la couleur 1) */
-.f-parti { background: linear-gradient(90deg, var(--a) 50%, var(--mix) 50%); }
-.f-coupe { background: linear-gradient(var(--a) 50%, var(--mix) 50%); }
-.f-fasce { background: repeating-linear-gradient(var(--a) 0 12.5%, var(--mix) 12.5% 25%); }
-.f-pale { background: repeating-linear-gradient(90deg, var(--a) 0 5cqw, var(--mix) 5cqw 10cqw); }
-.f-cercle { background: radial-gradient(circle at 26cqw 50%, var(--mix) 0 11cqw, var(--a) calc(11cqw + 1px)); }
-.f-echiquete { background: conic-gradient(var(--mix) 25%, var(--a) 0 50%, var(--mix) 0 75%, var(--a) 0) 0 0 / 6cqw 6cqw; }
-.f-tranche { background: linear-gradient(112deg, var(--a) 50%, var(--mix) 50%); }
-.f-ecartele { background: conic-gradient(from 90deg at 50% 50%, var(--mix) 25%, var(--a) 0 50%, var(--mix) 0 75%, var(--a) 0); }
-.f-losange { background: linear-gradient(135deg, var(--mix) 25%, transparent 25%) -3cqw 0 / 6cqw 6cqw, linear-gradient(225deg, var(--mix) 25%, transparent 25%) -3cqw 0 / 6cqw 6cqw, linear-gradient(315deg, var(--mix) 25%, transparent 25%) 0 0 / 6cqw 6cqw, linear-gradient(45deg, var(--mix) 25%, var(--a) 25%) 0 0 / 6cqw 6cqw; }
-.f-chevron { background: linear-gradient(135deg, var(--mix) 25%, transparent 25%) -4cqw 0 / 8cqw 4cqw, linear-gradient(225deg, var(--mix) 25%, transparent 25%) -4cqw 0 / 8cqw 4cqw, linear-gradient(315deg, var(--mix) 25%, transparent 25%) 0 0 / 8cqw 4cqw, linear-gradient(45deg, var(--mix) 25%, var(--a) 25%) 0 0 / 8cqw 4cqw; }
-.f-gironne { background: repeating-conic-gradient(from 0deg at 26cqw 50%, var(--mix) 0 22.5deg, var(--a) 0 45deg); }
-.f-bordure { background: var(--a); box-shadow: inset 0 0 0 2.4cqw var(--mix); }
-.f-onde { background: radial-gradient(circle at 50% 100%, var(--mix) 2.2cqw, transparent calc(2.2cqw + 1px)) 0 0 / 6cqw 4.5cqw, radial-gradient(circle at 50% 0, var(--a) 2.2cqw, var(--mix) calc(2.2cqw + 1px)) 3cqw 2.25cqw / 6cqw 4.5cqw; }
-.f-croix { background: linear-gradient(var(--mix), var(--mix)) 50% 50% / 100% 14% no-repeat, linear-gradient(var(--mix), var(--mix)) 24cqw 50% / 5cqw 100% no-repeat, var(--a); }
-.f-rayons { background: repeating-conic-gradient(from 0deg at 26cqw 50%, var(--mix) 0 6deg, var(--a) 0 15deg); }
-
-/* cadre (SVG) */
-.plate-frame { inset: 0; z-index: 2; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
-.pl-ember { animation: ember 2.4s ease-in-out infinite alternate; filter: drop-shadow(0 0 0.6px #ff6a00); }
-.pl-flame { transform-box: fill-box; transform-origin: 50% 100%; animation: flame 0.9s ease-in-out infinite alternate; }
-/* calque posé sur le cadre (runes du cadre runique) : seul le calque entier s'anime, en opacité */
-.plate-over { inset: 0; z-index: 2; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
-.plate-over-runique { will-change: opacity; animation: runes 3.2s ease-in-out infinite alternate; }
-@keyframes ember { from { opacity: 0.45; } to { opacity: 1; } }
-@keyframes flame { from { transform: scale(0.92, 0.86) skewX(-3deg); } to { transform: scale(1.04, 1.08) skewX(3deg); } }
-@keyframes runes { from { opacity: 0.62; } to { opacity: 1; } }
-
-/* écu des armoiries, à gauche */
-.plate-arms { z-index: 3; left: 3.4cqw; top: 50%; width: 10.6cqw; transform: translateY(-50%); filter: drop-shadow(0 0.5cqw 0.6cqw rgba(0, 0, 0, 0.3)); }
-.plate-arms .arms { display: block; width: 100%; height: auto; }
-.plate-rich { position: absolute; inset: 0; width: 100%; height: 100%; }
-.plate-in.is-busy::before { content: ""; position: absolute; inset: 0; z-index: 1; background: linear-gradient(90deg, transparent 38%, rgba(12, 6, 4, 0.5) 46% 72%, rgba(12, 6, 4, 0.3) 80%, transparent 97%); pointer-events: none; }
-
-/* buste : grand, posé sur le bord intérieur du cadre, le haut peut déborder */
-.plate-head { z-index: 4; left: 12.4cqw; bottom: var(--bw); width: 30cqw; height: 30cqw; padding: 0; border: 0; background: none; color: inherit; }
-.plate-face { position: absolute; inset: 0; width: 100%; filter: drop-shadow(0 0.4cqw 0.5cqw rgba(0, 0, 0, 0.28)); }
-.plate-face img { object-position: 50% 100%; }
-.orn { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
-.orn-laurel, .orn-wings { z-index: -1; }
-.orn-crown { z-index: 1; filter: drop-shadow(0 0.4cqw 0.4cqw rgba(0, 0, 0, 0.3)); }
-.plate-pen { position: absolute; right: 8%; bottom: 6%; z-index: 2; display: grid; place-items: center; width: 6cqw; height: 6cqw; border-radius: 50%; background: var(--accent); color: var(--on-accent); box-shadow: 0 0 0 0.5cqw #fdf6ea; }
-.plate-pen .icon { width: 58%; height: 58%; }
-
-.plate-sep { z-index: 3; top: 22%; bottom: 22%; width: 0.3cqw; background: linear-gradient(transparent, color-mix(in srgb, var(--txt) 40%, transparent) 20% 80%, transparent); }
-.plate-sep-1 { left: 43.5cqw; }
-.plate-sep-2 { left: 71.5cqw; }
-
-/* nom, trophées, expérience */
-.plate-main { z-index: 5; left: 45.5cqw; width: 24.5cqw; top: 0; bottom: 0; display: grid; align-content: center; gap: 1.1cqw; }
-.plate-name {
-  display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis;
-  font: 800 min(6.8cqw, calc(42cqw / var(--n))) / 1.05 var(--font-display);
-  text-shadow: 0 0.35cqw 0 rgba(0, 0, 0, 0.3);
-}
-.is-light .plate-name { text-shadow: 0 0.3cqw 0 rgba(255, 255, 255, 0.5); }
-.plate-rename { position: relative; display: flex; align-items: center; gap: 1cqw; min-width: 0; padding: 0; border: 0; background: none; color: inherit; text-align: left; }
-/* zone de toucher de 44 px de haut au moins, centrée sur le nom, sans rien changer au dessin */
-.plate-rename::before { content: ""; position: absolute; inset: min(0px, calc(50% - 22px)) 0; }
-.plate-pen-ico { width: 3.6cqw; height: 3.6cqw; flex: none; opacity: 0.65; }
-.plate-troph { display: inline-flex; align-items: center; gap: 1.2cqw; font: 700 5.6cqw / 1 var(--font-display); }
-.plate-troph .icon { width: 5cqw; height: 5cqw; color: #f2c14e; filter: drop-shadow(0 0.25cqw 0 rgba(0, 0, 0, 0.3)); }
-.is-light .plate-troph .icon { color: #94502c; filter: none; }
-.plate-xp { display: grid; gap: 0.6cqw; margin-top: 0.4cqw; opacity: 0.85; }
-.plate-bar { position: relative; display: block; height: 1.2cqw; border-radius: 999px; background: color-mix(in srgb, var(--txt) 16%, transparent); overflow: hidden; }
-.is-light .plate-bar { background: rgba(59, 26, 18, 0.12); }
-.plate-bar i { position: absolute; inset: 0; border-radius: inherit; transform-origin: 0 50%; transform: scaleX(var(--at)); background: color-mix(in srgb, #e6b54a 85%, var(--txt)); }
-.is-light .plate-bar i { background: #a8541f; }
-.plate-xp small { font: 600 2.2cqw / 1 var(--font); opacity: 0.7; justify-self: end; }
-
-/* médailles */
-.plate-medals { list-style: none; z-index: 5; left: 73.4cqw; width: 21.6cqw; top: 50%; display: flex; justify-content: space-between; margin: 0; padding: 0; transform: translateY(-38%); }
-.pane .plate-medals li { margin: 0; padding: 0; }
-.plate-medals li { width: 6.7cqw; }
-.plate-medal { display: block; width: 100%; height: auto; filter: drop-shadow(0 0.4cqw 0.4cqw rgba(0, 0, 0, 0.35)); }
-
-/* ruban de niveau, à cheval sur le cadre en haut à droite */
-.plate-lvl {
-  z-index: 6; top: -1.4cqw; right: 4.5cqw; padding: 1cqw 2.2cqw 1.2cqw 3.6cqw;
-  font: 700 3.4cqw / 1 var(--font-display); color: #fff6dd; background: linear-gradient(#c8432a, #8e2a17);
-  clip-path: polygon(2.4cqw 0, 100% 0, calc(100% - 1.2cqw) 50%, 100% 100%, 0 100%);
-  filter: drop-shadow(0 0.4cqw 0 rgba(0, 0, 0, 0.3)); text-shadow: 0 0.25cqw 0 rgba(0, 0, 0, 0.3);
-}
-.plate-lvl b { font-size: 4.4cqw; }
-.lvl-gold .plate-lvl { background: linear-gradient(#ffe9a0, #e2ae3a 55%, #b8801a); color: #3b1a12; text-shadow: 0 0.2cqw 0 rgba(255, 255, 255, 0.5); }
-.lvl-violet .plate-lvl { background: linear-gradient(#a77be0, #5b3a86); }
-.lvl-ice .plate-lvl { background: linear-gradient(#ffffff, #a9d6f2 55%, #5d8fb8); color: #14324a; text-shadow: none; }
-
-/* décor à droite, sur toute la hauteur, fondu vers la gauche : trois plans estompés et des touches de couleur */
-.plate-decor { position: absolute; right: 0; bottom: 0; height: 100%; width: auto; max-width: 70%; color: var(--txt); fill: currentColor; -webkit-mask: linear-gradient(90deg, transparent, #000 34%); mask: linear-gradient(90deg, transparent, #000 34%); }
-.is-light .plate-decor { color: #94502c; }
-.plate-decor .s1 { opacity: 0.1; }
-.plate-decor .s2 { opacity: 0.2; }
-.plate-decor .s3 { opacity: 0.26; }
-.is-light .plate-decor .s1 { opacity: 0.12; }
-.is-light .plate-decor .s2 { opacity: 0.2; }
-.is-light .plate-decor .s3 { opacity: 0.24; }
-.plate-decor .dc-win { fill: #ffcf6a; opacity: 0.75; animation: dc-win 3.4s ease-in-out infinite; animation-delay: var(--d); }
-.is-light .plate-decor .dc-win { fill: #c8741f; opacity: 0.55; }
-.dc-flag { transform-box: fill-box; transform-origin: 0 50%; animation: dc-flag 1.6s ease-in-out infinite alternate; animation-delay: var(--d); }
-.dc-pennon { fill: var(--b); opacity: 0.8; }
-.dc-cloud { animation: dc-drift 26s ease-in-out infinite alternate; }
-.dc-blades { transform-box: fill-box; transform-origin: 50% 50%; animation: spin 16s linear infinite; }
-.dc-birds { animation: dc-birds 9s ease-in-out infinite alternate; }
-.dc-moon { fill: #ffe7a3; opacity: 0.95; }
-.dc-sil { color: #1d0f0a; opacity: 0.55; }
-.is-light .dc-sil { color: #5a2b14; opacity: 0.3; }
-.plate-decor .dc-sil.s1 { opacity: 0.25; }
-.plate-decor .dc-star { fill: #fff6d8; animation: dc-star 2.8s ease-in-out infinite; animation-delay: var(--d); }
-.is-light .plate-decor .dc-star { fill: #c8741f; }
-.dc-drake { animation: drake 5s ease-in-out infinite alternate; }
-.dc-wing { transform-box: fill-box; transform-origin: 20% 100%; animation: dc-wing 0.9s ease-in-out infinite alternate; }
-.dc-fire { fill: #ff8a2a; opacity: 0.85; transform-box: fill-box; transform-origin: 100% 50%; animation: dc-fire 0.5s ease-in-out infinite alternate; }
-.dc-ember { fill: #ff9a3d; animation: dc-ember 2.4s ease-out infinite; animation-delay: var(--d); }
-.dc-fly { fill: #eaff8a; filter: drop-shadow(0 0 1.5px #d8ff5a); animation: dc-fly 3.6s ease-in-out infinite alternate; animation-delay: var(--d); }
-.dc-rose { animation: dc-rose 4s ease-in-out infinite; }
-.dc-beam { transform-box: fill-box; transform-origin: 100% 50%; animation: dc-beam 5s ease-in-out infinite; }
-.dc-ship { animation: dc-ship 3.2s ease-in-out infinite alternate; }
-.dc-waves { animation: dc-waves 4s linear infinite; }
-.dc-aurora { animation: dc-aurora 7s ease-in-out infinite alternate; }
-.dc-gold { filter: drop-shadow(0 0 2px rgba(255, 210, 110, 0.6)); }
-@keyframes dc-win { 0%, 100% { opacity: 0.75; } 45% { opacity: 0.45; } 55% { opacity: 0.9; } }
-@keyframes dc-flag { from { transform: skewY(-8deg) scaleX(0.9); } to { transform: skewY(6deg) scaleX(1.05); } }
-@keyframes dc-drift { from { transform: translateX(-6px); } to { transform: translateX(8px); } }
-@keyframes dc-birds { from { transform: translate(0, 0); } to { transform: translate(18px, -4px); } }
-@keyframes dc-star { 0%, 100% { opacity: 0.25; } 50% { opacity: 1; } }
-@keyframes dc-wing { from { transform: scaleY(1); } to { transform: scaleY(0.55); } }
-@keyframes dc-fire { from { transform: scaleX(0.75); opacity: 0.6; } to { transform: scaleX(1.1); opacity: 0.95; } }
-@keyframes dc-ember { from { transform: translate(0, 0); opacity: 1; } to { transform: translate(var(--x), -22px); opacity: 0; } }
-@keyframes dc-fly { 0% { transform: translate(0, 0); opacity: 0.2; } 50% { opacity: 1; } 100% { transform: translate(var(--x), var(--y)); opacity: 0.35; } }
-@keyframes dc-rose { 0%, 100% { opacity: 0.75; } 50% { opacity: 1; } }
-@keyframes dc-beam { 0%, 100% { transform: scaleY(1); opacity: 0.9; } 50% { transform: scaleY(0.15); opacity: 0.2; } }
-@keyframes dc-ship { from { transform: translateY(0) rotate(-1deg); } to { transform: translateY(1.5px) rotate(1deg); } }
-@keyframes dc-waves { to { transform: translateX(20px); } }
-@keyframes dc-aurora { from { opacity: 0.55; transform: translateX(-6px); } to { opacity: 1; transform: translateX(6px); } }
-@keyframes spin { to { transform: rotate(360deg); } }
-@keyframes drake { from { transform: translate(-3px, 2px); } to { transform: translate(4px, -3px); } }
-
-/* effet : la toile déborde du cadre de --fxm unités (js/ui/fx.js, fxMargin : portée de l'effet, ornements du cadre
-   compris ; 3 unités = 1cqw) ; l'effet tourne autour */
-.plate-fx {
-  --fxw: calc(var(--fxm, 18) * 1cqw / 3);
-  z-index: 7; left: calc(-1 * var(--fxw)); top: calc(-1 * var(--fxw));
-  width: calc(100% + 2 * var(--fxw)); height: calc(100% + 2 * var(--fxw)); pointer-events: none;
-}
-.plate-fx.fx-static { display: none; }
-
-/* scintillements (givre, royal) */
-.plate-sparks { z-index: 8; inset: 0; pointer-events: none; }
-.plate-sparks i { position: absolute; width: 2.2cqw; height: 2.2cqw; background: #fff4c4; clip-path: polygon(50% 0, 60% 40%, 100% 50%, 60% 60%, 50% 100%, 40% 60%, 0 50%, 40% 40%); opacity: 0; animation: twinkle 3.2s ease-in-out infinite; animation-delay: calc(var(--i) * 0.45s); }
-.fr-givre .plate-sparks i { background: #eaf7ff; }
-.plate-sparks i:nth-child(1) { left: 1%; top: 10%; }
-.plate-sparks i:nth-child(2) { left: 28%; top: -2%; }
-.plate-sparks i:nth-child(3) { left: 66%; top: -1%; }
-.plate-sparks i:nth-child(4) { left: 98%; top: 24%; }
-.plate-sparks i:nth-child(5) { left: 86%; top: 94%; }
-.plate-sparks i:nth-child(6) { left: 44%; top: 97%; }
-.plate-sparks i:nth-child(7) { left: -1%; top: 76%; }
-@keyframes twinkle { 0%, 100% { opacity: 0; transform: scale(0.2) rotate(0deg); } 40% { opacity: 1; transform: scale(1) rotate(45deg); } 70% { opacity: 0; } }
-
-/* vignette (éditeur, révélation) */
-.plate-mini { pointer-events: none; }
-.plate-mini .plate-xp small, .plate-mini .plate-pen { display: none; }
+/* vignette de bannière (éditeur, révélation, récompenses) */
 .sw-plate { width: 100%; }
 
-/* ---------- Onglets, éditeur ---------- */
+/* ---------- Onglets ---------- */
 
 .pro-tabs { position: sticky; top: 0; z-index: 3; background: var(--bg); }
-/* Moi : 4 onglets dans 358 px. Libellés resserrés pour tenir sans déborder (plus de défilement de côté) */
-.pro-tabs:has(> :nth-child(4)) > button { padding: 0 2px; font-size: var(--fs-13); overflow: hidden; text-overflow: ellipsis; }
-/* vignettes de récompense hors de l'écran : animations retirées, elles reprennent à l'approche (js/ui/profile.js,
-   idleOffscreen) ; en pause, elles restaient comptées et suivies par le navigateur */
-.pro-body .plate-mini.is-idle, .pro-body .plate-mini.is-idle * { animation: none !important; }
 /* Exploits, au téléphone et à la tablette : les rubriques loin de l'écran ne sont ni mises en page ni peintes ;
    hauteur estimée d'après le nombre de paliers (js/ui/profile.js : --rows), puis la dernière mesurée.
    Pas sur l'ordinateur : la page y répartit les rubriques sur deux colonnes (css/wide-profile.css). */
@@ -260,24 +65,63 @@
 }
 /* changement d'onglet : le contenu glisse à peine, sans repartir du transparent (sinon l'écran clignote) */
 .pro-body { display: grid; gap: 12px; }
-/* seulement à l'arrivée et au changement d'onglet (js/ui/profile.js : st.swap), pas à chaque retouche des armoiries */
+/* seulement à l'arrivée et au changement d'onglet (js/ui/profile.js : st.swap), pas à chaque retouche de la bannière */
 .pro-body.is-swap { animation: pro-swap 180ms var(--ease); }
 @keyframes pro-swap { from { opacity: 0.6; transform: translateY(4px); } }
-.pro-kinds { display: flex; flex-wrap: wrap; gap: 4px; }
-.pro-kind { min-height: 44px; padding: 0 12px; font-size: 14px; }
-.pro-kind[aria-selected="true"] { --fill: var(--accent); color: var(--on-accent); }
-.pro-edit { display: grid; gap: 10px; }
-.pro-targets > button { display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
-.pro-dot { width: 14px; height: 14px; border-radius: 50%; flex: none; box-shadow: inset 0 0 0 1.5px rgba(59, 26, 18, 0.5); }
-.t-or { background: #d9a73a; } .t-argent { background: #f4ecdc; } .t-gueules { background: #a8341f; } .t-azur { background: #2e5c8e; }
-.t-sinople { background: #3e7549; } .t-sable { background: #2a1912; } .t-pourpre { background: #6d3568; } .t-tenne { background: #c4682a; }
-.t-hermine { background: radial-gradient(circle at 50% 45%, #3b1a12 18%, transparent 22%) #f4ecdc; }
-.t-vair { background: repeating-linear-gradient(90deg, #2e5c8e 0 4px, #f4ecdc 4px 7px); }
+
+/* ---------- Fenêtre « Ma bannière » ---------- */
+
+.pro-ed-view .pro-top { justify-content: flex-start; }
+.pro-ed-title { margin: 0; font: 700 26px / 1.1 var(--font-display); }
+/* la colonne du profil ne grandit pas avec la barre des rubriques (largeur max-content, elle défile dans sa bande) */
+.pro-ed-view { grid-template-columns: minmax(0, 1fr); }
+.pro-ed { position: relative; min-width: 0; overflow-x: clip; }
+/* aperçu collé en haut du panneau, sur toute sa largeur, fond plein (pas de flou) */
+.pro-ed-prev {
+  position: sticky; top: 0; z-index: 6; margin: 0 -16px;
+  padding: 8px max(14px, calc(100% * var(--fxb, 0) / (100 + 2 * var(--fxb, 0)) - 14px)) 6px; background: var(--bg);
+}
+.pro-ed-plate { max-width: 520px; margin: 0 auto; }
+/* barre des rubriques : le .seg du jeu tel quel, dans une bande opaque qui défile à l'horizontale ; collée juste
+   sous l'aperçu (--edprev : sa hauteur, suivie en JS), l'ombre portée sous la barre seulement */
+.pro-ed-nav {
+  position: sticky; top: var(--edprev, 0px); z-index: 5; margin: 0 -16px; padding: 8px 14px;
+  overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; background: var(--bg);
+  box-shadow: 0 10px 14px -12px rgba(59, 26, 18, 0.4);
+}
+.pro-ed-nav::-webkit-scrollbar { display: none; }
+.pro-ed-nav > .seg { width: max-content; min-width: 100%; }
+.pro-ed-nav > .seg > button { flex: 1 0 auto; }
+.pro-ed-card:focus-visible, .pro-ed-nav .seg > button:focus-visible, .pro-ed-panel .sw:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.pro-ed-panel { padding: 2px 0 24px; }
+.pane .pro-ed-panel > .pro-ed-h { margin: 6px 0 10px; font: 700 22px / 1.15 var(--font-display); }
+.pro-ed-panel > .pro-ed-h::before { display: none; }
+.pro-ed-hint { margin: 0 0 12px; color: var(--muted); font-size: 15px; line-height: 1.45; }
+.pane .pro-ed-sub { margin: 16px 0 8px; font: 600 15px / 1.2 var(--font-label); color: var(--muted); }
+/* cases : .pro-grid et .sw (plus bas) ; tailles des vignettes et palier écrit sous le cadenas */
+.pro-ed-heads { grid-template-columns: repeat(auto-fill, minmax(76px, 1fr)); }
+.pro-ed-panel .sw { min-height: 44px; cursor: pointer; }
+.pro-ed-panel .sw:disabled { cursor: default; }
+.pro-ed-panel .sw .head { width: 54px; }
+.pro-ed-panel .sw .sw-arms { width: 34px; height: 40px; }
+.pro-ed-panel .pro-grid-tincture .sw-tinct { width: 36px; height: 36px; }
+.pro-grid-frame .sw > svg { display: block; width: 100%; height: auto; }
+.pro-grid-charge .sw > svg { width: 40px; height: 40px; }
+.pro-ed-panel .sw .pro-ed-need { color: var(--ink); font: 500 11px / 1.15 var(--font); }
+.sw.is-locked > .pro-ed-need { opacity: 1; filter: none; }
+.pro-ed-medn { position: absolute; top: 4px; right: 6px; display: grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; background: var(--accent); color: var(--on-accent, #fdf6ea); font: 700 12px / 1 var(--font-label); }
+.pro-ed-cards { display: grid; gap: 2px; }
+.pro-ed-card { display: block; width: 100%; min-height: 44px; padding: 0 4px; border: 0; border-radius: 6px; background: none; color: inherit; cursor: pointer; }
+.pro-ed-card:disabled { cursor: default; }
+.pro-ed-fxlist.pro-grid { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); }
+.pro-ed-fxlist .sw { padding: 8px 8px 6px; }
+.pro-ed-fxname { font: 600 14px / 1.2 var(--font-label); }
+.pro-ed-fxneed { color: var(--muted); font: 500 12px / 1.2 var(--font); }
 
 .pro-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(78px, 1fr)); gap: 8px 6px; }
-.pro-grid-frame, .pro-grid-decor { grid-template-columns: repeat(2, 1fr); gap: 12px 8px; }
-.pro-grid-frame .sw, .pro-grid-decor .sw { padding: 10px 6px 6px; }
-.pro-grid-frame .sw-lock, .pro-grid-decor .sw-lock { top: 4px; right: 4px; }
+.pro-grid-frame { grid-template-columns: repeat(2, 1fr); gap: 12px 8px; }
+.pro-grid-frame .sw { padding: 10px 6px 6px; }
+.pro-grid-frame .sw-lock { top: 4px; right: 4px; }
 .pro-grid-tincture { grid-template-columns: repeat(auto-fill, minmax(64px, 1fr)); }
 .sw {
   position: relative; display: grid; justify-items: center; align-content: start; gap: 4px;
@@ -287,10 +131,9 @@
 }
 .sw > span { max-width: 100%; overflow-wrap: anywhere; }
 .sw .sw-arms { width: 54px; height: 64px; transition: transform 260ms var(--spring); }
-.pro-grid-rien .sw-arms, .pro-grid-crown .sw-arms { height: 70px; }
 .sw[aria-pressed="true"] { background: rgba(168, 52, 31, 0.14); }
 .sw[aria-pressed="true"] > span { color: var(--accent); }
-.sw[aria-pressed="true"] .sw-arms, .sw[aria-pressed="true"] .sw-tinct, .sw[aria-pressed="true"] .sw-fx { transform: scale(1.08); }
+.sw[aria-pressed="true"] .sw-arms, .sw[aria-pressed="true"] .sw-tinct { transform: scale(1.08); }
 .sw:active { transform: scale(0.92); transition-duration: 80ms; }
 .sw.is-locked > :not(.sw-lock) { opacity: 0.42; filter: grayscale(0.85); }
 .sw-lock { position: absolute; top: 6px; right: calc(50% - 30px); display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: var(--ink); color: var(--bg); }
@@ -299,20 +142,6 @@
 .sw-tinct .sw-arms { width: 72px; height: 86px; }
 .sw-m { width: 46px; height: 54px; }
 .pro-grid-medals .sw-lock { right: calc(50% - 28px); }
-
-/* vignettes des effets (sans WebGL : dégradés figés) */
-.sw-fx { position: relative; display: block; width: 54px; height: 54px; border-radius: 50%; background: var(--zone-2); box-shadow: inset 0 0 0 2px rgba(59, 26, 18, 0.35); transition: transform 260ms var(--spring); }
-.sw-fx.fx-halo { background: radial-gradient(circle, #fff6d0 0 18%, #f0c75a 30%, rgba(217, 167, 58, 0.35) 52%, transparent 70%) #3b1a12; }
-.sw-fx.fx-braises { background: radial-gradient(circle at 30% 70%, #ffb347 0 6%, transparent 8%), radial-gradient(circle at 65% 40%, #ff7b2e 0 5%, transparent 7%), radial-gradient(circle at 50% 85%, #ffd36b 0 5%, transparent 7%), radial-gradient(circle at 75% 75%, #ff9a3d 0 4%, transparent 6%), #3b1a12; }
-.sw-fx.fx-flammes { background: radial-gradient(ellipse 40% 60% at 50% 80%, #fff1b0 0 20%, #ffa53a 45%, #c8401c 70%, transparent 80%) #3b1a12; }
-.sw-fx.fx-arcane { background: radial-gradient(circle, transparent 0 34%, #b67cf0 36% 40%, transparent 42% 52%, rgba(182, 124, 240, 0.5) 54% 57%, transparent 59%) #2a1630; }
-.sw-fx.fx-eclairs { background: linear-gradient(115deg, transparent 40%, #e9f4ff 44% 47%, transparent 50%), linear-gradient(70deg, transparent 52%, #9ccaff 55% 57%, transparent 60%), radial-gradient(circle, rgba(130, 190, 255, 0.45), transparent 70%) #1c2233; }
-.sw-fx.fx-aucun::after { content: ""; position: absolute; inset: 12px; border-radius: 50%; border: 2px dashed rgba(59, 26, 18, 0.35); }
-.fx.fx-static { opacity: 0.85; border-radius: 50%; }
-.fx-static.fx-halo { background: radial-gradient(circle, rgba(255, 238, 180, 0.9) 0 22%, rgba(240, 199, 90, 0.45) 40%, transparent 66%); }
-.fx-static.fx-braises, .fx-static.fx-flammes { background: radial-gradient(ellipse 50% 50% at 50% 60%, rgba(255, 165, 58, 0.55), rgba(200, 64, 28, 0.25) 50%, transparent 70%); }
-.fx-static.fx-arcane { background: radial-gradient(circle, transparent 0 40%, rgba(182, 124, 240, 0.5) 44% 47%, transparent 52%); }
-.fx-static.fx-eclairs { background: radial-gradient(circle, rgba(156, 202, 255, 0.55), transparent 64%); }
 
 /* enregistrer : barre collée en bas du panneau */
 .pro-save {
@@ -368,10 +197,9 @@
 .pro-reward .sw-arms { width: 26px; height: 32px; }
 .pro-reward .sw-tinct { width: 24px; height: 24px; }
 .pro-reward .sw-tinct .sw-arms { width: 40px; height: 48px; }
-.pro-reward .sw-fx { width: 28px; height: 28px; }
 .pro-reward .sw-plate { width: 64px; }
 .pro-rule.is-done .pro-rewards { opacity: 0.5; }
-/* la vignette d'effet déborde de sa bannière (js/ui/fx.js, fxMargin) : un peu d'air avant le bord de la liste */
+/* la vignette d'effet déborde de sa bannière (FX_BLEED) : un peu d'air avant le bord de la liste */
 .pro-rules .pro-rewards { padding-right: 3px; }
 
 /* feuille d'un palier */
@@ -387,7 +215,6 @@
 .pro-rs-rewards .sw-arms { width: 54px; height: 64px; }
 .pro-rs-rewards .sw-tinct { width: 44px; height: 44px; }
 .pro-rs-rewards .sw-tinct .sw-arms { width: 72px; height: 86px; }
-.pro-rs-rewards .sw-fx { width: 54px; height: 54px; }
 .pro-rs-rewards .sw-plate { width: 150px; }
 .pro-rs-rewards small { font-size: var(--fs-13); color: var(--muted); }
 .pro-rename-form { display: grid; gap: 8px; }
@@ -436,7 +263,6 @@
 .rv-rewards .sw-arms { width: 56px; height: 66px; }
 .rv-rewards .sw-tinct { width: 46px; height: 46px; }
 .rv-rewards .sw-tinct .sw-arms { width: 76px; height: 90px; }
-.rv-rewards .sw-fx { width: 56px; height: 56px; }
 .rv-rewards .sw-plate { width: 120px; }
 .rv-rewards small { display: grid; font-size: 13px; color: rgba(253, 246, 234, 0.65); }
 .rv-rewards small b { font: 700 14px var(--font-display); color: #fdf6ea; }
@@ -462,7 +288,6 @@
 .rv-sum .rv-rewards li { padding: 6px; }
 .rv-sum .rv-rewards .sw-arms { width: 36px; height: 44px; }
 .rv-sum .rv-rewards .sw-tinct { width: 32px; height: 32px; }
-.rv-sum .rv-rewards .sw-fx { width: 36px; height: 36px; }
 .rv-sum .rv-rewards .sw-plate { width: 76px; }
 .rv-sum .rv-rewards small b { font-size: 13px; }
 .is-pop .rv-medals li { animation: medal-drop 460ms var(--spring) both; animation-delay: calc(240ms + var(--i) * 60ms); }
@@ -504,109 +329,33 @@
 .btn-primary.btn-lg:active:not(:disabled), .mode-banner:active, .pro-save .btn-primary:active:not(:disabled) { transform: scale(0.93); transition-duration: 70ms; }
 
 @media (prefers-reduced-motion: reduce) {
-  .rv-rays, .plate *, .plate { animation: none !important; }
+  .rv-rays { animation: none !important; }
   .pro-enter *, .is-pop * { animation-duration: 1ms !important; animation-delay: 0ms !important; }
+  /* entrées d'une fois (onglet, barre Enregistrer, route des trophées) : directement à l'état de repos */
+  .pro-body.is-swap, .pro-save.is-new, .pro-fill, .pro-me, .pro-node-medal, .pro-bar::before { animation: none !important; }
 }
-/* cimier au milieu du bord haut : le texte descend un peu */
-.fr-or .plate-main, .fr-royal .plate-main { padding-top: 3.6cqw; gap: 0.7cqw; }
 .pro-top-r { display: flex; align-items: center; gap: 2px; }
 .pro-me-tag { font-size: var(--fs-13); color: var(--muted); padding: 0 6px; }
 
-/* ---------- Bannière fine (classement) : 300 × 52, sans XP, buste plus petit qui dépasse en haut ---------- */
-.plate-slim { aspect-ratio: 300 / 52; }
-.plate-slim .plate-arms { left: 3cqw; width: 7.6cqw; }
-.plate-slim .plate-head { left: 10.6cqw; width: 21cqw; height: 21cqw; }
-.plate-slim .plate-sep { top: 20%; bottom: 20%; }
-.plate-slim .plate-sep-1 { left: 32.5cqw; }
-.plate-slim .plate-sep-2 { left: 72.5cqw; }
-.plate-slim .plate-main { left: 34.5cqw; width: 36.5cqw; gap: 0.6cqw; }
-.plate-slim .plate-name { font-size: min(5.6cqw, calc(52cqw / var(--n))); }
-.plate-slim .plate-troph { font-size: 4.4cqw; gap: 1cqw; }
-.plate-slim .plate-troph .icon { width: 4cqw; height: 4cqw; }
-.plate-slim .plate-medals { left: 74.6cqw; width: 19.6cqw; transform: translateY(-46%); }
-.plate-slim .plate-medals li { width: 5.6cqw; }
-.plate-slim .plate-lvl { top: -1.2cqw; padding: 0.7cqw 1.8cqw 0.9cqw 3cqw; font-size: 2.8cqw; }
-.plate-slim .plate-lvl b { font-size: 3.6cqw; }
-.fr-or.plate-slim .plate-main, .fr-royal.plate-slim .plate-main { padding-top: 3cqw; gap: 0.3cqw; }
-.plate-slim .plate-light { top: -14cqw; height: 46cqw; }
-
-/* classement : rang, bannière entière (bouton vers la fiche), suppression */
-.troph-row.is-plate { position: relative; display: block; min-height: 0; padding: 3px 4px 0; background: none; box-shadow: none; clip-path: none; touch-action: pan-y; }
-/* à droite, la place de l'effet le plus large (voir .pro-show) : sans quoi il est rogné par le bord du panneau */
-@media (max-width: 619px) { .troph-row.is-plate { padding-right: max(4px, calc(8.3% - 17px)); } }
+/* classement : rang posé sur le cadre (css/plate.css, .plate-rkn), bannière entière (bouton vers la fiche), suppression.
+   La liste va chercher les bords de l'écran : 32 px à gauche (place du numéro, à cheval sur le cadre), 8 px à droite ;
+   le débord des effets qui passerait le bord est rogné par la liste (jamais de défilement de côté). */
+@media (max-width: 1099px) { .troph-list.rk-plates { margin-inline: -12px; overflow-x: clip; } }
+.troph-row.is-plate { position: relative; display: block; min-height: 0; padding: 2px 4px 0 0; background: none; box-shadow: none; clip-path: none; touch-action: pan-y; }
 .troph-row.is-plate + .troph-row.is-plate { margin-top: 0; }
-.troph-row.is-plate .tr-slide { display: flex; align-items: center; gap: 6px; transform: translateX(var(--sx, 0px)); transition: transform 0.28s cubic-bezier(0.16, 1, 0.3, 1); }
+.troph-row.is-plate .tr-slide { display: flex; align-items: center; gap: 4px; transform: translateX(var(--sx, 0px)); transition: transform 0.28s cubic-bezier(0.16, 1, 0.3, 1); }
 .troph-row.is-plate.is-open .tr-slide { transform: translateX(var(--sx, -64px)); }
 .troph-row.is-plate.is-drag .tr-slide, .troph-row.is-plate.is-drag .tr-del { transition: none; }
-.troph-row.is-plate .tr-pos { flex: none; width: 22px; }
+.troph-row.is-plate .tr-pos { flex: none; width: 24px; }
 .tr-plate { all: unset; flex: 1 1 auto; min-width: 0; display: block; cursor: pointer; border-radius: 6px; }
 .tr-plate:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
 .tr-plate .plate { pointer-events: none; }
 .troph-row.is-plate .tr-del { position: absolute; right: 6px; top: calc(50% + 4px); translate: 0 -50%; opacity: var(--so, 0); scale: calc(0.6 + 0.4 * var(--so, 0)); pointer-events: none; transition: opacity 0.2s, scale 0.28s cubic-bezier(0.16, 1, 0.3, 1); }
 .troph-row.is-plate.is-open .tr-del { --so: 1; pointer-events: auto; }
 /* rangée hors de l'écran : ni rendu ni animation ; garde sa dernière taille */
-.troph-row.is-plate { contain-intrinsic-size: auto 72px; }
+.troph-row.is-plate { contain-intrinsic-size: auto 82px; }
 .troph-row.is-plate.is-off { content-visibility: hidden; }
 .rank-more { width: 100%; margin-top: 6px; }
-
-/* ---------- Effets des bannières (js/ui/fx.js) : animations CSS des traînées, lueurs, étincelles ---------- */
-.fx .fx-o { opacity: 0; }
-@keyframes fx-cw { to { stroke-dashoffset: -1000; } }
-@keyframes fx-ccw { to { stroke-dashoffset: 1000; } }
-@keyframes fx-breathe { 0%, 100% { opacity: var(--lo, 0.3); } 50% { opacity: 1; } }
-@keyframes fx-twinkle { 0% { opacity: 0; transform: scale(0.2); } 12% { opacity: 1; transform: scale(1.2); } 30%, 100% { opacity: 0; transform: scale(0.2); } }
-@keyframes fx-spin { to { transform: rotate(90deg); } }
-@keyframes fx-lick { 0%, 100% { transform: scale(1, 1); } 25% { transform: scale(0.85, 1.3); } 50% { transform: scale(1.1, 0.78); } 75% { transform: scale(0.9, 1.18); } }
-@keyframes fx-spark { from { transform: translate(0, -4px); opacity: 1; } to { transform: translate(var(--x), var(--y)); opacity: 0; } }
-@keyframes fx-ember { 0% { transform: translate(0, 0); opacity: 0; } 12% { opacity: 1; } 60% { opacity: 0.85; } 100% { transform: translate(var(--x), var(--y)); opacity: 0; } }
-@keyframes fx-glow { 0%, 100% { opacity: 0; } 50% { opacity: 1; } }
-@keyframes fx-flash { 0%, 40% { opacity: 0.14; } 43% { opacity: 1; } 47% { opacity: 0.14; } 50% { opacity: 0.71; } 55%, 100% { opacity: 0.14; } }
-@keyframes fx-bolt { 0% { opacity: 0; } 3% { opacity: 1; } 6% { opacity: 0; } 9% { opacity: 1; } 13%, 100% { opacity: 0; } }
-.fx.is-still * { animation-play-state: paused !important; }
-@media (prefers-reduced-motion: reduce) { .fx * { animation-play-state: paused !important; } }
-
-/* ---------- Bannières animées sans rien redessiner ----------
-   Ce qui s'anime de l'intérieur d'un SVG (décor, effet) a son propre calque : seul ce calque est redessiné, pas la
-   bannière entière. Tout le reste bouge par calques entiers (transform, opacity), composés par le navigateur. */
-.plate-decor, .plate-fx { will-change: transform; }
-.rf-box { position: absolute; left: 0; top: 50%; width: 100%; transform: translateY(-50%); pointer-events: none; }
-/* reflet des fonds damassé et feuille d'or : le calque de la bande traverse le fond, puis attend */
-.rf-sheen { will-change: transform; animation: rf-sheen var(--t) linear infinite; }
-@keyframes rf-sheen { 0% { transform: translateX(var(--x0)); } 45%, 100% { transform: translateX(var(--x1)); } }
-/* lumière derrière le vitrail */
-.rf-breathe { will-change: opacity; animation: rf-breathe 6s linear infinite; }
-@keyframes rf-breathe { 0%, 100% { opacity: 0.55; } 50% { opacity: 1; } }
-/* éclats des gemmes : chacun s'allume et grandit à son heure */
-.rf-glint { position: absolute; display: block; aspect-ratio: 1; opacity: 0; transform: scale(0.2); animation: rf-glint var(--t) linear var(--d) infinite; }
-.rf-glint svg { display: block; width: 100%; height: 100%; }
-@keyframes rf-glint { 0%, 50% { opacity: 0; transform: scale(0.2); } 58% { opacity: 1; transform: scale(1); } 70% { opacity: 0; transform: scale(0.3); } 100% { opacity: 0; transform: scale(0.2); } }
-/* filons du marbre : une lueur glisse derrière le masque du filon */
-.rf-vein { position: absolute; inset: 0; overflow: hidden; -webkit-mask-size: 100% 100%; mask-size: 100% 100%; -webkit-mask-repeat: no-repeat; mask-repeat: no-repeat; }
-.rf-vein i { position: absolute; inset: 0; background: linear-gradient(90deg, transparent, #fffbe8 2%, #fffbe8 3%, transparent 5%); transform: translateX(-6%); animation: rf-vein var(--t) linear var(--d) infinite; }
-@keyframes rf-vein { 0% { transform: translateX(-6%); } 62%, 100% { transform: translateX(100%); } }
-/* reflet de la bande du cadre (js/ui/plate.js, shineHtml) */
-.plate-shine { inset: 0; z-index: 2; overflow: hidden; pointer-events: none; mix-blend-mode: overlay; -webkit-mask-size: 100% 100%; mask-size: 100% 100%; -webkit-mask-repeat: no-repeat; mask-repeat: no-repeat; }
-.plate-shine svg { position: absolute; inset: 0; width: 100%; height: 100%; will-change: transform; animation: pl-shine 4.2s linear infinite; }
-@keyframes pl-shine { 0% { transform: translateX(-46.67%); } 42%, 100% { transform: translateX(140%); } }
-@media (prefers-reduced-motion: reduce) { .rf-sheen, .rf-breathe, .rf-glint, .rf-vein i, .plate-shine svg { animation: none; } }
-
-/* ---------- Ciel étoilé (js/ui/fields.js, richLayers) : calques entiers posés sur le fond fixe ----------
-   Rien ne s'anime à l'intérieur d'un SVG : chaque calque ne change que d'opacité ou de place (composition seule).
-   Deux groupes d'étoiles s'allument à contretemps, à des rythmes différents ; une étoile filante de temps en temps. */
-.rf-layer { pointer-events: none; }
-.rf-tw { will-change: opacity; animation: rf-tw 3.1s ease-in-out infinite; }
-.rf-tw-2 { animation-duration: 4.3s; animation-delay: -2.2s; }
-.rf-shoot { inset: auto; opacity: 0; will-change: transform, opacity; animation: rf-shoot 9s linear infinite; }
-@keyframes rf-tw { 0%, 100% { opacity: 0.08; } 50% { opacity: 1; } }
-/* ciels plus rares (js/ui/fields.js, SKIES) : les étoiles ne s'éteignent jamais tout à fait et battent plus vite */
-.rf-tw-hi1 { animation-name: rf-tw-hi1; animation-duration: 2.7s; }
-.rf-tw-hi1.rf-tw-2 { animation-duration: 3.6s; }
-.rf-tw-hi2 { animation-name: rf-tw-hi2; animation-duration: 2.3s; }
-.rf-tw-hi2.rf-tw-2 { animation-duration: 3.1s; }
-@keyframes rf-tw-hi1 { 0%, 100% { opacity: 0.25; } 50% { opacity: 1; } }
-@keyframes rf-tw-hi2 { 0%, 100% { opacity: 0.42; } 50% { opacity: 1; } }
-@keyframes rf-shoot { 0%, 86% { opacity: 0; transform: translate(0, 0); } 89% { opacity: 1; } 96%, 100% { opacity: 0; transform: translate(var(--sx), var(--sy)); } }
-@media (prefers-reduced-motion: reduce) { .rf-tw { animation: none !important; opacity: 0.6; } .rf-shoot { animation: none !important; } }
 
 /* Onglet Moi (js/ui/mine.js) : bouton « Changer de joueur », campagnes du joueur, choix du joueur */
 .pro-top-ico { width: 18px; height: 18px; margin-right: 6px; }

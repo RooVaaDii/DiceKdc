@@ -3,9 +3,10 @@ import * as G from '../game.js';
 import { headHtml } from '../heads.js';
 import * as S from '../store.js';
 import { POWERS } from '../powers.js';
-import { lookOf } from '../unlocks.js';
+import { lookOf, levelOf } from '../unlocks.js';
 import { plateHtml, liveShine } from './plate.js';
 import { pruneShared } from './arms.js';
+import { ensureFx, mountBanners, FX_BLEED } from './fx.js';
 import { isDesk, isWide, finePointer } from './wide.js';
 
 export const title = 'Classement';
@@ -74,16 +75,16 @@ const STEP = 25; // bannières montrées d'un coup (puis « Afficher la suite »
 let shown = STEP;
 /** Bannières déjà dessinées (même profil, même apparence : même SVG), pour ne pas tout refaire à chaque mise à jour. */
 const plateMemo = new Map();
-function rankPlate(p, core) {
+function rankPlate(p, core, rankN) {
   const look = lookOf(p.name, p);
-  const key = JSON.stringify([p, look, core.headOf(p.name)]);
+  const key = JSON.stringify([p, look, core.headOf(p.name), rankN]);
   let html = plateMemo.get(key);
   // dessins partagés (médailles, cadre : js/ui/arms.js, sharedSvg) retirés de la page depuis : on redessine
   if (html && typeof document !== 'undefined' && (html.match(/#sh-[a-z]+/g) ?? []).some((h) => !document.getElementById(h.slice(1)))) html = null;
   if (!html) {
     if (plateMemo.size > 400) plateMemo.clear();
-    // reflet fixe : le reflet animé (dégradé partagé) ferait redessiner toutes les bannières à chaque image
-    html = plateHtml({ ...p, head: core.headOf(p.name) }, look, { slim: true, cls: 'rank-plate' });
+    // bannière basse (300 × 68), numéro de rang posé sur le cadre (coin bas gauche)
+    html = plateHtml({ ...p, head: core.headOf(p.name) }, look, { h: 68, rankN, cls: 'rank-plate', level: levelOf(p).level });
     plateMemo.set(key, html);
   }
   return html;
@@ -138,13 +139,14 @@ function trophies(core) {
   // poubelle : révélée par un glissé sur écran tactile (hors tabulation) ; à la souris, au survol et au focus de la
   // rangée, dans la marge droite (css/wide-panes.css), donc atteignable au clavier
   const delTab = isWide() && finePointer() ? 0 : -1;
-  return `<ol class="rk-list troph-list">${list
+  // --fxb : débord des effets (js/ui/fx.js, FX_BLEED), pour les marges de la liste en grand écran (css/wide-panes.css)
+  return `<ol class="rk-list troph-list rk-plates" style="--fxb:${FX_BLEED}">${list
     .slice(0, shown)
     .map((p, k) => {
       const rank = ranks[k];
       return `<li class="troph-row is-plate" data-key="rk-${esc(p.id)}">
-        <div class="tr-slide"><span class="tr-pos">${rank}</span>
-        <button class="tr-plate" type="button" data-act="rank-profile" data-id="${esc(p.id)}" aria-label="Fiche de ${esc(p.name)} : ${fmt(p.trophies ?? 0)} trophées, ${plural(p.wins ?? 0, 'victoire')}">${rankPlate(p, core)}</button></div>
+        <div class="tr-slide"><span class="tr-pos" aria-hidden="true"></span>
+        <button class="tr-plate" type="button" data-act="rank-profile" data-id="${esc(p.id)}" aria-label="${rank}${rank === 1 ? 'er' : 'e'} : fiche de ${esc(p.name)}, ${fmt(p.trophies ?? 0)} trophées, ${plural(p.wins ?? 0, 'victoire')}">${rankPlate(p, core, rank)}</button></div>
         <button class="icon-btn tr-del" tabindex="${delTab}" type="button" data-act="rank-del" data-id="${esc(p.id)}" aria-label="Supprimer ${esc(p.name)}">${core.ico('trash')}</button>
       </li>`;
     })
@@ -463,9 +465,8 @@ export function render(_game, core, arg) {
     <button class="btn btn-ghost rank-essai" type="button" data-act="rank-essai">Profil d’essai : tout essayer</button>`;
 }
 
-/* Bannières du classement entièrement animées : ce qui bouge est fait de calques entiers (déplacés, fondus) que le
-   navigateur compose sans rien redessiner (js/ui/fields.js : richLayers, js/ui/plate.js : reflet du cadre) ; les
-   parties encore animées de l'intérieur (décor, effet) ont leur propre calque (css/profile.css). */
+/* Bannières du classement : ce qui bouge est fait de calques entiers (déplacés, fondus) que le navigateur compose sans
+   rien redessiner. Au plus 6 bannières animées à la fois, celles hors de l'écran figées (js/ui/fx.js, mountBanners). */
 /** Conteneur qui défile autour de el (#pane, ou la feuille quand le panneau y est logé) ; null : la fenêtre. */
 export function scrollRoot(el) {
   for (let e = el?.parentElement; e && e !== document.body && e !== document.documentElement; e = e.parentElement) {
@@ -522,7 +523,10 @@ export function after(el, _core, arg) {
   }
   offIO?.disconnect();
   const rows = el.querySelectorAll('.troph-row.is-plate');
-  if (!rows.length || !('IntersectionObserver' in window)) return;
+  if (!rows.length) return;
+  ensureFx();
+  mountBanners(el, { scroller: scrollRoot(rows[0]), max: 6 });
+  if (!('IntersectionObserver' in window)) return;
   offIO = new IntersectionObserver((es) => es.forEach((e) => e.target.classList.toggle('is-off', !e.isIntersecting)), { root: scrollRoot(rows[0]), rootMargin: '160px 0px' });
   rows.forEach((r) => offIO.observe(r));
 }

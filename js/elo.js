@@ -11,7 +11,8 @@
 export const K = 32;
 export const START = 300;
 export const FLOOR = 0;
-export const NAME_MAX = 18;
+export const NAME_MAX = 18; // noms acceptés (serveur, rapprochements par nameKey, clients en cache)
+export const PSEUDO_MAX = 14; // saisie d'un pseudo (création, renommage) ; les noms plus longs existants sont gardés
 export const XP_MAX = 10; // bonus d'expérience de la première partie
 export const XP_GAMES = 50; // plus de bonus à partir de cette partie
 export const PLACEMENT_GAMES = 10; // parties « de placement » (K × 1,5)
