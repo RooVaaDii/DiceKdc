@@ -1,0 +1,18 @@
+/* Labo « Effets de bannière », troisième tour (labo-effets-3.js). Préfixe le3-.
+   Présentation (rangées, cases, sélection) et animations communes : labo-effets.css et labo-effets-2.css. */
+
+.le3-title { font: 700 20px / 1.1 var(--font-display); }
+.le3-legend { margin: 6px 0 0; font: 400 14px / 1.4 var(--font); color: var(--ink); max-width: 46ch; }
+
+/* couronne complète : chaque rune s'allume à son propre rythme (durée et retard tirés au hasard) */
+.le3-flare { animation-name: le3-flare; animation-timing-function: ease-out; opacity: 0.6; }
+@keyframes le3-flare { 0%, 100% { opacity: var(--lo, 0.2); } 7% { opacity: 1; } 24% { opacity: var(--lo, 0.2); } }
+
+/* givre en vitre (boucle de 18 s) : chaque temps de pousse reste invisible jusqu'à son retard, pousse, tient,
+   et s'éteint juste après la fonte du calque entier (le3-thaw) ; retards de 0 à 3 s au plus (≤ 17 % de la boucle) */
+.le3-frost { animation-name: le3-frost; animation-timing-function: cubic-bezier(0.2, 0.7, 0.3, 1); animation-fill-mode: backwards; }
+.le3-thaw { animation-name: le3-thaw; animation-timing-function: linear; }
+.le3-haze { animation-name: le3-haze; animation-timing-function: ease-in-out; }
+@keyframes le3-frost { 0% { transform: scale(0.55); opacity: 0; } 9% { transform: scale(1); opacity: 1; } 82% { transform: scale(1); opacity: 1; } 83%, 100% { transform: scale(1); opacity: 0; } }
+@keyframes le3-thaw { 0%, 70% { opacity: 1; } 80%, 100% { opacity: 0; } }
+@keyframes le3-haze { 0% { opacity: 0; } 25%, 70% { opacity: 1; } 80%, 100% { opacity: 0; } }

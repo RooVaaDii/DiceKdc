@@ -1,0 +1,21 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Labo : classement pleine hauteur et bannières de prestige</title>
+<!-- Styles du jeu (les bannières sont le vrai plateHtml), puis ceux de la page. La même page sert aussi d'écran de
+     téléphone dans les maquettes du classement (?ecran=…), chargée en iframe à 375 × 740 et 320 × 640. -->
+<link rel="stylesheet" href="../../css/app.css">
+<link rel="stylesheet" href="../../css/panes.css">
+<link rel="stylesheet" href="../../css/profile.css">
+<link rel="stylesheet" href="./labo-prestige.css">
+</head>
+<body class="lpr-body">
+<main class="lpr" id="lpr-root"><p class="lpr-wait">Chargement…</p></main>
+<script type="module">
+import { mount } from './labo-prestige.js';
+mount(document.getElementById('lpr-root'));
+</script>
+</body>
+</html>

@@ -1,0 +1,42 @@
+/* Labo « Effets de bannière » : les deux décisions qui restent (labo-effets-decision.js). Préfixe led-.
+   Présentation et animations communes : labo-effets.css (et labo-effets-2/3.css pour le fond de la Lueur). */
+
+/* la page défile à la molette : le corps ne doit pas être un conteneur de défilement
+   (app.css lui met overflow: hidden et overscroll-behavior: none) */
+html { height: auto; overflow: visible; }
+body.le-body.led-body { height: auto; overflow: visible; overscroll-behavior: auto; }
+
+.led-lead { margin: 12px 0 0; font: 600 18px / 1.4 var(--font-label); color: var(--ink); }
+.led-title { font: 700 20px / 1.1 var(--font-display); }
+.led-legend { margin: 6px 0 0; font: 400 14px / 1.4 var(--font); color: var(--ink); max-width: 46ch; }
+
+/* pour mémoire : les niveaux 1 et 2 du tour 3, en petit, sans « J'aime » */
+.led-memo { display: grid; align-content: start; gap: 10px; padding: 10px 12px; border-radius: 12px; background: var(--surface); box-shadow: inset 0 0 0 1px var(--line); }
+.led-memo-h { margin: 0; font: 600 13px / 1.35 var(--font-label); color: var(--muted); }
+.led-mini { margin: 0; }
+.led-mini .le-stage { max-width: 220px; }
+.led-mini-t { font: 700 15px / 1.1 var(--font-display); }
+
+/* ---------- L'étoile de la Lueur ---------- */
+/* B : tous les rayons battent ensemble (double battement), l'éclat part du centre, les pointes s'allument */
+.led-beat { animation-name: led-beat; animation-timing-function: ease-in-out; }
+.led-burst { animation-name: led-burst; animation-timing-function: cubic-bezier(0.2, 0.6, 0.5, 1); opacity: 0; }
+.led-tipbeat { animation-name: led-tipbeat; animation-timing-function: ease-out; opacity: 0; }
+@keyframes led-beat { 0% { transform: scaleX(0.6); opacity: 0.65; } 10% { transform: scaleX(1.06); opacity: 1; } 20% { transform: scaleX(0.8); opacity: 0.85; } 32% { transform: scaleX(1); opacity: 1; } 60%, 100% { transform: scaleX(0.6); opacity: 0.65; } }
+@keyframes led-burst { 0% { transform: translateX(2px); opacity: 0; } 4% { opacity: 1; } 30% { transform: translateX(var(--x, 30px)); opacity: 0; } 100% { transform: translateX(var(--x, 30px)); opacity: 0; } }
+@keyframes led-tipbeat { 0% { transform: scale(0.3); opacity: 0; } 12% { transform: scale(1); opacity: 1; } 32%, 100% { transform: scale(0.4); opacity: 0; } }
+/* C : une vague de lumière parcourt tous les rayons ensemble, les pointes s'allument à son passage */
+.led-wave { animation-name: led-wave; animation-timing-function: cubic-bezier(0.3, 0.1, 0.6, 1); opacity: 0; }
+.led-tipwave { animation-name: led-tipwave; animation-timing-function: ease-out; opacity: 0; }
+@keyframes led-wave { 0% { transform: translateX(2px); opacity: 0; } 8% { opacity: 1; } 50% { transform: translateX(var(--x, 30px)); opacity: 0.9; } 56%, 100% { transform: translateX(var(--x, 30px)); opacity: 0; } }
+@keyframes led-tipwave { 0%, 42% { transform: scale(0.3); opacity: 0; } 52% { transform: scale(1); opacity: 1; } 70%, 100% { transform: scale(0.4); opacity: 0; } }
+
+/* ---------- Givre : flocons qui se construisent (boucle de 16 s) ---------- */
+.led-build { animation-name: led-build; animation-timing-function: cubic-bezier(0.2, 0.7, 0.3, 1); animation-fill-mode: backwards; }
+.led-fgrow { animation-name: led-fgrow; animation-timing-function: ease-out; animation-fill-mode: backwards; }
+.led-thaw { animation-name: led-thaw; animation-timing-function: linear; }
+.led-haze { animation-name: led-haze; animation-timing-function: ease-in-out; }
+@keyframes led-build { 0% { transform: scale(0.3); opacity: 0; } 7% { transform: scale(1); opacity: 1; } 66% { transform: scale(1); opacity: 1; } 66.5%, 100% { transform: scale(1); opacity: 0; } }
+@keyframes led-fgrow { 0% { transform: scale(0.88); } 20%, 100% { transform: scale(1.12); } }
+@keyframes led-thaw { 0%, 54% { opacity: 1; } 64%, 100% { opacity: 0; } }
+@keyframes led-haze { 0% { opacity: 0; } 25%, 54% { opacity: 1; } 64%, 100% { opacity: 0; } }

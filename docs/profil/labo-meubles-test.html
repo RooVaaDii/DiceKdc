@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Test : meubles Dé, Croissant, Cor (labo-meubles.js)</title>
+<!-- Page de contrôle mécanique, pas pour Romain : ancien dessin (meubleInner, labo-banniere.js) et nouveau
+     (labo-meubles.js, même habillage) côte à côte, à 16, 40 et 100 px, sur or, gueules et argent. -->
+<style>
+  body { margin: 0; padding: 24px; background: #efe1c9; color: #3b1a12; font: 14px/1.4 system-ui, sans-serif; }
+  table { border-collapse: collapse; }
+  th, td { padding: 6px 10px; border: 1px solid rgba(59, 26, 18, .2); text-align: center; vertical-align: middle; }
+  td.lmt-pair { white-space: nowrap; }
+  .lmt-pair svg { display: inline-block; vertical-align: middle; margin: 0 4px; }
+  .lmt-sep { display: inline-block; width: 1px; height: 24px; background: rgba(59, 26, 18, .3); vertical-align: middle; margin: 0 6px; }
+</style>
+</head>
+<body>
+<h1>Meubles : avant | après</h1>
+<table id="lmt"></table>
+<script type="module">
+import { meubleInner } from './labo-banniere.js';
+import { MEUBLES, meubleInnerOf } from './labo-meubles.js';
+
+const IDS = ['de', 'croissant', 'cor'];
+const CTS = ['or', 'gueules', 'argent'];
+const SIZES = [16, 40, 100];
+const svg = (inner, s, which, id, ct) => `<svg data-which="${which}" data-id="${id}" data-ct="${ct}" data-size="${s}" width="${s}" height="${s}" viewBox="0 0 100 100" aria-hidden="true">${inner}</svg>`;
+const head = `<tr><th scope="col">Meuble</th><th scope="col">Émail</th>${SIZES.map((s) => `<th scope="col">${s} px (avant | après)</th>`).join('')}</tr>`;
+const rows = IDS.flatMap((id) => CTS.map((ct) => `<tr><th scope="row">${id}</th><td>${ct}</td>${SIZES.map((s) => `<td class="lmt-pair">${svg(meubleInner(id, ct), s, 'old', id, ct)}<span class="lmt-sep"></span>${svg(meubleInnerOf(MEUBLES[id], ct), s, 'new', id, ct)}</td>`).join('')}</tr>`)).join('');
+document.getElementById('lmt').innerHTML = head + rows;
+window.lmtReady = true;
+</script>
+</body>
+</html>

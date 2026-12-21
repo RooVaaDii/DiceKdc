@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Labo : effets de bannière, catalogue final</title>
+<!-- Styles du jeu (la bannière de base est le vrai plateHtml), puis ceux des trois tours (présentation et animations communes). -->
+<link rel="stylesheet" href="../../css/app.css">
+<link rel="stylesheet" href="../../css/profile.css">
+<link rel="stylesheet" href="./labo-effets.css">
+<link rel="stylesheet" href="./labo-effets-2.css">
+<link rel="stylesheet" href="./labo-effets-3.css">
+<link rel="stylesheet" href="./labo-effets-final.css">
+</head>
+<body class="le-body">
+<main class="le lef" id="lef-root">
+  <header class="le-head">
+    <h1>Effets de bannière : catalogue final</h1>
+    <p class="lef-lead">Les effets retenus : à valider avant de les mettre dans le jeu.</p>
+    <p>Chaque effet avec ses niveaux, du plus faible au plus fort, et sous chacun le palier qui le débloquerait. Chaque palier ne sert qu’une fois. Une seule taille de bannière, celle du profil et du classement.</p>
+    <div class="le-bar" role="group" aria-label="Réglages de l’aperçu">
+      <button class="le-btn" type="button" id="lef-motion" aria-pressed="true">Mouvement : oui</button>
+    </div>
+  </header>
+  <div id="lef-rows"><p class="le-wait">Chargement…</p></div>
+</main>
+<script type="module">
+import { mount } from './labo-effets-final.js';
+mount(document.getElementById('lef-root'));
+</script>
+</body>
+</html>

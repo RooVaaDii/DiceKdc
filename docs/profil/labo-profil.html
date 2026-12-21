@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Labo : bannières, profil et classement</title>
+<!-- Styles du jeu : les bannières actuelles s'affichent telles qu'en prod, pour comparer. -->
+<link rel="stylesheet" href="../../css/app.css">
+<link rel="stylesheet" href="../../css/panes.css">
+<link rel="stylesheet" href="../../css/profile.css">
+<style>
+/* Coquille du labo. Chaque partie a sa feuille et son module (labo-*.css / labo-*.js) : ne rien y mettre d'autre. */
+html, body { background: var(--bg); color: var(--ink); }
+body { margin: 0; font-family: var(--font); overflow: auto; height: auto; }
+.lab-head { max-width: 1200px; margin: 0 auto; padding: 36px 24px 6px; }
+.lab-head h1 { margin: 0; font: 700 clamp(32px, 5vw, 50px) / 1.05 var(--font-display); }
+.lab-head p { max-width: 68ch; margin: 10px 0 0; color: var(--muted); }
+.lab-nav { position: sticky; top: 0; z-index: 50; background: color-mix(in oklab, var(--bg) 94%, transparent); backdrop-filter: blur(6px); border-bottom: 1px solid var(--line); }
+.lab-nav-in { max-width: 1200px; margin: 0 auto; padding: 8px 24px; display: flex; gap: 6px; overflow-x: auto; }
+.lab-nav a { flex: 0 0 auto; padding: 8px 14px; border-radius: 99px; color: var(--ink); text-decoration: none; font: 600 15px/1 var(--font-label); }
+.lab-nav a:hover { background: rgba(59, 26, 18, 0.08); }
+.lab-nav a:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.lab-part { max-width: 1200px; margin: 0 auto; padding: 8px 24px 40px; scroll-margin-top: 56px; }
+.lab-part + .lab-part { border-top: 1px solid var(--line); }
+.lab-wait { color: var(--muted); font-style: italic; }
+</style>
+</head>
+<body>
+<header class="lab-head">
+  <h1>Bannières, profil et classement</h1>
+  <p>Des propositions à comparer, avec la version en ligne à côté. Rien n'est encore dans le jeu : dis-moi pour chaque partie ce que tu retiens, et je l'applique.</p>
+</header>
+<nav class="lab-nav" aria-label="Parties du labo"><div class="lab-nav-in">
+  <a href="#pages">Classement et profil</a>
+  <a href="#cadres">Cadres et effets</a>
+  <a href="#fonds">Fonds</a>
+  <a href="#obtention">Obtention</a>
+</div></nav>
+<main>
+  <section class="lab-part" id="pages"><p class="lab-wait">Chargement…</p></section>
+  <section class="lab-part" id="cadres"><p class="lab-wait">Chargement…</p></section>
+  <section class="lab-part" id="fonds"><p class="lab-wait">Chargement…</p></section>
+  <section class="lab-part" id="obtention"><p class="lab-wait">Chargement…</p></section>
+</main>
+<script type="module">
+// Chaque module exporte mount(el). Une partie en panne n'empêche pas les autres de s'afficher.
+const parts = [['pages', './labo-pages.js'], ['cadres', './labo-cadres.js'], ['fonds', './labo-fonds.js'], ['obtention', './labo-obtention.js']];
+for (const [id, src] of parts) {
+  const el = document.getElementById(id);
+  import(src).then((m) => m.mount(el)).catch((e) => { el.innerHTML = `<p class="lab-wait">Partie indisponible : ${String(e.message).replace(/</g, '&lt;')}</p>`; console.error(e); });
+}
+</script>
+</body>
+</html>

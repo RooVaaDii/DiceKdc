@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Test : effets retenus (labo-effets-retenus.js)</title>
+<!-- Page de contrôle mécanique, pas pour Romain : chaque niveau monté en 300 × 80 et en 300 × 72. -->
+<link rel="stylesheet" href="../../css/app.css">
+<link rel="stylesheet" href="../../css/profile.css">
+<style>
+  html { height: auto; overflow: visible; }
+  body.lert-body { height: auto; overflow: visible; overscroll-behavior: auto; margin: 0; padding: 24px; background: var(--bg); color: var(--ink); font-family: var(--font); }
+  .lert-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(380px, 100%), 1fr)); gap: 24px; }
+  .lert-cell { margin: 0; }
+  .lert-cell figcaption { font: 600 14px / 1.3 var(--font-label); }
+  .lert-stage { max-width: 340px; padding: 0 12% ; }
+</style>
+</head>
+<body class="lert-body">
+<h1>Effets retenus : test</h1>
+<div class="lert-grid" id="lert-grid"></div>
+<script type="module">
+import { plateHtml, liveShine } from '../../js/ui/plate.js';
+import { RETENUS, ensureEffects, injectEffect, setMotion } from './labo-effets-retenus.js';
+
+const LOOK = { v: 1, shape: 'classique', field: 'plein', t1: 'sable', t2: 'or', charge: 'de', ct: 'or', frame: 'parchemin', decor: 'aucun', crown: 'aucun', fx: 'aucun', medals: ['w1', 'c-boss', 'tr1000'] };
+const PLAYER = { name: 'Aldebert', head: 'chevalier', trophies: 1240, games: 140, wins: 64 };
+const fixSrc = (html) => html.replaceAll('src="img/', 'src="../../img/');
+// une bannière neuve par case (plateHtml numérote ses propres id)
+const plate80 = () => fixSrc(plateHtml(PLAYER, LOOK, { fx: false }));
+// 300 × 72 : hauteur portée par data-h (lue par injectEffect) et par l'aspect-ratio en ligne
+const plate72 = () => plate80().replace('<div class="plate ', '<div data-h="72" class="plate ').replace(/style="--a:/, 'style="aspect-ratio:300/72;--a:');
+
+ensureEffects(document);
+liveShine(false);
+const cells = [];
+for (const E of RETENUS) for (const l of E.levels) for (const h of [80, 72]) {
+  cells.push(`<figure class="lert-cell" data-fx="${E.id}" data-key="${l.key}" data-h="${h}">
+    <figcaption>${E.label}, ${l.label} (${l.need}) : ${h}</figcaption>
+    <div class="lert-stage" style="padding-block:${(l.reach.y / 300) * 76}%">${injectEffect(h === 80 ? plate80() : plate72(), E.id, l.key)}</div>
+  </figure>`);
+}
+document.getElementById('lert-grid').innerHTML = cells.join('');
+window.LER = { RETENUS, injectEffect, setMotion, plate80 };
+window.LER_READY = true;
+</script>
+</body>
+</html>

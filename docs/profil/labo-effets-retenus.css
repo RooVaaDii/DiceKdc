@@ -1,0 +1,104 @@
+/* Effets de bannière retenus (labo-effets-retenus.js). Préfixe ler-.
+   Posée par ensureEffects() ; s'appuie sur la bannière du jeu (css/profile.css : .plate, .plate-in, --bw). */
+
+.ler-defs { position: absolute; width: 0; height: 0; overflow: hidden; }
+
+/* ---------- Calques ---------- */
+/* débord de --mx (flancs) et --my (haut, bas) unités ; 3 unités = 1cqw (la bannière fait 300 unités de large) */
+.plate > .ler-lay {
+  --wx: calc(var(--mx, 10) * 1cqw / 3);
+  --wy: calc(var(--my, 10) * 1cqw / 3);
+  position: absolute; left: calc(-1 * var(--wx)); top: calc(-1 * var(--wy));
+  width: calc(100% + 2 * var(--wx)); height: calc(100% + 2 * var(--wy));
+  z-index: 7; overflow: hidden; pointer-events: none;
+  -webkit-mask-size: 100% 100%; mask-size: 100% 100%; -webkit-mask-repeat: no-repeat; mask-repeat: no-repeat;
+}
+.plate > .ler-back { z-index: -1; }
+/* dans le fond (sous la tête et le texte), découpé par .plate-in */
+.ler-field {
+  position: absolute; left: calc(-1 * var(--bw, 0px)); top: calc(-1 * var(--bw, 0px));
+  width: calc(100% + 2 * var(--bw, 0px)); height: calc(100% + 2 * var(--bw, 0px)); pointer-events: none;
+}
+
+/* ---------- Animations : opacité et transform seulement ---------- */
+.ler-a { animation-duration: var(--t, 4s); animation-delay: var(--b, 0s); animation-iteration-count: infinite; }
+/* pièces qui battent ou scintillent : autour de leur origine locale */
+.ler-o { transform-box: view-box; transform-origin: 0 0; }
+
+.ler-breathe { animation-name: ler-breathe; animation-timing-function: ease-in-out; }
+.ler-rise { animation-name: ler-rise; animation-timing-function: cubic-bezier(0.3, 0.1, 0.6, 1); opacity: 0.75; }
+.ler-fall { animation-name: ler-fall; animation-timing-function: linear; opacity: 0.75; }
+.ler-sway { animation-name: ler-sway; animation-timing-function: ease-in-out; animation-direction: alternate; }
+.ler-tw { animation-name: ler-tw; animation-timing-function: ease-in-out; opacity: 0.6; }
+.ler-pulse { animation-name: ler-pulse; animation-timing-function: ease-in-out; animation-direction: alternate; }
+.ler-drift { animation-name: ler-drift; animation-timing-function: ease-in-out; animation-direction: alternate; }
+.ler-sweep { animation-name: ler-sweep; animation-timing-function: ease-in-out; opacity: 0.6; }
+.ler-on { animation-name: ler-on; animation-timing-function: ease-in-out; opacity: 0.5; }
+.ler-bolt { animation-name: ler-bolt; animation-timing-function: linear; opacity: 0.6; }
+.ler-strike { animation-name: ler-strike; animation-timing-function: linear; opacity: 0.5; }
+.ler-blink { animation-name: ler-strike; animation-timing-function: linear; opacity: 0; }
+.ler-flash { animation-name: ler-flash; animation-timing-function: linear; opacity: 0.4; }
+.ler-billow { animation-name: ler-billow; animation-timing-function: ease-out; }
+.ler-flare { animation-name: ler-flare; animation-timing-function: ease-out; opacity: 0.6; }
+/* Lueur dorée niveau 2 : rayon de l'étoile qui respire et s'allonge un peu, autour de sa base sur le bord */
+.ler-raypulse { animation-name: ler-raypulse; animation-timing-function: ease-in-out; }
+/* Arcanes niveau 2 : rune qui naît d'un coup sur la tuile dans un éclat, reste, s'efface sur place (deux au plus) */
+.ler-pop { animation-name: ler-pop; animation-timing-function: ease-out; opacity: 0; }
+.ler-popflash { animation-name: ler-popflash; animation-timing-function: ease-out; opacity: 0; }
+
+@keyframes ler-breathe { 0%, 100% { opacity: var(--lo, 0.35); } 50% { opacity: var(--hi, 1); } }
+@keyframes ler-rise { 0% { transform: translate(0, 0); opacity: 0; } 10% { opacity: 1; } 65% { opacity: 0.9; } 100% { transform: translate(var(--x, 0px), var(--y, -20px)); opacity: 0; } }
+@keyframes ler-fall { 0% { transform: translate(0, 0); opacity: 0; } 12% { opacity: 1; } 78% { opacity: 0.85; } 100% { transform: translate(var(--x, 0px), var(--y, 20px)); opacity: 0; } }
+@keyframes ler-sway { from { transform: translateX(calc(var(--x, 4px) * -1)); } to { transform: translateX(var(--x, 4px)); } }
+@keyframes ler-tw { 0%, 100% { opacity: 0; transform: scale(0.2); } 14% { opacity: 1; transform: scale(1); } 30% { opacity: 0; transform: scale(0.35); } }
+@keyframes ler-pulse { from { transform: scale(0.8); } to { transform: scale(1.35); } }
+@keyframes ler-drift { from { transform: translateX(var(--x0, -10px)); } to { transform: translateX(var(--x1, 10px)); } }
+@keyframes ler-sweep { 0% { transform: translateX(var(--x0, -50px)); opacity: 0; } 25% { opacity: var(--hi, 1); } 75% { opacity: var(--hi, 1); } 100% { transform: translateX(var(--x1, 70px)); opacity: 0; } }
+@keyframes ler-on { 0%, 100% { opacity: var(--lo, 0); } 10% { opacity: 1; } 35% { opacity: 1; } 55% { opacity: var(--lo, 0); } }
+@keyframes ler-bolt { 0% { opacity: 0; } 3% { opacity: 1; } 6% { opacity: 0.1; } 9% { opacity: 1; } 14%, 100% { opacity: 0; } }
+@keyframes ler-strike { 0% { opacity: 0; } 2% { opacity: 1; } 4% { opacity: 0.2; } 6% { opacity: 1; } 10%, 100% { opacity: 0; } }
+@keyframes ler-flash { 0%, 40% { opacity: 0.18; } 43% { opacity: 1; } 47% { opacity: 0.18; } 50% { opacity: 0.7; } 55%, 100% { opacity: 0.18; } }
+@keyframes ler-billow {
+  0% { transform: translate(0, 0) scale(0.5); opacity: 0; }
+  20% { opacity: var(--hi, 0.9); }
+  70% { opacity: calc(var(--hi, 0.9) * 0.7); }
+  100% { transform: translate(var(--x, 180px), var(--y, -20px)) scale(1.5); opacity: 0; }
+}
+@keyframes ler-raypulse { 0%, 100% { transform: scaleX(0.92); opacity: 0.55; } 50% { transform: scaleX(1.06); opacity: 1; } }
+@keyframes ler-flare { 0%, 100% { opacity: var(--lo, 0.2); } 7% { opacity: 1; } 24% { opacity: var(--lo, 0.2); } }
+@keyframes ler-pop { 0% { transform: scale(0.4); opacity: 0; } 1.5% { transform: scale(1.2); opacity: 1; } 4% { transform: scale(1); opacity: 1; } 12% { transform: scale(1); opacity: 1; } 17%, 100% { transform: scale(1); opacity: 0; } }
+@keyframes ler-popflash { 0% { transform: scale(0.3); opacity: 0; } 1.5% { transform: scale(1.3); opacity: 1; } 5%, 100% { transform: scale(0.5); opacity: 0; } }
+
+/* ---------- Lueur dorée, niveau 3 : l'étoile scintille en vagues, en alternance ---------- */
+/* quatre groupes de rayons entrelacés, à un quart de boucle d'écart (retards posés par le module) */
+.ler-wave { animation-name: ler-wave; animation-timing-function: cubic-bezier(0.3, 0.1, 0.6, 1); opacity: 0; }
+.ler-raylit { animation-name: ler-raylit; animation-timing-function: ease-in-out; opacity: 0; }
+.ler-tipwave { animation-name: ler-tipwave; animation-timing-function: ease-out; opacity: 0; }
+@keyframes ler-wave { 0% { transform: translateX(2px); opacity: 0; } 6% { opacity: 1; } 50% { transform: translateX(var(--x, 30px)); opacity: 1; } 55%, 100% { transform: translateX(var(--x, 30px)); opacity: 0; } }
+@keyframes ler-raylit { 0%, 8% { opacity: 0; } 34%, 50% { opacity: 0.9; } 68%, 100% { opacity: 0; } }
+@keyframes ler-tipwave {
+  0%, 42% { transform: scale(0.3); opacity: 0; }
+  50% { transform: scale(1.3); opacity: 1; }
+  56% { transform: scale(0.85); opacity: 0.8; }
+  62% { transform: scale(1.15); opacity: 1; }
+  78%, 100% { transform: scale(0.4); opacity: 0; }
+}
+
+/* ---------- Givre qui part des coins (boucle de 12 s) ---------- */
+/* chaque pièce : invisible jusqu'à son retard, se pose, tient, s'éteint juste après la fonte du calque */
+.ler-build { animation-name: ler-build; animation-timing-function: cubic-bezier(0.2, 0.7, 0.3, 1); animation-fill-mode: backwards; }
+.ler-fgrow { animation-name: ler-fgrow; animation-timing-function: ease-out; animation-fill-mode: backwards; }
+.ler-thaw { animation-name: ler-thaw; animation-timing-function: linear; }
+.ler-haze { animation-name: ler-haze; animation-timing-function: ease-in-out; }
+@keyframes ler-build { 0% { transform: scale(0.3); opacity: 0; } 6% { transform: scale(1); opacity: 1; } 72% { transform: scale(1); opacity: 1; } 72.5%, 100% { transform: scale(1); opacity: 0; } }
+@keyframes ler-fgrow { 0%, 8% { transform: scale(0.85); } 30%, 100% { transform: scale(1.1); } }
+@keyframes ler-thaw { 0%, 62% { opacity: 1; } 70%, 100% { opacity: 0; } }
+@keyframes ler-haze { 0% { opacity: 0; } 25%, 62% { opacity: 1; } 70%, 100% { opacity: 0; } }
+
+/* ---------- Mouvement ---------- */
+/* setMotion(root, false) : tout reste sur l'image en cours */
+.ler-still .ler-a, .ler-a.ler-still { animation-play-state: paused !important; }
+/* mouvement réduit (système) : plus aucune animation (les anneaux de runes SMIL sont figés par le module) */
+@media (prefers-reduced-motion: reduce) {
+  .ler-a { animation: none !important; }
+}

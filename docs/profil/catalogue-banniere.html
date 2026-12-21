@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Catalogue de la bannière</title>
+<!-- Styles du jeu, puis ceux des labos dont la bannière validée dépend (médaillons lpr-, bannière lb-), puis la page.
+     La même page sert d'écran de téléphone pour l'éditeur (?ecran=editeur), en iframe. -->
+<link rel="stylesheet" href="../../css/app.css">
+<link rel="stylesheet" href="../../css/panes.css">
+<link rel="stylesheet" href="../../css/profile.css">
+<link rel="stylesheet" href="./labo-prestige.css">
+<link rel="stylesheet" href="./labo-banniere.css">
+<link rel="stylesheet" href="./catalogue-banniere.css">
+</head>
+<body class="cb-body">
+<main class="cb" id="cb-root"><p class="cb-wait">Chargement…</p></main>
+<script type="module">
+import { mount } from './catalogue-banniere.js';
+mount(document.getElementById('cb-root'));
+</script>
+</body>
+</html>

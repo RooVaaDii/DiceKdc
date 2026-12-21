@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Labo : effets de bannière, second tour</title>
+<!-- Styles du jeu (la bannière de base est le vrai plateHtml), puis ceux du premier tour (présentation et animations communes). -->
+<link rel="stylesheet" href="../../css/app.css">
+<link rel="stylesheet" href="../../css/profile.css">
+<link rel="stylesheet" href="./labo-effets.css">
+<link rel="stylesheet" href="./labo-effets-2.css">
+</head>
+<body class="le-body">
+<main class="le le2" id="le2-root">
+  <header class="le-head">
+    <h1>Effets de bannière, second tour</h1>
+    <p>Bâti sur ta sélection : seulement les effets que tu as gardés, avec ce que tu as demandé pour chacun. La bannière ne change pas, seul l’effet change. Sous chaque proposition, ce qui change par rapport à ce que tu as aimé, puis le palier qui la débloquerait.</p>
+    <div class="le-bar" role="group" aria-label="Réglages de l’aperçu">
+      <button class="le-btn" type="button" id="le2-motion" aria-pressed="true">Mouvement : oui</button>
+      <div class="le-seg" role="group" aria-label="Taille de la bannière">
+        <button class="le-btn" type="button" data-le-size="big" aria-pressed="true">Grande</button><button class="le-btn" type="button" data-le-size="slim" aria-pressed="false">Fine</button>
+      </div>
+    </div>
+  </header>
+  <div id="le2-rows"><p class="le-wait">Chargement…</p></div>
+</main>
+<script type="module">
+import { mount } from './labo-effets-2.js';
+mount(document.getElementById('le2-root'));
+</script>
+</body>
+</html>

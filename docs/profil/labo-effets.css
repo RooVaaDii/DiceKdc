@@ -1,0 +1,154 @@
+/* Labo « Effets de bannière » (labo-effets.js). Préfixe le-. */
+
+html, body.le-body { height: auto; background: var(--bg); color: var(--ink); }
+body.le-body { margin: 0; overflow: auto; font-family: var(--font); }
+.le { max-width: 1360px; margin: 0 auto; padding: 32px 24px 64px; overflow-x: clip; }
+.le-defs { position: absolute; width: 0; height: 0; overflow: hidden; }
+.le-wait { color: var(--muted); font-style: italic; }
+
+/* en-tête */
+.le-head h1 { margin: 0; font: 700 clamp(34px, 5vw, 52px) / 1.05 var(--font-display); }
+.le-head p { max-width: 66ch; margin: 10px 0 0; color: var(--muted); font-size: 17px; line-height: 1.55; }
+.le-bar { display: flex; flex-wrap: wrap; gap: 10px 14px; margin: 18px 0 8px; }
+.le-btn {
+  min-height: 42px; padding: 6px 16px; border: 1px solid var(--line-2); border-radius: 8px;
+  background: var(--surface); color: var(--ink); font: 600 15px / 1 var(--font-label); cursor: pointer;
+}
+.le-btn[aria-pressed="true"] { background: var(--ink); border-color: var(--ink); color: var(--on-accent); }
+.le-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.le-seg { display: inline-flex; }
+.le-seg .le-btn { border-radius: 0; }
+.le-seg .le-btn + .le-btn { margin-left: -1px; }
+.le-seg .le-btn:first-child { border-radius: 8px 0 0 8px; }
+.le-seg .le-btn:last-child { border-radius: 0 8px 8px 0; }
+
+/* rangées */
+.le-row { padding: 30px 0 10px; border-top: 1px solid var(--line); }
+.le-row:first-child { margin-top: 18px; }
+.le-row-h { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 18px; margin-bottom: 12px; }
+.le-row-h h2 { margin: 0; font: 700 clamp(26px, 3.4vw, 34px) / 1.1 var(--font-display); }
+.le-row-h p { flex: 1 1 36ch; max-width: 70ch; margin: 0; color: var(--muted); font-size: 16px; line-height: 1.45; }
+.le-levels { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 22px 18px; }
+@media (max-width: 1120px) { .le-levels { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 640px) {
+  .le { padding: 24px 14px 48px; }
+  .le-levels { grid-template-columns: minmax(0, 1fr); }
+}
+
+.le-cell { min-width: 0; margin: 0; }
+.le-cap { display: flex; align-items: center; gap: 10px; }
+.le-lv { font: 700 24px / 1 var(--font-display); min-width: 2.2ch; }
+.le-where { padding: 3px 9px 4px; border-radius: 99px; font: 600 13px / 1 var(--font-label); border: 1px solid var(--line-2); color: var(--ink); }
+.le-where-dessus { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+.le-stage { padding: var(--pt, 0) var(--pi, 0) var(--pb, 0); }
+.le-need { margin: 4px 0 0; font: 600 13px / 1.35 var(--font-label); color: var(--ink); }
+.le-need span { font: 400 13px / 1.35 var(--font); color: var(--muted); }
+
+/* ---------- Calques d'effet ---------- */
+/* débord de --mx (flancs) et --my (haut, bas) unités ; 3 unités = 1cqw (la bannière fait 300 unités de large) */
+.le-plate > .le-lay {
+  --wx: calc(var(--mx, 10) * 1cqw / 3);
+  --wy: calc(var(--my, 10) * 1cqw / 3);
+  left: calc(-1 * var(--wx)); top: calc(-1 * var(--wy));
+  width: calc(100% + 2 * var(--wx)); height: calc(100% + 2 * var(--wy));
+  z-index: 7; overflow: hidden; pointer-events: none;
+  -webkit-mask-size: 100% 100%; mask-size: 100% 100%; -webkit-mask-repeat: no-repeat; mask-repeat: no-repeat;
+}
+.le-plate > .le-back { z-index: -1; }
+/* dans le fond (sous l'écu, la tête et le texte), découpé par .plate-in */
+.le-field {
+  position: absolute; left: calc(-1 * var(--bw)); top: calc(-1 * var(--bw));
+  width: calc(100% + 2 * var(--bw)); height: calc(100% + 2 * var(--bw)); pointer-events: none;
+}
+
+/* ---------- Animations : opacité et transform seulement ---------- */
+.le-a { animation-duration: var(--t, 4s); animation-delay: var(--b, 0s); animation-iteration-count: infinite; }
+/* pièces qui grandissent, battent ou tournent : autour de leur origine locale */
+.le-o { transform-box: view-box; transform-origin: 0 0; }
+
+.le-breathe { animation-name: le-breathe; animation-timing-function: ease-in-out; }
+.le-rise { animation-name: le-rise; animation-timing-function: cubic-bezier(0.3, 0.1, 0.6, 1); opacity: 0.75; }
+.le-fall { animation-name: le-fall; animation-timing-function: linear; opacity: 0.75; }
+.le-sway { animation-name: le-sway; animation-timing-function: ease-in-out; animation-direction: alternate; }
+.le-tw { animation-name: le-tw; animation-timing-function: ease-in-out; opacity: 0.6; }
+.le-pulse { animation-name: le-pulse; animation-timing-function: ease-in-out; animation-direction: alternate; }
+.le-hopx { animation-name: le-hopx; animation-timing-function: linear; }
+.le-hopy { animation-name: le-hopy; opacity: 0.8; }
+.le-flip { animation-name: le-flip; animation-timing-function: ease-in-out; animation-direction: alternate; }
+.le-flick { animation-name: le-flick; animation-timing-function: ease-in-out; animation-direction: alternate; }
+.le-grow { animation-name: le-grow; animation-timing-function: cubic-bezier(0.2, 0.7, 0.3, 1); }
+.le-drip { animation-name: le-drip; animation-timing-function: ease-in; }
+.le-on { animation-name: le-on; animation-timing-function: ease-in-out; opacity: 0.5; }
+.le-write { animation-name: le-write; animation-timing-function: ease-out; opacity: 0.6; }
+.le-glyph { animation-name: le-glyph; animation-timing-function: ease-in-out; opacity: 0.6; }
+.le-spin { animation-name: le-spin; animation-timing-function: linear; }
+.le-flap { animation-name: le-flap; animation-timing-function: ease-in-out; animation-direction: alternate; }
+.le-sweep { animation-name: le-sweep; animation-timing-function: ease-in-out; opacity: 0.6; }
+.le-drift { animation-name: le-drift; animation-timing-function: ease-in-out; animation-direction: alternate; }
+.le-bolt { animation-name: le-bolt; animation-timing-function: linear; opacity: 0.6; }
+.le-strike { animation-name: le-strike; animation-timing-function: linear; opacity: 0.5; }
+.le-blink { animation-name: le-strike; animation-timing-function: linear; opacity: 0; }
+.le-flash { animation-name: le-flash; animation-timing-function: linear; opacity: 0.4; }
+.le-ring { animation-name: le-ring; animation-timing-function: ease-out; opacity: 0; }
+.le-stamp { animation-name: le-stamp; }
+
+@keyframes le-breathe { 0%, 100% { opacity: var(--lo, 0.35); } 50% { opacity: var(--hi, 1); } }
+@keyframes le-rise { 0% { transform: translate(0, 0); opacity: 0; } 10% { opacity: 1; } 65% { opacity: 0.9; } 100% { transform: translate(var(--x, 0px), var(--y, -20px)); opacity: 0; } }
+@keyframes le-fall { 0% { transform: translate(0, 0); opacity: 0; } 12% { opacity: 1; } 78% { opacity: 0.85; } 100% { transform: translate(var(--x, 0px), var(--y, 20px)); opacity: 0; } }
+@keyframes le-sway { from { transform: translateX(calc(var(--x, 4px) * -1)); } to { transform: translateX(var(--x, 4px)); } }
+@keyframes le-tw { 0%, 100% { opacity: 0; transform: scale(0.2); } 14% { opacity: 1; transform: scale(1); } 30% { opacity: 0; transform: scale(0.35); } }
+@keyframes le-pulse { from { transform: scale(0.8); } to { transform: scale(1.35); } }
+@keyframes le-hopx { from { transform: translateX(0); } to { transform: translateX(var(--x, 10px)); } }
+@keyframes le-hopy {
+  0% { transform: translateY(0); opacity: 0; animation-timing-function: cubic-bezier(0.2, 0.6, 0.4, 1); }
+  6% { opacity: 1; }
+  42% { transform: translateY(var(--h, -10px)); animation-timing-function: cubic-bezier(0.6, 0, 0.9, 0.5); }
+  80% { opacity: 0.9; }
+  100% { transform: translateY(var(--d, 10px)); opacity: 0; }
+}
+@keyframes le-flip { from { transform: scaleX(1); } to { transform: scaleX(-0.6); } }
+@keyframes le-flick { from { transform: scale(0.94, 0.82); opacity: 0.75; } to { transform: scale(1.04, 1.1); opacity: 1; } }
+@keyframes le-grow { 0% { transform: scale(0.15); opacity: 0; } 30% { transform: scale(1); opacity: 1; } 78% { transform: scale(1); opacity: 1; } 100% { transform: scale(1.03); opacity: 0; } }
+@keyframes le-drip { 0% { transform: translateY(0) scale(0.3); opacity: 0; } 55% { transform: translateY(0) scale(1); opacity: 1; } 100% { transform: translateY(var(--y, 9px)) scale(1); opacity: 0; } }
+@keyframes le-on { 0%, 100% { opacity: var(--lo, 0); } 10% { opacity: 1; } 35% { opacity: 1; } 55% { opacity: var(--lo, 0); } }
+@keyframes le-write { 0% { opacity: 0; } 4% { opacity: 1; } 62% { opacity: 1; } 80%, 100% { opacity: 0; } }
+@keyframes le-glyph { 0%, 100% { opacity: 0; transform: scale(0.7); } 18% { opacity: 1; transform: scale(1.12); } 42% { opacity: 0.85; transform: scale(1); } 60% { opacity: 0; transform: scale(0.9); } }
+@keyframes le-spin { to { transform: rotate(var(--rot, 360deg)); } }
+@keyframes le-flap { from { transform: rotate(var(--r0, 6deg)); } to { transform: rotate(var(--r1, -6deg)); } }
+@keyframes le-sweep { 0% { transform: translateX(var(--x0, -50px)); opacity: 0; } 25% { opacity: var(--hi, 1); } 75% { opacity: var(--hi, 1); } 100% { transform: translateX(var(--x1, 70px)); opacity: 0; } }
+@keyframes le-drift { from { transform: translateX(var(--x0, -10px)); } to { transform: translateX(var(--x1, 10px)); } }
+@keyframes le-bolt { 0% { opacity: 0; } 3% { opacity: 1; } 6% { opacity: 0.1; } 9% { opacity: 1; } 14%, 100% { opacity: 0; } }
+@keyframes le-strike { 0% { opacity: 0; } 2% { opacity: 1; } 4% { opacity: 0.2; } 6% { opacity: 1; } 10%, 100% { opacity: 0; } }
+@keyframes le-flash { 0%, 40% { opacity: 0.18; } 43% { opacity: 1; } 47% { opacity: 0.18; } 50% { opacity: 0.7; } 55%, 100% { opacity: 0.18; } }
+@keyframes le-ring { 0%, 5% { transform: scale(0.6); opacity: 0; } 7% { opacity: 0.9; } 22% { transform: scale(2.6); opacity: 0; } 100% { transform: scale(2.6); opacity: 0; } }
+@keyframes le-stamp {
+  0% { transform: scale(1.9); opacity: 0; animation-timing-function: cubic-bezier(0.5, 0, 0.9, 0.6); }
+  6% { transform: scale(0.94); opacity: 1; }
+  9% { transform: scale(1); }
+  55% { transform: scale(1); opacity: 1; }
+  70%, 100% { transform: scale(1); opacity: 0; }
+}
+
+/* mouvement coupé (bouton) ou rangée hors écran : tout reste sur l'image en cours */
+.le-still .le-a, .le-off .le-a { animation-play-state: paused !important; }
+/* mouvement réduit (système) : plus aucune animation */
+@media (prefers-reduced-motion: reduce) {
+  .le .le-a { animation: none !important; }
+  .le .le-stamp { opacity: 0; }
+}
+
+/* Sélection : « J'aime » et note sous chaque niveau, barre collée en bas */
+.le-cell { border-radius: 12px; padding: 6px; transition: box-shadow var(--fast, 120ms); }
+.le-cell.is-liked { box-shadow: 0 0 0 2px var(--accent); background: rgba(168, 52, 31, 0.05); }
+.le-pick { display: grid; gap: 6px; margin-top: 8px; }
+.le-like { justify-self: start; display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 14px; border: 0; border-radius: 99px; background: var(--surface); color: var(--ink); font: 600 14px/1 var(--font-label); box-shadow: inset 0 0 0 1.5px rgba(59, 26, 18, 0.35); cursor: pointer; }
+.le-like svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; }
+.le-like[aria-pressed="true"] { background: var(--accent); color: var(--on-accent, #fdf6ea); box-shadow: none; }
+.le-like[aria-pressed="true"] svg { fill: currentColor; }
+.le-like:focus-visible, .le-note:focus-visible, .le-pickbar .le-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.le-note { width: 100%; min-height: 44px; resize: vertical; padding: 8px 10px; border: 0; border-radius: 10px; background: var(--surface); color: var(--ink); font: 400 15px/1.35 var(--font); box-shadow: inset 0 0 0 1px var(--line); }
+.le-pickbar { position: sticky; bottom: 0; z-index: 20; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; margin-top: 28px; padding: 12px 16px calc(12px + env(safe-area-inset-bottom)); border-radius: 14px 14px 0 0; background: var(--surface); box-shadow: 0 -8px 24px rgba(40, 14, 6, 0.18), 0 0 0 1px var(--line); }
+.le-tally { flex: 1 1 auto; font: 600 15px/1.3 var(--font-label); }
+.le-pickbar .le-btn { min-height: 44px; }
+.le-pickbar .le-btn:disabled { opacity: 0.45; cursor: default; }
+.le-btn-main { background: var(--accent); color: var(--on-accent, #fdf6ea); }

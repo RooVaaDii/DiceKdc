@@ -1,0 +1,28 @@
+/* Labo « Effets de bannière », second tour (labo-effets-2.js). Préfixe le2-.
+   La présentation (rangées, cases, sélection) et les animations communes viennent de labo-effets.css. */
+
+.le2-title { font: 700 20px / 1.1 var(--font-display); }
+.le2-legend { margin: 6px 0 0; font: 400 14px / 1.4 var(--font); color: var(--ink); max-width: 46ch; }
+
+/* ---------- Givre qui gagne le cadre (boucle de 14 s) ---------- */
+/* chaque touffe : invisible jusqu'à son retard, pousse en une seconde, reste, s'éteint après la fonte */
+.le2-frost { animation-name: le2-frost; animation-timing-function: cubic-bezier(0.2, 0.7, 0.3, 1); animation-fill-mode: backwards; }
+/* tout le givre tient, puis fond d'un bloc */
+.le2-thaw { animation-name: le2-thaw; animation-timing-function: linear; }
+.le2-haze { animation-name: le2-haze; animation-timing-function: ease-in-out; }
+.le2-crack { animation-name: le2-crack; animation-timing-function: linear; opacity: 0; }
+@keyframes le2-frost { 0% { transform: scale(0.1); opacity: 0; } 8% { transform: scale(1); opacity: 1; } 76% { transform: scale(1); opacity: 1; } 77%, 100% { transform: scale(1); opacity: 0; } }
+@keyframes le2-thaw { 0%, 62% { opacity: 1; } 74%, 100% { opacity: 0; } }
+@keyframes le2-haze { 0% { opacity: 0; } 22%, 62% { opacity: 1; } 74%, 100% { opacity: 0; } }
+@keyframes le2-crack { 0%, 58% { opacity: 0; } 60% { opacity: 1; } 62% { opacity: 0.2; } 63% { opacity: 1; } 67%, 100% { opacity: 0; } }
+
+/* ---------- Brume qui se voit bouger ---------- */
+.le2-roll { animation-name: le2-roll; animation-timing-function: linear; }
+.le2-billow { animation-name: le2-billow; animation-timing-function: ease-out; }
+@keyframes le2-roll { 0% { transform: translateX(var(--x0, -180px)); opacity: 0; } 15% { opacity: var(--hi, 1); } 85% { opacity: var(--hi, 1); } 100% { transform: translateX(var(--x1, 180px)); opacity: 0; } }
+@keyframes le2-billow {
+  0% { transform: translate(0, 0) scale(0.5); opacity: 0; }
+  20% { opacity: var(--hi, 0.9); }
+  70% { opacity: calc(var(--hi, 0.9) * 0.7); }
+  100% { transform: translate(var(--x, 180px), var(--y, -20px)) scale(1.5); opacity: 0; }
+}

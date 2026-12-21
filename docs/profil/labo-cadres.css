@@ -1,0 +1,159 @@
+/* Labo, partie « Cadres et effets » (labo-cadres.js). Préfixe lc-. */
+
+.lc {
+  --lc-t1: #85745f;
+  --lc-t2: #59606b;
+  --lc-t3: #2e5c8e;
+  --lc-t4: #a8341f;
+  --lc-t5: #6d3568;
+  padding-top: 4px;
+}
+.lc-defs { position: absolute; width: 0; height: 0; overflow: hidden; }
+.lc h2 { margin: 22px 0 8px; font: 700 clamp(30px, 4.4vw, 42px) / 1.05 var(--font-display); }
+.lc h3 { margin: 44px 0 8px; font: 700 clamp(24px, 3.2vw, 30px) / 1.1 var(--font-display); scroll-margin-top: 64px; }
+.lc-lead { max-width: 70ch; margin: 0 0 14px; color: var(--muted); font-size: 17px; line-height: 1.55; }
+.lc-sub { margin: 26px 0 0; font: 700 20px / 1.2 var(--font-label); }
+
+/* barre d'outils */
+.lc-bar {
+  display: flex; flex-wrap: wrap; align-items: end; gap: 12px 18px; margin: 6px 0 10px; padding: 12px 14px;
+  background: var(--surface); border: 1px solid var(--line); border-radius: 12px;
+}
+.lc-field { display: grid; gap: 5px; font: 600 14px / 1 var(--font-label); color: var(--muted); }
+.lc-field select, .lc-field input {
+  min-height: 42px; padding: 6px 10px; border: 1px solid var(--line-2); border-radius: 8px;
+  background: var(--bg); color: var(--ink); font: 400 16px / 1.2 var(--font);
+}
+.lc-field input { width: 13ch; }
+.lc-toggle, .lc-seg button {
+  min-height: 42px; padding: 6px 14px; border: 1px solid var(--line-2); border-radius: 8px;
+  background: var(--bg); color: var(--ink); font: 600 15px / 1 var(--font-label); cursor: pointer;
+}
+.lc-seg { display: inline-flex; }
+.lc-seg button { border-radius: 0; }
+.lc-seg button + button { margin-left: -1px; }
+.lc-seg button:first-child { border-radius: 8px 0 0 8px; }
+.lc-seg button:last-child { border-radius: 0 8px 8px 0; }
+.lc-toggle[aria-pressed="true"], .lc-seg button[aria-pressed="true"] { background: var(--ink); border-color: var(--ink); color: var(--on-accent); }
+.lc-toggle:focus-visible, .lc-seg button:focus-visible, .lc-field select:focus-visible, .lc-field input:focus-visible, .lc-toc a:focus-visible {
+  outline: 2px solid var(--accent); outline-offset: 2px;
+}
+.lc-toc { display: flex; flex-wrap: wrap; gap: 4px 16px; margin: 0 0 4px; }
+.lc-toc a { color: var(--accent-deep); font: 600 15px / 2 var(--font-label); text-underline-offset: 3px; }
+
+/* rangs */
+.lc-tier { margin-top: 22px; }
+.lc-tier-h { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; margin-bottom: 12px; }
+.lc-tier-h h4 { margin: 0; font: 700 21px / 1.1 var(--font-label); }
+.lc-tier-h p { flex: 1 1 100%; margin: 0; color: var(--muted); font-size: 15px; line-height: 1.45; }
+.lc-seal {
+  flex: none; display: inline-grid; place-items: center; width: 28px; height: 28px; border-radius: 50%;
+  color: #fdf6ea; font: 700 13px / 1 var(--font-label); background: var(--lc-tc);
+  box-shadow: 0 0 0 2px var(--surface), 0 0 0 3px var(--lc-tc);
+}
+.lc-seal-1 { --lc-tc: var(--lc-t1); }
+.lc-seal-2 { --lc-tc: var(--lc-t2); }
+.lc-seal-3 { --lc-tc: var(--lc-t3); }
+.lc-seal-4 { --lc-tc: var(--lc-t4); box-shadow: 0 0 0 2px var(--surface), 0 0 0 3.5px var(--gold); }
+.lc-seal-5 { --lc-tc: var(--lc-t5); box-shadow: 0 0 0 2px #f3d27a, 0 0 0 4px var(--gold); }
+
+/* cartes */
+.lc-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr)); gap: 16px; }
+.lc-duo { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr)); gap: 16px; }
+.lc-card {
+  display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; gap: 10px; min-width: 0; padding: 12px;
+  background: var(--surface); border: 1px solid var(--line); border-radius: 12px;
+}
+/* scène : place sur les flancs pour ce qui déborde (effets, ailes : lc-wide) */
+.lc-stage { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; min-width: 0; padding: 2px 6%; }
+.lc-wide { padding-inline: 11%; }
+.lc-size-big .lc-v-slim, .lc-size-slim .lc-v-big { display: none; }
+.lc-meta { display: grid; gap: 6px; }
+.lc-name { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; margin: 0; font: 700 19px / 1.15 var(--font-label); }
+.lc-st { padding: 3px 9px 4px; border: 1px solid currentColor; border-radius: 99px; font: 600 13px / 1 var(--font-label); }
+.lc-st-garde { color: var(--good); }
+.lc-st-retravaille { color: #7a5410; }
+.lc-st-nouveau { color: var(--accent); }
+.lc-st-retire { color: var(--muted); }
+.lc-need, .lc-note { margin: 0; font-size: 15px; line-height: 1.45; }
+.lc-need { color: var(--muted); }
+.lc-need b { color: var(--ink); font-weight: 600; }
+.lc-thumbrow { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; margin-top: 2px; }
+.lc-thumbrow small { color: var(--muted); font: 600 13px / 1.2 var(--font-label); }
+.lc-thumb { width: 150px; padding: 6px 12px; box-sizing: content-box; }
+.lc-thumb-wide { padding-inline: 20px; }
+
+.lc-gone { margin-top: 22px; padding: 12px 16px; border: 1px dashed var(--line-2); border-radius: 12px; }
+.lc-gone h4 { margin: 0 0 6px; font: 700 17px / 1.2 var(--font-label); }
+.lc-gone ul { margin: 0; padding-left: 18px; }
+.lc-gone li { margin: 4px 0; font-size: 15px; line-height: 1.45; }
+
+/* échelle complète en bannière fine */
+.lc-ladder { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; max-width: 620px; padding: 10px 12px; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; }
+.lc-rung { display: grid; grid-template-columns: 150px minmax(0, 380px); align-items: center; gap: 4px 10px; }
+.lc-rung-l { display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 2px 8px; margin: 0; font: 700 16px / 1.1 var(--font-label); }
+.lc-rung-l small { grid-column: 2; color: var(--muted); font: 400 13px / 1.25 var(--font); }
+@media (max-width: 560px) { .lc-rung { grid-template-columns: minmax(0, 1fr); } }
+
+/* ---------- Bannières du labo : ruban de niveau, cimier ---------- */
+.lc .lc-lvl-iron .plate-lvl { background: linear-gradient(#c7cad1, #6a6e77); color: #fdf6ea; }
+.lc .lc-lvl-silver .plate-lvl { background: linear-gradient(#ffffff, #c9ccd3 55%, #7b7f88); color: #2a2d33; text-shadow: none; }
+.lc .lc-lvl-jade .plate-lvl { background: linear-gradient(#9fd08a, #2f6b3e); }
+.lc .lc-crest .plate-main { padding-top: 3.6cqw; gap: 0.7cqw; }
+.lc .lc-crest.plate-slim .plate-main { padding-top: 3cqw; gap: 0.3cqw; }
+
+/* calque animé du cadre et reflet lent de la bande */
+.lc-live { inset: 0; z-index: 2; width: 100%; height: 100%; overflow: visible; pointer-events: none; will-change: transform; }
+.lc-shine {
+  inset: 0; z-index: 2; overflow: hidden; pointer-events: none; mix-blend-mode: overlay;
+  -webkit-mask-size: 100% 100%; mask-size: 100% 100%; -webkit-mask-repeat: no-repeat; mask-repeat: no-repeat;
+}
+.lc-shine i {
+  position: absolute; top: 0; bottom: 0; left: 0; width: 28%;
+  background: linear-gradient(105deg, transparent 20%, rgba(255, 255, 255, 0.9) 50%, transparent 80%);
+  transform: translateX(-110%); will-change: transform; animation: lc-shine 7s linear infinite;
+}
+@keyframes lc-shine { 0% { transform: translateX(-110%); } 46%, 100% { transform: translateX(400%); } }
+
+/* ---------- Animations (opacité et transform seulement) ---------- */
+.lc-a { animation-duration: var(--t, 4s); animation-delay: var(--b, 0s); animation-iteration-count: infinite; }
+/* les pièces qui tournent ou grandissent sont dessinées autour de leur origine locale */
+.lc-org { transform-box: view-box; transform-origin: 0 0; }
+.lc-breathe { animation-name: lc-breathe; animation-timing-function: ease-in-out; }
+.lc-pulse { animation-name: lc-pulse; animation-timing-function: ease-in-out; animation-direction: alternate; }
+.lc-fall { animation-name: lc-fall; animation-timing-function: linear; opacity: 0.7; }
+.lc-rise { animation-name: lc-rise; animation-timing-function: ease-out; opacity: 0.7; }
+.lc-drift { animation-name: lc-drift; animation-timing-function: ease-in-out; animation-direction: alternate; }
+.lc-frost { animation-name: lc-frost; animation-timing-function: cubic-bezier(0.2, 0.7, 0.3, 1); }
+.lc-seal { animation-name: lc-seal; animation-timing-function: ease-in-out; opacity: 0.45; }
+.lc-bolt { animation-name: lc-bolt; animation-timing-function: linear; opacity: 0; }
+.lc-strike { animation-name: lc-strike; animation-timing-function: linear; opacity: 0; }
+.lc-keep { opacity: 0.85; }
+.lc-flash { animation-name: lc-flash; animation-timing-function: linear; opacity: 0.4; }
+.lc-spin { animation-name: lc-spin; animation-timing-function: linear; }
+.lc-flap { animation-name: lc-flap; animation-timing-function: ease-in-out; animation-direction: alternate; }
+.lc-tw { animation-name: lc-tw; animation-timing-function: linear; opacity: 0; }
+.lc-glass { animation-name: lc-glass; animation-timing-function: ease-in-out; opacity: 0.15; }
+.lc-rune { animation-name: lc-rune; animation-timing-function: ease-in-out; opacity: 0.6; }
+
+@keyframes lc-breathe { 0%, 100% { opacity: var(--lo, 0.35); } 50% { opacity: 1; } }
+@keyframes lc-pulse { from { opacity: 0.35; } to { opacity: 1; } }
+@keyframes lc-fall { 0% { transform: translate(0, 0); opacity: 0; } 15% { opacity: 1; } 80% { opacity: 0.8; } 100% { transform: translate(var(--x), var(--y)); opacity: 0; } }
+@keyframes lc-rise { 0% { transform: translate(0, 0); opacity: 0; } 12% { opacity: 1; } 60% { opacity: 0.85; } 100% { transform: translate(var(--x), var(--y)); opacity: 0; } }
+@keyframes lc-drift { from { transform: translateX(var(--x0)); } to { transform: translateX(var(--x1)); } }
+@keyframes lc-frost { 0% { transform: scale(0.15); opacity: 0; } 30% { transform: scale(1); opacity: 1; } 78% { transform: scale(1); opacity: 1; } 100% { transform: scale(1.03); opacity: 0; } }
+@keyframes lc-seal { 0%, 100% { opacity: 0; } 8% { opacity: 1; } 34% { opacity: 1; } 50% { opacity: 0; } }
+@keyframes lc-bolt { 0% { opacity: 0; } 3% { opacity: 1; } 6% { opacity: 0.1; } 9% { opacity: 1; } 14%, 100% { opacity: 0; } }
+@keyframes lc-strike { 0% { opacity: 0; } 2% { opacity: 1; } 4% { opacity: 0.2; } 6% { opacity: 1; } 10%, 100% { opacity: 0; } }
+@keyframes lc-flash { 0%, 40% { opacity: 0.18; } 43% { opacity: 1; } 47% { opacity: 0.18; } 50% { opacity: 0.7; } 55%, 100% { opacity: 0.18; } }
+@keyframes lc-spin { to { transform: rotate(var(--rot, 360deg)); } }
+@keyframes lc-flap { from { transform: rotate(var(--r0, 6deg)); } to { transform: rotate(var(--r1, -6deg)); } }
+@keyframes lc-tw { 0%, 100% { opacity: 0; transform: scale(0.2) rotate(0deg); } 10% { opacity: 1; transform: scale(1) rotate(45deg); } 24% { opacity: 0; transform: scale(0.3) rotate(90deg); } }
+@keyframes lc-glass { 0%, 100% { opacity: 0; } 50% { opacity: 0.42; } }
+@keyframes lc-rune { 0%, 100% { opacity: 0.15; } 30% { opacity: 1; } 60% { opacity: 0.15; } }
+
+/* mouvement coupé (bouton) : tout reste sur l'image en cours ; mouvement réduit (système) : tout s'arrête */
+.lc-still *, .lc-still *::before, .lc-still *::after { animation-play-state: paused !important; }
+@media (prefers-reduced-motion: reduce) {
+  .lc *, .lc *::before, .lc *::after { animation: none !important; }
+}

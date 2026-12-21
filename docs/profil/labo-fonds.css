@@ -1,0 +1,162 @@
+/* Labo « Fonds » (docs/profil/labo-fonds.js). Préfixe lf-. */
+
+.lf-sec {
+  --lf-r1: #857a6c; /* étain */
+  --lf-r2: #9a5f2a; /* bronze */
+  --lf-r3: #6f8196; /* argent bleui */
+  --lf-r4: #b8861f; /* or */
+  --lf-r5: #8a2443; /* pourpre royal */
+}
+.lf-sec h2 { margin: 28px 0 6px; font: 700 clamp(30px, 4.4vw, 44px) / 1.05 var(--font-display); }
+.lf-sec h3 { margin: 44px 0 6px; font: 700 clamp(24px, 3.2vw, 32px) / 1.1 var(--font-display); scroll-margin-top: 64px; }
+.lf-lede { max-width: 68ch; margin: 0 0 18px; color: var(--muted); line-height: 1.5; }
+
+/* sceau de rang : pastille ronde au chiffre romain */
+.lf-seal {
+  display: inline-grid; place-items: center; flex: 0 0 auto; width: 26px; height: 26px; border-radius: 50%;
+  background: var(--c); color: #fdf6ea; font: 700 12px / 1 var(--font-label);
+  box-shadow: inset 0 0 0 2px rgba(255, 255, 255, 0.28), 0 1px 0 rgba(59, 26, 18, 0.45);
+  vertical-align: middle;
+}
+.lf-r1 { --c: var(--lf-r1); }
+.lf-r2 { --c: var(--lf-r2); }
+.lf-r3 { --c: var(--lf-r3); }
+.lf-r4 { --c: var(--lf-r4); }
+.lf-r5 { --c: var(--lf-r5); }
+
+/* barre d'outils */
+.lf-bar {
+  display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px 20px; margin: 0 0 8px; padding: 12px 14px;
+  border: 1px solid var(--line); border-radius: 8px; background: var(--surface);
+}
+.lf-ctl { display: grid; gap: 5px; margin: 0; padding: 0; border: 0; font: 600 15px / 1 var(--font-label); }
+.lf-ctl legend { padding: 0; margin-bottom: 5px; }
+.lf-ctl select {
+  min-height: 38px; padding: 6px 10px; border: 1px solid var(--line-2); border-radius: 6px;
+  background: var(--bg); color: var(--ink); font: 500 16px var(--font);
+}
+.lf-ctl select:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.lf-seg { display: block; }
+.lf-seg > label { position: relative; display: inline-block; }
+.lf-seg > label + label { margin-left: -1px; }
+.lf-seg input { position: absolute; inset: 0; margin: 0; opacity: 0; cursor: pointer; }
+.lf-seg span { display: block; min-height: 38px; padding: 11px 14px 0; border: 1px solid var(--line-2); background: var(--bg); font: 500 15px / 1 var(--font); }
+.lf-seg > label:first-of-type span { border-radius: 99px 0 0 99px; }
+.lf-seg > label:last-of-type span { border-radius: 0 99px 99px 0; }
+.lf-seg input:checked + span { background: var(--ink); border-color: var(--ink); color: var(--on-accent); }
+.lf-seg input:focus-visible + span { outline: 2px solid var(--accent); outline-offset: 2px; }
+.lf-contre { flex: 1 1 220px; margin: 0; color: var(--muted); font-size: 14px; line-height: 1.4; }
+
+/* titres de rang */
+.lf-tier-h { display: flex; align-items: center; gap: 10px; margin: 30px 0 4px; font: 700 21px / 1.2 var(--font-label); }
+.lf-tier-h small { color: var(--muted); font: 500 15px var(--font); }
+.lf-budget { margin: 0 0 12px; color: var(--muted); font-size: 15px; }
+
+/* aperçus : écu à gauche, plaque à droite */
+.lf-ecu { display: block; min-width: 0; }
+.lf-ecu .arms { display: block; width: 100%; height: auto; }
+.lf-pl { min-width: 0; }
+.lf-pair { display: grid; grid-template-columns: 40px minmax(0, 1fr); align-items: center; gap: 12px; }
+.lf-cap-n { color: var(--muted); font-size: 14px; }
+
+/* constat */
+.lf-group { margin-top: 8px; }
+.lf-mini { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 330px), 1fr)); gap: 6px 22px; }
+.lf-item { margin: 0; }
+.lf-item figcaption { margin: -2px 0 0 52px; font-size: 15px; }
+.lf-item.is-sky figcaption b { text-decoration: underline 2px var(--accent); text-underline-offset: 3px; }
+
+/* les trois ciels, mis en avant */
+.lf-trio-wrap { margin: 18px 0 8px; padding: 16px 16px 6px; border: 1px solid var(--line-2); border-radius: 10px; background: var(--surface-2); }
+.lf-trio-h { margin: 0 0 4px; font: 700 20px / 1.2 var(--font-label); }
+.lf-trio-p { max-width: 68ch; margin: 0 0 6px; color: var(--muted); font-size: 15px; line-height: 1.45; }
+.lf-trio { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); gap: 4px 20px; }
+.lf-sky { margin: 0; }
+.lf-sky figcaption { display: grid; gap: 3px; margin: -2px 0 10px 52px; font-size: 15px; line-height: 1.4; }
+.lf-cap-t { display: flex; align-items: center; gap: 8px; font-weight: 700; }
+
+/* règle de lisibilité */
+.lf-rule { max-width: 78ch; margin: 0 0 8px; padding: 12px 16px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); line-height: 1.5; }
+.lf-rule p { margin: 0; }
+.lf-rule p + p { margin-top: 8px; }
+
+/* cartes de proposition */
+.lf-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 470px), 1fr)); gap: 16px; }
+.lf-card { display: grid; gap: 8px; min-width: 0; padding: 14px 14px 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); }
+.lf-card-h { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; }
+.lf-card h5 { margin: 0; font: 700 19px / 1.15 var(--font); }
+.lf-was { color: var(--muted); font-weight: 500; font-size: 15px; }
+.lf-st { margin-left: auto; padding: 4px 10px 5px; border: 1px solid var(--line-2); border-radius: 99px; font: 600 13px / 1 var(--font-label); white-space: nowrap; }
+.lf-st-garde { background: transparent; }
+.lf-st-retravaille { background: #f1dfb4; border-color: #c9a35a; }
+.lf-st-nouveau { background: #f3d2c6; border-color: #c46f55; color: #7e2313; }
+.lf-st-retire { margin-left: 6px; background: #e6ddd0; color: var(--muted); text-decoration: line-through; }
+.lf-need { margin: 0; font-size: 15px; }
+.lf-before { display: block; color: var(--muted); font-size: 14px; }
+.lf-show { display: grid; grid-template-columns: 46px minmax(0, 1fr); align-items: center; gap: 0 12px; }
+.lf-note { margin: 0; font-size: 15px; line-height: 1.45; }
+.lf-ctr { margin: 0; color: var(--muted); font-size: 14px; line-height: 1.4; }
+.lf-ctr b { color: var(--ink); }
+.lf-ctr b.is-low { color: var(--bad); }
+
+.lf-gones { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; }
+.lf-gone { display: grid; grid-template-columns: 40px minmax(0, 1fr); align-items: center; gap: 12px; max-width: 70ch; font-size: 15px; line-height: 1.45; }
+
+/* échelle en vignettes de classement */
+.lf-ladder { display: grid; gap: 6px; }
+.lf-rung { display: grid; grid-template-columns: 150px repeat(2, minmax(0, 340px)); align-items: center; gap: 0 24px; padding: 4px 0; border-bottom: 1px solid var(--line); }
+.lf-rung-h { display: flex; align-items: center; gap: 8px; margin: 0; font: 700 18px / 1.2 var(--font-label); }
+.lf-thumb { width: min(340px, 100%); margin: 0; }
+.lf-thumb figcaption { margin-top: -4px; font-size: 14px; }
+@media (max-width: 860px) {
+  .lf-rung { grid-template-columns: minmax(0, 340px); padding: 10px 0; }
+}
+
+/* ------------------------------------------------------------------ */
+/* Fonds proposés : voile et calques animés de la plaque               */
+/* ------------------------------------------------------------------ */
+
+/* voile derrière le nom seulement (couleur --vc en « r g b », force --va) */
+.lf-veil {
+  position: absolute; inset: 0; z-index: 1; pointer-events: none;
+  background: linear-gradient(90deg, transparent 36%, rgb(var(--vc) / var(--va)) 45% 71%, rgb(var(--vc) / calc(var(--va) * 0.55)) 80%, transparent 95%);
+}
+.plate-slim .lf-veil {
+  background: linear-gradient(90deg, transparent 27%, rgb(var(--vc) / var(--va)) 34% 72%, rgb(var(--vc) / calc(var(--va) * 0.55)) 79%, transparent 92%);
+}
+.lf-layer { pointer-events: none; }
+.lf-box { position: absolute; left: 0; top: 50%; width: 100%; transform: translateY(-50%); pointer-events: none; }
+.lf-anim { will-change: transform, opacity; }
+
+/* reflet qui traverse (émail cloisonné, onde des écailles) */
+.lf-sheen { mix-blend-mode: soft-light; animation: lf-sheen var(--t, 8s) linear infinite; }
+.lf-wave { mix-blend-mode: overlay; }
+@keyframes lf-sheen { 0% { transform: translateX(-45%); } 55%, 100% { transform: translateX(130%); } }
+
+/* étoiles d'or qui battent (carte céleste) */
+.lf-twk { animation: lf-twk 4.2s ease-in-out infinite; }
+.lf-twk-2 { animation-duration: 5.6s; animation-delay: -2.4s; }
+@keyframes lf-twk { 0%, 100% { opacity: 0.1; } 50% { opacity: 0.95; } }
+
+/* rideaux de l'aurore : ondulent et respirent, chacun à son rythme */
+.lf-aur { transform-origin: 50% 100%; animation: lf-aur var(--t, 12s) ease-in-out var(--d, 0s) infinite alternate; }
+@keyframes lf-aur { from { transform: translateX(-2%) scaleY(0.9); opacity: 0.65; } to { transform: translateX(2%) scaleY(1.06); opacity: 1; } }
+
+/* souffle du dragon : un battement double */
+.lf-breath { mix-blend-mode: screen; animation: lf-breath 3.2s ease-in-out infinite; }
+@keyframes lf-breath { 0%, 100% { opacity: 0.2; } 14% { opacity: 0.8; } 28% { opacity: 0.35; } 42% { opacity: 0.75; } 70% { opacity: 0.25; } }
+
+/* or en fusion : lueur des rivières, métal qui coule dans chaque rivière (masque) */
+.lf-ember { animation: lf-ember 3.6s ease-in-out infinite alternate; }
+@keyframes lf-ember { from { opacity: 0.35; } to { opacity: 1; } }
+.lf-flow { position: absolute; inset: 0; overflow: hidden; -webkit-mask-size: 100% 100%; mask-size: 100% 100%; -webkit-mask-repeat: no-repeat; mask-repeat: no-repeat; }
+.lf-flow i { position: absolute; inset: 0; background: linear-gradient(90deg, transparent, #fff6cf 3%, #fff6cf 5%, transparent 8%); transform: translateX(-10%); animation: lf-flow var(--t, 6s) linear var(--d, 0s) infinite; }
+@keyframes lf-flow { 0% { transform: translateX(-10%); } 70%, 100% { transform: translateX(100%); } }
+
+@media (prefers-reduced-motion: reduce) {
+  .lf-sec .lf-anim, .lf-sec .lf-flow i { animation: none !important; }
+  .lf-sec .lf-sheen { opacity: 0; }
+  .lf-sec .lf-twk { opacity: 0.5; }
+  .lf-sec .lf-breath { opacity: 0.35; }
+  .lf-sec .lf-ember { opacity: 0.7; }
+}

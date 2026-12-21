@@ -1,0 +1,22 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Labo : la nouvelle bannière</title>
+<!-- Styles du jeu (la bannière part du vrai plateHtml), ceux du labo prestige (médaillons, cartes, animations lpr-),
+     puis ceux de la page. La même page sert d'écran de téléphone pour le classement (?ecran=…), en iframe. -->
+<link rel="stylesheet" href="../../css/app.css">
+<link rel="stylesheet" href="../../css/panes.css">
+<link rel="stylesheet" href="../../css/profile.css">
+<link rel="stylesheet" href="./labo-prestige.css">
+<link rel="stylesheet" href="./labo-banniere.css">
+</head>
+<body class="lb-body">
+<main class="lb" id="lb-root"><p class="lb-wait">Chargement…</p></main>
+<script type="module">
+import { mount } from './labo-banniere.js';
+mount(document.getElementById('lb-root'));
+</script>
+</body>
+</html>

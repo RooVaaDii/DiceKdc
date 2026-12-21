@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Labo : effets de bannière, échelle finale</title>
+<!-- Styles du jeu (la bannière de base est le vrai plateHtml), puis ceux des deux premiers tours (présentation et animations communes). -->
+<link rel="stylesheet" href="../../css/app.css">
+<link rel="stylesheet" href="../../css/profile.css">
+<link rel="stylesheet" href="./labo-effets.css">
+<link rel="stylesheet" href="./labo-effets-2.css">
+<link rel="stylesheet" href="./labo-effets-3.css">
+</head>
+<body class="le-body">
+<main class="le le3" id="le3-root">
+  <header class="le-head">
+    <h1>Effets de bannière : l’échelle finale</h1>
+    <p>Pour chaque effet que tu as gardé, ses niveaux du plus faible au plus fort, avec sous chacun le palier qui le débloquerait. Une seule taille de bannière, la grande : c’est aussi celle du classement.</p>
+    <div class="le-bar" role="group" aria-label="Réglages de l’aperçu">
+      <button class="le-btn" type="button" id="le3-motion" aria-pressed="true">Mouvement : oui</button>
+    </div>
+  </header>
+  <div id="le3-rows"><p class="le-wait">Chargement…</p></div>
+</main>
+<script type="module">
+import { mount } from './labo-effets-3.js';
+mount(document.getElementById('le3-root'));
+</script>
+</body>
+</html>

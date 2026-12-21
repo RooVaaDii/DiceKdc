@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Labo : effets de bannière, deux décisions</title>
+<!-- Styles du jeu (la bannière de base est le vrai plateHtml), puis ceux des tours précédents (présentation et animations communes). -->
+<link rel="stylesheet" href="../../css/app.css">
+<link rel="stylesheet" href="../../css/profile.css">
+<link rel="stylesheet" href="./labo-effets.css">
+<link rel="stylesheet" href="./labo-effets-2.css">
+<link rel="stylesheet" href="./labo-effets-3.css">
+<link rel="stylesheet" href="./labo-effets-decision.css">
+</head>
+<body class="le-body led-body">
+<main class="le led" id="led-root">
+  <header class="le-head">
+    <h1>Effets de bannière : deux décisions</h1>
+    <p class="led-lead">Deux choses à trancher : l’étoile de la Lueur dorée, et le givre.</p>
+    <div class="le-bar" role="group" aria-label="Réglages de l’aperçu">
+      <button class="le-btn" type="button" id="led-motion" aria-pressed="true">Mouvement : oui</button>
+    </div>
+  </header>
+  <div id="led-rows"><p class="le-wait">Chargement…</p></div>
+</main>
+<script type="module">
+import { mount } from './labo-effets-decision.js';
+mount(document.getElementById('led-root'));
+</script>
+</body>
+</html>

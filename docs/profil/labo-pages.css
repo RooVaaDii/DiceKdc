@@ -1,0 +1,212 @@
+/* =============================================================================
+   Labo « Classement et profil » (docs/profil/labo-pages.js). Tout est préfixé lp-.
+   Deux sortes de règles :
+     - la présentation du labo (écrans de téléphone, légendes, tableau de mesures) ;
+     - les propositions, écrites pour être portées telles quelles : bannière fine du classement
+       (.lp-slim → css/profile.css, .plate-slim), rangées du classement (.lp-row), page profil (.lp-show,
+       .lp-pro-h), fenêtre « Ma bannière » (.lp-ed).
+   ============================================================================= */
+
+.lp { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; }
+.lp-intro { padding: 18px 0 4px; }
+.lp-title { margin: 0; font: 700 clamp(28px, 4vw, 38px) / 1.1 var(--font-display); }
+.lp-intro p, .lp-lead { max-width: 70ch; margin: 8px 0 0; color: var(--muted); }
+.lp-sec { display: grid; grid-template-columns: minmax(0, 1fr); gap: 18px; padding: 26px 0 10px; }
+.lp-sec + .lp-sec { border-top: 1px dashed var(--line); }
+.lp-h { margin: 0; font: 700 30px / 1.1 var(--font-display); }
+.lp-h4 { margin: 8px 0 0; font: 700 22px / 1.15 var(--font-display); }
+.lp-wait { color: var(--muted); font-style: italic; }
+
+/* galerie : une colonne par écran (391 px, cadre compris), deux par rangée sur un bureau */
+.lp-gal { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 391px), 1fr)); gap: 34px 40px; align-items: start; }
+.lp-gal-wide { grid-template-columns: minmax(0, 900px); }
+.lp-fig { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; min-width: 0; margin: 0; }
+.lp-fig figcaption { display: grid; gap: 4px; max-width: 46ch; }
+.lp-fig-wide figcaption { max-width: 70ch; }
+.lp-fig figcaption b { font: 700 19px / 1.2 var(--font-display); }
+.lp-fig figcaption p { margin: 0; font-size: 15px; line-height: 1.45; color: var(--muted); }
+.lp-tag { justify-self: start; padding: 2px 10px; border-radius: 999px; font: 600 13px / 1.5 var(--font-label); }
+.lp-tag-now { background: var(--zone-2); color: var(--ink); }
+.lp-tag-new { background: var(--accent); color: var(--on-accent); }
+
+/* mise à l'échelle : la largeur logique est gardée (mesures justes), le dessin se réduit sur écran étroit */
+.lp-fit { min-width: 0; width: 100%; max-width: calc(var(--fw, 391) * 1px); overflow: clip; overflow-clip-margin: 24px; }
+.lp-fit[data-w="391"] { --fw: 391; }
+.lp-fit[data-w="336"] { --fw: 336; }
+.lp-fit[data-w="900"] { --fw: 900; }
+.lp-fit-in { width: max-content; transform-origin: 0 0; }
+
+/* téléphone : écran de --sw × --sh, cadre de noyer de 8 px */
+.lp-phone { padding: 8px; border-radius: 40px; background: linear-gradient(160deg, #4a2418, #2a120b 60%); box-shadow: 0 1px 0 rgba(255, 255, 255, 0.18) inset, 0 18px 36px -18px rgba(59, 26, 18, 0.55); }
+.lp-screen { position: relative; width: var(--sw, 375px); height: var(--sh, 740px); overflow: hidden; border-radius: 32px; background: var(--bg); color: var(--ink); font: 500 var(--fs-15) / 1.4 var(--font); }
+.lp-scroll { height: 100%; overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; }
+.lp-scroll::-webkit-scrollbar { display: none; }
+.lp-screen .pane { padding-top: 22px; }
+
+/* règles du téléphone du jeu (sous 620 px), rejouées dans l'écran : la page du labo est large */
+.lp-screen .troph-row.is-plate { padding-right: max(4px, calc(8.3% - 17px)); }
+.lp-screen .pro-show { padding-inline: max(10px, calc(7.7% - 13.5px)); }
+.lp-screen .pro-group { content-visibility: visible; }
+
+/* mesures : hors de la vue, mises en page quand même */
+.lp-measure { position: absolute; width: 0; height: 0; overflow: hidden; }
+.lp-mscreen { height: auto; }
+.lp-measures { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; }
+.lp-tablewrap { overflow-x: auto; }
+.lp-table { width: 100%; min-width: 640px; border-collapse: collapse; font-size: 15px; font-variant-numeric: tabular-nums lining-nums; }
+.lp-table th, .lp-table td { padding: 8px 10px; text-align: left; vertical-align: top; border-bottom: 1px solid var(--line); }
+.lp-table thead th { font: 600 14px / 1.2 var(--font-label); color: var(--muted); border-bottom-color: var(--line-2); }
+.lp-table tbody th { font: 700 20px / 1.1 var(--font-display); }
+.lp-limit { max-width: 70ch; margin: 0; padding: 12px 14px; border-radius: 12px; background: rgba(176, 125, 34, 0.14); box-shadow: inset 0 0 0 1px rgba(176, 125, 34, 0.45); }
+
+/* =============================================================================
+   Proposition : classement
+   ============================================================================= */
+
+/* la liste prend toute la largeur de l'écran ; chaque rangée garde de chaque côté la place de l'effet le plus large
+   (27 unités sur 300, soit 9 % de la bannière) : 7,6 % de l'écran. Le rang est posé dans la marge de gauche. */
+.lp-rk-list { margin: 0 -16px; padding: 0; list-style: none; }
+.lp-row { position: relative; padding: 3px 7.6% 0; }
+.lp-row .tr-plate { display: block; width: 100%; }
+.lp-pos { position: absolute; z-index: 1; left: 0; top: 50%; width: 7.6%; translate: 0 -30%; text-align: center; font: 600 17px / 1 var(--font-display); color: var(--muted); pointer-events: none; text-shadow: 0 0 3px var(--bg), 0 0 3px var(--bg); }
+.lp-row:first-child .lp-pos { color: var(--accent); }
+
+/* bannière fine proposée (même boîte 300 × 52) : médailles dans un plateau creusé, 8 % d'air à droite ;
+   le nom garde au moins 4,8 % de la largeur (au-delà, il est coupé : d'où la limite de pseudo) */
+.lp-slim .plate-sep-1 { left: 32.2cqw; }
+.lp-slim .plate-sep-2 { display: none; }
+.lp-slim .plate-main { left: 34.2cqw; width: 32.6cqw; }
+.lp-slim .plate-name { font-size: clamp(4.8cqw, 52cqw / var(--n), 5.6cqw); }
+.lp-slim .plate-medals {
+  left: 68.6cqw; width: 23.4cqw; top: calc(50% + 0.9cqw); transform: translateY(-50%);
+  padding: 1.1cqw 1.5cqw; border-radius: 1.6cqw;
+  background: rgba(14, 6, 3, 0.26);
+  box-shadow: inset 0 0.45cqw 0.9cqw rgba(0, 0, 0, 0.35), inset 0 0 0 0.25cqw rgba(255, 236, 190, 0.18), 0 0.25cqw 0 rgba(255, 236, 190, 0.12);
+}
+.lp-slim.is-light .plate-medals { background: rgba(59, 26, 18, 0.12); box-shadow: inset 0 0.45cqw 0.9cqw rgba(59, 26, 18, 0.22), inset 0 0 0 0.25cqw rgba(59, 26, 18, 0.25), 0 0.25cqw 0 rgba(255, 255, 255, 0.4); }
+.lp-slim .plate-medals li { width: 5.6cqw; }
+/* cadres à cimier (or, royal) : le texte descend, le plateau aussi */
+.lp-slim.fr-or .plate-medals, .lp-slim.fr-royal .plate-medals { top: calc(50% + 1.6cqw); }
+
+/* variante B : gabarit 300 × 57 (à porter : H = 57 dans plate.js ; ici le cadre de 52 est étiré) et buste plus grand */
+.lp-slim-b.plate-slim { aspect-ratio: 300 / 57; }
+.lp-slim-b .plate-head { left: 9.8cqw; width: 22.6cqw; height: 22.6cqw; }
+.lp-slim-b .plate-name { font-size: clamp(4.8cqw, 54cqw / var(--n), 5.9cqw); }
+.lp-slim-b .plate-troph { font-size: 4.7cqw; }
+
+/* =============================================================================
+   Proposition : page profil
+   ============================================================================= */
+
+.lp-show { gap: 14px; }
+.lp-edit-btn { gap: 8px; text-decoration: none; }
+.lp-edit-btn .icon { width: 20px; height: 20px; }
+/* titre de rubrique de la page (Statistiques, Mes exploits, Mes campagnes) : même voix que les titres du panneau */
+.pane .lp-pro-h { margin: 14px 0 -2px; font-size: 26px; }
+.lp-sub { margin: 4px 0 0; font: 600 var(--fs-15) / 1.2 var(--font-label); color: var(--muted); }
+.lp-pro .pro-rules .pro-rule-btn { min-height: 56px; }
+.lp-pro .pro-node { min-height: 44px; }
+.lp-pro .pro-camp .btn-sm { min-height: 44px; }
+
+/* =============================================================================
+   Proposition : fenêtre « Ma bannière »
+   ============================================================================= */
+
+/* au téléphone : feuille plein écran (un liseré du profil reste visible derrière, assombri) */
+.lp-host-phone { position: absolute; inset: 0; }
+.lp-sheetback { position: absolute; inset: 0; background: linear-gradient(#8a6a58, #6b4a3c); }
+.lp-ed-phone {
+  position: absolute; inset: 16px 0 0; display: grid; grid-template-rows: auto auto minmax(0, 1fr) auto;
+  background: var(--bg); border-radius: 22px 22px 0 0; box-shadow: 0 -2px 0 var(--ink), 0 -10px 30px rgba(59, 26, 18, 0.25);
+}
+.lp-ed-top { display: grid; justify-items: center; padding: 8px 16px 0; }
+.lp-ed-top .sheet-grab { margin-bottom: 4px; }
+.lp-ed-title { margin: 0; font: 700 24px / 1.15 var(--font-display); }
+
+/* aperçu : toujours visible, au-dessus des choix ; la place de l'effet est laissée de chaque côté */
+.lp-ed-prev { position: relative; z-index: 2; padding: 6px 30px 10px; background: var(--bg); box-shadow: 0 8px 10px -10px rgba(59, 26, 18, 0.45); }
+.lp-ed-note {
+  position: absolute; left: 50%; bottom: -14px; z-index: 3; width: max-content; max-width: calc(100% - 24px); margin: 0; padding: 6px 12px;
+  border-radius: 999px; background: var(--ink); color: var(--bg); font-size: var(--fs-13); line-height: 1.25; text-align: center;
+  transform: translateX(-50%); opacity: 0; pointer-events: none; transition: opacity 160ms var(--ease);
+}
+.lp-ed-note.is-on { opacity: 1; }
+.lp-ed-cap { margin: 10px 0 0; font: 600 var(--fs-13) / 1.2 var(--font-label); color: var(--muted); }
+
+.lp-ed-scroll { min-height: 0; overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain; padding: 14px 16px 18px; scrollbar-width: thin; }
+.lp-rub + .lp-rub { margin-top: 18px; }
+.pane .lp-rub-h, .lp-rub-h { display: flex; align-items: center; gap: 8px; margin: 0 0 8px; font: 700 20px / 1.15 var(--font-display); }
+.lp-rub-h::before { content: ""; width: 16px; height: 16px; flex: none; background: var(--lys-rust) center / contain no-repeat; }
+.lp-ed .pro-grid { margin-top: 4px; }
+.lp-ed .sw { min-height: 44px; }
+.lp-need { display: block; max-width: 100%; font: 500 var(--fs-13) / 1.15 var(--font); color: var(--muted); }
+.lp-ed .sw.is-locked > .lp-need { opacity: 1; filter: none; }
+.lp-ed .pro-targets { margin-bottom: 6px; }
+
+/* têtes (mêmes règles que css/setup.css, que la coquille ne charge pas) */
+.lp-head-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); gap: 10px 6px; margin-top: 10px; }
+.lp-head-grid .head-pick { position: relative; display: grid; justify-items: center; gap: 4px; min-height: 44px; padding: 6px 2px; border: 0; border-radius: 12px; background: none; color: var(--ink); font: 600 13px / 1.1 var(--font); }
+.lp-head-grid .head-pick .head { width: 72px; }
+.lp-head-grid .head-pick[aria-pressed="true"] { background: rgba(168, 52, 31, 0.15); }
+.lp-head-grid .head-pick[aria-pressed="true"] span { color: var(--accent); }
+.lp-head-grid .head-pick.is-locked > span:not(.head-lock) { color: var(--muted); }
+.lp-head-grid .head-lock { position: absolute; top: 4px; right: calc(50% - 40px); display: grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; background: var(--ink); color: var(--bg); box-shadow: 0 0 0 2px var(--bg); }
+.lp-head-grid .head-lock .icon { width: 15px; height: 15px; }
+.lp-head-grid .head-need { max-width: 84px; font: 500 var(--fs-13) / 1.15 var(--font); color: var(--muted); text-align: center; }
+
+/* nom affiché, avec le compteur de la limite */
+.lp-name { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 4px 10px; }
+.lp-name > span { grid-column: 1 / -1; font: 600 var(--fs-15) / 1.2 var(--font-label); color: var(--muted); }
+.lp-name .input { font-family: var(--font-display); font-size: 20px; }
+.lp-count { font-size: var(--fs-13); color: var(--muted); }
+
+/* pied : onglets (variante A) puis Annuler / Enregistrer, à portée du pouce */
+.lp-ed-foot { display: grid; gap: 6px; padding: 8px 12px 12px; background: var(--bg); box-shadow: 0 -1px 0 var(--line); }
+.lp-ed-tabs { padding: 0; }
+.lp-ed-tabs > button { padding: 0 4px; font-size: 14px; }
+.lp-ed-actions { display: grid; grid-template-columns: 1fr 1.4fr; gap: 8px; }
+
+/* accordéon : une ligne par rubrique, le choix en cours à droite */
+.lp-acc { display: grid; gap: 6px; }
+.lp-acc-t { margin: 0; font: inherit; }
+.pane .lp-acc-t::before { display: none; }
+.lp-acc-h {
+  display: grid; grid-template-columns: auto minmax(0, 1fr) 22px; align-items: center; gap: 10px; width: 100%; min-height: 52px; padding: 4px 10px 4px 14px;
+  border: 0; border-radius: 12px; background: var(--zone); color: var(--ink); text-align: left;
+}
+.lp-acc-h b { font: 700 19px / 1.1 var(--font-display); }
+.lp-acc-v { display: flex; align-items: center; justify-content: flex-end; gap: 6px; min-width: 0; font-size: 14px; color: var(--muted); white-space: nowrap; overflow: hidden; }
+.lp-acc-v > span { overflow: hidden; text-overflow: ellipsis; }
+.lp-acc-head { width: 34px; margin: -6px 0 -2px; }
+.lp-acc-medal { width: 22px; height: 26px; }
+.lp-acc-dots { display: inline-flex; gap: 4px; }
+.lp-chev { width: 22px; height: 22px; color: var(--muted); transition: transform 200ms var(--ease); }
+.lp-acc-h[aria-expanded="true"] { background: var(--zone-2); }
+.lp-acc-h[aria-expanded="true"] .lp-chev { transform: rotate(180deg); }
+.lp-acc-h:focus-visible, .lp-edit-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.lp-acc-b { padding: 10px 2px 12px; }
+
+/* sur ordinateur : fenêtre de 900 px, aperçu à gauche, choix à droite */
+.lp-deskframe { width: 900px; padding: 28px 0; border-radius: 18px; background: radial-gradient(120% 90% at 30% 0, #8a6a58, #5a3a2e); }
+.lp-host-desk { width: 900px; }
+.lp-desk {
+  display: grid; grid-template-rows: auto minmax(0, 1fr) auto; width: 820px; height: 620px; margin: 0 auto;
+  border-radius: 18px; background: var(--bg); box-shadow: 0 0 0 2px var(--ink), 0 24px 50px -20px rgba(30, 12, 6, 0.7); overflow: hidden;
+}
+.lp-desk .lp-ed-top { justify-items: start; padding: 16px 24px 10px; box-shadow: 0 1px 0 var(--line); }
+.lp-desk-body { display: grid; grid-template-columns: 340px minmax(0, 1fr); min-height: 0; }
+.lp-desk-side { min-height: 0; padding: 18px 0; background: rgba(116, 81, 63, 0.06); box-shadow: 1px 0 0 var(--line); }
+.lp-desk .lp-ed-prev { padding: 8px 32px; background: none; box-shadow: none; }
+.lp-desk .lp-ed-note { position: static; width: auto; max-width: none; margin-top: 16px; transform: none; border-radius: 12px; }
+.lp-desk-main { display: grid; grid-template-rows: auto minmax(0, 1fr); min-height: 0; }
+.lp-desk.lp-v-acc .lp-desk-main { grid-template-rows: minmax(0, 1fr); }
+.lp-desk .lp-ed-tabs { margin: 14px 18px 0; }
+.lp-desk .lp-ed-scroll { padding: 14px 18px 20px; }
+.lp-desk .pro-grid-frame, .lp-desk .pro-grid-decor, .lp-desk .pro-grid-fx { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.lp-desk .lp-ed-foot { justify-items: end; padding: 12px 24px; }
+.lp-desk .lp-ed-actions { grid-template-columns: auto auto; }
+.lp-desk .lp-ed-actions .btn { min-width: 140px; }
+
+@media (prefers-reduced-motion: reduce) {
+  .lp-chev, .lp-ed-note { transition: none; }
+}
