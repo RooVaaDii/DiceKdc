@@ -5,7 +5,8 @@
 // tapis (connexion perdue, délais dépassés) ; ni Annuler, ni Trou de bite, ni vidage de la sélection (le serveur ne
 // connaît que lancer, garder un dé, relancer, encaisser, rien ne marque, et Fion). Fion (PROTO 2) : bouton chez les
 // deux joueurs, une fois les dés posés, quel que soit le tour ; le premier qui le touche (core.online.intent).
-// Provocations (js/ui/taunts.js) : bouton à la place d'Annuler ; leurs bulles s'ancrent sur [data-taunt-seat].
+// Provocations (js/ui/taunts.js) : en duel, bouton à la place d'Annuler ; à une table (core.live), bouton dans la case
+// libre à droite du menu (Annuler reste) ; leurs bulles s'ancrent sur [data-taunt-seat] (index du joueur).
 //
 // Contrat avec app.js : render(game, core) -> html, after(game, core), actions { 'game-*' },
 // onAct(), settle(), leave(), busyUntil() (fin du lancer affiché, les bots attendent), rollsShown().
@@ -205,6 +206,7 @@ function scoreboard(core, g) {
   const me = core.mySeat();
   const duel = g.players.length === 2;
   const online = isOnlineGame(g);
+  const anchors = online || taunts.tableOn(core); // cases où montent les bulles des provocations
   const items = g.players
     .map((p, i) => {
       const on = i === g.current;
@@ -216,7 +218,7 @@ function scoreboard(core, g) {
       const mine = i === me ? '<span class="score-me">vous</span>' : '';
       const name = `<span class="score-name">${start}${bot}<span class="score-n">${core.esc(p.name)}</span>${mine}</span>`;
       const crest = headHtml(core.headOf(p), `score-crest${on ? ' on' : ''}`).replace(/<\/span>$/, `${start}${bot}${mine}</span>`);
-      return `<button class="score ${on ? 'is-current' : ''} ${last ? 'is-last' : ''}${duel ? ` duel-${i ? 'r' : 'l'}` : ''}" type="button" data-key="p${i}" data-act="game-profile" data-i="${i}"${online ? ` data-taunt-seat="${i}"` : ''} ${on ? 'aria-current="true"' : ''} aria-label="${core.esc(p.name)}${i === g.starter ? ' (a commencé)' : ''}, ${core.fmt(p.score)} points${last ? ', dernier tour' : ''}">
+      return `<button class="score ${on ? 'is-current' : ''} ${last ? 'is-last' : ''}${duel ? ` duel-${i ? 'r' : 'l'}` : ''}" type="button" data-key="p${i}" data-act="game-profile" data-i="${i}"${anchors ? ` data-taunt-seat="${i}"` : ''} ${on ? 'aria-current="true"' : ''} aria-label="${core.esc(p.name)}${i === g.starter ? ' (a commencé)' : ''}, ${core.fmt(p.score)} points${last ? ', dernier tour' : ''}">
         ${crest}<span class="score-txt">${name}<span class="score-pts" data-pts="${p.score}">${core.fmt(p.score)}</span></span>${clockHtml(core, g, i)}
       </button>`;
     });
@@ -224,6 +226,7 @@ function scoreboard(core, g) {
   const board = duel ? `${items[0]}<span class="duel-vs">${pennant('VS')}</span>${items[1]}` : items.join('');
   return `<header class="game-top">
     <button id="game-burger" class="icon-btn" type="button" data-act="menu-open" aria-haspopup="dialog" aria-label="Menu de la partie">${core.ico('menu')}</button>
+    ${online ? '' : taunts.openButton(core, 'tt-top')}
     ${`<p class="goal" aria-label="${g.finalRound ? 'Dernier tour' : `Objectif ${core.fmt(g.target)} points`}">${lys('goal-lys')}${g.finalRound ? '<span class="goal-last">Dernier tour</span>' : `<span class="goal-k">Objectif</span> <span class="goal-v num">${core.fmt(g.target)}</span>`}${lys('goal-lys')}</p>`}
     <button class="icon-btn sel-open" type="button" data-act="game-bareme" aria-haspopup="dialog" aria-label="Barème des points">${core.ico('book')}</button>
     ${online ? taunts.openButton(core) || '<span class="icon-btn ol-no-undo" aria-hidden="true"></span>' : `<button id="btn-undo" class="icon-btn" type="button" data-act="undo" ${core.canUndo() ? '' : 'disabled'} aria-label="Annuler la dernière action">${core.ico('undo')}</button>`}

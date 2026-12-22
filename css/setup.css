@@ -35,6 +35,39 @@
 .setup-chips { gap: 8px; }
 .chip-troph { display: inline-flex; align-items: center; gap: 2px; font-size: var(--fs-13); }
 .setup-note.card { padding: 6px 8px 6px 16px; }
+
+/* ordre des joueurs (js/ui/setup.js) : une poignée en tête de ligne. Elle seule bloque le défilement au doigt
+   (touch-action) ; la ligne levée suit le pointeur, les autres glissent vers leur nouvelle place. */
+.p-row:has(> .p-grip) { padding-left: 0; }
+.p-grip { color: var(--muted); cursor: grab; touch-action: none; -webkit-touch-callout: none; border-radius: 12px; }
+.p-grip .icon { width: 20px; height: 20px; }
+.p-list.is-sorting > .p-row { position: relative; transition: transform 160ms var(--ease); }
+.p-list.is-sorting > .p-row.is-lifted {
+  z-index: 1;
+  transition: none;
+  background: linear-gradient(var(--zone-2), var(--zone-2)) var(--bg);
+  box-shadow: 0 10px 18px -8px rgba(59, 26, 18, 0.4);
+}
+.p-list.is-sorting .p-grip { cursor: grabbing; }
+.p-row.is-lifted .p-grip { color: var(--accent); }
+.p-said { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+@media (prefers-reduced-motion: reduce) {
+  .p-list.is-sorting > .p-row { transition: none; }
+}
+/* téléphone : la poignée prend sa place sur les espaces, puis sur la puce du bot (son tempérament sans l'icône
+   sous 400 px ; à 320 px, l'icône seule, le tempérament restant dans le libellé du bouton) */
+@media (max-width: 479px) {
+  .p-row { gap: 4px; }
+}
+@media (max-width: 399px) {
+  .p-row .p-bot { flex: none; padding: 0 10px; }
+  .p-row .p-bot > .icon { display: none; }
+}
+@media (max-width: 359px) {
+  .p-row .p-bot { width: 44px; padding: 0; justify-content: center; }
+  .p-row .p-bot > .icon { display: block; }
+  .p-row .p-bot > span { display: none; }
+}
 .opt > .hint { font: 700 var(--fs-15) / 1.2 var(--font-label); letter-spacing: 0.04em; color: var(--muted); }
 .table-banner { padding: 6px 8px 6px 16px; }
 

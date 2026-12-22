@@ -33,6 +33,7 @@ import { bankFx, farkleFx, bankBusyUntil } from './ui/bank-fx.js';
 import { playIntro, introBusyUntil } from './ui/intro.js';
 import * as keys from './ui/keys.js';
 import { isDesk, onTier } from './ui/wide.js';
+import * as nav from './ui/nav.js';
 
 const $app = document.getElementById('app');
 
@@ -67,13 +68,20 @@ const viewOf = (screen) => ({ setup: setupView, over: overView, draft: draftView
 // leur défilement d'eux-mêmes ; s'il a fallu en recréer un, sa position est remise.
 const SCROLLERS = '.screen, [data-scroll]';
 let shownScreen = null;
-function setApp(html, screen) {
+function setApp(html, screen, tr) {
+  // changement de page (js/ui/nav.js) : l'ancienne page est déjà détachée, contenu neuf, nav.finish la fait glisser
+  if (tr) {
+    $app.innerHTML = html;
+    return;
+  }
   if (screen !== shownScreen) {
     // nouvel écran : contenu neuf, fondu court
     $app.innerHTML = html;
     $app.firstElementChild?.classList.add('screen-in');
     return;
   }
+  // calques d'une transition en cours : hors de #app le temps du morph (il les retirerait)
+  const layers = nav.lift();
   const kept = [...$app.querySelectorAll(SCROLLERS)].map((el) => [el, el.scrollTop]);
   // même écran : mise à jour sur place
   morphHtml($app, html);
@@ -81,6 +89,7 @@ function setApp(html, screen) {
   kept.forEach(([el, top], i) => {
     if (top && !el.isConnected && now[i]) now[i].scrollTop = top;
   });
+  nav.drop(layers);
 }
 
 function render() {
@@ -93,7 +102,10 @@ function render() {
   // retour à l'écran Jouer : le joueur de l'appareil reprend la première place
   if (screen === 'setup' && shownScreen && shownScreen !== 'setup' && !testMode) meView.ensureMe(core);
   if (shownScreen === screen) view.before?.(g, core);
-  setApp(view.render(g, core), screen);
+  const html = view.render(g, core);
+  // page de navigation qui change (accueil ↔ mode, Ossuaire…) : glissement (js/ui/nav.js)
+  const tr = nav.prepare(html);
+  setApp(html, screen, tr);
   const prevScreen = shownScreen;
   shownScreen = screen;
   view.after?.(g, core);
@@ -105,6 +117,7 @@ function render() {
   keepAwake(!!g && g.phase !== 'over');
   scheduleBot();
   askSeat();
+  nav.finish(tr);
 }
 
 /** Table partagée : dès qu'un autre appareil est là, celui-ci choisit son joueur (une fois). */
@@ -579,6 +592,7 @@ configure({
   onAct: () => gameView.onAct?.(),
   onUndo: () => gameView.settle?.(),
   onLive,
+  onLiveTaunt: () => taunts.onTaunt(core, 'table'),
   onOnline,
   onPane,
   onStart: (g) => !testMode && playIntro(g),
@@ -596,6 +610,10 @@ if (testMode) {
     },
     act: (fn, ...args) => core.act(fn, ...args),
     core,
+    /** Changements de page et geste retour (js/ui/nav.js). */
+    get nav() {
+      return nav.state();
+    },
     /** Duel en ligne : redessin après un changement de core.online (scripts de test qui le simulent). */
     onOnline: (kind) => onOnline(kind),
     /** Lancers animés par l'écran de jeu (nombre) : un nouveau lancer à l'écran l'augmente de 1. */
@@ -625,6 +643,7 @@ async function boot() {
   initShell();
   mergeActions();
   keys.initKeys(core, { onTab });
+  nav.init({ app: $app, pane: document.getElementById('pane') });
   onTier(onTierChange);
   document.body.dataset.tab = 'jouer';
   render();

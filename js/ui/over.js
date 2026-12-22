@@ -4,6 +4,7 @@
 import * as G from '../game.js';
 import { headHtml } from '../heads.js';
 import { isOnlineOver, overHtml as onlineOverHtml } from './online.js';
+import { openButton as tauntButton, tableOn } from './taunts.js';
 
 /** Écarts de trophées connus pour cette partie : pid ou nom -> delta ; et l'état de l'envoi. */
 export function deltasOf(g, core) {
@@ -49,9 +50,12 @@ export function render(g, core) {
   const winners = g.winners.map((i) => esc(g.players[i].name));
   const tie = winners.length > 1;
   const trophies = deltasOf(g, core);
+  // table (core.live) : provocations, bulles sur la ligne de leur joueur (index dans la partie), bouton en haut à droite
+  const anchors = tableOn(core);
   const list = ranks
     .map((p) => {
-      return `<li class="row rk ${p.rank === 1 ? 'first' : ''}">
+      const i = anchors && Number.isInteger(p.index) ? p.index : -1;
+      return `<li class="row rk ${p.rank === 1 ? 'first' : ''}"${i >= 0 ? ` data-taunt-seat="${i}"` : ''}>
         <span class="rk-pos num">${p.rank}</span>
         ${headHtml(core.headOf(p), `rk-head${p.rank === 1 ? ' on' : ''}`)}
         <span class="row-main"><span class="rk-name">${p.bot ? `${core.ico('bot', 'rk-bot')} ` : ''}${esc(p.name)}</span>
@@ -64,6 +68,7 @@ export function render(g, core) {
   return `
   <main class="screen over players-${g.players.length}">
     <header class="stack over-head" style="--gap:4px">
+      ${anchors ? tauntButton(core, 'tt-over-open') : ''}
       <h1 class="t-32 over-title">${tie ? 'Égalité' : `${winners[0]} gagne`}</h1>
       <p class="muted over-sub">${tie ? `${winners.join(' et ')} se partagent la victoire` : 'Victoire'}, objectif ${fmt(g.target)}</p>
     </header>

@@ -1,5 +1,5 @@
 // Service worker : tout est mis en cache pour jouer hors ligne.
-const CACHE = 'des-de-taverne-v98-fion-provocations-3';
+const CACHE = 'des-de-taverne-v100-pages';
 // Liste générée depuis le disque par tools/assets/gen-precache.cjs : ne pas éditer à la main.
 // precache:start
 const ASSETS = [
@@ -15,6 +15,7 @@ const ASSETS = [
   'css/camp-start.css',
   'css/game.css',
   'css/keys.css',
+  'css/nav.css',
   'css/online.css',
   'css/ossuaire-combat.css',
   'css/ossuaire-decor.css',
@@ -109,6 +110,7 @@ const ASSETS = [
   'js/ui/mine.js',
   'js/ui/modals.js',
   'js/ui/morph.js',
+  'js/ui/nav.js',
   'js/ui/online.js',
   'js/ui/ossuaire.js',
   'js/ui/ossuaire/art.js',

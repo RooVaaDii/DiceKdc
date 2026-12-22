@@ -1,0 +1,43 @@
+/* =============================================================================
+   Changements de page (js/ui/nav.js) : glissement entre pages de navigation et geste retour.
+
+   #app[data-nav="fwd|back|drag"]  transition en cours (aller, retour, page qui suit le doigt)
+   #app[data-nav-back]             la page a un bouton retour : le geste est possible, le navigateur ne garde que
+                                   le défilement vertical et le zoom (posé avant tout toucher)
+   #app[data-nav-fill]             tablette : la page en mouvement prend toute la largeur, son contenu ne bouge pas
+   #app[data-nav-paint]            la page en mouvement reçoit le fond de <body> (--nav-bg), sinon elle est transparente
+   .nav-layer.nav-ghost            page quittée (son nœud), posée sous ou sur la page ; .nav-dim : voile entre les deux
+   #pane[data-nav="drag"]          profil ouvert depuis le classement : la page suit le doigt
+   Mouvement réduit : nav.js ne pose aucun glissement (fondu court), rien ici à neutraliser.
+   ============================================================================= */
+
+#app[data-nav-back] > .screen,
+#pane:has(.pf-back) { touch-action: pan-y pinch-zoom; }
+
+#app[data-nav] { isolation: isolate; }
+#app[data-nav-fill] > .screen {
+  max-width: none !important;
+  padding-left: var(--nav-pl) !important;
+  padding-right: var(--nav-pr) !important;
+}
+#app[data-nav-paint] > .screen { background-color: var(--nav-bg); }
+#app[data-nav="fwd"] > .screen,
+#app[data-nav="drag"] > .screen { box-shadow: -8px 0 24px -8px rgba(59, 26, 18, 0.32); }
+#app[data-nav="drag"] > .screen { transform: translateX(var(--nav-x, 0px)); will-change: transform; }
+
+.nav-layer { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+.nav-layer.nav-dim { background: rgba(43, 24, 16, 0.14); opacity: 0; }
+#app[data-nav="fwd"] > .nav-layer,
+#app[data-nav="drag"] > .nav-layer { z-index: -1; }
+#app[data-nav="back"] > .nav-ghost { z-index: 1; box-shadow: -8px 0 24px -8px rgba(59, 26, 18, 0.32); }
+#app[data-nav="back"] > .nav-dim { z-index: 0; }
+/* page posée dans un calque : ses animations d'entrée ne rejouent pas (nœud déplacé), elles sont déjà finies */
+.nav-layer * { animation-delay: -60s !important; transition: none !important; }
+
+#pane[data-nav="drag"] { overflow-x: hidden; }
+#pane[data-nav="drag"] > .pane {
+  transform: translateX(var(--nav-x, 0px));
+  will-change: transform;
+  background: var(--bg);
+  box-shadow: -8px 0 24px -8px rgba(59, 26, 18, 0.32);
+}

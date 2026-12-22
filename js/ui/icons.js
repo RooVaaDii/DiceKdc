@@ -33,6 +33,8 @@ const PATHS = {
   reroll: '<path d="M19.5 10.5A7.7 7.7 0 0 0 6 7.2L4.5 9"/><path d="M4.5 4v5h5"/><path d="M4.5 13.5A7.7 7.7 0 0 0 18 16.8l1.5-1.8"/><path d="M19.5 20v-5h-5"/>',
   lock: '<rect x="5" y="10.5" width="14" height="10" rx="2.5"/><path d="M8 10.5V8a4 4 0 0 1 8 0v2.5"/><path d="M12 14.5v2.5"/>',
   edit: '<path d="M4.5 19.5l1-4.5L15.8 4.7a2.1 2.1 0 0 1 3 3L8.5 18z"/><path d="M13.5 7l3 3"/>',
+  // poignée de déplacement (ordre des joueurs, js/ui/setup.js) : deux colonnes de trois points
+  grip: '<g fill="currentColor" stroke="none"><circle cx="9" cy="6" r="1.6"/><circle cx="15" cy="6" r="1.6"/><circle cx="9" cy="12" r="1.6"/><circle cx="15" cy="12" r="1.6"/><circle cx="9" cy="18" r="1.6"/><circle cx="15" cy="18" r="1.6"/></g>',
   gear: '<circle cx="12" cy="12" r="3.2"/><path d="M12 2.8l1.6 2.4 2.8-.8.4 2.9 2.7 1.1-1.3 2.6 1.3 2.6-2.7 1.1-.4 2.9-2.8-.8L12 21.2l-1.6-2.4-2.8.8-.4-2.9-2.7-1.1L5.8 13 4.5 10.4l2.7-1.1.4-2.9 2.8.8z"/>',
   // campagne (js/ui/camp/kit.js) : moins, pièces, fiole, XP, cicatrice, lit, cœur, bouclier
   minus: '<path d="M5 12h14"/>',

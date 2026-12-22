@@ -28,12 +28,18 @@ const trophyHtml = (core, p) => (p ? `${core.ico('trophy', 'troph-ico')}<b>${cor
 
 const crownIcon = (core, cls = '') => core.ico('star', `crown-ico ${cls}`);
 
+/* Ordre des joueurs (= ordre de jeu) : une poignée par ligne dès deux joueurs. Glisser, ou flèches haut / bas. */
+const canReorder = (setup) => setup.names.length > 1;
+const ordinal = (k) => (k === 1 ? '1re' : `${k}e`);
+const gripLabel = (name, i, n) => `Déplacer ${name}, ${ordinal(i + 1)} position sur ${n} (flèches haut et bas)`;
+
 function row(core, setup, i, value, name) {
   const n = setup.names.length;
   const bot = setup.bots[i];
   const prof = bot ? null : trophiesOf(core, value);
   return `
     <li class="row p-row ${setup.starter === i ? 'is-starter' : ''} ${bot ? 'is-bot' : ''}" data-key="p${i}">
+      ${canReorder(setup) ? `<button class="icon-btn p-grip" type="button" data-i="${i}" aria-label="${core.esc(gripLabel(name, i, n))}">${core.ico('grip')}</button>` : ''}
       <button class="p-head" type="button" data-act="setup-head" data-i="${i}" ${bot ? 'disabled' : ''}
         aria-label="Tête de ${core.esc(value.trim() || name)} (toucher pour changer)">${headHtml(core.headOf(value.trim() || name))}</button>
       <button class="icon-btn p-crown" type="button" data-act="setup-starter" data-i="${i}" aria-pressed="${setup.starter === i}"
@@ -254,6 +260,7 @@ export function render(_game, core) {
       <section class="stack sec-players" aria-labelledby="h-players">
         ${head('h-players', 'Joueurs', `<small class="setup-count num">${n} / ${maxPlayers(m)}</small>`)}
         <ol class="list p-list">${rows}</ol>
+        <p class="p-said" aria-live="polite">${core.esc(said)}</p>
         <p class="hint">Touchez le fanion du joueur qui commence.</p>
         ${adder(core, setup)}
         ${bannerHtml(core)}
@@ -277,8 +284,198 @@ export function render(_game, core) {
   </main>`;
 }
 
-export function after() {
+export function after(_game, core) {
   drawFrames(document.getElementById('app') ?? document);
+  wireReorder(core);
+  // redessin pendant un glisser : le morph a repris classes et styles des lignes, on les repose
+  if (!drag) return;
+  if (!drag.list.isConnected || rowsOf(drag.list).length !== drag.rows.length) endDrag();
+  else if (drag.lifted) {
+    liftStyles();
+    place();
+  }
+}
+
+/* ---------- Ordre des joueurs : glisser la poignée (doigt, souris, stylet) ou flèches haut / bas ----------
+   La poignée seule a touch-action: none (css/setup.css) : ailleurs, le doigt fait défiler la page comme avant.
+   Un toucher sans mouvement ne fait rien ; au-delà de LIFT px, la ligne suit le doigt, les autres s'écartent ;
+   lâchée, core.moveSetupPlayer range noms, bots et fanion d'un coup. Près du bord de la zone qui défile
+   (.screen), elle défile toute seule. */
+
+const LIFT = 6; // px avant que la ligne décolle
+const EDGE = 56; // bande de défilement automatique, en haut et en bas de la partie visible
+const SPEED = 14; // px par image au plus près du bord
+let drag = null; // glisser en cours (gripDown -> endDrag)
+let said = ''; // dernière annonce (aria-live, .p-said) : « Aldric, 3e position sur 4 »
+let coreRef = null;
+let wired = false;
+
+const rowsOf = (list) => [...list.querySelectorAll(':scope > .p-row')];
+
+function wireReorder(core) {
+  coreRef = core;
+  if (wired) return;
+  wired = true;
+  document.addEventListener('pointerdown', gripDown);
+  document.addEventListener('pointermove', gripMove, { passive: false });
+  document.addEventListener('pointerup', gripUp);
+  document.addEventListener('pointercancel', gripCancel);
+  document.addEventListener('lostpointercapture', gripCancel);
+  document.addEventListener('keydown', gripKey);
+}
+
+/** Déplace un joueur, annonce sa nouvelle place, redessine ; au clavier, le focus suit sa poignée. */
+function moveTo(from, to, { focus = false } = {}) {
+  const s = coreRef.moveSetupPlayer(from, to);
+  said = `${rowName(coreRef, to)}, ${ordinal(to + 1)} position sur ${s.names.length}`;
+  coreRef.render();
+  if (focus) document.querySelector(`#app .p-grip[data-i="${to}"]`)?.focus();
+}
+
+/** Zone qui défile autour de la liste (l'écran, .screen), sinon la page. */
+function scrollerOf(el) {
+  for (let p = el.parentElement; p; p = p.parentElement) {
+    const o = getComputedStyle(p).overflowY;
+    if ((o === 'auto' || o === 'scroll') && p.scrollHeight > p.clientHeight) return p;
+  }
+  return document.scrollingElement;
+}
+
+function gripDown(e) {
+  const grip = e.target.closest?.('#app .p-grip');
+  if (!grip || drag || !e.isPrimary || (e.pointerType === 'mouse' && e.button !== 0)) return;
+  e.preventDefault(); // ni sélection de texte ni glisser natif
+  const list = grip.closest('.p-list');
+  const rows = rowsOf(list);
+  const top = list.getBoundingClientRect().top;
+  drag = {
+    id: e.pointerId,
+    grip,
+    list,
+    rows,
+    from: Number(grip.dataset.i),
+    to: Number(grip.dataset.i),
+    tops: rows.map((r) => r.getBoundingClientRect().top - top), // places d'origine, dans la liste
+    hs: rows.map((r) => r.offsetHeight),
+    startY: e.clientY,
+    grabY: e.clientY - top,
+    y: e.clientY,
+    lifted: false,
+    raf: 0,
+    scroller: scrollerOf(list),
+  };
+  try {
+    grip.setPointerCapture(e.pointerId);
+  } catch {
+    /* pointeur déjà relâché */
+  }
+}
+
+function gripMove(e) {
+  if (!drag || e.pointerId !== drag.id) return;
+  drag.y = e.clientY;
+  if (!drag.lifted) {
+    if (Math.abs(e.clientY - drag.startY) < LIFT) return;
+    drag.lifted = true;
+    liftStyles();
+    drag.raf = requestAnimationFrame(tick);
+  }
+  e.preventDefault();
+  place();
+}
+
+function liftStyles() {
+  drag.list.classList.add('is-sorting');
+  drag.rows[drag.from].classList.add('is-lifted');
+}
+
+/** La ligne levée suit le pointeur (bornée à la liste) ; les autres glissent vers leur future place. */
+function place() {
+  const d = drag;
+  const h = d.hs[d.from];
+  const top = d.list.getBoundingClientRect().top;
+  const last = d.rows.length - 1;
+  const span = d.tops[last] + d.hs[last];
+  const dy = Math.max(-d.tops[d.from], Math.min(d.y - top - d.grabY, span - d.tops[d.from] - h));
+  // une ligne voisine cède sa place dès que le bord de la ligne levée passe son milieu
+  const at = d.tops[d.from] + dy;
+  const half = (k) => d.tops[k] + d.hs[k] / 2;
+  d.to = d.from;
+  for (let k = d.from + 1; k <= last && at + h > half(k); k++) d.to = k;
+  for (let k = d.from - 1; k >= 0 && at < half(k); k--) d.to = k;
+  const order = d.rows.map((_, k) => k);
+  order.splice(d.to, 0, ...order.splice(d.from, 1));
+  let y = d.tops[0];
+  for (const k of order) {
+    d.rows[k].style.transform = k === d.from ? `translateY(${dy}px)` : y === d.tops[k] ? '' : `translateY(${y - d.tops[k]}px)`;
+    y += d.hs[k];
+  }
+}
+
+/** Défilement automatique : le pointeur près du haut ou du bas de la partie visible (au-dessus de la barre Jouer). */
+function edgeSpeed(d) {
+  const sc = d.scroller;
+  const box = sc === document.scrollingElement ? { top: 0, bottom: innerHeight } : sc.getBoundingClientRect();
+  const top = Math.max(box.top, 0);
+  let bottom = Math.min(box.bottom, innerHeight);
+  const bar = d.list.closest('.screen')?.querySelector('.setup-foot')?.getBoundingClientRect();
+  if (bar?.height && bar.top < bottom) bottom = Math.max(top + 2 * EDGE, bar.top);
+  const list = d.list.getBoundingClientRect();
+  if (d.y < top + EDGE && list.top < top) return -Math.ceil(SPEED * Math.min(1, (top + EDGE - d.y) / EDGE));
+  if (d.y > bottom - EDGE && list.bottom > bottom) return Math.ceil(SPEED * Math.min(1, (d.y - bottom + EDGE) / EDGE));
+  return 0;
+}
+
+function tick() {
+  const d = drag;
+  if (!d?.lifted) return;
+  const v = edgeSpeed(d);
+  if (v) {
+    const before = d.scroller.scrollTop;
+    d.scroller.scrollTop = before + v;
+    if (d.scroller.scrollTop !== before) place();
+  }
+  d.raf = requestAnimationFrame(tick);
+}
+
+/** Fin du glisser : styles retirés sans transition (la ligne ne revient pas en arrière avant le redessin). */
+function endDrag() {
+  const d = drag;
+  drag = null;
+  if (!d) return;
+  cancelAnimationFrame(d.raf);
+  d.list.classList.remove('is-sorting');
+  for (const r of d.rows) {
+    r.classList.remove('is-lifted');
+    r.style.removeProperty('transform');
+  }
+  try {
+    if (d.grip.hasPointerCapture?.(d.id)) d.grip.releasePointerCapture(d.id);
+  } catch {
+    /* déjà relâché */
+  }
+}
+
+function gripUp(e) {
+  if (!drag || e.pointerId !== drag.id) return;
+  const { from, to, lifted } = drag;
+  endDrag();
+  if (lifted && to !== from) moveTo(from, to);
+}
+
+function gripCancel(e) {
+  if (drag && e.pointerId === drag.id) endDrag();
+}
+
+function gripKey(e) {
+  const grip = e.target.closest?.('#app .p-grip');
+  if (!grip || drag || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
+  const step = { ArrowUp: -1, ArrowDown: 1 }[e.key];
+  if (!step) return;
+  e.preventDefault();
+  const from = Number(grip.dataset.i);
+  const to = from + step;
+  if (to >= 0 && to < coreRef.getSetup().names.length) moveTo(from, to, { focus: true });
 }
 
 function save(core, mutate) {
@@ -478,6 +675,7 @@ export function onInput(e, core) {
   core.setSetup(s);
   const li = e.target.closest('.p-row');
   li?.querySelector('.p-crown')?.setAttribute('aria-label', `${e.target.value || e.target.placeholder} commence`);
+  li?.querySelector('.p-grip')?.setAttribute('aria-label', gripLabel(e.target.value.trim() || e.target.placeholder, i, s.names.length));
   const t = li?.querySelector('.p-troph');
   if (t && !s.bots[i]) {
     const p = trophiesOf(core, e.target.value);

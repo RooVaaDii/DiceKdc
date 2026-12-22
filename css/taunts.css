@@ -1,4 +1,4 @@
-/* Provocations du duel en ligne (js/ui/taunts.js) : bouton d'ouverture, feuille de choix, bulles.
+/* Provocations du duel en ligne et des tables (js/ui/taunts.js) : bouton d'ouverture, feuille de choix, bulles.
    Jetons et composants communs : css/app.css (.icon-btn, .btn, .chip, .sheet-*). Préfixe : .tt-
    Rien ne bouge : les bulles paraissent et s'effacent en fondu, sur place. */
 
@@ -43,3 +43,16 @@
 .tt-bubble.is-out { animation: tt-out 220ms var(--ease-exit) forwards; }
 @keyframes tt-in { from { opacity: 0; } }
 @keyframes tt-out { to { opacity: 0; } }
+
+/* ---------- Tables (parties entre amis, core.live) ---------- */
+
+/* en partie : la case libre à droite du menu (Annuler garde la sienne, à droite) */
+.game-top > .tt-top { grid-column: 2; grid-row: 1; }
+/* écran de fin : en haut à droite, comme le duel (css/online.css, .ol-over-taunt) */
+.over .over-head:has(> .tt-over-open) { position: relative; padding-inline: 44px; }
+.tt-over-open { position: absolute; top: 4px; right: -8px; }
+/* un interrupteur « Faire taire <nom> » par autre joueur : à la ligne, le nom coupé s'il est trop long */
+.tt-mutes { display: grid; gap: 8px; margin-top: 14px; }
+.tt-mutes > .tt-mute.chip { margin-top: 0; min-width: 0; }
+.tt-mutes.is-many { grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); }
+.tt-mute-n { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

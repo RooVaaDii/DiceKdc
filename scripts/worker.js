@@ -6,7 +6,7 @@
 //  - /api/profiles, /api/results, /api/feats : profils partagés et trophées (Durable Object SQLite « Profiles ») ;
 //  - /api/lobby, /api/match/ID, /api/online : duel en ligne du mode Classique (objets Lobby et Match, ./online.js).
 import { DurableObject } from 'cloudflare:workers';
-import { LOBBY_PATH, MATCH_PATH, ONLINE_PATH, MATCH_ID, RESULT_PREFIX, END } from './online/proto.js';
+import { LOBBY_PATH, MATCH_PATH, ONLINE_PATH, MATCH_ID, RESULT_PREFIX, END, TAUNTS, T } from './online/proto.js';
 import { rate, ranks, nameKey, cleanProfileName, START } from './elo.js';
 import { cleanStats, summarize } from './stats.js';
 import { UNLOCK_RULES, CAMP_FEATS, SEAL_FEATS, sealsOfFeats, factsOf, unlockedOf, cleanLook, legacyOf, rightsOf, LOOK_VERSION } from './unlocks.js';
@@ -63,6 +63,15 @@ export default {
     return env.ASSETS.fetch(request);
   },
 };
+
+/** Attachement d'une connexion de table : { by, name, taunt? } (joueur choisi, dernière provocation), ou null. */
+function attachmentOf(ws) {
+  try {
+    return ws.deserializeAttachment() ?? null;
+  } catch {
+    return null;
+  }
+}
 
 /**
  * Une table : l'état de la partie, son historique d'annulation et les appareils connectés.
@@ -174,13 +183,17 @@ export class Table extends DurableObject {
       return;
     }
     if (msg?.type === 'seat') {
-      // place prise par cet appareil : gardée avec la connexion, annoncée à toute la table
+      // place prise par cet appareil : gardée avec la connexion, annoncée à toute la table ; l'heure de la dernière
+      // provocation (taunt) reste attachée à la connexion, quel que soit le joueur choisi ensuite
       const by = typeof msg.by === 'string' ? msg.by.slice(0, 40) : '';
       const name = typeof msg.name === 'string' ? msg.name.slice(0, 40) : null;
-      ws.serializeAttachment(by && name ? { by, name } : null);
+      const last = attachmentOf(ws)?.taunt;
+      const keep = Number.isFinite(last) ? { taunt: last } : null;
+      ws.serializeAttachment(by && name ? { by, name, ...keep } : keep);
       this.broadcastPeers();
       return;
     }
+    if (msg?.type === 'taunt') return this.taunt(ws, msg);
     if (!msg || !['act', 'undo', 'reset'].includes(msg.type)) return;
 
     const m = await this.meta();
@@ -218,6 +231,29 @@ export class Table extends DurableObject {
     await this.ctx.storage.put('meta', m);
     this.broadcast({ ...(await this.snapshot(m)), by: msg.by ?? null, op: msg.type });
     await this.note(null, msg.type === 'reset' || m.game?.phase === 'over');
+  }
+
+  /**
+   * Provocation { type: 'taunt', id } (ids : TAUNTS de ./online/proto.js) : il faut un joueur choisi sur cet appareil
+   * (ni '*' ni vide), une partie en cours ou finie, et T.taunt depuis la dernière provocation acceptée de cet appareil
+   * (heure gardée dans l'attachement de la connexion : elle survit à l'hibernation ; une seconde connexion du même
+   * appareil, pas encore fermée, compte aussi). Acceptée : renvoyée à tous les appareils, l'émetteur compris
+   * ({ type: 'taunt', name, id, by }). Refusée : ignorée en silence. Jamais stockée : ni rev, ni historique, ni liste.
+   * Les apps d'avant ignorent ce type de message (js/live.js, receive).
+   */
+  async taunt(ws, msg) {
+    if (typeof msg.id !== 'string' || !TAUNTS.includes(msg.id)) return;
+    const a = attachmentOf(ws);
+    if (!a?.by || typeof a.name !== 'string' || !a.name.trim() || a.name === '*') return;
+    const g = (await this.meta()).game;
+    if (!g || (g.phase !== 'playing' && g.phase !== 'over')) return;
+    const now = Date.now();
+    const last = [ws, ...this.ctx.getWebSockets().filter((w) => w !== ws && attachmentOf(w)?.by === a.by)]
+      .map((w) => (w === ws ? a : attachmentOf(w))?.taunt)
+      .filter(Number.isFinite);
+    if (last.length && now - Math.max(...last) < T.taunt) return;
+    ws.serializeAttachment({ ...a, taunt: now });
+    this.broadcast({ type: 'taunt', name: a.name, id: msg.id, by: a.by });
   }
 
   async webSocketClose(ws, code) {

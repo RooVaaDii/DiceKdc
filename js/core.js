@@ -111,6 +111,7 @@ const hooks = {
   onAct: () => {}, // juste avant l'enregistrement d'un coup (la vue de jeu oublie son mode « choix de face »)
   onUndo: () => {}, // annulation (locale ou de la table) : couper les animations, reposer les dés
   onLive: () => {}, // la table en direct a changé (statut, appareils)
+  onLiveTaunt: () => {}, // provocation reçue de la table (core.live.taunted) : sa bulle, sans redessiner
   onPane: () => {}, // panneau ouvert / fermé (onglet actif)
   onStart: () => {}, // nouvelle partie lancée sur cet appareil (annonce des adversaires)
   // duel en ligne changé (phase, état reçu, compte, connexion…) : l'app redessine. core ne redessine pas lui-même
@@ -130,6 +131,21 @@ export function setSetup(s) {
   setup = normaliseSetup(s);
   S.saveSetup(setup);
   return setup;
+}
+/** Données du setup indexées par joueur (normaliseSetup) : elles suivent leur joueur quand l'ordre change. */
+const PER_PLAYER = ['names', 'bots'];
+/**
+ * Déplace le joueur `from` à la place `to` (l'ordre de la liste est l'ordre de jeu) : ses données le suivent et le
+ * fanion (starter) reste sur le même joueur. Enregistré comme le reste du setup ; rend le setup.
+ */
+export function moveSetupPlayer(from, to) {
+  const n = setup.names.length;
+  if (from === to || ![from, to].every((k) => Number.isInteger(k) && k >= 0 && k < n)) return setup;
+  const order = [...setup.names.keys()];
+  order.splice(to, 0, ...order.splice(from, 1));
+  const next = { ...setup, starter: order.indexOf(setup.starter) };
+  for (const key of PER_PLAYER) next[key] = order.map((i) => setup[key][i]);
+  return setSetup(next);
 }
 export const lastOrigin = () => origin;
 /** Le coup à jouer revient à une personne devant un appareil (pas un bot, partie en cours). */
@@ -524,7 +540,7 @@ function announceJoin() {
   toast(`Table ${live.code}`, { sub: game ? 'Vous suivez la partie en direct.' : 'En attente du lancement de la partie.', ms: 2200, now: true });
 }
 
-export const live = new Live({ onState: onTableState, onChange: () => hooks.onLive() });
+export const live = new Live({ onState: onTableState, onChange: () => hooks.onLive(), onTaunt: () => hooks.onLiveTaunt() });
 
 export function liveLabel() {
   if (!live.active) return '';
@@ -939,6 +955,7 @@ export const core = {
   getGame,
   getSetup,
   setSetup,
+  moveSetupPlayer,
   getHistory,
   live,
   online,
