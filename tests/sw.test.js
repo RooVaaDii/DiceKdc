@@ -34,10 +34,11 @@ function makeCaches() {
 
 /** Un serveur : { fichier: contenu } ; down(f) : panne. Chemin inconnu : index.html en 200, comme le vrai. */
 function makeServer(files) {
-  const s = { files, log: [], down: () => false };
-  s.fetch = async (r) => {
+  const s = { files, log: [], asked: [], down: () => false };
+  s.fetch = async (r, o) => {
     const f = keyOf(r).pathname.slice(1) || 'index.html';
     s.log.push(f);
+    s.asked.push(o ?? {});
     if (s.down(f)) throw new TypeError('réseau');
     const real = f in s.files ? f : 'index.html';
     return new Response(s.files[real], { status: 200, headers: { 'content-type': typeOf(real) } });
@@ -98,6 +99,28 @@ test('première installation : tout sauf les images à la demande, puis l’app 
   assert.equal(await (await sw.get('', 'navigate')).text(), 'page 1');
   assert.equal(await (await sw.get('?t=ABCDE', 'navigate')).text(), 'page 1');
   assert.equal(await (await sw.get('js/lib-9.js?essai=2')).text(), 'lib');
+});
+
+test('l’installation ne passe jamais devant l’écran : priorité basse, deux images à la fois, le code d’abord', async () => {
+  const may = Object.fromEntries(Array.from({ length: 12 }, (_, i) => [`img/${i}.webp`, `image ${i}`]));
+  const v = { ...V1, may };
+  const server = makeServer(all(v));
+  let open = 0;
+  let most = 0;
+  const real = server.fetch;
+  server.fetch = async (r, o) => {
+    const img = /img\//.test(keyOf(r).pathname);
+    if (img) most = Math.max(most, ++open);
+    await new Promise((ok) => setTimeout(ok, 1));
+    const res = await real(r, o);
+    if (img) open -= 1;
+    return res;
+  };
+  await worker(v, { caches: makeCaches(), server }).install();
+  assert.ok(server.asked.every((o) => o.priority === 'low'));
+  assert.equal(most, 2);
+  assert.ok(server.log.findIndex((f) => /^img\//.test(f)) >= Object.keys(v.must).length);
+  assert.deepEqual(server.log.filter((f) => /^img\//.test(f)), Object.keys(may), 'dans l’ordre de la liste');
 });
 
 test('mise à jour : seuls les fichiers changés sont téléchargés ; une image de l’Ossuaire déjà vue est recopiée', async () => {

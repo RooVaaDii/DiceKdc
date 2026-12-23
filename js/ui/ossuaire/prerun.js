@@ -9,7 +9,7 @@ import * as session from './session.js';
 import { cercleBonus, heritageLock, infoAttrs, ossDie, relicChip, runeChip, screenHead } from './kit.js';
 import * as ART from './art.js';
 import { kwText } from './glossary.js';
-import { BIOMES, CERCLES, CURSES, DEFAULT_HERITAGE, HERITAGES, MAX_CERCLE } from '../../ossuaire/content/index.js';
+import { BIOMES, CERCLES, DEFAULT_HERITAGE, HERITAGES, MAX_CERCLE } from '../../ossuaire/content/index.js';
 import { availableHeritages, availableStartBiomes } from '../../ossuaire/core/meta.js';
 import { START_FIOLES, START_GOLD, START_HP } from '../../ossuaire/core/run.js';
 
@@ -118,7 +118,7 @@ function startBiomes(core, ui, biomes) {
           <span class="oss-biome-pic" aria-hidden="true">${draw(ART.biomeArt, id, { size: 'sm' })}</span>
           <span class="oss-biome-emb" aria-hidden="true">${draw(ART.biomeEmblem, id, { size: 40 })}</span>
           <span class="oss-biome-txt"><b>${core.esc(b.name)}</b><span>${kwText(b.desc, { inert: true })}</span>
-            <span class="oss-biome-rule">${rule ? `<b>${core.esc(rule.name)}.</b> ${kwText(rule.desc, { inert: true })}${rule.curse ? ` ${kwText(`Malédiction permanente : ${CURSES[rule.curse]?.name ?? rule.curse}.`, { inert: true })}` : ''}` : 'Pas de règle particulière.'}</span>
+            <span class="oss-biome-rule">${rule ? `<b>${core.esc(rule.name)}.</b> ${kwText(rule.desc, { inert: true })}` : 'Pas de règle particulière.'}</span>
           </span>
         </button>`;
       }).join('')}

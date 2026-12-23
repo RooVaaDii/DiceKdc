@@ -4,7 +4,8 @@
  * Le « truquage » passe uniquement par les faces répétées (tirage uniforme sur 6 faces).
  * Face 0 = Joker (★). Voir docs/DESIGN.md §1–2 et §9.4.
  *
- * Chaque description dit les faces, le trait exact, puis le style de jeu visé (« Style : … »).
+ * Chaque description dit ce qui distingue le dé et à quoi il sert. Les faces et le trait s'affichent à côté : ils ne se
+ * répètent pas ici.
  * Repères de prix : commun 5–7, peu commun 7–11, rare 14–16.
  */
 export const DICE = {
@@ -15,7 +16,7 @@ export const DICE = {
         faces: [1, 2, 3, 4, 5, 6],
         rarity: 'common',
         price: 0,
-        desc: 'Faces 1 à 6. Un dé honnête, ce qui est rare par ici. Style : polyvalent.',
+        desc: 'Un dé honnête, bon à tout.',
         unlockedByDefault: true,
     },
     // ───────────── As et cinq ─────────────
@@ -25,7 +26,7 @@ export const DICE = {
         faces: [1, 1, 2, 3, 5, 5],
         rarity: 'common',
         price: 5,
-        desc: 'Faces 1, 1, 2, 3, 5, 5. Deux faces d’as, deux de cinq, ni 4 ni 6. Style : as et cinq, tours prudents.',
+        desc: 'Deux as et deux 5 : il marque souvent.',
         unlockedByDefault: true,
     },
     changeur: {
@@ -34,7 +35,7 @@ export const DICE = {
         faces: [1, 2, 3, 5, 5, 6],
         rarity: 'common',
         price: 5,
-        desc: 'Faces 1, 2, 3, 5, 5, 6. Deux faces de 5, pas de 4. Style : as et cinq, tours prudents.',
+        desc: 'Deux 5, pas de 4 : pour les tours prudents.',
         unlockedByDefault: true,
     },
     chanoine: {
@@ -43,7 +44,7 @@ export const DICE = {
         faces: [1, 5, 5, 5, 5, 6],
         rarity: 'uncommon',
         price: 11,
-        desc: 'Faces 1, 5, 5, 5, 5, 6. Marque 5 fois sur 6, mais rarement gros. Style : sûreté, éviter le Farkle.',
+        desc: 'Quatre 5 : très sûr, mais rarement gros.',
         unlockedByDefault: false,
     },
     // ───────────── Suites ─────────────
@@ -53,7 +54,7 @@ export const DICE = {
         faces: [2, 3, 4, 5, 5, 6],
         rarity: 'common',
         price: 5,
-        desc: 'Faces 2, 3, 4, 5, 5, 6. Pas d’as, deux 5. Style : grande suite.',
+        desc: 'Pas d’as, deux 5 : pour la grande suite.',
         unlockedByDefault: true,
     },
     echelle: {
@@ -62,7 +63,7 @@ export const DICE = {
         faces: [1, 2, 3, 3, 4, 4],
         rarity: 'common',
         price: 5,
-        desc: 'Faces 1, 2, 3, 3, 4, 4. Deux 3 et deux 4 : il comble le milieu des suites. Style : suites.',
+        desc: 'Deux 3 et deux 4 : il comble le milieu des suites.',
         unlockedByDefault: true,
     },
     devin: {
@@ -71,7 +72,7 @@ export const DICE = {
         faces: [0, 1, 2, 3, 4, 4],
         rarity: 'rare',
         price: 16,
-        desc: 'Faces ★, 1, 2, 3, 4, 4. Ni 5 ni 6, un Joker (★) qui prend la meilleure valeur. Style : petite suite.',
+        desc: 'Un Joker ★, ni 5 ni 6 : pour la petite suite.',
         unlockedByDefault: false,
     },
     // ───────────── Brelans, paires ─────────────
@@ -81,7 +82,7 @@ export const DICE = {
         faces: [3, 4, 5, 6, 6, 6],
         rarity: 'uncommon',
         price: 8,
-        desc: 'Faces 3, 4, 5, 6, 6, 6. La moitié de 6, pas d’as. Style : brelans de 6.',
+        desc: 'Trois 6 : pour les brelans de 6.',
         unlockedByDefault: true,
     },
     jumeaux: {
@@ -90,7 +91,7 @@ export const DICE = {
         faces: [1, 1, 3, 3, 5, 5],
         rarity: 'uncommon',
         price: 8,
-        desc: 'Faces 1, 1, 3, 3, 5, 5. Trois valeurs seulement, deux fois chacune. Style : trois paires.',
+        desc: 'Trois valeurs seulement : pour les trois paires.',
         unlockedByDefault: true,
     },
     deux_tours: {
@@ -99,7 +100,7 @@ export const DICE = {
         faces: [2, 2, 2, 4, 4, 4],
         rarity: 'uncommon',
         price: 10,
-        desc: 'Faces 2, 2, 2, 4, 4, 4. Ne marque jamais seul. Style : deux brelans.',
+        desc: 'Que des 2 et des 4 : pour les deux brelans. Seul, il ne marque jamais.',
         unlockedByDefault: false,
     },
     // ───────────── Dés à trait ─────────────
@@ -110,7 +111,7 @@ export const DICE = {
         trait: 'ardent',
         rarity: 'common',
         price: 5,
-        desc: 'Faces 1 à 6. Ardent : +50 points quand il marque. Style : points bruts.',
+        desc: 'Pour gonfler vos points.',
         unlockedByDefault: true,
     },
     dime: {
@@ -120,7 +121,7 @@ export const DICE = {
         trait: 'dore',
         rarity: 'common',
         price: 6,
-        desc: 'Faces 1, 1, 3, 4, 5, 6. Doré : +2 or quand il marque. Deux as, pas de 2. Style : économie.',
+        desc: 'Deux as, pas de 2 : pour amasser de l’or.',
         unlockedByDefault: true,
     },
     saignant: {
@@ -130,7 +131,7 @@ export const DICE = {
         trait: 'sanglant',
         rarity: 'common',
         price: 6,
-        desc: 'Faces 1 à 6. Sanglant : soigne 2 PV quand il marque. Style : sang, tenir la distance.',
+        desc: 'Pour tenir la distance.',
         unlockedByDefault: true,
     },
     bouclier: {
@@ -140,7 +141,7 @@ export const DICE = {
         trait: 'pierre',
         rarity: 'common',
         price: 6,
-        desc: 'Faces 1 à 6. Pierre : +3 Garde quand il marque. Style : garde.',
+        desc: 'Pour parer les coups.',
         unlockedByDefault: true,
     },
     cloche: {
@@ -150,7 +151,7 @@ export const DICE = {
         trait: 'echo',
         rarity: 'common',
         price: 7,
-        desc: 'Faces 1 à 6. Écho : la combinaison qui le contient rapporte +1 mult. Style : mult.',
+        desc: 'Pour monter le mult.',
         unlockedByDefault: true,
     },
     cigue: {
@@ -160,7 +161,7 @@ export const DICE = {
         trait: 'venin',
         rarity: 'uncommon',
         price: 10,
-        desc: 'Faces 2, 3, 4, 4, 6, 6. Ni as ni 5 : il ne marque qu’en brelan, en suite ou en paires. Venin : +1 poison sur l’ennemi quand il marque. Style : poison.',
+        desc: 'Ni as ni 5 : seul, il ne marque jamais. Pour le poison.',
         unlockedByDefault: true,
     },
     givre: {
@@ -170,7 +171,7 @@ export const DICE = {
         trait: 'givre',
         rarity: 'common',
         price: 7,
-        desc: 'Faces 1 à 6. Givre : quand il marque, l’ennemi perd 2 de force (min 0) ; s’il n’en a pas, +2 Garde. Style : contre les ennemis qui enragent.',
+        desc: 'Contre les ennemis qui prennent de la force.',
         unlockedByDefault: true,
     },
     vitrail: {
@@ -180,7 +181,7 @@ export const DICE = {
         trait: 'vitrail',
         rarity: 'uncommon',
         price: 10,
-        desc: 'Faces 1 à 6. Vitrail : ×1,5 mult à l’encaissement s’il a marqué. 1 chance sur 6 de se briser en fin de combat. Style : gros coups.',
+        desc: 'Pour les gros coups.',
         unlockedByDefault: true,
     },
     lune: {
@@ -190,7 +191,7 @@ export const DICE = {
         trait: 'lunaire',
         rarity: 'uncommon',
         price: 9,
-        desc: 'Faces 1, 1, 3, 4, 5, 5. Lunaire : +3 mult si sa mise de côté déclenche des dés brûlants. Style : dés brûlants.',
+        desc: 'Deux as et deux 5 : pour les dés brûlants.',
         unlockedByDefault: true,
     },
     ecorche: {
@@ -200,7 +201,7 @@ export const DICE = {
         trait: 'ecorche',
         rarity: 'uncommon',
         price: 6,
-        desc: 'Faces 2, 2, 3, 4, 6, 6. Écorché : sa combinaison rapporte ×1,5 points, mais vous perdez 3 PV. Ni as ni 5 : il ne marque qu’en combinaison. Style : sang, risque.',
+        desc: 'Ni as ni 5 : seul, il ne marque jamais. Des points contre du sang.',
         unlockedByDefault: true,
     },
     usurier: {
@@ -210,7 +211,7 @@ export const DICE = {
         trait: 'dore',
         rarity: 'uncommon',
         price: 9,
-        desc: 'Faces 1, 1, 4, 4, 5, 6. Doré : +2 or quand il marque, et il marque souvent. Style : économie.',
+        desc: 'Deux as et un 5 : de l’or, souvent.',
         unlockedByDefault: true,
     },
     charognard: {
@@ -220,7 +221,7 @@ export const DICE = {
         trait: 'ardent',
         rarity: 'uncommon',
         price: 7,
-        desc: 'Faces 2, 2, 4, 4, 6, 6. Ne marque qu’en brelan, carré ou trois paires. Ardent : +50 points. Style : risque, trois paires.',
+        desc: 'Ni as ni 5 : seul, il ne marque jamais. Pour les trois paires.',
         unlockedByDefault: true,
     },
     // ───────────── À débloquer : trait ─────────────
@@ -231,7 +232,7 @@ export const DICE = {
         trait: 'pierre',
         rarity: 'uncommon',
         price: 8,
-        desc: 'Faces 1, 1, 3, 4, 5, 6. Pierre : +3 Garde quand il marque, et deux as pour marquer souvent. Style : garde.',
+        desc: 'Deux as et un 5 : de la Garde, souvent.',
         unlockedByDefault: false,
     },
     reliquaire: {
@@ -241,7 +242,7 @@ export const DICE = {
         trait: 'dore',
         rarity: 'uncommon',
         price: 9,
-        desc: 'Faces 1, 1, 2, 3, 4, 5. Le 6 a été limé en as. Doré : +2 or quand il marque. Style : économie, petite suite.',
+        desc: 'Deux as et un 5, pas de 6 : de l’or, souvent.',
         unlockedByDefault: false,
     },
     vipere: {
@@ -251,7 +252,7 @@ export const DICE = {
         trait: 'venin',
         rarity: 'rare',
         price: 15,
-        desc: 'Faces 2, 3, 4, 5, 6, 6. Venin : +1 poison sur l’ennemi quand il marque ; pas d’as, un 5 pour marquer seul, deux 6 pour les brelans. Style : poison.',
+        desc: 'Un 5 pour marquer seul, deux 6 pour les brelans.',
         unlockedByDefault: false,
     },
     rosace: {
@@ -261,7 +262,7 @@ export const DICE = {
         trait: 'vitrail',
         rarity: 'rare',
         price: 14,
-        desc: 'Faces 1, 1, 3, 5, 5, 6. Vitrail : ×1,5 mult à l’encaissement s’il a marqué. 1 chance sur 6 de se briser en fin de combat. Style : gros coups, plus fiable.',
+        desc: 'Deux as et deux 5 : de gros coups, plus souvent.',
         unlockedByDefault: false,
     },
     supplicie: {
@@ -271,7 +272,7 @@ export const DICE = {
         trait: 'ecorche',
         rarity: 'rare',
         price: 15,
-        desc: 'Faces 1, 3, 4, 5, 6, 6. Écorché : sa combinaison rapporte ×1,5 points, mais vous perdez 3 PV. Pas de 2 : il paie dans les brelans hauts et les suites. Style : brelans hauts, sang.',
+        desc: 'Un as, un 5 et deux 6 : pour les brelans hauts.',
         unlockedByDefault: false,
     },
     // ───────────── À débloquer : risque et Jokers ─────────────
@@ -281,7 +282,7 @@ export const DICE = {
         faces: [1, 1, 1, 6, 6, 6],
         rarity: 'uncommon',
         price: 10,
-        desc: 'Faces 1, 1, 1, 6, 6, 6. Un as ou rien, sauf en brelan. Style : risque, brelans.',
+        desc: 'Trois as et trois 6 : tout ou rien.',
         unlockedByDefault: false,
     },
     bouffon: {
@@ -290,7 +291,7 @@ export const DICE = {
         faces: [0, 2, 3, 4, 5, 6],
         rarity: 'rare',
         price: 14,
-        desc: 'Faces ★, 2, 3, 4, 5, 6. Le Joker (★) prend la valeur qui rapporte le plus. Style : polyvalent, Jokers.',
+        desc: 'Un Joker ★ : il prend la valeur qui rapporte le plus.',
         unlockedByDefault: false,
     },
     fou: {
@@ -299,7 +300,7 @@ export const DICE = {
         faces: [0, 2, 2, 4, 4, 6],
         rarity: 'rare',
         price: 14,
-        desc: 'Faces ★, 2, 2, 4, 4, 6. Un Joker ; le reste ne marque qu’en paires, brelans ou suites. Style : trois paires, Jokers.',
+        desc: 'Un Joker ★, deux 2 et deux 4 : pour les trois paires.',
         unlockedByDefault: false,
     },
 };

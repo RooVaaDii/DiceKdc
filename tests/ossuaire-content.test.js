@@ -219,11 +219,10 @@ describe('dés', () => {
                 expect(DIE_TRAITS, die.id).toContain(die.trait);
         }
     });
-    it('chaque description cite le style visé et le trait éventuel', () => {
+    it('chaque description tient en une ou deux phrases, sans répéter les faces ni le trait affichés à côté', () => {
         for (const die of Object.values(DICE)) {
-            expect(die.desc, die.id).toMatch(/Style : /);
-            if (die.trait)
-                expect(die.desc, die.id).toContain(TRAITS[die.trait].name);
+            expect(die.desc.length, die.id).toBeLessThanOrEqual(80);
+            expect(die.desc, die.id).not.toMatch(/Faces|Style : /);
         }
     });
     it('pas deux dés identiques (mêmes faces et même trait)', () => {

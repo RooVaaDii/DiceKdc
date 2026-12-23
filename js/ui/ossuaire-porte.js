@@ -5,14 +5,16 @@
 //   open(core)        entre dans le mode ; le charge d'abord s'il le faut (la bannière dit « Ouverture… »)
 //   bannerMeta()      ligne de la bannière : « Seul », ou la descente en cours
 //   preload()         charge sans ouvrir, sans rien dire en cas d'échec
+//   homeArt()         images de l'accueil du mode, à préparer depuis l'écran Jouer (js/app.js) ; vide tant qu'il n'est pas chargé
 //   init({ onLoad, onFail })   app.js : actions du mode à fusionner ; chargement raté (vrai = l'app se recharge)
 //
 // Échec : une feuille propose de réessayer. Un import raté peut le rester pour toute la vie de la page (cache des
 // modules) : si le réseau répond à nouveau, le deuxième échec recharge l'app, qui rouvre le mode (js/app.js).
 import { testMode } from '../core.js';
+import * as IMG from './images.js';
 
 /** Feuilles du mode, dans l'ordre. Une fois l'app construite (scripts/build.mjs) : une seule, avec empreinte. */
-const SHEETS = typeof __OSS_CSS__ === 'undefined' ? ['kit', 'home', 'combat', 'route', 'mat', 'fx', 'tuto', 'decor'].map((n) => `css/ossuaire-${n}.css`) : __OSS_CSS__;
+const SHEETS = typeof __OSS_CSS__ === 'undefined' ? ['kit', 'home', 'combat', 'route', 'mat', 'fx', 'tuto', 'decor', 'map'].map((n) => `css/ossuaire-${n}.css`) : __OSS_CSS__;
 
 /** Sauvegarde de la descente et noms des biomes : tenus à l'identique de js/ossuaire (tests/ossuaire-porte.test.js). */
 export const RUN_KEY = 'des-de-taverne.ossuaire.run.v1';
@@ -29,6 +31,7 @@ export const BIOME_NAMES = {
 };
 
 let mod = null; // js/ui/ossuaire.js
+let art = null; // js/ui/ossuaire/ahead.js : images de l'écran suivant
 let loading = null;
 let opening = false;
 let fails = 0;
@@ -59,9 +62,10 @@ function sheet(href) {
 
 function load() {
   if (mod) return Promise.resolve(mod);
-  return (loading ??= Promise.all([import('./ossuaire.js'), ...SHEETS.map(sheet)])
-    .then(([m]) => {
+  return (loading ??= Promise.all([import('./ossuaire.js'), import('./ossuaire/ahead.js').catch(() => null), ...SHEETS.map(sheet)])
+    .then(([m, a]) => {
       mod = m;
+      art = a;
       hooks.onLoad?.();
       return m;
     })
@@ -105,7 +109,36 @@ export function open(core) {
 export const active = () => mod?.active() ?? false;
 export const render = (g, core) => mod.render(g, core);
 export const before = (g, core) => mod.before?.(g, core);
-export const after = (g, core) => mod.after?.(g, core);
+export function after(g, core) {
+  mod.after?.(g, core);
+  prepare();
+}
+
+/* ---------- Images d'avance (js/ui/images.js) ---------- */
+
+/** À chaque salle, à chaque écran : ce que le suivant montrera ; puis, au repos, le reste du mode. */
+let prepared = '';
+function prepare() {
+  if (!art) return;
+  const s = art.state();
+  const key = [s.view, s.run?.seed, s.run?.phase, s.run?.biomeIndex, s.run?.currentNodeId].join('|');
+  if (key === prepared) return;
+  prepared = key;
+  try {
+    IMG.ahead(art.nextArt(s));
+    IMG.fill(art.allArt(s.run));
+  } catch (e) {
+    console.warn('[images]', e); // l'écran les demandera lui-même
+  }
+}
+export function homeArt() {
+  prepared = '';
+  try {
+    return art && !IMG.thrifty() ? art.homeArt(art.state()) : [];
+  } catch {
+    return [];
+  }
+}
 
 const own = {
   'oss-retry': (_el, core) => {

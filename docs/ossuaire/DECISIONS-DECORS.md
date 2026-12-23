@@ -7,11 +7,11 @@ Principe : le décor a un centre calme, et c'est là que vit le contenu. Fini le
 | Cas d'usage | Variante retenue | Précision de Romain |
 |---|---|---|
 | Entrée dans un biome (écran nouveau) | **A** : plein cadre, nom, palier et devise dans le centre libre, sur un halo sombre ; bouton « Descendre » | **Mettre aussi en avant le gardien** du biome : son portrait détouré avec une **bordure blanche** qui suit sa silhouette, façon autocollant. Exemple : des `drop-shadow` blancs empilés, puis une ombre portée sombre. |
-| Carte | **0**, la version en prod (bandeau et plaque), retouchée | **La carte du titre se pose dans le décor**, et non plus à cheval sur son bord. Le décor **se fond dans le crème** du papier, par un dégradé du bas de l'image vers la couleur du fond. |
+| Carte | Remplacée (décembre 2026) à la demande de Romain (« refait complètement la carte ») ; proposition à valider : un seul lieu | Le décor du biome reste plein écran derrière, de l'entrée à la salle ; l'escalier et les médaillons sont gravés dessus, les salles accessibles sont des portes en bas. Plus de feuillet crème ni de carte de titre. |
 | Combat | **A** : l'ennemi debout dans la scène | Décor entier en haut, l'ennemi debout dans son centre, sa plaque (nom, PV, intention, pastilles d'état) sur le sol du décor. Fondu vers le fond. Ligne du tour, puis tapis dessous. |
 | Passeur | **B** : côte à côte, dans l'autre sens | Précision de Romain : « garde côte à côte mais dans l'autre sens, pour que ça aille avec le format des images ». Deux **bandes pleine largeur, l'une au-dessus de l'autre**, chacune sur à peu près la moitié de la hauteur disponible, bord à bord. Le décor est en paysage (3:2) : chaque bande en montre presque toute la largeur. Nom et palier dans le centre libre de chaque bande, sur un halo. La bande choisie s'entoure de rouille. Portrait du Passeur et dépôt des cendres en tête. |
 | Autel (évènement) | **A** : tableau dans la salle | Le décor du biome couvre l'écran ; la scène de l'évènement y est accrochée dans un cadre ; texte et choix dans une feuille du bas. |
-| Accueil (descente en cours) | **A** : la carte est le décor | Toute la carte « Descente en cours » est le décor, avec le texte dans son centre. |
+| Accueil | Remplacé (décembre 2026) à la demande de Romain (« refait aussi la présentation de l'ossuaire sur sa page d'accueil ») ; proposition à valider | Décor plein écran, le personnage debout au centre, les quatre paliers reliés par l'escalier, un seul bouton principal. |
 | Fin de descente | **A** : strates | Les biomes traversés, empilés en bandes, chacun nommé dans son centre ; « Tombé ici » ou « Traversé ». |
 
 ## Contraintes qui restent

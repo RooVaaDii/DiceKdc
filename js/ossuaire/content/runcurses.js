@@ -18,7 +18,7 @@ export const RUN_CURSES = {
     sang_echauffe: {
         id: 'sang_echauffe',
         name: 'Sang échauffé',
-        desc: 'Les ennemis commencent chaque combat avec 2 de force. Se lève après 3 combats gagnés.',
+        desc: 'Les ennemis commencent avec 2 de force. Se lève après 3 combats gagnés.',
         kind: 'enemyStrength',
         value: 2,
         combats: 3,
@@ -26,7 +26,7 @@ export const RUN_CURSES = {
     colere_morts: {
         id: 'colere_morts',
         name: 'Colère des morts',
-        desc: 'Les ennemis commencent chaque combat avec 4 de force. Se lève après 2 combats gagnés.',
+        desc: 'Les ennemis commencent avec 4 de force. Se lève après 2 combats gagnés.',
         kind: 'enemyStrength',
         value: 4,
         combats: 2,
@@ -34,7 +34,7 @@ export const RUN_CURSES = {
     fioles_fendues: {
         id: 'fioles_fendues',
         name: 'Fioles fendues',
-        desc: 'Vos fioles sont inutilisables. Se lève après 2 combats gagnés.',
+        desc: 'Vous ne pouvez plus boire de fiole. Se lève après 2 combats gagnés.',
         kind: 'noFiole',
         value: 1,
         combats: 2,
@@ -42,7 +42,7 @@ export const RUN_CURSES = {
     bourse_trouee: {
         id: 'bourse_trouee',
         name: 'Bourse trouée',
-        desc: 'L’or gagné en combat est divisé par 2. Se lève après 4 combats gagnés.',
+        desc: 'Les combats rapportent moitié moins d’or. Se lève après 4 combats gagnés.',
         kind: 'halfGold',
         value: 1,
         combats: 4,
@@ -50,7 +50,7 @@ export const RUN_CURSES = {
     main_liee: {
         id: 'main_liee',
         name: 'Main liée',
-        desc: 'Un de vos dés est scellé au début de chaque tour (vous jouez à 5). Se lève après 2 combats gagnés.',
+        desc: 'Un dé est scellé à chaque tour : vous jouez à cinq. Se lève après 2 combats gagnés.',
         kind: 'sealed',
         value: 1,
         combats: 2,

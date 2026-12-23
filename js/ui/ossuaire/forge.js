@@ -1,7 +1,7 @@
 // L'Ossuaire, la Forge (phase 'forge'), deux ateliers :
 //   - Regraver : toucher une face d'un dé, puis la valeur à graver (1 à 6), puis « Graver » (forgeSetFace).
-//   - Incruster : choisir l'un des traits proposés (forge.traitOffers), puis le dé qui le reçoit, puis
-//     « Incruster » (forgeApplyTrait ; un trait déjà présent est remplacé).
+//   - Graver : choisir l'un des traits proposés (forge.traitOffers), puis le dé qui le reçoit, puis
+//     « Graver » (forgeApplyTrait ; un trait déjà présent est remplacé).
 // Deux gravures par visite, face ou trait (forgeUsesLeft) ; la seconde coûte plus cher (forgePrice, forgeTraitPrice). Rien ne se paie d'un seul
 // toucher : la barre du bas porte l'action prête, ou « Quitter la forge ».
 //
@@ -33,7 +33,7 @@ function tabs(ctx, ui) {
   const tab = (id, label, sub) => `<button type="button" role="tab" data-act="oss-forge-tab" data-tab="${id}" aria-selected="${ui.tab === id ? 'true' : 'false'}">${label}<small>${core.esc(sub)}</small></button>`;
   return `<div class="seg oss-rt-forge-tabs" role="tablist" aria-label="Atelier">
     ${tab('face', 'Regraver', `${R.forgePrice(run)} or la face`)}
-    ${tab('trait', 'Incruster', n > 0 ? `${n} trait${n > 1 ? 's' : ''} proposé${n > 1 ? 's' : ''}` : 'aucun trait')}
+    ${tab('trait', 'Graver', n > 0 ? `${n} trait${n > 1 ? 's' : ''} proposé${n > 1 ? 's' : ''}` : 'aucun trait')}
   </div>`;
 }
 
@@ -88,7 +88,7 @@ function traitShop(ctx, ui) {
   const { core, s } = ctx;
   const run = s.run;
   const offers = run.forge?.traitOffers ?? [];
-  if (offers.length === 0) return '<p class="oss-rt-done">Le forgeron n’a aucun trait à incruster aujourd’hui.</p>';
+  if (offers.length === 0) return '<p class="oss-rt-done">Le forgeron n’a aucun trait à graver aujourd’hui.</p>';
   const cards = offers
     .map((t) => {
       const def = C.TRAITS[t];
@@ -142,7 +142,7 @@ function ready(run, ui) {
     if (!ui.trait || ui.tslot == null) return null;
     const die = run.dice[ui.tslot];
     if (!die || die.trait === ui.trait) return null;
-    return { label: `Incruster ${traitName(ui.trait)}`, sub: `sur ${dieName(die)}`, price: R.forgeTraitPrice(run, ui.trait) };
+    return { label: `Graver ${traitName(ui.trait)}`, sub: `sur ${dieName(die)}`, price: R.forgeTraitPrice(run, ui.trait) };
   }
   if (ui.slot == null || ui.face == null || ui.value == null) return null;
   const die = run.dice[ui.slot];
@@ -157,7 +157,7 @@ export function render(ctx) {
   ui.tab ??= 'face';
   if (ui.trait && !(run.forge?.traitOffers ?? []).includes(ui.trait)) ui.trait = null;
   const leave = (cls, label = 'Quitter la forge') => `<button type="button" class="btn ${cls} btn-lg" data-act="oss-forge-leave">${label}</button>`;
-  const head = screenHead('La Forge', `Le forgeron regrave une face ou incruste un trait dans l’os : ${R.FORGE_USES} gravures par visite, la seconde plus chère.`);
+  const head = screenHead('La Forge', `Le forgeron regrave une face ou grave un trait dans l’os : ${R.FORGE_USES} gravures par visite, la seconde plus chère.`);
   if (!run.forge) return routeScreen(ctx, 'forge', head, leave('btn-primary'));
   const left = R.forgeUsesLeft(run);
   const shop = left <= 0 ? diceList(ctx) : `${tabs(ctx, ui)}<div class="oss-rt-forge-body">${ui.tab === 'trait' ? traitShop(ctx, ui) : faceShop(ctx, ui)}</div>`;
@@ -225,7 +225,7 @@ export const actions = {
         ui.tslot = null;
         core.render();
         core.toast(old ? `${name} perd ${old} et porte désormais ${tn}.` : `${name} porte désormais ${tn}.`, { tone: 'good' });
-      } else core.toast('Incrustation impossible.', { tone: 'bad' });
+      } else core.toast('Gravure impossible.', { tone: 'bad' });
       return;
     }
     const die = run.dice[ui.slot];

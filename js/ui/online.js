@@ -264,7 +264,7 @@ function pageHtml(core) {
       <button class="btn btn-ghost sm-back" type="button" data-act="online-back">${core.ico('back')}Les modes</button>
     </div>
     <header class="sm-head">
-      <img class="sm-art" src="${ART}" alt="" width="84" height="84">
+      <img class="sm-art" src="${ART}" alt="" width="84" height="84" decoding="sync" fetchpriority="high">
       <div class="sm-id"><h1 class="sm-title">En ligne</h1><p class="sm-tag">Un duel de Farkle classique contre un joueur de ton niveau.</p></div>
     </header>
     ${card(core)}

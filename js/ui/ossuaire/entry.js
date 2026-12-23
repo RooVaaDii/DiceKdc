@@ -7,7 +7,8 @@
 //   entryKey(run)             clé d'une entrée : graine de la run, rang du biome, biome
 //   reset()                   oublie l'entrée validée (contrôles, tests)
 //   render(ctx), after(ctx)   ctx = { core, s }
-//   actions                   oss-entry-go (« Descendre » : valide l'entrée, la carte suit)
+//   actions                   oss-entry-go (« Descendre » : valide l'entrée ; l'écran passe en calque, ./passage.js, et la
+//                             carte s'ouvre dans le même décor)
 //
 // Stockage : localStorage['des-de-taverne.ossuaire.entry.v1'] = la clé de la dernière entrée validée (une seule run
 // à la fois), repli en mémoire. Après un rechargement, une entrée pas encore validée se revoit ; sinon, la carte.
@@ -18,6 +19,7 @@
 // Seul moment orchestré : le gardien qui se lève sous le titre (css/ossuaire-decor.css).
 // Ce module reste importable sous Node (tests) : ni kit.js ni js/core.js.
 import * as session from './session.js';
+import * as passage from './passage.js';
 import { biomeArt, enemyPortrait, rankBanner } from './art.js';
 import { BIOMES, ENEMIES } from '../../ossuaire/content/index.js';
 
@@ -135,12 +137,25 @@ export function render(ctx) {
   </main>`;
 }
 
+/** L'écran est immobile et le premier combat approche : le moteur des dés se prépare ici, pas pendant la descente. */
+let warmed = false;
+export function after() {
+  if (warmed || typeof document === 'undefined') return;
+  warmed = true;
+  setTimeout(() => import('../dice3d.js').then((m) => m.preload()).catch(() => {}), 500);
+}
+
 export const actions = {
   'oss-entry-go': (_el, core) => {
     const run = session.state().run;
     if (!run) return;
     markSeen(run);
     core.closeModal?.();
+    // sans coupure : cet écran devient un calque, son texte s'efface, et la carte s'ouvre dans le même décor (map.js)
+    const root = typeof document === 'undefined' ? null : document.querySelector('#app .oss-entry');
+    const g = root && !passage.reduced() ? passage.lift(root, 'is-descent') : null;
+    if (g) passage.hold('descent', { g });
     core.render();
+    if (g && passage.take('descent')) g.end(); // la carte n'a pas pris le relais
   },
 };

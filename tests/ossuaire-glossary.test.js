@@ -5,7 +5,7 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { AFFIXES, BIOMES, COMBOS, CURSES, DICE, ENEMIES, HERITAGES, RELICS, RUNES, RUN_CURSES, TRAITS } from '../js/ossuaire/content/index.js';
-import { CATS, KW_PATTERNS, PASSIVE_TERM, TERMS, kwOf, kwText, scopeOf, statusChips, termFor, termSheet } from '../js/ui/ossuaire/glossary.js';
+import { CATS, KW_PATTERNS, PASSIVE_TERM, TERMS, kwOf, kwText, relicDetails, scopeOf, statusChips, termFor, termSheet } from '../js/ui/ossuaire/glossary.js';
 
 /** Retire les balises produites par kwText : il ne doit rester aucun « < » du texte source. */
 const stripKw = (html) => html.replace(/<button class="oss-kw"[^>]*>|<span class="oss-kw is-inert"[^>]*>|<\/button>|<\/span>/g, '');
@@ -46,8 +46,8 @@ describe('glossaire : couverture du contenu', () => {
 
   it('aucun terme sans texte, chaque terme a une catégorie connue', () => {
     for (const [id, t] of Object.entries(TERMS)) {
-      for (const f of ['name', 'short', 'long']) assert.ok(typeof t[f] === 'string' && t[f].trim().length > 0, `${id}.${f} vide`);
-      assert.ok(CATS[t.cat], `${id} : catégorie inconnue ${t.cat}`);
+      for (const f of ['name', 'short']) assert.ok(typeof t[f] === 'string' && t[f].trim().length > 0, `${id}.${f} vide`);
+      assert.ok(t.cat in CATS, `${id} : catégorie inconnue ${t.cat}`);
       if (t.scope != null) assert.ok(typeof t.scope === 'string' && t.scope.trim(), `${id}.scope vide`);
       assert.ok(termSheet(id).includes(`data-k="${id}"`), `${id} : feuille vide`);
     }
@@ -77,7 +77,7 @@ describe('glossaire : kwText', () => {
       encaissement: 'encaisser', encaissez: 'encaisser', relancez: 'relancer', relance: 'relancer',
       '×1,5 mult': 'xmult', '×2 mult': 'xmult', mult: 'mult',
       brelans: 'combo-triple', 'deux brelans': 'combo-twoTriples', 'trois paires': 'combo-threePairs',
-      'as isolés': 'combo-one', '5 isolés': 'combo-five', 'Suite royale': 'combo-fullStraight', suites: 'suite',
+      'as isolés': 'combo-one', 'as seul': 'combo-one', '5 isolés': 'combo-five', '5 seuls': 'combo-five', 'Suite royale': 'combo-fullStraight', suites: 'suite',
       'seconde phase': 'phase2', Intentions: 'intention', affixes: 'affixe', malédictions: 'malediction',
       'malédictions de descente': 'malediction-descente', 'Coffre maudit': 'malediction-descente',
       'Rune de givre': 'rune', 'Rune d’écho': 'rune', 'page de grimoire': 'grimoire', 'Dé de pierre': 'trait-pierre',
@@ -114,7 +114,7 @@ describe('glossaire : kwText', () => {
       ...Object.values(RELICS).map((r) => r.desc), ...Object.values(RUNES).map((r) => r.desc), ...Object.values(TRAITS).map((t) => t.desc),
       ...Object.values(AFFIXES).map((a) => a.desc), ...Object.values(CURSES).map((c) => c.desc), ...Object.values(RUN_CURSES).map((c) => c.desc),
       ...Object.values(BIOMES).map((b) => b.rule?.desc ?? ''), ...Object.values(HERITAGES).map((h) => h.desc), ...Object.values(DICE).map((d) => d.desc ?? ''),
-      ...Object.values(COMBOS).map((c) => c.desc), ...Object.values(TERMS).flatMap((t) => [t.short, t.long, t.scope ?? '']),
+      ...Object.values(COMBOS).map((c) => c.desc), ...Object.values(TERMS).flatMap((t) => [t.short, t.ex ?? '', t.scope ?? '', ...t.details]),
     ];
     for (const s of texts) {
       const html = kwText(s);
@@ -130,9 +130,11 @@ describe('glossaire : portée et pastilles', () => {
     for (const r of Object.values(RELICS)) assert.equal(scopeOf({ uid: 'r1', defId: r.id, counter: 0 }), scopeOf(r));
     for (const id of Object.keys(TRAITS)) assert.ok(scopeOf(id), `trait ${id}`);
     for (const r of Object.values(RUNES)) assert.ok(scopeOf(r), `rune ${r.id}`);
-    assert.match(scopeOf(RELICS.tambour), /zéro à chaque combat/);
-    assert.match(scopeOf(RELICS.registre), /toute la descente/);
-    assert.match(scopeOf(RELICS.crane_fele), /ce tour/);
+    assert.equal(scopeOf(RELICS.crane_fele), 'Toute la descente');
+    assert.match(relicDetails(RELICS.tambour).join(' '), /repart de zéro à chaque combat/);
+    assert.match(relicDetails(RELICS.registre).join(' '), /gardé toute la descente/);
+    assert.match(scopeOf(RUNES.rune_fer), /à votre tour/);
+    assert.match(scopeOf(RUNES.rune_revenant), /après un Farkle/);
   });
 
   it('pastilles d’un ennemi : poison, bouclier, force, passif, affixe', () => {

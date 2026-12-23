@@ -18,9 +18,11 @@
    PORTRAITS    .oss-pt (art.js enemyPortrait / heritagePortrait / npcPortrait) : .is-normal|elite|boss|crest|sticker, .is-unknown
                 (silhouette), .is-fallback (sceau SVG) ; .oss-pt-rib (ruban de l'élite) ; .oss-pt-banner (nom d'un boss)
    LEXIQUE      (js/ui/ossuaire/glossary.js) .oss-kw (mot-clé souligné de pointillés, touchable ; .is-inert dans un bouton)
-                .oss-scope (ligne « Portée ») ; .oss-term (feuille d'un terme) ; .oss-sts > .oss-st.is-<venin|givre|sang|or>
+                .oss-term (feuille d'un terme) ; pièces des feuilles : .oss-tag (durée), .oss-line (la phrase), .oss-here
+                (« Ici », « Exemple »), .oss-more (« Détails » replié), .oss-foe-next (prochain tour de l'ennemi) ;
+                .oss-sts > .oss-st.is-<venin|givre|sang|or>
                 (pastilles d'état : la cible fait 44 px, la plaque visible .oss-st-in est plus basse)
-   RÈGLES       .oss-rules-h (titre au lys) ; .oss-steps (étapes scellées) ; .oss-ledger (exemple chiffré) ;
+   RÈGLES       details.oss-rsec > .oss-rules-h (volet, titre au lys) ; .oss-steps (étapes scellées) ; .oss-ledger (exemple chiffré) ;
                 .oss-ladder > .oss-rung.is-turn|is-combat|is-run (du tour à la descente : le fond descend vers la suie,
                 une pastille de cire devant chaque titre ; aucune barre de flanc)
    PEINTURES    .oss-pic (art.js biomeArt / sceneArt : image couvrante, .is-fallback) ; .oss-scene (kit scenePlate :
@@ -48,6 +50,10 @@ body[data-screen="ossuaire"] {
 }
 body[data-screen="ossuaire"] #tabs { display: none; }
 body[data-screen="ossuaire"] #shell { padding-bottom: var(--safe-b); }
+/* écrans à décor plein cadre : jusqu'aux bords physiques ; leur barre du haut et leur barre du bas portent les zones
+   sûres (css/ossuaire-map.css, css/ossuaire-decor.css ; l'accueil : css/ossuaire-home.css). Sous eux, le fond est sombre. */
+body[data-screen="ossuaire"]:is([data-oss="entry"], [data-oss="map"]) { background: #1a0f0a; }
+body[data-screen="ossuaire"]:is([data-oss="entry"], [data-oss="map"]) #shell { padding-top: 0; padding-bottom: 0; }
 body[data-screen="ossuaire"][data-oss="combat"] #dice-layer,
 body[data-screen="ossuaire"][data-oss="combat"] #die-ghosts { display: block; }
 /* ordinateur : sans le rail, la colonne se recentre sur toute la largeur */
@@ -472,9 +478,18 @@ button.oss-offer:active:not(:disabled) { transform: scale(0.985); }
 .oss-info-head.is-portrait .oss-pt-banner { white-space: normal; text-wrap: balance; }
 .oss-info-meta { font: 600 var(--fs-13) / 1.2 var(--font-label); letter-spacing: 0.03em; color: var(--muted); }
 .oss-info-title { margin: 2px 0 0; }
-.oss-info-text { font-size: var(--fs-17); line-height: 1.45; margin-bottom: 10px; max-width: 46ch; }
-.oss-info-text.is-note { font-size: var(--fs-13); color: var(--muted); }
-.oss-info-text.is-flavor { font-style: italic; color: var(--muted); }
+.oss-info-head.is-portrait .oss-tag { justify-content: center; }
+/* téléphone couché : le portrait à gauche du titre, sinon « Après votre tour » passe sous le bas de la feuille */
+@media (max-height: 480px) and (min-width: 560px) {
+  .oss-info-head.is-portrait { flex-direction: row; gap: 14px; margin: 0 44px 10px 0; text-align: left; }
+  .oss-info-head.is-portrait .oss-info-art { zoom: 0.68; }
+  .oss-info-head.is-portrait .oss-tag { justify-content: flex-start; }
+}
+/* la phrase de la feuille, seule et en grand ; un chiffre se lit d'abord */
+.oss-line { margin: 0 0 12px; max-width: 34ch; font: 500 20px / 1.35 var(--font); color: var(--ink); text-wrap: pretty; }
+.oss-line .num { font-weight: 800; }
+.oss-info-note { margin: 0 0 10px; font-size: var(--fs-15); line-height: 1.35; color: var(--muted); }
+.oss-info-flavor { margin: 0 0 10px; max-width: 46ch; font-size: var(--fs-15); line-height: 1.4; font-style: italic; color: var(--muted); }
 .oss-info-h { margin: 14px 0 6px; font: 700 var(--fs-15) / 1.2 var(--font-label); letter-spacing: 0.04em; color: var(--muted); }
 .oss-info-faces { display: flex; gap: 6px; margin: 0 0 12px; }
 .oss-info-dice { display: flex; flex-wrap: wrap; gap: 8px; margin: 4px 0 12px; }
@@ -487,7 +502,7 @@ button.oss-offer:active:not(:disabled) { transform: scale(0.985); }
 .oss-info-list li::before, .oss-rules li::before {
   content: ""; position: absolute; left: 2px; top: 0.3em; width: 13px; height: 13px; background: var(--lys-rust) center / contain no-repeat;
 }
-.oss-info-list b { display: block; }
+.oss-info-list > li > b { display: block; }
 .oss-intents { display: flex; flex-wrap: wrap; gap: 6px; }
 .oss-intents li { padding: 5px 10px; border-radius: 999px; background: var(--surface-2); font-size: var(--fs-15); font-weight: 600; }
 .oss-intents li.is-now { background: var(--ink); color: var(--bg); }
@@ -536,7 +551,7 @@ button.oss-offer:active:not(:disabled) { transform: scale(0.985); }
 
 /* ---------- Plaques à coins creusés (langue de l'hôte, css/app.css §Plaques) ---------- */
 
-.oss-scope, .oss-st-in, .oss-ledger, .oss-menu-tuto, .oss-term-live {
+.oss-tag-in, .oss-st-in, .oss-ledger, .oss-menu-tuto, .oss-here, .oss-foe-next {
   --fill: var(--zone);
   background:
     radial-gradient(circle at 0 0, #0000 var(--n), var(--fill) calc(var(--n) + 0.5px)) 0 0 / var(--n) var(--n) no-repeat,
@@ -570,35 +585,64 @@ button.oss-kw:focus-visible { outline: 2px solid var(--accent); outline-offset: 
 }
 button.oss-kw-name:focus-visible { outline-offset: -8px; }
 
-/* ---------- Portée ---------- */
+/* ---------- Étiquette, chiffres du moment, détails (glossary.js : tagHtml, hereHtml, moreHtml) ---------- */
 
-.oss-scope {
-  display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: baseline; column-gap: 10px;
-  margin: 12px 0 6px; padding: 10px 14px 10px 12px;
-  font-size: var(--fs-15); line-height: 1.4;
+/* combien de temps ça vaut : une étiquette sous le titre, au sablier (.is-plain : un état, sans sablier) */
+.oss-tag { display: flex; margin: 6px 0 0; }
+.oss-tag-in {
+  --fill: var(--zone-2);
+  --n: 5px;
+  display: inline-flex; align-items: center; gap: 6px; min-height: 26px; padding: 3px 11px 3px 9px;
+  font: 600 var(--fs-13) / 1.2 var(--font-label); letter-spacing: 0.02em; color: var(--ink);
 }
-.oss-scope-k {
-  display: inline-flex; align-items: center; gap: 6px;
-  font: 700 var(--fs-15) / 1.2 var(--font-label); letter-spacing: 0.03em; color: var(--oss-accent-ink, var(--accent));
+.oss-tag.is-plain .oss-tag-in { padding-inline: 11px; }
+.oss-tag-in > .icon { width: 14px; height: 14px; flex: none; color: var(--oss-accent-ink, var(--accent)); }
+
+/* « Ici » : ce que ça vaut maintenant ; « Exemple », en retrait, quand aucun combat ne donne les vrais chiffres */
+.oss-here {
+  --fill: color-mix(in oklab, var(--accent) 13%, var(--surface));
+  display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px;
+  margin: 0 0 10px; padding: 10px 14px; font-size: var(--fs-17); line-height: 1.35;
 }
-.oss-scope-k::before { content: ""; width: 13px; height: 13px; flex: none; background: var(--lys-rust) center / contain no-repeat; }
-.oss-scope-v { min-width: 0; }
+.oss-here.is-ex { --fill: var(--zone); }
+.oss-here-k { flex: none; font: 700 var(--fs-15) / 1.2 var(--font-label); letter-spacing: 0.02em; color: var(--oss-accent-ink, var(--accent)); }
+.oss-here.is-ex .oss-here-k { color: var(--muted); }
+.oss-here-v { flex: 1 1 12ch; min-width: 0; }
+.oss-here .num { font-weight: 800; }
 
-/* ---------- Feuille d'un terme ---------- */
-
-.oss-term-art > .icon { width: 34px; height: 34px; color: var(--oss-accent-ink, var(--accent)); }
-.oss-term-art > svg:not(.icon) { width: 44px; height: 44px; }
-.oss-term-short { margin: 0 0 10px; max-width: 42ch; font: 600 var(--fs-17) / 1.4 var(--font); }
-.oss-term-live {
-  --fill: color-mix(in oklab, var(--accent) 10%, transparent);
-  margin: 4px 0 8px; padding: 8px 12px; font-size: var(--fs-15); line-height: 1.4; font-weight: 600;
+/* « Détails » : replié, trois lignes courtes au plus */
+.oss-more { margin: 0 0 4px; }
+.oss-more > summary, .oss-rsec > summary { list-style: none; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.oss-more > summary::-webkit-details-marker, .oss-rsec > summary::-webkit-details-marker { display: none; }
+.oss-more > summary {
+  display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding-right: 12px;
+  font: 600 var(--fs-15) / 1.2 var(--font-label); color: var(--muted);
 }
+/* chevron tracé en bordures : il bascule à l'ouverture */
+.oss-more > summary::before, .oss-rsec > summary::after {
+  content: ""; flex: none; width: 7px; height: 7px; margin: 0 2px;
+  border: solid currentColor; border-width: 0 2px 2px 0; transform: rotate(-45deg); transition: transform var(--fast) var(--ease);
+}
+.oss-more[open] > summary::before, .oss-rsec[open] > summary::after { transform: translateY(-2px) rotate(45deg); }
+.oss-more > summary:focus-visible, .oss-rsec > summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 4px; }
+.oss-more > ul { display: grid; gap: 6px; padding: 0 0 8px 19px; }
+.oss-more > ul > li { max-width: 46ch; font-size: var(--fs-15); line-height: 1.4; }
 
-/* listes d'info : le nom (touchable), l'effet, puis quand il joue */
+/* fiche d'ennemi en combat : ce qu'il va faire, d'abord */
+.oss-foe-next {
+  --fill: color-mix(in oklab, var(--accent) 13%, var(--surface));
+  margin: 0 0 12px; padding: 12px 14px; text-align: center;
+}
+.oss-foe-next-k { font: 600 var(--fs-15) / 1.2 var(--font-label); letter-spacing: 0.02em; color: var(--oss-accent-ink, var(--accent)); }
+.oss-foe-next-n { margin: 4px 0 2px; font: 700 26px / 1.1 var(--font-display); }
+.oss-foe-next-v { font-size: var(--fs-17); line-height: 1.35; }
+.oss-foe-then { margin-top: 6px; font-size: var(--fs-15); line-height: 1.35; color: var(--muted); }
+
+/* listes d'info : le nom (touchable), puis l'effet */
 .oss-info-list .oss-kw-name { display: block; width: fit-content; text-align: left; }
 .oss-info-li { display: block; }
-.oss-info-when { display: block; margin-top: 2px; font-size: var(--fs-13); font-style: italic; color: var(--muted); }
 .oss-info-h .oss-kw { font-weight: inherit; }
+.oss-info-h.is-rule { margin: 4px 0 6px; font: 700 var(--fs-22) / 1.15 var(--font-display); letter-spacing: 0; color: var(--ink); }
 .oss-facts dt .oss-kw { color: var(--muted); }
 
 /* ---------- Pastilles d'état (statusChips) ---------- */
@@ -631,16 +675,17 @@ body[data-oss-tier="3"] .oss .oss-st-in > svg, body[data-oss-tier="4"] .oss .oss
 /* ---------- Règles ---------- */
 
 .oss-rules-lead { margin: 0 0 4px; }
-.oss-rsec { margin-top: 18px; }
+.oss-rsec + .oss-rsec { border-top: 1px solid var(--line); }
+.oss-rsec-body { padding: 2px 0 14px; }
 .oss-rules-h {
-  display: flex; align-items: center; gap: 8px; margin: 0 0 10px;
+  display: flex; align-items: center; gap: 8px; min-height: 52px; margin: 0;
   font: 700 var(--fs-22) / 1.15 var(--font-display); color: var(--ink);
 }
 .oss-rules-h::before { content: ""; width: 16px; height: 16px; flex: none; background: var(--lys-rust) center / contain no-repeat; }
-.oss-rules-h::after { content: ""; flex: 1 1 auto; height: 2px; border-radius: 2px; background: var(--line); }
+.oss-rsec > summary::after { margin-left: auto; color: var(--muted); }
 
 /* les étapes du tour : une vraie suite, numérotée en sceaux de cire */
-.oss-steps { display: grid; gap: 10px; margin: 0 0 14px; counter-reset: oss-step; }
+.oss-steps { display: grid; gap: 12px; margin: 0 0 14px; counter-reset: oss-step; }
 .oss-steps > li { position: relative; padding-left: 38px; line-height: 1.45; counter-increment: oss-step; max-width: 52ch; }
 .oss-steps > li::before {
   content: counter(oss-step);
@@ -690,7 +735,7 @@ body[data-oss-tier="3"] .oss .oss-st-in > svg, body[data-oss-tier="4"] .oss .oss
   content: ""; position: absolute; left: 1px; top: 0.32em; width: 12px; height: 12px; background: var(--lys-rust) center / contain no-repeat;
 }
 
-.oss-rules { display: grid; gap: 8px; margin: 4px 0 16px; }
+.oss-rules { display: grid; gap: 8px; margin: 10px 0 4px; }
 .oss-rules li { position: relative; padding-left: 22px; line-height: 1.45; max-width: 52ch; }
 
 /* tableau des combinaisons, comme le barème de l'hôte (lignes alternées) */
@@ -721,5 +766,5 @@ body[data-oss-tier="3"] .oss .oss-st-in > svg, body[data-oss-tier="4"] .oss .oss
 @media (prefers-reduced-motion: reduce) {
   .oss-die.is-held { transform: none; }
   .oss-st:active .oss-st-in, .oss-menu-tuto:active { transform: none; }
-  .oss-hpbar > i { transition: none; }
+  .oss-hpbar > i, .oss-more > summary::before, .oss-rsec > summary::after { transition: none; }
 }

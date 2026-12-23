@@ -29,7 +29,11 @@ import * as gameScreen from './ui/game.js';
 import * as shell from './ui/shell.js';
 import { morphHtml } from './ui/morph.js';
 import { powerEventsOf } from './power-events.js';
-import { bankFx, farkleFx, bankBusyUntil } from './ui/bank-fx.js';
+import { bankFx, farkleFx, bankBusyUntil, BANK_ART } from './ui/bank-fx.js';
+import * as IMG from './ui/images.js';
+import { headUrl } from './heads.js';
+import { actArt } from './ui/camp-art.js';
+import { ACTS } from './campaign/data.js';
 import { playIntro, introBusyUntil } from './ui/intro.js';
 import * as keys from './ui/keys.js';
 import { isDesk, onTier } from './ui/wide.js';
@@ -113,12 +117,28 @@ function render() {
   keys.decorate();
   onlineView.sync(core);
   taunts.sync(core);
-  if (prevScreen !== screen) deskScreen(screen);
+  if (prevScreen !== screen) {
+    deskScreen(screen);
+    prepareArt();
+  }
   rankingView.sync(core, 'game');
   keepAwake(!!g && g.phase !== 'over');
   scheduleBot();
   askSeat();
   nav.finish(tr);
+}
+
+/** Images que l'écran affiché peut faire venir (js/ui/images.js), une fois l'app posée ; L'Ossuaire prépare les siennes. */
+let posed = false;
+function prepareArt() {
+  if (!posed) return;
+  if (shownScreen === 'setup') {
+    const s = core.getSetup();
+    IMG.ahead([...core.placeholders(s.names, s.bots).map((n) => headUrl(core.headOf(n))), ...ossView.homeArt()]);
+  } else if (shownScreen === 'camp' || shownScreen === 'game') {
+    const camp = getGame()?.campaign;
+    IMG.ahead(camp ? actArt(ACTS[camp.act] ?? ACTS[0]) : [...BANK_ART, ...taunts.art(core)]);
+  }
 }
 
 /** Table partagée : dès qu'un autre appareil est là, celui-ci choisit son joueur (une fois). */
@@ -735,13 +755,18 @@ function started() {
 // Feuilles de style chargées par index.html à côté de l'écran de chargement : le premier rendu mesure la page, il les attend.
 if (window.__css) await window.__css;
 boot();
-// Au repos : dés 3D (le premier lancer roule comme les autres), puis L'Ossuaire.
+// Au repos : dés 3D (le premier lancer roule comme les autres), puis L'Ossuaire, puis les images de l'écran suivant.
+IMG.busyIf(() => (gameView.busyUntil?.() ?? 0) > Date.now());
 const idle = (fn) => (window.requestIdleCallback ?? ((f) => setTimeout(f, 0)))(fn);
 setTimeout(
   () =>
     idle(async () => {
       if ((await gameView.preload3d?.()) === false) checkStale();
-      idle(() => ossView.preload());
+      idle(async () => {
+        await ossView.preload();
+        posed = true;
+        prepareArt();
+      });
     }),
   1500
 );

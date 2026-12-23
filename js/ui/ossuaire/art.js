@@ -31,6 +31,8 @@
 // prennent la couleur du texte (currentColor), comme js/ui/icons.js et js/ui/camp-art.js.
 
 import { ENEMIES, BIOMES, RELICS, EVENTS } from '../../ossuaire/content/index.js';
+import { held, soft } from '../images.js';
+import { FLOU } from './flou.js';
 
 export const BANNER_URL = new URL('../../../img/modes/ossuaire.webp', import.meta.url).href;
 
@@ -704,10 +706,10 @@ export function traitMark(traitId, opts = {}) {
 //     rank     'normal' | 'elite' | 'boss' (défaut : tier du registre ENEMIES)
 //     ribbon   élite : texte du ruban (l'affixe) ; false : pas de ruban ; absent : « Élite »
 //     unknown  silhouette (brightness 0, opacité réduite) et « ? » : ennemi pas encore rencontré, héritage verrouillé
-//     lazy     loading="lazy" (défaut : vrai ; le combat passe false)
+//     lazy     loading="lazy" (défaut : vrai ; faux là où l'image fait l'écran). Sans effet si l'image est déjà prête
 //     alt      texte de remplacement (défaut : vide, le nom est affiché à côté)
 //
-// Repli : les images sont hors précache (sw.js les met en cache au premier affichage). Si l'une échoue (hors ligne,
+// Repli : les images sont hors précache (sw.js les garde dès qu'elles ont été chargées, ici ou par js/ui/images.js). Si l'une échoue (hors ligne,
 // fichier absent), un écouteur `error` en capture sur le document remplace tout le portrait par le dessin SVG
 // (enemySigil, heritageCrest, médaillon du Passeur) et retient l'URL : les rendus suivants donnent directement le
 // repli, si bien que morph ne fait pas revenir l'image cassée. Aucun gestionnaire en ligne.
@@ -726,6 +728,16 @@ export function portraitUrl(kind, id) {
 
 /** Portraits qui ont échoué dans cette page (URL) : rendus directement en repli. */
 const FAILED = new Set();
+
+/**
+ * Chargement d'une peinture. Déjà prête (js/ui/images.js) : elle se dessine avec l'écran. Sinon : à la demande (lazy)
+ * ou tout de suite, avant ce qui se prépare en fond, et elle entre en fondu (soft) si elle se fait attendre. `sync` : décodée avec l'écran dès qu'elle
+ * est là, pour une petite image ; un grand décor le serait trop lentement.
+ */
+function loadAttrs(url, lazy, sync) {
+  const ready = held(url);
+  return `decoding="${ready || sync ? 'sync' : 'async'}"${ready ? '' : `${lazy ? ' loading="lazy"' : ''} fetchpriority="high"`} ${soft}`;
+}
 const escAttr = (x) => String(x ?? '').replace(/[&<>"']/g, (ch) => `&#${ch.charCodeAt(0)};`);
 
 /** Fond du médaillon d'un ennemi selon son rang (grille 48, boss 48 × 56). */
@@ -764,7 +776,7 @@ function portrait(kind, id, o, parts) {
   const style = size ? ` style="--oss-pt:${size}px"` : '';
   if (!url || FAILED.has(url)) return `${head} is-fallback"${style}>${parts.fallback()}${sticker ? '' : parts.after ?? ''}</span>`;
   const px = size ?? 64;
-  const img = `<img class="oss-pt-img" data-oss-portrait="${kind}" data-id="${escAttr(id)}" src="${escAttr(url)}" alt="${escAttr(o.alt ?? '')}" width="${px}" height="${px}" decoding="async"${lazy ? ' loading="lazy"' : ''} draggable="false">`;
+  const img = `<img class="oss-pt-img" data-oss-portrait="${kind}" data-id="${escAttr(id)}" src="${escAttr(url)}" alt="${escAttr(o.alt ?? '')}" width="${px}" height="${px}" ${loadAttrs(url, lazy, true)} draggable="false">`;
   const q = o.unknown ? '<span class="oss-pt-q">?</span>' : '';
   if (sticker) return `${head}" data-oss-pt="${escAttr(state)}"${style}>${img}${q}</span>`;
   return `${head}" data-oss-pt="${escAttr(state)}"${style}>${parts.back}${img}${parts.front ?? ''}${q}${parts.after ?? ''}</span>`;
@@ -830,8 +842,8 @@ export function rankBanner(html, rank) {
 // biomeArt(biomeId, opts) / sceneArt(sceneId, opts) rendent
 //   <span class="oss-pic oss-pic-biome|scene is-sm|lg …" data-oss-pic="…"><img class="oss-pic-img" …></span>
 // La boîte se dimensionne en CSS (ossuaire-kit.css, .oss-pic : l'image la couvre, object-fit) ; le contexte lui donne
-// sa forme (bandeau, vignette, médaillon). Images hors précache, chargées à la demande (loading="lazy" par défaut,
-// decoding="async"). Repli (hors ligne, fichier absent) : le même écouteur `error` en capture que les portraits
+// sa forme (bandeau, vignette, médaillon). Images hors précache : préparées par l'écran d'avant (ahead.js), sinon chargées
+// à la demande sur un fond d'attente flou (flou.js). Repli (hors ligne, fichier absent) : le même écouteur `error` en capture que les portraits
 // remplace la boîte par un champ teinté portant le dessin SVG du lieu (emblème du biome, icône de la salle),
 // avec la classe is-fallback ; l'URL est retenue, les rendus suivants donnent le repli directement.
 //   opts = { size: 'sm'|'lg' (biome seulement, défaut 'lg'), cls, alt (défaut ''), lazy (défaut vrai), pos (object-position) }
@@ -866,10 +878,13 @@ function picture(kind, id, o, url, dims, fallback, tint) {
   const lazy = o.lazy !== false;
   const pos = typeof o.pos === 'string' && /^[\d.% a-z-]+$/i.test(o.pos) ? o.pos : '';
   const head = `<span class="oss-pic oss-pic-${kind} is-${size}${cls ? ` ${cls}` : ''}`;
-  const style = ` style="--oss-tint:${tint}${pos ? `;--oss-pic-pos:${pos}` : ''}"`;
-  if (FAILED.has(url)) return `${head} is-fallback"${style}><span class="oss-pic-fb" aria-hidden="true">${fallback()}</span></span>`;
+  const vars = `--oss-tint:${tint}${pos ? `;--oss-pic-pos:${pos}` : ''}`;
+  if (FAILED.has(url)) return `${head} is-fallback" style="${vars}"><span class="oss-pic-fb" aria-hidden="true">${fallback()}</span></span>`;
+  // fond d'attente : la même image, minuscule et floue, cadrée pareil
+  const wait = Object.hasOwn(FLOU, id) ? `;background-image:url(data:image/png;base64,${FLOU[id]});background-size:cover;background-position:var(--oss-pic-pos,50% 50%)` : '';
+  const style = ` style="${vars}${wait}"`;
   const state = JSON.stringify({ k: kind, id, o: { size: o.size ?? null, cls, alt: o.alt ?? '', lazy, pos } });
-  const img = `<img class="oss-pic-img" data-oss-picimg="${kind}" src="${escAttr(url)}" alt="${escAttr(o.alt ?? '')}" width="${dims[0]}" height="${dims[1]}" decoding="async"${lazy ? ' loading="lazy"' : ''} draggable="false">`;
+  const img = `<img class="oss-pic-img" data-oss-picimg="${kind}" src="${escAttr(url)}" alt="${escAttr(o.alt ?? '')}" width="${dims[0]}" height="${dims[1]}" ${loadAttrs(url, lazy, size !== 'lg')} draggable="false">`;
   return `${head}" data-oss-pic="${escAttr(state)}"${style}>${img}</span>`;
 }
 

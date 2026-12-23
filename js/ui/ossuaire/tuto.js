@@ -25,7 +25,7 @@
 //
 // Forme : une feuille (#sheet, core.openModal) qui porte une carte à la fois. En tête, une vignette posée sur le
 // tapis du jeu (le cartouche de l'hôte : cadre crème cerné d'encre, cuir rouille, lys), avec des dés d'os (ossDie du
-// kit) ou les dessins du mode (art.js). Puis le titre en Taverne Fraktur, un texte court, la suite des cartes en lys,
+// kit) ou les dessins du mode (art.js). Puis le titre en Taverne Fraktur, une ou deux phrases, la suite des cartes en lys,
 // et les boutons : « Passer » et « Suivant », puis « Compris » sur la dernière ; « Ne plus afficher les tutos ».
 // Les chiffres viennent du moteur (js/ossuaire/core/*.js) : les importer plutôt que les recopier quand ils existent.
 //
@@ -33,12 +33,10 @@
 // importable sous Node pour ses tests (le kit tire js/core.js, qui lit location).
 import { frameHtml, drawFrames, lys } from '../art.js';
 import * as ART from './art.js';
-import {
-  FIOLE_HEAL_RATIO, FORGE_TRAIT_STEP, FORGE_USES, GAMBLE_TARGETS, INTEREST_MAX, INTEREST_STEP, MAP_ROWS, FINAL_MAP_ROWS,
-  SANCTUARY_HEAL_RATIO, SHOP_REROLL_START, START_RELIC_SLOTS, START_RUNE_SLOTS, forgePrice,
-} from '../../ossuaire/core/run.js';
+import { FIOLE_HEAL_RATIO, FORGE_USES, GAMBLE_TARGETS, SANCTUARY_HEAL_RATIO } from '../../ossuaire/core/run.js';
 import { POISON_PCT } from '../../ossuaire/core/combat.js';
-import { COMBOS } from '../../ossuaire/content/index.js';
+import { COMBOS, HERITAGES } from '../../ossuaire/content/index.js';
+import { FARKLE_ODDS } from './glossary.js';
 
 export const STORE_KEY = 'des-de-taverne.ossuaire.tuto.v1';
 const SHEET_CLS = 'oss-sheet oss-tuto-sheet';
@@ -138,7 +136,6 @@ const POISON_HP = 2000;
 const POISON_N = 4;
 const poisonSeq = () => Array.from({ length: POISON_N }, (_, i) => poisonTick(POISON_HP) * (POISON_N - i));
 const mult = (k) => COMBOS[k]?.baseMult ?? 0;
-const FIRST_FORGE = forgePrice({ forge: { uses: 0 } });
 
 /* ------------------------------------------------------------------ */
 /* Vignettes                                                           */
@@ -161,12 +158,12 @@ const safe = (fn, ...args) => {
   }
 };
 
-/** Dés d'os sur le tapis. vals : faces ; held : indices gardés ; set : indices déjà mis de côté. */
-function dice(vals, { held = [], set = [], defIds = {}, size = 'md' } = {}) {
+/** Dés d'os sur le tapis. vals : faces ; held : indices gardés ; set : déjà mis de côté ; sealed : scellés. */
+function dice(vals, { held = [], set = [], sealed = [], size = 'md' } = {}) {
   const row = vals
     .map((v, i) => {
-      const state = held.includes(i) ? 'held' : set.includes(i) ? 'set' : 'table';
-      return safe(KIT?.ossDie, { defId: defIds[i] ?? 'os', value: v }, { size, state });
+      const state = held.includes(i) ? 'held' : set.includes(i) ? 'set' : sealed.includes(i) ? 'sealed' : 'table';
+      return safe(KIT?.ossDie, { defId: 'os', value: v }, { size, state });
     })
     .join('');
   return `<span class="oss-tuto-dice">${row}</span>`;
@@ -189,44 +186,41 @@ const ico = (core, name) => safe(core?.ico, name);
 /* ------------------------------------------------------------------ */
 /* Les tutos                                                           */
 /* ------------------------------------------------------------------ */
-// Chaque carte : { title, text (HTML de confiance, écrit ici), scene(core) → HTML posé sur le tapis }.
+// Chaque carte = une idée : { title (5 mots au plus), text (HTML de confiance, écrit ici : une ou deux phrases,
+// 140 caractères au plus), scene(core) → HTML posé sur le tapis, qui montre l'idée ou la chiffre }.
+// Limites et chiffres vérifiés par tests/ossuaire-textes.test.js. Trop long ? Couper, pas entasser : le reste est
+// dans la feuille du terme (./glossary.js) ou dans les Règles.
 
 const COMBAT_CARDS = [
   {
     title: 'Lancez les six dés',
-    text: `<p>Chaque tour commence par un lancer. Touchez <b>Lancer</b> : vos six dés d’os roulent sur le tapis.</p>
-      <p>Tant que vous n’avez pas lancé, rien n’est joué.</p>`,
+    text: 'Touchez <b>Lancer</b> : chaque tour commence avec tous vos dés.',
     scene: () => dice([1, 5, 5, 5, 3, 2]),
   },
   {
     title: 'Gardez ce qui marque',
-    text: `<p>Touchez un dé pour le garder. Un <b>1</b> vaut 100 points, un <b>5</b> vaut 50, trois dés pareils font un <b>brelan</b>. Les 2, 3, 4 et 6 seuls ne marquent pas.</p>
-      <p>À chaque lancer, gardez au moins un dé. « Garder le meilleur » choisit pour vous.</p>`,
+    text: 'Un <b>1</b> vaut 100, un <b>5</b> vaut 50, trois dés pareils font un <b>brelan</b>. Touchez-les pour les garder.',
     scene: () => dice([1, 5, 5, 5, 3, 2], { held: [0, 1, 2, 3] }),
   },
   {
     title: 'Points × mult',
-    text: `<p>Ce que vous gardez s’ajoute au tour : des <b>points</b> d’un côté, du <b>mult</b> de l’autre. Le mult du tour part de 1, et les grosses combinaisons en ajoutent : brelan +${mult('triple')}, carré +${mult('quad')}, suites +${mult('lowStraight')}, trois paires +${mult('threePairs')}.</p>
-      <p>Un as (100) et un brelan de 5 (500, +${mult('triple')} mult) : 600 points, mult ${1 + mult('triple')}. Vous frappez de 600 × ${1 + mult('triple')}.</p>`,
-    scene: () => formula([{ v: '600', k: 'Points du tour' }, { op: '×' }, { v: nb(1 + mult('triple')), k: 'Mult du tour' }, { op: '=' }, { v: nb(600 * (1 + mult('triple'))), k: 'Dégâts', hot: true }]),
+    text: 'Vos dés donnent des <b>points</b> et du <b>mult</b>. Quand vous encaissez, ils se multiplient : c’est votre coup.',
+    scene: () => formula([{ v: '600', k: 'Points' }, { op: '×' }, { v: nb(1 + mult('triple')), k: 'Mult' }, { op: '=' }, { v: nb(600 * (1 + mult('triple'))), k: 'Dégâts', hot: true }]),
   },
   {
-    title: 'Le mult ne vaut qu’un tour',
-    text: `<p>Un tour, c’est un seul coup : il finit quand vous encaissez, ou sur un Farkle. Les points et le mult repartent alors de zéro, et le mult de 1. Les parchemins de Brutalité et de Tactique relèvent ce départ.</p>
-      <p>Ce qui reste toute la descente : vos PV, votre or, vos reliques, les traits de vos dés, les niveaux de vos combinaisons et vos parchemins.</p>`,
-    scene: () => formula([{ v: '1', k: 'Début du tour' }, { op: '→' }, { v: nb(1 + mult('triple')), k: 'Brelan gardé' }, { op: '→' }, { v: '1', k: 'Tour suivant', hot: true }]),
+    title: 'Le mult repart à 1',
+    text: 'Il grimpe pendant votre tour. Quand le tour finit, il s’efface, et vos points avec lui.',
+    scene: () => formula([{ v: '1', k: 'Départ' }, { op: '→' }, { v: nb(1 + mult('triple')), k: 'Un brelan', hot: true }, { op: '→' }, { v: '1', k: 'Tour suivant' }]),
   },
   {
     title: 'Relancer ou encaisser',
-    text: `<p><b>Relancer</b> : les dés qui restent repartent et vous continuez d’accumuler. Si vos six dés ont tous marqué, ils reviennent tous.</p>
-      <p><b>Encaisser</b> : vous frappez de points × mult et votre tour s’arrête. Moins il vous reste de dés, plus le prochain lancer risque de ne rien donner.</p>`,
+    text: '<b>Relancez</b> pour gagner plus, au risque de tout perdre. <b>Encaissez</b> pour frapper tout de suite.',
     scene: () => dice([1, 5, 5, 5, 6, 4], { set: [0, 1, 2, 3] }),
   },
   {
-    title: 'L’intention de l’ennemi',
-    text: `<p>Au-dessus de l’ennemi, son intention : ce qu’il fera juste après votre tour. Frapper, se protéger, se soigner, enrager ou vous maudire.</p>
-      <p>Votre <b>Garde</b> pare ses coups, puis retombe à 0 au début de votre tour suivant. Touchez l’ennemi ou ses pastilles pour lire chaque effet.</p>`,
-    scene: (core) => icons([[safe(ART.enemySigil, 'squelette', { size: 48 }), 'L’ennemi'], [ico(core, 'sword'), 'Son intention'], [ico(core, 'guard'), 'Votre Garde']]),
+    title: 'Il annonce son coup',
+    text: 'À côté de l’ennemi, voyez ce qu’il fera après votre tour. Votre <b>Garde</b> absorbe ses coups.',
+    scene: () => formula([{ v: '8', k: 'Son attaque' }, { op: '−' }, { v: '5', k: 'Votre Garde' }, { op: '=' }, { v: '−3', k: 'PV', hot: true }]),
   },
 ];
 
@@ -237,21 +231,18 @@ const TUTOS = {
     cards: [
       {
         title: 'Bienvenue dans l’Ossuaire',
-        text: `<p>Une descente en solitaire, salle après salle. Vous jouez au Farkle avec six dés d’os contre les morts qui gardent la crypte.</p>
-          <p>Vos PV vous suivent d’une salle à l’autre. À 0, la descente s’arrête.</p>`,
-        scene: () => dice([1, 2, 3, 4, 5, 6]),
+        text: 'Battez les morts aux dés, salle après salle. Vos <b>PV</b> vous suivent : à 0, la descente s’arrête.',
+        scene: () => icons([[safe(KIT?.ossDie, { defId: 'os', value: 1 }, { size: 'md' }), 'Vos dés'], [safe(ART.enemySigil, 'squelette', { size: 48 }), 'Les morts']]),
       },
       {
         title: 'Quatre biomes jusqu’au Puits',
-        text: `<p>Chaque biome est une carte de ${MAP_ROWS} rangées de salles (${FINAL_MAP_ROWS} au Puits), avec un gardien au bout. Battez-le et le Passeur vous fait descendre au biome suivant.</p>
-          <p>Chaque biome a sa règle, lisible en entrant : aux Carrières de craie, par exemple, les 5 seuls ne marquent pas. Le gardien du Puits vaincu, la descente est gagnée.</p>`,
-        scene: () => icons(['catacombes', 'egouts', 'clocher', 'puits'].map((b, i) => [safe(ART.biomeEmblem, b, { size: 40 }), ['I', 'II', 'III', 'IV'][i]])),
+        text: 'Un <b>gardien</b> ferme chaque biome. Battez les quatre, et la descente est gagnée.',
+        scene: () => icons(['catacombes', 'egouts', 'clocher', 'puits'].map((b, i) => [safe(ART.biomeEmblem, b, { size: 40 }), String(i + 1)])),
       },
       {
-        title: 'Les cendres',
-        text: `<p>Chaque victoire rapporte des cendres, surtout contre les élites et les gardiens. Tant que vous les portez, une mort les fait perdre.</p>
-          <p>Déposez-les chez le Passeur, entre deux biomes : elles sont alors à l’abri pour toujours. À la Chapelle, elles ouvrent des héritages, des dés, des reliques et des runes.</p>`,
-        scene: (core) => icons([[safe(KIT?.cendreIcon), 'Portées'], [ico(core, 'chevron'), ''], [safe(KIT?.cendreIcon), 'Déposées']]),
+        title: 'Ne perdez pas vos cendres',
+        text: 'Déposez-les chez le <b>Passeur</b>, entre deux biomes. Si vous tombez avant, elles sont perdues.',
+        scene: (core) => icons([[safe(KIT?.cendreIcon), 'Sur vous'], [ico(core, 'chevron'), ''], [safe(KIT?.cendreIcon), 'À l’abri']]),
       },
     ],
   },
@@ -260,16 +251,14 @@ const TUTOS = {
     group: 'La descente',
     cards: [
       {
-        title: 'L’héritage',
-        text: `<p>Il fixe votre départ : vos dés, parfois une relique, une rune ou une règle à vous. Le Fossoyeur part avec six dés d’os, sans bonus ni malus.</p>
-          <p>Les autres héritages s’ouvrent à la Chapelle. Touchez-en un pour lire ce qu’il change.</p>`,
-        scene: () => icons(['fossoyeur', 'apothicaire', 'parieur'].map((h) => [safe(ART.heritageCrest, h, { size: 44 }), ''])),
+        title: 'Choisissez votre héritage',
+        text: 'Il fixe votre départ : vos dés, et parfois une relique, une rune ou une règle à vous.',
+        scene: () => icons(['fossoyeur', 'apothicaire', 'parieur'].map((h) => [safe(ART.heritageCrest, h, { size: 44 }), (HERITAGES[h]?.name ?? '').replace(/^(Le |La |L’)/, '')])),
       },
       {
-        title: 'Le cercle',
-        text: `<p>Chaque cercle ajoute une contrainte (prix plus chers, ennemis plus solides…) et rapporte plus de cendres. Les contraintes des cercles s’additionnent.</p>
-          <p>Gagnez une descente à votre cercle le plus haut pour ouvrir le suivant.</p>`,
-        scene: (core) => icons([[`<b class="oss-tuto-big num">0</b>`, 'Sans cercle'], [ico(core, 'chevron'), ''], [`<b class="oss-tuto-big num">1</b>`, 'Cercle 1']]),
+        title: 'Les cercles',
+        text: 'Chaque cercle ajoute une contrainte et <b>+15 %</b> de cendres. Gagnez au plus haut pour ouvrir le suivant.',
+        scene: (core) => icons([['<b class="oss-tuto-big num">1</b>', 'Cercle'], [ico(core, 'chevron'), ''], ['<b class="oss-tuto-big num">+15 %</b>', 'Cendres']]),
       },
     ],
   },
@@ -278,22 +267,19 @@ const TUTOS = {
     group: 'La descente',
     cards: [
       {
-        title: 'Choisissez votre route',
-        text: `<p>La carte se lit de haut en bas. Vous n’entrez que dans les salles reliées à la vôtre, celles qui sont mises en avant.</p>
-          <p>Touchez une salle pour voir ce qu’elle contient, puis <b>Entrer</b>. Le gardien attend tout en bas.</p>`,
-        scene: () => icons([node('combat', 'Combat'), node('elite', 'Élite'), node('boss', 'Gardien')]),
+        title: 'Choisissez une porte',
+        text: 'Les salles ouvertes sont <b>en bas</b> : touchez une porte, puis <b>Entrer</b>. Le gardien attend au fond.',
+        scene: (core) => icons([node('combat', 'Combat'), [ico(core, 'chevron'), ''], node('elite', 'Élite'), [ico(core, 'chevron'), ''], node('boss', 'Gardien')]),
       },
       {
         title: 'Les autres salles',
-        text: `<p>Le marchand vend, la forge retaille vos dés, l’autel propose un choix, le coffre offre une relique. Le sanctuaire soigne ; le coffre maudit et le tripot font payer leur chance.</p>
-          <p>Les combats rapportent de l’or ; les élites, des cendres et un parchemin.</p>`,
+        text: 'Ici, pas de combat : on achète, on grave ses dés, on tente sa chance. Touchez-les pour les lire.',
         scene: () => icons([node('shop', 'Marchand'), node('forge', 'Forge'), node('event', 'Autel'), node('treasure', 'Coffre')]),
       },
       {
-        title: 'Le sac et les fioles',
-        text: `<p>En haut de l’écran, le <b>Sac</b> montre vos dés et leurs faces, vos reliques, vos runes et le niveau de vos combinaisons.</p>
-          <p>Une fiole soigne ${pct(FIOLE_HEAL_RATIO)} de vos PV max, en combat ou sur la carte. Elles se remplissent à chaque nouveau biome.</p>`,
-        scene: (core) => icons([[ico(core, 'purse'), 'Le sac'], [ico(core, 'potion'), 'Fiole']]),
+        title: 'Buvez une fiole à temps',
+        text: `Elle rend <b>${pct(FIOLE_HEAL_RATIO)}</b> de vos PV max, pendant votre tour ou entre deux salles.`,
+        scene: () => formula([{ v: '20', k: 'PV' }, { op: '+' }, { v: nb(Math.ceil(60 * FIOLE_HEAL_RATIO)), k: 'Une fiole' }, { op: '=' }, { v: nb(20 + Math.ceil(60 * FIOLE_HEAL_RATIO)), k: 'PV sur 60', hot: true }]),
       },
     ],
   },
@@ -304,9 +290,8 @@ const TUTOS = {
     cards: [
       {
         title: 'Farkle : rien ne marque',
-        text: `<p>Aucun dé de ce lancer ne marquait. Les points et le mult du tour sont perdus, et l’ennemi joue.</p>
-          <p>Le risque monte quand il reste peu de dés : avec un seul dé d’os, deux fois sur trois ; avec deux, presque une fois sur deux. Encaisser plus tôt le protège.</p>`,
-        scene: () => dice([2, 3, 4, 6, 6, 2]),
+        text: `Les gains du tour sont perdus. Moins vous lancez de dés, plus c’est risqué : <b>${FARKLE_ODDS[0]} %</b> avec un seul.`,
+        scene: () => formula([{ v: '600', k: 'Vos points' }, { op: '→' }, { v: '0', k: 'Farkle', hot: true }]),
       },
     ],
   },
@@ -316,8 +301,7 @@ const TUTOS = {
     cards: [
       {
         title: 'Dés brûlants',
-        text: `<p>Vos six dés ont tous marqué : ils reviennent tous sur la table. Vos points et votre mult restent, le tour continue.</p>
-          <p>Relancez les six, ou encaissez. Sous la malédiction <b>Dés froids</b>, et au Puits, six dés mis de côté encaissent le tour.</p>`,
+        text: 'Vos six dés ont marqué : ils reviennent <b>tous</b>, et vous gardez vos gains.',
         scene: () => dice([1, 1, 1, 5, 5, 5], { held: [0, 1, 2, 3, 4, 5] }),
       },
     ],
@@ -328,15 +312,8 @@ const TUTOS = {
     cards: [
       {
         title: 'Le poison ronge',
-        text: `<p>Au début de son tour, l’ennemi perd ${pct(POISON_PCT)} de ses PV max par charge de poison, puis une charge s’en va. Le bouclier ne l’arrête pas.</p>
-          <p>Un ennemi de ${nb(POISON_HP)} PV perd ${nb(poisonTick(POISON_HP))} PV par charge : avec ${POISON_N} charges, ${poisonSeq().map(nb).join(', puis ')}. Le nombre de charges est sur sa plaque.</p>`,
-        scene: () => formula(poisonSeq().map((v, i) => ({ v: `−${nb(v)}`, k: POISON_N - i > 1 ? `${POISON_N - i} charges` : '1 charge', hot: i === 0 })).flatMap((t, i) => (i ? [{ op: '→' }, t] : [t])), 'is-long'),
-      },
-      {
-        title: 'Qui empoisonne ?',
-        text: `<p>Les dés <b>venin</b> posent 1 charge quand ils marquent, une fois par tour et par dé. Certaines runes et reliques en posent aussi : leur feuille dit combien.</p>
-          <p>Le poison peut achever l’ennemi avant qu’il frappe.</p>`,
-        scene: () => icons([[safe(ART.traitMark, 'venin', { size: 32 }), 'Venin'], [safe(ART.runeIcon, 'rune_cigue', { size: 32 }), 'Rune de ciguë']]),
+        text: `Au début de son tour, l’ennemi perd <b>${pct(POISON_PCT)}</b> de ses PV max par charge. Puis une charge s’en va.`,
+        scene: () => `${formula(poisonSeq().map((v, i) => ({ v: `−${nb(v)}`, k: POISON_N - i > 1 ? `${POISON_N - i} charges` : '1 charge', hot: i === 0 })).flatMap((t, i) => (i ? [{ op: '→' }, t] : [t])), 'is-long')}<span class="oss-tuto-cap">Un ennemi de ${nb(POISON_HP)} PV</span>`,
       },
     ],
   },
@@ -346,9 +323,8 @@ const TUTOS = {
     cards: [
       {
         title: 'Une élite',
-        text: `<p>Plus coriace qu’un mort ordinaire, elle porte un <b>affixe</b> : Blindé (PV ×1,4), Vampire, Épineux, Enragé ou Maudit. Touchez sa pastille pour lire l’effet.</p>
-          <p>Victoire : de l’or, des cendres, un butin et un parchemin.</p>`,
-        scene: () => icons([[safe(ART.enemySigil, 'gardien_ossuaire', { size: 52, elite: true }), 'Élite']]),
+        text: 'Elle porte un <b>affixe</b>, un pouvoir de plus : touchez-le pour le lire. Vaincue, elle laisse un parchemin.',
+        scene: () => icons([[safe(ART.enemySigil, 'gardien_ossuaire', { size: 52, elite: true }), 'Blindé : +40 % de PV']]),
       },
     ],
   },
@@ -358,8 +334,7 @@ const TUTOS = {
     cards: [
       {
         title: 'Le gardien du biome',
-        text: `<p>Il garde la sortie. Vers la moitié de ses PV, il passe en <b>seconde phase</b> : il change d’intentions et peut gagner un bouclier, un passif ou une malédiction.</p>
-          <p>Victoire : un butin de choix, souvent une relique rare, des cendres, et tous vos PV rendus.</p>`,
+        text: 'Affaibli, il change d’attaques : c’est sa <b>seconde phase</b>. Vaincu, il vous rend tous vos PV.',
         scene: () => icons([[safe(ART.enemySigil, 'roi_os', { size: 56, boss: true }), 'Gardien']]),
       },
     ],
@@ -370,9 +345,8 @@ const TUTOS = {
     cards: [
       {
         title: 'Seconde phase',
-        text: `<p>Le gardien change de jeu : nouvelles intentions, parfois un bouclier immédiat, un passif, et une malédiction qui pèse jusqu’à la fin du combat.</p>
-          <p>Relisez sa plaque avant de lancer : touchez chaque pastille.</p>`,
-        scene: () => icons([[safe(ART.enemySigil, 'roi_os', { size: 56, boss: true }), 'Phase 2']]),
+        text: 'Il change d’attaques et se renforce jusqu’à la fin du combat. <b>Touchez-le</b> pour lire la suite.',
+        scene: (core) => icons([[safe(ART.enemySigil, 'roi_os', { size: 56, boss: true }), 'Phase 2'], [ico(core, 'sword'), 'Nouveaux coups']]),
       },
     ],
   },
@@ -382,9 +356,8 @@ const TUTOS = {
     cards: [
       {
         title: 'Une rune sert une fois',
-        text: `<p>Touchez une rune pendant votre tour pour la briser : son effet joue tout de suite, puis elle disparaît. Certaines servent même après un Farkle.</p>
-          <p>Vous avez ${START_RUNE_SLOTS} emplacements de rune au départ. Le Sac les montre.</p>`,
-        scene: () => icons(['rune_fer', 'rune_braise', 'rune_cigue'].map((r) => [safe(ART.runeIcon, r, { size: 32 }), ''])),
+        text: 'Touchez-la pour la lire et l’utiliser. Elle agit aussitôt, puis <b>disparaît</b>.',
+        scene: (core) => icons([[safe(ART.runeIcon, 'rune_fer', { size: 36 }), 'Rune de fer'], [ico(core, 'chevron'), ''], [ico(core, 'guard'), '+12 Garde']]),
       },
     ],
   },
@@ -394,9 +367,8 @@ const TUTOS = {
     cards: [
       {
         title: 'Vous êtes maudit',
-        text: `<p>Une malédiction posée par un ennemi pèse sur votre <b>prochain tour</b> seulement : Dé scellé, Cinq maudits, Mult brisé, Os friables ou Dés froids.</p>
-          <p>Celles du biome et de la seconde phase durent tout le combat. Celles du coffre maudit durent plusieurs combats gagnés : le Sac les montre.</p>`,
-        scene: (core) => icons([[ico(core, 'skull'), 'Malédiction'], [ico(core, 'lock'), 'Dé scellé']]),
+        text: 'Elle dure <b>un tour</b>, ou tout le combat si elle vient du biome. Touchez sa pastille pour la lire.',
+        scene: () => dice([1, 4, 5, 2, 6, 3], { sealed: [3] }),
       },
     ],
   },
@@ -405,10 +377,9 @@ const TUTOS = {
     group: 'Les salles',
     cards: [
       {
-        title: 'Le butin',
-        text: `<p>Après chaque victoire : de l’or, plus 1 or d’intérêt par tranche de ${INTEREST_STEP} or gardés (${INTEREST_MAX} au plus).</p>
-          <p>Choisissez ensuite une récompense parmi trois, ou passez. Un nouveau dé remplace l’un des vôtres : vous choisissez lequel.</p>`,
-        scene: (core) => icons([[ico(core, 'coin'), 'Or'], [safe(ART.relicIcon, 'lanterne', { size: 30 }), 'Relique'], [safe(KIT?.ossDie, { defId: 'braise', value: 6 }, { size: 'sm' }), 'Dé']]),
+        title: 'Choisissez votre butin',
+        text: 'Prenez <b>un</b> objet parmi trois, ou passez. Il rejoint votre Sac, en haut de l’écran.',
+        scene: () => icons([[safe(ART.relicIcon, 'lanterne', { size: 30 }), 'Relique'], [safe(KIT?.ossDie, { defId: 'braise', value: 6 }, { size: 'sm' }), 'Dé'], [safe(ART.runeIcon, 'rune_fer', { size: 30 }), 'Rune']]),
       },
     ],
   },
@@ -418,9 +389,8 @@ const TUTOS = {
     cards: [
       {
         title: 'Le marchand',
-        text: `<p>Touchez une offre pour la lire, puis <b>Acheter</b>. Relancer l’étal coûte ${SHOP_REROLL_START} or, puis 1 de plus à chaque fois. Une relique se revend à moitié prix.</p>
-          <p>Un <b>grimoire</b> monte une combinaison d’un niveau pour toute la descente : plus de points, souvent plus de mult.</p>`,
-        scene: (core) => icons([node('shop', 'Marchand'), [ico(core, 'book'), 'Grimoire']]),
+        text: 'Touchez une offre pour la lire avant d’acheter. Une relique se revend à <b>moitié prix</b>.',
+        scene: (core) => icons([node('shop', 'Marchand'), [ico(core, 'coin'), 'Votre or']]),
       },
     ],
   },
@@ -430,9 +400,8 @@ const TUTOS = {
     cards: [
       {
         title: 'La forge',
-        text: `<p><b>Regraver</b> : changez une face d’un dé, de 1 à 6. <b>Incruster</b> : posez un trait sur un dé ; il remplace l’ancien.</p>
-          <p>${FORGE_USES} gravures par visite, face ou trait. La première face coûte ${FIRST_FORGE} or ; la gravure suivante, ${FORGE_TRAIT_STEP} or de plus.</p>`,
-        scene: () => icons([node('forge', 'Forge'), [safe(KIT?.ossDie, { defId: 'os', value: 5 }, { size: 'sm' }), 'Une face regravée']]),
+        text: `Changez une <b>face</b> d’un dé ou gravez-y un <b>trait</b>, pour toute la descente. ${FORGE_USES} gravures par visite.`,
+        scene: (core) => icons([[safe(KIT?.ossDie, { defId: 'os', value: 6 }, { size: 'sm' }), 'Un 6'], [ico(core, 'chevron'), ''], [safe(KIT?.ossDie, { defId: 'os', value: 1 }, { size: 'sm' }), 'devient un 1']]),
       },
     ],
   },
@@ -442,9 +411,8 @@ const TUTOS = {
     cards: [
       {
         title: 'L’autel',
-        text: `<p>Un choix, avec ses conséquences écrites en clair : certains coûtent des PV ou de l’or, d’autres rapportent gros.</p>
-          <p>Rien ne vous oblige : vous pouvez partir sans rien prendre.</p>`,
-        scene: () => icons([node('event', 'Autel')]),
+        text: 'Un choix, avec ses <b>conséquences écrites</b>. Vous pouvez toujours passer votre chemin.',
+        scene: (core) => icons([[ico(core, 'heart'), 'Ce qu’il prend'], node('event', 'Autel'), [ico(core, 'coin'), 'Ce qu’il donne']]),
       },
     ],
   },
@@ -454,9 +422,8 @@ const TUTOS = {
     cards: [
       {
         title: 'Le coffre',
-        text: `<p>Une relique, offerte. Il lui faut un emplacement libre : vous en avez ${START_RELIC_SLOTS} au départ.</p>
-          <p>Une relique agit toute la descente, tant que vous la gardez.</p>`,
-        scene: () => icons([node('treasure', 'Coffre')]),
+        text: 'Une <b>relique</b> gratuite. Elle agit toute seule, tant que vous la gardez.',
+        scene: (core) => icons([node('treasure', 'Coffre'), [ico(core, 'chevron'), ''], [safe(ART.relicIcon, 'lanterne', { size: 36 }), 'Relique']]),
       },
     ],
   },
@@ -466,9 +433,8 @@ const TUTOS = {
     cards: [
       {
         title: 'Le coffre maudit',
-        text: `<p>Une relique, souvent rare, contre une <b>malédiction de descente</b>. Elle dure de 2 à 4 combats gagnés, puis se lève.</p>
-          <p>Vous pouvez refuser. Le sanctuaire peut aussi la lever.</p>`,
-        scene: (core) => icons([node('cursed', 'Coffre maudit'), [ico(core, 'skull'), 'Malédiction']]),
+        text: 'Une relique contre une <b>malédiction</b> qui vous suit 2 à 4 combats. Vous pouvez refuser.',
+        scene: (core) => icons([[safe(ART.relicIcon, 'suaire', { size: 36 }), 'Une relique'], [`<b class="oss-tuto-big">+</b>`, ''], [ico(core, 'skull'), 'Une malédiction']]),
       },
     ],
   },
@@ -478,8 +444,8 @@ const TUTOS = {
     cards: [
       {
         title: 'Le sanctuaire',
-        text: `<p>Un seul choix : un soin de ${pct(SANCTUARY_HEAL_RATIO)} de vos PV max, lever toutes vos malédictions de descente, ou une fiole de plus, déjà pleine.</p>`,
-        scene: (core) => icons([node('sanctuary', 'Sanctuaire'), [ico(core, 'potion'), 'Fiole']]),
+        text: `<b>Un seul</b> choix : ${pct(SANCTUARY_HEAL_RATIO)} de vos PV max, vos malédictions de descente levées, ou une fiole de plus.`,
+        scene: (core) => icons([[ico(core, 'heal'), 'Soin'], [ico(core, 'skull'), 'Purification'], [ico(core, 'potion'), 'Fiole']]),
       },
     ],
   },
@@ -489,9 +455,8 @@ const TUTOS = {
     cards: [
       {
         title: 'Le tripot',
-        text: `<p>Misez un quart, la moitié ou tout votre or, puis jouez un seul tour contre le Tenancier. Encaissez au moins la cible (points × mult) : vous récupérez le double de la mise.</p>
-          <p>Farkle ou score trop bas : la mise est perdue, mais jamais vos PV. La cible va de ${nb(GAMBLE_TARGETS[1])} au premier biome à ${nb(GAMBLE_TARGETS[4])} au Puits.</p>`,
-        scene: (core) => icons([node('gamble', 'Tripot'), [ico(core, 'coin'), 'Mise × 2']]),
+        text: 'Vous n’avez qu’un tour. Atteignez la <b>cible</b> pour doubler votre mise ; sinon, elle est perdue.',
+        scene: () => formula([{ v: '10', k: 'Votre mise' }, { op: '→' }, { v: nb(GAMBLE_TARGETS[1]), k: 'La cible' }, { op: '→' }, { v: '20', k: 'Or', hot: true }]),
       },
     ],
   },
@@ -501,9 +466,8 @@ const TUTOS = {
     cards: [
       {
         title: 'Le Passeur',
-        text: `<p>Le biome est fini. Déposez vos cendres : déposées, elles sont à l’abri pour toujours, même si vous mourez plus bas.</p>
-          <p>Choisissez ensuite le biome suivant. Vos fioles sont remplies au départ.</p>`,
-        scene: () => icons([[safe(KIT?.cendreIcon), 'Cendres'], [safe(ART.biomeEmblem, 'egouts', { size: 40 }), 'Biome suivant']]),
+        text: '<b>Déposez</b> vos cendres : elles sont à vous pour toujours. Puis choisissez le biome suivant.',
+        scene: (core) => icons([[safe(KIT?.cendreIcon), 'Cendres'], [ico(core, 'chevron'), ''], [safe(ART.biomeEmblem, 'egouts', { size: 40 }), 'Biome suivant']]),
       },
     ],
   },
@@ -513,9 +477,8 @@ const TUTOS = {
     cards: [
       {
         title: 'La Chapelle',
-        text: `<p>Vos cendres déposées s’échangent ici contre des déblocages qui restent acquis : héritages, dés, reliques, runes, bonus de départ.</p>
-          <p>Certains en demandent d’autres d’abord ; la fiche le dit.</p>`,
-        scene: () => icons([[safe(KIT?.cendreIcon), 'Cendres'], [safe(ART.heritageCrest, 'apothicaire', { size: 44 }), 'Héritage'], [safe(ART.relicIcon, 'calice_noir', { size: 30 }), 'Relique']]),
+        text: 'Vos cendres déposées paient des déblocages, acquis <b>pour toujours</b>.',
+        scene: (core) => icons([[safe(KIT?.cendreIcon), 'Cendres'], [ico(core, 'chevron'), ''], [safe(ART.heritageCrest, 'apothicaire', { size: 44 }), 'Héritage'], [safe(ART.relicIcon, 'calice_noir', { size: 30 }), 'Relique']]),
       },
     ],
   },
@@ -525,8 +488,7 @@ const TUTOS = {
     cards: [
       {
         title: 'Le codex',
-        text: `<p>Tout ce que vous avez croisé en descente : reliques, dés et ennemis. Touchez une entrée pour relire son effet.</p>
-          <p>Le reste se dévoile en jouant.</p>`,
+        text: 'Ce que vous croisez en descente s’inscrit ici. Touchez une entrée pour la <b>relire</b>.',
         scene: () => icons([[safe(ART.relicIcon, 'crane_fele', { size: 30 }), 'Reliques'], [safe(KIT?.ossDie, { defId: 'cigue', value: 6 }, { size: 'sm' }), 'Dés'], [safe(ART.enemySigil, 'goule', { size: 40 }), 'Ennemis']]),
       },
     ],
@@ -537,9 +499,8 @@ const TUTOS = {
     cards: [
       {
         title: 'Fin de descente',
-        text: `<p>Victoire ou défaite, la descente compte dans vos statistiques. Les cendres déposées restent ; celles que vous portiez à la mort sont perdues.</p>
-          <p>Une nouvelle descente repart de zéro : dés, reliques, runes et or. Vos déblocages, eux, restent.</p>`,
-        scene: (core) => icons([[ico(core, 'trophy'), 'Victoire'], [ico(core, 'skull'), 'Défaite']]),
+        text: 'Vos cendres déposées et vos déblocages <b>restent</b>. Dés, reliques, runes et or repartent de zéro.',
+        scene: (core) => icons([[safe(KIT?.cendreIcon), 'Restent'], [ico(core, 'coin'), 'Repart']]),
       },
     ],
   },
@@ -606,7 +567,7 @@ function sheetHtml(core) {
     </div>
     <div class="oss-tuto-card" data-key="cd-${escText(cur.key)}-${page}">
       <h2 class="sheet-title oss-tuto-title">${escText(card.title)}</h2>
-      <div class="oss-tuto-text">${card.text}</div>
+      <p class="oss-tuto-text">${card.text}</p>
     </div>
     ${pager}
     ${actions}

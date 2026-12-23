@@ -8,31 +8,38 @@
 //   HUD compact (kit) · la scène (variante A de docs/ossuaire/labo-biomes.html, choix de Romain dans
 //   DECISIONS-DECORS.md) : le décor du biome courant, l'ennemi debout dans son centre libre, son intention à droite,
 //   ses pastilles d'état à gauche, sa plaque (nom, PV avec cran de phase 2) sur le sol, le bas fondu dans le papier ·
-//   plateau du biome (mat.js : cadre et cuir de l'hôte) avec la zone 3D, la rangée des dés de côté et la ligne
-//   « Points du tour × Mult du tour = Dégâts » · bande Garde / Grâce / runes / fiole / reliques · barre d'action.
+//   plateau du biome (mat.js : cadre et cuir de l'hôte) : l'en-tête du tour (« À vous » / « Au tour de… ») sur son bord,
+//   la zone 3D, la rangée des dés de côté et LE COMPTEUR (POINTS × MULT = DÉGÂTS) · bande Garde / Grâce / runes /
+//   fiole / reliques · barre d'action.
 //   Téléphone couché : la scène à gauche (sous le HUD, sur la bande et la barre), le tapis à droite.
 //
 // Le tour en trois temps :
 //   1. « Lancer » : le moteur a déjà tiré le lancer de début de tour (startCombat, runEnemyTurn, acknowledgeBust).
-//      Tant que le joueur n'a pas touché « Lancer » (`launched`), le tapis est vide, devise du biome seule, aucune
-//      valeur dans le DOM ; un seul bouton, « Lancer ». Après un rechargement, on revient là.
-//   2. Les dés roulent ; RIEN ne s'annonce avant que tous les cubes soient posés (dice.landing()).
-//   3. Le joueur garde, puis [Garder le meilleur] [Encaisser] [Relancer]. Une relance part TOUT DE SUITE : les dés
-//      gardés glissent dans la rangée, la ligne du tour prend ses nouveaux points et son mult (petits « +N » qui
-//      montent, sans rien bloquer), les dés repartent dans le même geste et les boutons reviennent dès qu'ils sont
-//      posés ; les dés brûlants et la Grâce n'y sont qu'une marque discrète. Un encaissement raconte chaque étape, puis
-//      « Points × Mult = Dégâts », puis les dégâts sur l'ennemi, puis le tour ennemi (poison qui ronge, régénération,
-//      intention qui frappe, malédictions), puis le tapis revient vide avec « Lancer ».
-// Les annonces viennent de fx.js (EXT.fx), une à la fois, à son rythme (FX_PACE) ; un toucher pendant une séquence
-// abrège l'annonce en cours et raccourcit les pauses suivantes. Les tutos du combat (tuto.js) passent aux moments
-// calmes : aucun dé en vol, aucune annonce, aucune feuille ouverte.
+//      Tant que le joueur n'a pas touché « Lancer » (`launched`), le tapis est vide, aucune valeur dans le DOM ; un seul
+//      bouton, « Lancer », et la ligne qui résume l'échange d'avant. Après un rechargement, on revient là.
+//   2. Les dés roulent ; RIEN de ce lancer ne se devine avant que tous les cubes soient posés (dice.landing()) : ni
+//      Farkle, ni PV perdus, ni Garde gagnée, ni Grâce dépensée (shownView).
+//   3. Le joueur garde : le compteur dit d'avance ce que la sélection ajoute, et les dégâts exacts si l'on encaisse
+//      (forecast). Puis [Garder le meilleur] [Encaisser] [Relancer].
 //
-// Contrôles (?test=1) : window.__oss.combat.debug() → { throwAt, landedAt, firstEffectAt, early, … } (horodatages
-// Date.now ; `early` liste les effets montrés pendant qu'un lancer roulait : doit rester vide).
+// UN SEUL COMPTEUR, une seule grammaire (combat-story.js compte, ici on montre) : la source s'allume, son nom et son gain
+// se posent sous le compteur, la pastille entre dans son bloc, le bloc change. Un temps par source, dans l'ordre du moteur.
+//   Relance : les dés repartent dans le geste ; les gains arrivent pendant qu'ils roulent, sans rien bloquer (`flow`).
+//   Encaisser : les gains, puis POINTS et MULT se rejoignent en DÉGÂTS, puis ce nombre frappe : bouclier, puis PV.
+//   Tour ennemi : l'en-tête bascule ; poison, régénération, coup, malédictions, un temps chacun, sur la barre concernée.
+//   Farkle : ce qu'on perd tombe du compteur, puis la bannière.
+// L'état ne dépend d'aucune animation : `disp` (séquence) ou `flow` (relance) portent les chiffres montrés, et sans eux
+// l'écran montre le moteur. Un toucher pendant une séquence la finit en une demi-seconde. Les tutos du combat (tuto.js)
+// passent aux moments calmes : aucun dé en vol, aucune séquence, aucune feuille ouverte.
+//
+// Contrôles (?test=1) : window.__oss.combat.debug() → { throwAt, landedAt, firstEffectAt, early, trace, … } (horodatages
+// Date.now ; `early` liste les effets montrés pendant qu'un lancer roulait : doit rester vide ; `trace` : chaque gain
+// montré et chaque état du compteur lu dans le DOM).
 import * as session from './session.js';
 import { hud, relicChip } from './kit.js';
 import { biomeArt, biomeTint, enemyPortrait, rankBanner, runeIcon } from './art.js';
 import { drawFrames } from '../art.js';
+import { morph } from '../morph.js';
 import * as dice from './combat-dice.js';
 import {
   acknowledgeBust,
@@ -40,7 +47,6 @@ import {
   canCommit,
   currentIntent,
   holdBest,
-  intentLabel,
   previewHeld,
   rollAgain,
   runEnemyTurn,
@@ -50,11 +56,9 @@ import {
 import { finishCombat, fioleHeal, fiolesBlocked, useFiole } from '../../ossuaire/core/run.js';
 import { AFFIXES, CURSES, RUNES } from '../../ossuaire/content/index.js';
 import { comboLabel } from '../../ossuaire/core/scoring.js';
+import { bustStory, diffStory, enemyStory, foeWords, forecast, lostOnBust, lostStep, maskBust, product, scoreStory, splitBust, turnOf, viewOf } from './combat-story.js';
 import {
   EXT,
-  applyEvent,
-  bankEstimate,
-  eventLine,
   fioleSheet,
   foeSheet,
   hasTerm,
@@ -63,7 +67,6 @@ import {
   passiveInfo,
   phaseMark,
   poisonLoss,
-  product,
   rerollInfo,
   runeSheet,
   safeEnemy,
@@ -73,18 +76,21 @@ import {
 const { mat: MAT, fx: FX, gl: GL, tuto: TUTO } = EXT;
 
 /* ------------------------------------------------------------------ */
-/* Rythme                                                              */
+/* Rythme (ms)                                                         */
 /* ------------------------------------------------------------------ */
 
-// Repli quand fx.js manque ou ne donne pas la durée (ms) ; sinon FX_PACE fait foi.
-const PACE = { lead: 240, gap: 180, combo: 1000, step: 800, bank: 1500, damage: 1000, farkle: 1700, enemy: 1200, status: 1000, banner: 1700 };
-const pace = (k) => {
-  const v = FX?.FX_PACE?.[k];
-  return typeof v === 'number' ? v : PACE[k];
-};
-const ENEMY_DELAY_MS = 700; // l'ennemi prend la main
-const STRIKE_MS = 280; // l'intention se lève avant le coup
-const FAST_MS = 90; // pause quand le joueur a touché pour accélérer
+const LEAD = 160; // les dés gardés se rangent
+const JOIN = 440; // POINTS et MULT se rejoignent
+const HIT = 260; // le nombre vole jusqu'à la barre
+const SHIELD = 260; // bouclier entamé, avant les PV
+const REST = 480; // les PV perdus se lisent
+const TURN = 420; // l'en-tête bascule
+const FALL = 480; // le compteur se vide sur un Farkle
+const FOE = 620; // un temps du tour ennemi
+const FLOW = 1000; // relance : tous les gains, au plus
+const FAST = 36; // chaque pause après un toucher
+/** Durée d'un gain à l'encaissement : 1,4 s en tout jusqu'à 3 sources, 3,1 s à partir de 8. */
+export const beatMs = (n) => Math.max(140, Math.min(520, (1400 + Math.max(0, Math.min(n, 8) - 3) * 340) / Math.max(1, n)));
 
 const reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 
@@ -93,19 +99,28 @@ const reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 /* ------------------------------------------------------------------ */
 
 let ctxRef = null;
+let fight = null; // combat à l'écran : un autre combat (descente abandonnée, puis une nouvelle) repart d'un état neuf
 let epoch = 0; // change à chaque sortie : les séquences en cours s'arrêtent
 let busy = false; // une séquence se joue : gestes coupés
 let hurry = false; // le joueur a touché pendant la séquence
-let plan = null; // valeurs avant l'action (snapshot)
-let disp = null; // { points, mult, xmult, foeHp, foeShield, caption } pendant une séquence
+let plan = null; // vue et places des dés avant l'action (snapshot)
+let disp = null; // vue montrée pendant une séquence
+let flow = null; // vue montrée pendant qu'une relance roule (rien n'est bloqué)
+let scoring = false; // encaissement en cours de récit (la barre d'action le dit, victoire comprise)
+let counting = false; // encaissement : DÉGÂTS attend que POINTS et MULT soient complets
+let side = null; // en-tête forcé pendant une séquence : 'you' | 'foe'
+let lastHp = null; // PV montrés à la fin du dernier récit (mort sur un Farkle : le moteur est déjà à zéro)
 let revealed = null; // Farkle avec rune salvatrice : surimpression de choix
+let fell = ''; // tour dont un Farkle a vidé le compteur (srcKey) : ses points ne reviennent plus à l'écran
 let armed = new Set(); // étapes automatiques déjà programmées (clés)
-let sources = { key: '', list: [] };
+let journal = { key: '', steps: [], prev: null }; // sources du tour, pour le détail ; prev : le tour d'avant
+let recap = null; // { key, you, foe } : la ligne qui reste après l'échange
 let graceSeen = ''; // tour dont la Grâce a déjà été annoncée
 // issue (Farkle, fin de combat) déjà annoncée : avant, rien ne la trahit (ligne perdue, légende, bouton Continuer),
 // ni avant « Lancer », ni pendant le vol, ni pendant les annonces de la mise de côté
 let told = '';
 let timers = [];
+let wake = null; // réveille la pause en cours (un toucher)
 let tutoQ = [];
 let tutoHold = []; // tutos levés par une relance : ils attendent le prochain moment calme qui n'en est pas une
 let renderedCalm = false;
@@ -113,11 +128,21 @@ let landWatch = false;
 /** Combat → numéro du tour dont le joueur a touché « Lancer » (verrou d'interface, non sauvegardé). */
 const launched = new WeakMap();
 const effects = []; // { kind, t, early } : contrôles
+const trace = []; // { t, … } : contrôles (?test=1)
 
 const st = () => session.state();
 const later = (ms, fn) => timers.push(setTimeout(fn, ms));
 const wait = (ms) => new Promise((r) => later(ms, r));
-const pause = (ms) => wait(hurry ? Math.min(ms, FAST_MS) : ms);
+/** Pause d'une séquence : un toucher la coupe, et raccourcit les suivantes. */
+const pause = (ms) =>
+  new Promise((r) => {
+    const end = () => {
+      if (wake === end) wake = null;
+      r();
+    };
+    wake = end;
+    later(hurry ? Math.min(ms, FAST) : ms, end);
+  });
 
 dice.bind(() => {
   const s = st();
@@ -138,7 +163,6 @@ function alive(my) {
   return false;
 }
 
-const tallyOf = (c) => ({ points: c.turn.points, mult: c.turn.mult, xmult: c.turn.xmult });
 const srcKey = (run, c) => `${run.currentNodeId}:${c.turnNumber}`;
 const bustKey = (run, c) => `bust:${dice.rollKey(run, c)}:${c.turn.rolls}`;
 const endKey = (c) => `end:${c.phase}:${c.turnNumber}`;
@@ -165,32 +189,70 @@ function isGated(c) {
   return true;
 }
 
-function snapshot(kind, run, c) {
-  return {
-    kind,
-    from: tallyOf(c),
-    foe: { hp: c.enemy.hp, shield: c.enemy.shield, poison: c.enemy.poison ?? 0 },
-    intent: c.wager ? null : currentIntent(c, run),
-    hp: run.hp,
-    guard: c.playerGuard,
-    grace: c.grace,
-    phase: c.phase,
-    logLast: c.log[c.log.length - 1] ?? null,
-  };
+/**
+ * Ce que l'écran montre : la vue d'une séquence, celle d'une relance qui roule, sinon le moteur, moins ce que le
+ * lancer en cours a déjà changé et que le joueur ne doit pas encore savoir (Farkle, Grâce).
+ */
+function shownView(run, c) {
+  if (disp) return disp;
+  if (flow) return flow.view;
+  const v = viewOf(run, c);
+  if (isGated(c) || veiled(run, c)) {
+    maskBust(v, run, c);
+    if (c.phase === 'lost' && lastHp !== null) v.hp = lastHp;
+  }
+  if (c.turn.graceUsed && graceSeen !== srcKey(run, c)) v.grace += 1;
+  if (fell === srcKey(run, c)) Object.assign(v, { points: 0, mult: 0, xmult: 1 });
+  return v;
 }
+
+/** Copies de la descente et du combat aux chiffres de la vue : tout le rendu les lit, sans rien savoir des séquences. */
+function shownState(run, c) {
+  const v = shownView(run, c);
+  const c2 = {
+    ...c,
+    enemy: v.foe,
+    turn: { ...c.turn, points: v.points, mult: v.mult, xmult: v.xmult },
+    playerGuard: v.guard,
+    grace: v.grace,
+    banks: v.banks,
+    activeCurses: v.active,
+    pendingCurses: v.pending,
+  };
+  return { run: { ...run, hp: v.hp, gold: v.gold, combat: c2 }, c: c2 };
+}
+
+/** Avant une action : la vue, l'intention annoncée, et la place des dés gardés (d'où partiront leurs gains). */
+function snapshot(kind, run, c, from = null) {
+  const rects = new Map();
+  for (const el of document.querySelectorAll('.oss-combat [data-cb-die]')) rects.set(Number(el.dataset.slot), el.getBoundingClientRect());
+  return { kind, view: shownView(run, c), combos: c.turn.combos.length, shifted: c.phaseShift !== null, grace: c.grace, rects, from };
+}
+
+// Une feuille ouverte pendant une séquence dit ce que l'écran montre, pas la suite déjà calculée par le moteur.
+GL?.bindShown?.((run) => (run?.combat ? shownState(run, run.combat).run : run));
 
 function resetState() {
   epoch++;
   FX?.fxClear?.(); // une annonce en cours ou en file ne déborde pas sur l'écran suivant
   for (const t of timers) clearTimeout(t);
+  if (flow) for (const t of flow.timers) clearTimeout(t);
   timers = [];
+  wake = null;
   busy = false;
   hurry = false;
   plan = null;
   disp = null;
+  flow = null;
+  scoring = false;
+  counting = false;
+  side = null;
+  lastHp = null;
   revealed = null;
+  fell = '';
   armed = new Set();
-  sources = { key: '', list: [] };
+  journal = { key: '', steps: [], prev: null };
+  recap = null;
   graceSeen = '';
   told = '';
   tutoQ = [];
@@ -206,6 +268,19 @@ function resetState() {
 function noteEffect(kind) {
   effects.push({ kind, t: Date.now(), early: dice.flying() });
   if (effects.length > 80) effects.splice(0, effects.length - 80);
+}
+
+const testing = () => typeof window !== 'undefined' && !!window.__oss;
+function track(entry) {
+  if (!testing()) return;
+  trace.push({ t: Date.now(), ...entry });
+  if (trace.length > 400) trace.splice(0, trace.length - 400);
+}
+
+/** Le compteur et les barres tels qu'ils sont écrits à l'écran. */
+function readScreen() {
+  const x = (sel) => $(sel)?.textContent.replace(/\s+/g, ' ').trim() ?? '';
+  return { points: x('[data-cb-points]'), mult: x('[data-cb-mult]'), damage: x('[data-cb-total]'), foe: x('.oss-cb-foe-hp'), hp: x('.oss-hud-hpn'), guard: x('.is-guard .num'), marks: x('[data-cb-marks]'), turn: x('.oss-cb-turn') };
 }
 
 function debug() {
@@ -224,6 +299,7 @@ function debug() {
     firstEffect: first?.kind ?? null,
     early: effects.filter((e) => e.early).map((e) => e.kind),
     effects: effects.slice(-24),
+    trace: trace.slice(),
   };
 }
 
@@ -295,16 +371,16 @@ function standHtml(e, rank, ribbon) {
   return `<button class="oss-cb-sigil" type="button" data-act="oss-cb-foe" data-cb-sigil tabindex="-1" aria-hidden="true">${pt}${ribbon}</button>`;
 }
 
-function foeHtml(core, run, c, preview) {
+/** `run` et `c` : ce que l'écran montre (shownState), pas forcément où en est le moteur ; `cast` : aperçu de la sélection. */
+function foeHtml(core, run, c, cast) {
   const e = c.enemy;
   const def = safeEnemy(c);
   const name = def?.name ?? 'L’ennemi';
-  const hp = disp?.foeHp ?? e.hp;
-  const shield = disp?.foeShield ?? e.shield;
+  const { hp, shield } = e;
   const rank = def?.tier === 'boss' ? 'boss' : def?.tier === 'elite' ? 'elite' : 'normal';
   if (c.wager) {
-    const done = product(disp ?? tallyOf(c));
-    const ghost = preview?.valid ? bankEstimate(run, c, preview) : null;
+    const done = product(c.turn);
+    const ghost = cast ? cast.damage : null;
     const t = c.wager.target;
     const gap = Math.max(0, Math.ceil(t - done));
     const left = gap ? `il manque ${core.fmt(gap)}` : 'cible atteinte';
@@ -316,8 +392,8 @@ function foeHtml(core, run, c, preview) {
         <button class="oss-cb-foe-hit" type="button" data-act="oss-cb-foe" aria-label="${core.esc(`${name} : mise ${c.wager.stake} or, cible ${t}, ${left}. Toucher pour le détail.`)}">
           <span class="oss-cb-foe-name"><span class="oss-cb-nm">${core.esc(name)}</span><small>${left}</small></span>
           <span class="oss-cb-foe-life">
-            <span class="oss-cb-bar is-gauge${done >= t ? ' is-reached' : ''}" aria-hidden="true">${ghost !== null ? `<i class="oss-cb-ghost" style="inline-size:${pct(ghost, t)}"></i>` : ''}<i class="oss-cb-fill" data-cb-gauge style="inline-size:${pct(done, t)}"></i></span>
-            <span class="oss-cb-foe-hp" data-cb-gaugetext><b class="num">${core.fmt(done)}</b><span class="num"> / ${core.fmt(t)}</span></span>
+            <span class="oss-cb-bar is-gauge${done >= t ? ' is-reached' : ''}" aria-hidden="true"><i class="oss-cb-ghost" style="--v:${pct(ghost ?? 0, t)}"></i><i class="oss-cb-fill" style="--v:${pct(done, t)}"></i></span>
+            <span class="oss-cb-foe-hp"><b class="num">${core.fmt(done)}</b><span class="num"> / ${core.fmt(t)}</span></span>
           </span>
         </button>
       </div>
@@ -331,12 +407,12 @@ function foeHtml(core, run, c, preview) {
   return `${sceneOpen(core, run, `data-rank="${rank}" data-phase="${e.phase ?? 1}"`)}
     ${standHtml(e, rank, ribbon)}
     <div class="oss-cb-marks" data-cb-marks data-scroll>${marksHtml(core, run, c)}</div>
-    <button class="oss-cb-intent" type="button" data-act="oss-cb-foe" data-kind="${intent.kind}" data-cb-intent aria-label="${core.esc(`Intention : ${intentLabel(intent)}. Toucher pour le détail.`)}"><small class="oss-cb-intent-k">Intention</small>${core.ico(g.icon)}${g.big ? `<b class="num">${core.esc(g.big)}</b>` : ''}<small>${core.esc(g.small)}</small></button>
+    <button class="oss-cb-intent" type="button" data-act="oss-cb-foe" data-kind="${intent.kind}" data-cb-intent aria-label="${core.esc(`Intention : ${GL.intentName(intent)}. Toucher pour le détail.`)}"><small class="oss-cb-intent-k">Intention</small>${core.ico(g.icon)}${g.big ? `<b class="num">${core.esc(g.big)}</b>` : ''}<small>${core.esc(g.small)}</small></button>
     <div class="oss-cb-plate">
-      <button class="oss-cb-foe-hit" type="button" data-act="oss-cb-foe" aria-label="${core.esc(`${name}, ${Math.round(hp)} PV sur ${e.maxHp}. Intention : ${intentLabel(intent)}. Toucher pour le détail.`)}">
+      <button class="oss-cb-foe-hit" type="button" data-act="oss-cb-foe" aria-label="${core.esc(`${name}, ${Math.round(hp)} PV sur ${e.maxHp}. Intention : ${GL.intentName(intent)}. Toucher pour le détail.`)}">
         <span class="oss-cb-foe-name"><span class="oss-cb-nm">${rankBanner(core.esc(name), rank)}</span>${tier ? `<small>${tier}</small>` : ''}</span>
         <span class="oss-cb-foe-life">
-          <span class="oss-cb-bar" aria-hidden="true"><i class="oss-cb-fill" data-cb-hpfill style="inline-size:${pct(hp, e.maxHp)}"></i><i class="oss-cb-shieldbar" data-cb-shieldfill style="inline-size:${pct(shield, e.maxHp)}"></i>${mark !== null ? `<i class="oss-cb-notch" style="inset-inline-start:${(mark * 100).toFixed(1)}%"></i>` : ''}</span>
+          <span class="oss-cb-bar" aria-hidden="true"><i class="oss-cb-trail" style="--v:${pct(hp, e.maxHp)}"></i><i class="oss-cb-fill" style="--v:${pct(hp, e.maxHp)}"></i><i class="oss-cb-shieldbar" style="--v:${pct(shield, e.maxHp)}"></i>${mark !== null ? `<i class="oss-cb-notch" style="inset-inline-start:${(mark * 100).toFixed(1)}%"></i>` : ''}</span>
           <span class="oss-cb-foe-hp" data-cb-hptext>${hpText(core, c, hp, shield)}</span>
         </span>
       </button>
@@ -344,27 +420,52 @@ function foeHtml(core, run, c, preview) {
   </div>`;
 }
 
-function captionOf(core, run, c, preview, gate) {
-  if (disp?.caption) return disp.caption;
+/** L'en-tête du tour, sur le bord du plateau : à qui c'est. */
+function turnHtml(core, run, c) {
+  // tombé sous un coup, ou ennemi mort du poison : la fin se lit encore pendant SON tour
+  const his = c.phase === 'enemyTurn' || (!c.wager && c.lastDamage === null && (c.phase === 'won' || (c.phase === 'lost' && !lostOnBust(run, c))));
+  const who = side ?? (his ? 'foe' : 'you');
+  const text = who === 'foe' ? turnOf(safeEnemy(c)?.name ?? 'l’ennemi') : 'À vous';
+  return `<p class="oss-cb-turn is-${who}" data-key="turn-${who}"><span>${core.esc(text)}</span></p>`;
+}
+
+/** Ce qui reste écrit sur le tapis vide après l'échange, jusqu'au prochain lancer. */
+function recapHtml(core, run, c) {
+  if (!recap || recap.key !== srcKey(run, c)) return '';
+  const name = safeEnemy(c)?.name ?? 'L’ennemi';
+  return `<p class="oss-cb-recap" data-key="recap"><span><b>Vous</b> : ${core.esc(recap.you)}.</span><span><b>${core.esc(name)}</b> : ${core.esc(recap.foe)}.</span></p>`;
+}
+
+/** Combinaisons de la sélection : « Brelan de 4, 2 as ». */
+function comboNames(combos) {
+  const n = new Map();
+  for (const cb of combos) n.set(comboLabel(cb), (n.get(comboLabel(cb)) ?? 0) + 1);
+  return [...n].map(([name, k]) => (k > 1 ? `${k} ${name.toLowerCase()}` : name)).join(', ');
+}
+
+/** La ligne sous le compteur : le nom de la combinaison, ou ce qu'il y a à faire. Vide pendant une séquence. */
+function captionHtml(core, run, c, preview, cast, gate) {
+  if (disp || flow) return '';
   if (gate) {
+    if (recap?.key === srcKey(run, c)) return '';
     const n = c.dice.filter((d) => d.state !== 'sealed').length;
     return `Touchez « Lancer » : ${n} ${n > 1 ? 'dés' : 'dé'} sur le tapis.`;
   }
-  if (c.phase === 'selecting' && !dice.landed()) return 'Les dés roulent…';
-  if (veiled(run, c)) return dice.landed() ? '' : 'Les dés roulent…';
+  if (c.phase === 'enemyTurn') return '';
+  if (!dice.landed()) return 'Les dés roulent…';
+  if (veiled(run, c)) return '';
   if (c.phase === 'selecting' && preview && c.dice.some((d) => d.state === 'held')) {
     if (preview.valid) {
-      const names = preview.combos.map((cb) => comboLabel(cb)).join(', ');
-      return `${names} : +${core.fmt(preview.points)} points${preview.mult ? `, +${num(core, preview.mult)} mult` : ''}`;
+      const more = cast?.bonus.length ? `<span class="oss-cb-more">Encaisser : ${cast.bonus.map((b) => `<b class="is-${b.q}">${core.esc(b.text)}</b>`).join(' ')}</span>` : '';
+      return `<b class="oss-cb-combo">${core.esc(comboNames(preview.combos))}</b>${more}`;
     }
     const n = preview.deadSlots.length;
-    return n > 0 ? `${n} ${n > 1 ? 'dés ne marquent pas' : 'dé ne marque pas'} : touchez-le pour le rendre` : 'Sélection impossible';
+    return n > 0 ? (n > 1 ? `${n} dés ne marquent pas : rendez-les` : '1 dé ne marque pas : rendez-le') : 'Sélection impossible';
   }
-  if (c.phase === 'busted') return 'Rien ne marque : les points et le mult du tour sont perdus';
-  if (c.phase === 'enemyTurn') return `${safeEnemy(c)?.name ?? 'L’ennemi'} va jouer`;
+  if (c.phase === 'busted') return 'Rien ne marque : le tour est perdu';
   if (c.phase !== 'selecting') return '';
   if (c.turn.hotDice > 0) return 'Dés brûlants : touchez les dés qui marquent';
-  return c.turn.rolls > 1 ? `Lancer ${c.turn.rolls} : touchez les dés qui marquent` : 'Touchez les dés qui marquent (1, 5, brelans, suites…)';
+  return c.turn.rolls > 1 ? `Lancer ${c.turn.rolls} : touchez les dés qui marquent` : 'Touchez les dés qui marquent (1, 5, brelans…)';
 }
 
 /** Bouton d'une colonne de la ligne de calcul : la feuille du terme si le glossaire l'a, sinon le détail du tour. */
@@ -372,32 +473,40 @@ function termAttrs(id) {
   return hasTerm(id) ? `data-act="oss-kw" data-k="${id}"` : 'data-act="oss-cb-tally"';
 }
 
-function tallyHtml(core, run, c, preview, gate) {
-  const v = disp ?? tallyOf(c);
-  const showX = Math.abs(v.xmult - 1) > 1e-9;
-  const lost = (c.phase === 'busted' || c.phase === 'wagerLost') && !veiled(run, c);
-  const list = sources.key === srcKey(run, c) ? sources.list : [];
-  const fromCombos = list.length ? [] : c.turn.combos.map((cb) => ({ source: comboLabel(cb), text: '' }));
-  const ribbon = [...list, ...fromCombos].slice(-4).reverse();
+/** LE compteur : POINTS × MULT = DÉGÂTS, et d'avance ce que la sélection ajoute. */
+function tallyHtml(core, run, c, preview, cast, gate) {
+  const v = c.turn;
   const held = c.phase === 'selecting' && c.dice.some((d) => d.state === 'held');
-  const cap = disp?.caption || held || gate || !ribbon.length ? captionOf(core, run, c, preview, gate) : '';
-  const invalid = held && preview && !preview.valid && !disp;
+  const next = !disp && !flow && cast ? cast.set : null;
+  const invalid = held && preview && !preview.valid && !disp && !flow;
+  const eff = v.mult * v.xmult;
   const pts = core.fmt(Math.round(v.points));
-  const mult = num(core, v.mult);
-  const total = core.fmt(product(v));
+  const mult = num(core, eff);
+  const total = core.fmt(cast && next ? cast.damage : product(v));
+  const dp = next ? Math.round(next.points - v.points) : 0;
+  const plusP = dp ? `${dp > 0 ? '+' : '−'}${core.fmt(Math.abs(dp))}` : '';
+  // le mult monte par ajouts (« +1 ») ; dès qu'un facteur joue, on écrit où il arrive (« → 10,5 »)
+  const eff2 = next ? next.mult * next.xmult : eff;
+  const plain = next && Math.abs(v.xmult - 1) < 1e-9 && Math.abs(next.xmult - 1) < 1e-9;
+  const plusM = Math.abs(eff2 - eff) < 1e-9 ? '' : plain ? `${eff2 > eff ? '+' : '−'}${num(core, Math.abs(eff2 - eff))}` : `→ ${num(core, eff2)}`;
+  const parts = Math.abs(v.xmult - 1) > 1e-9 ? `${num(core, v.mult)} ×${num(core, v.xmult)}` : '';
   const pTerm = hasTerm('tour') ? 'tour' : 'points';
-  return `<div class="oss-cb-tally${lost ? ' is-lost' : ''}" data-key="tally" data-cb-tally>
-    <span class="oss-cb-bumps" data-key="bumps" data-morph-keep aria-hidden="true"></span>
-    <div class="oss-cb-line num">
-      <button class="oss-cb-term is-pts" type="button" ${termAttrs(pTerm)} aria-label="${core.esc(`Points du tour : ${pts}. Toucher pour l’explication.`)}"><b data-cb-points>${pts}</b><small>Points du tour</small></button>
+  const block = (q, attrs, label, id, value, plus, sub, aria) => {
+    // trop long pour une ligne : l'ajout passe sous le total, tous deux plus grands
+    const n = value.length + (plus ? plus.length * 0.8 + 0.6 : 0);
+    const two = plus && n > 9;
+    return `<button class="oss-cb-q is-${q}${two ? ' is-two' : ''}" type="button" data-cb-q="${q}" ${attrs} style="--n:${two ? Math.max(value.length, plus.length) : n}" aria-label="${core.esc(aria)}"><b><span ${id}>${value}</span>${plus ? `<i>${core.esc(plus)}</i>` : ''}</b><small>${label}${sub ? ` <em>${core.esc(sub)}</em>` : ''}</small></button>`;
+  };
+  const cap = captionHtml(core, run, c, preview, cast, gate);
+  return `<div class="oss-cb-tally${counting ? ' is-counting' : ''}" data-key="tally" data-cb-tally>
+    <div class="oss-cb-count num">
+      ${block('points', termAttrs(pTerm), 'Points', 'data-cb-points', pts, plusP, '', `Points du tour : ${pts}${plusP ? `, ${plusP} avec la sélection` : ''}. Toucher pour l’explication.`)}
       <span class="oss-cb-op" aria-hidden="true">×</span>
-      <button class="oss-cb-term is-mult" type="button" ${termAttrs('mult')} aria-label="${core.esc(`Mult du tour : ${mult}${showX ? `, fois ${num(core, v.xmult)}` : ''}. Il repart à zéro au tour suivant. Toucher pour l’explication.`)}"><b><span data-cb-mult>${mult}</span><span class="oss-cb-x" data-cb-xmult${showX ? '' : ' hidden'}>×${num(core, v.xmult)}</span></b><small>Mult du tour</small></button>
+      ${block('mult', termAttrs('mult'), 'Mult', 'data-cb-mult', mult, plusM, parts, `Mult du tour : ${mult}${plusM ? `, ${plusM} avec la sélection` : ''}. Toucher pour l’explication.`)}
       <span class="oss-cb-op" aria-hidden="true">=</span>
-      <button class="oss-cb-term is-total" type="button" data-act="oss-cb-tally" aria-label="${core.esc(`${total} dégâts si vous encaissez. Toucher pour le détail du tour.`)}"><b data-cb-total>${total}</b><small>Dégâts</small></button>
+      ${block('damage', 'data-act="oss-cb-tally"', 'Dégâts', 'data-cb-total', counting ? '' : total, '', '', counting ? 'Dégâts, en cours de calcul' : `${total} dégâts si vous encaissez. Toucher pour le détail du tour.`)}
     </div>
-    ${cap
-      ? `<p class="oss-cb-cap${invalid ? ' is-bad' : ''}" data-cb-cap aria-live="polite">${core.esc(cap)}</p>`
-      : `<p class="oss-cb-srcs" data-cb-cap>${ribbon.map((ev) => `<span class="oss-cb-src">${core.esc(ev.source)}${ev.text ? ` <i>${core.esc(ev.text)}</i>` : ''}</span>`).join('')}</p>`}
+    <p class="oss-cb-cap${invalid ? ' is-bad' : ''}" data-cb-cap aria-live="polite">${cap}</p>
   </div>`;
 }
 
@@ -433,7 +542,7 @@ function bestChanges(run, c) {
 
 const waitBar = (core, text) => `<div class="action-bar oss-cb-actions is-wait"><p class="oss-cb-wait" aria-live="polite">${core.esc(text)}</p></div>`;
 
-function actionsHtml(core, run, c, preview, gate, calm) {
+function actionsHtml(core, run, c, cast, gate, calm) {
   const name = safeEnemy(c)?.name ?? 'L’ennemi';
   if (gate) {
     const n = c.dice.filter((d) => d.state !== 'sealed').length;
@@ -452,20 +561,19 @@ function actionsHtml(core, run, c, preview, gate, calm) {
     const label = c.wager ? 'Quitter la table' : c.phase === 'won' ? 'Prendre le butin' : 'Voir le bilan';
     return `<div class="action-bar oss-cb-actions"><button class="btn btn-primary btn-lg" type="button" data-act="oss-cb-next">${label}</button></div>`;
   }
+  if (scoring) return waitBar(core, 'Vous encaissez…');
   if (c.phase === 'enemyTurn') return waitBar(core, `${name} joue…`);
   const free = calm && !busy && !hide;
   const valid = free && canCommit(run);
   const info = rerollInfo(c.dice);
   const cold = info.hot && c.activeCurses.includes('noHotDice');
-  const est = preview ? bankEstimate(run, c, preview) : 0;
   const any = free && c.dice.some((d) => d.state === 'table') && bestChanges(run, c);
   const rerollSub = cold ? 'dés froids' : info.hot ? 'dés brûlants' : `${info.count} ${info.count > 1 ? 'dés' : 'dé'}`;
-  const bankSub = c.wager ? `sur ${core.fmt(c.wager.target)}` : valid ? 'dégâts estimés' : c.dice.some((d) => d.state === 'held') ? 'dé sans points' : 'gardez un dé';
-  const bankT = `Encaisser · ${core.fmt(est)}`;
+  const bankSub = valid && cast ? (c.wager ? `${core.fmt(cast.damage)} sur ${core.fmt(c.wager.target)}` : `${core.fmt(cast.damage)} dégâts`) : c.dice.some((d) => d.state === 'held') ? 'dé sans points' : 'gardez un dé';
   // ordre de lecture : [Garder le meilleur] [Encaisser] [Relancer] ; Encaisser reste le seul principal
   return `<div class="action-bar oss-cb-actions">
     <button class="btn btn-ghost oss-cb-best" type="button" data-act="oss-cb-best"${any ? '' : ' disabled'}>${core.ico('check')}<span>Garder le meilleur</span></button>
-    <button class="btn btn-primary oss-cb-bank" type="button" data-act="oss-cb-bank" style="--n:${bankT.length}"${valid ? '' : ' disabled'}>${bankT}<small>${bankSub}</small></button>
+    <button class="btn btn-primary oss-cb-bank" type="button" data-act="oss-cb-bank"${valid ? '' : ' disabled'}>Encaisser<small>${bankSub}</small></button>
     <button class="btn btn-secondary oss-cb-reroll${info.hot ? ' is-hot' : ''}" type="button" data-act="oss-cb-reroll"${valid && !cold ? '' : ' disabled'}>Relancer<small>${rerollSub}</small></button>
   </div>`;
 }
@@ -481,15 +589,27 @@ function overlayHtml(core, run, c) {
   return `<div class="oss-cb-over" role="alertdialog" aria-labelledby="oss-cb-over-t" data-key="over">
     <div class="oss-cb-over-card">
       <h2 class="oss-cb-over-t" id="oss-cb-over-t">Rien ne marque</h2>
-      <p>${c.wager ? 'La partie est perdue, sauf si une rune sauve le tour.' : 'Les points et le mult du tour sont perdus, sauf si une rune sauve le tour.'}</p>
+      <p>${c.wager ? 'La partie est perdue, sauf si une rune sauve le tour.' : 'Ce tour est perdu, sauf si une rune le sauve.'}</p>
       <div class="oss-cb-saves">${runes.join('')}</div>
     </div>
   </div>`;
 }
 
+
 /* ------------------------------------------------------------------ */
 /* Rendu                                                               */
 /* ------------------------------------------------------------------ */
+
+/** Tout ce que le rendu a besoin de savoir, lu une fois. */
+function scene(run, c) {
+  const gate = isGated(c);
+  const selecting = c.phase === 'selecting' && !gate;
+  const preview = selecting ? previewHeld(run) : null;
+  const cast = preview?.valid && !disp && !flow ? forecast(run) : null;
+  return { gate, selecting, preview, cast, calm: !busy && dice.landed(), shown: shownState(run, c) };
+}
+
+const hudHtml = (ctx, run) => `<div class="oss-cb-hud" data-key="hud">${hud({ ...ctx, s: { ...ctx.s, run } }, { compact: true })}</div>`;
 
 export function render(ctx) {
   ctxRef = ctx;
@@ -497,32 +617,38 @@ export function render(ctx) {
   const run = s.run;
   const c = run?.combat;
   if (!c) return '<main class="screen oss oss-combat" data-oss-screen="combat"><p class="oss-cb-none">Aucun combat en cours.</p></main>';
-  if (sources.key !== srcKey(run, c)) sources = { key: srcKey(run, c), list: [] };
-  const gate = isGated(c);
-  const selecting = c.phase === 'selecting';
-  const preview = selecting && !gate ? previewHeld(run) : null;
-  const calm = !busy && dice.landed();
+  if (fight !== c) {
+    if (fight) {
+      dice.reset();
+      resetState();
+    }
+    fight = c;
+  }
+  const { gate, selecting, preview, cast, calm, shown } = scene(run, c);
   renderedCalm = calm;
-  const interactive = selecting && !gate && calm;
+  const interactive = selecting && calm;
   const biome = run.map?.biome;
-  const motto = MAT?.mattoHtml ? MAT.mattoHtml(biome) : '<p class="oss-cb-motto" aria-hidden="true">Tentez le sort</p>';
+  // tapis vide : le résumé de l'échange prend la place de la devise du biome
+  const motto = recapHtml(core, run, c) || (MAT?.mattoHtml ? MAT.mattoHtml(biome) : '<p class="oss-cb-motto" aria-hidden="true">Tentez le sort</p>');
   const inner = `<div class="oss-cb-inner">
       ${dice.zoneHtml(core, run, c, { interactive, gated: gate, motto })}
       <div class="oss-cb-foot">
         <div class="oss-cb-row" data-key="row" aria-label="Dés hors de la table">${dice.rowHtml(core, run, c, { interactive, dead: preview?.deadSlots ?? [], gated: gate })}</div>
-        ${tallyHtml(core, run, c, preview, gate)}
+        ${tallyHtml(core, shown.run, shown.c, preview, cast, gate)}
       </div>
     </div>`;
   const table = MAT?.matHtml ? MAT.matHtml(biome, { cls: 'oss-cb-mat', inner }) : `<div class="oss-cb-mat is-plain">${inner}</div>`;
   return `<main class="screen oss oss-combat${c.wager ? ' is-wager' : ''}${gate ? ' is-gated' : ''}" data-oss-screen="combat" data-phase="${c.phase}">
-    <div class="oss-cb-hud" data-key="hud">${hud(ctx, { compact: true })}</div>
-    ${foeHtml(core, run, c, preview)}
+    ${hudHtml(ctx, shown.run)}
+    ${foeHtml(core, shown.run, shown.c, cast)}
     <section class="oss-cb-table" data-key="table" aria-label="Tapis de dés" data-toast-anchor>
       ${table}
+      ${turnHtml(core, run, c)}
       ${overlayHtml(core, run, c)}
     </section>
-    ${bandHtml(core, run, c, gate)}
-    ${actionsHtml(core, run, c, preview, gate, calm)}
+    ${bandHtml(core, shown.run, shown.c, gate)}
+    ${actionsHtml(core, run, c, cast, gate, calm)}
+    <p class="sr-only" data-key="say" data-morph-keep data-cb-say aria-live="polite"></p>
   </main>`;
 }
 
@@ -545,10 +671,15 @@ export function after(ctx) {
   const p = plan;
   plan = null;
   // relance que le moteur a tournée en encaissement (malédiction « pas de dés brûlants ») : la séquence complète
-  if (p?.kind === 'reroll' && c.lastEvents.some((e) => e.kind === 'bank')) p.kind = 'score';
+  if (p?.kind === 'reroll' && c.lastEvents.some((e) => e.kind === 'bank')) {
+    p.kind = 'score';
+    scoring = true;
+    flow = null;
+    hold(p.view);
+  }
   const quick = p?.kind === 'reroll';
   const gate = isGated(c);
-  // une relance part dans le même geste ; rune et encaissement retiennent leur lancer jusqu'à la fin des annonces
+  // une relance part dans le même geste ; rune et encaissement retiennent leur lancer jusqu'à la fin de la séquence
   dice.settle(core, run, c, { gated: gate, hold: !!p && p.kind !== 'enemy' && !quick });
   dice.glide();
   if (quick) rerolled(p, epoch);
@@ -570,78 +701,154 @@ function watchLanding() {
   const my = epoch;
   dice.landing().then(() => {
     landWatch = false;
-    if (live(my) && !busy) ctxRef.core.render();
+    if (!live(my)) return;
+    endFlow(); // les gains d'avant ont fini d'arriver, qu'ils aient volé ou non
+    if (!busy) ctxRef.core.render();
   });
 }
 
 /* ------------------------------------------------------------------ */
-/* Annonces (fx.js) et petits gestes d'écran                           */
+/* Montrer un temps                                                    */
 /* ------------------------------------------------------------------ */
 
 const $ = (sel) => document.querySelector(`.oss-combat ${sel}`);
+const rectOf = (el) => (el?.getClientRects().length ? el.getBoundingClientRect() : null);
 
-/**
- * Une annonce de fx.js, attendue jusqu'au bout (ou abrégée par un toucher). Sans fx.js : la ligne de calcul porte
- * le texte, et on laisse le même temps de lecture. Un filet coupe une annonce qui ne se résoudrait pas.
- */
-async function fx(my, name, arg, paceKey) {
+/** Une annonce de fx.js (Farkle, seconde phase, fin), attendue jusqu'au bout ou abrégée ; un filet la coupe. */
+async function announce(my, name, arg) {
   if (!alive(my)) return;
   noteEffect(name);
-  const f = FX?.[name];
-  if (typeof f === 'function') {
-    try {
-      await Promise.race([Promise.resolve(f(arg)), wait(Math.max(5000, pace(paceKey) * 4))]);
-    } catch {
-      await pause(pace(paceKey));
-    }
-  } else {
-    await pause(pace(paceKey));
+  try {
+    await Promise.race([Promise.resolve(FX[name](arg)), wait(5000)]);
+  } catch {
+    await pause(800);
   }
-  if (alive(my)) await pause(pace('gap'));
 }
 
-/** Réécrit la ligne de calcul et la barre de l'ennemi à partir de `disp` (sans re-rendu). */
-function paint(bumped = []) {
-  const core = ctxRef?.core;
-  const c = st().run?.combat;
-  if (!core || !c || !disp) return;
-  const set = (sel, text) => {
-    const el = $(sel);
-    if (el && el.textContent !== text) el.textContent = text;
-    return el;
-  };
-  set('[data-cb-points]', core.fmt(Math.round(disp.points)));
-  set('[data-cb-mult]', num(core, disp.mult));
-  const x = set('[data-cb-xmult]', `×${num(core, disp.xmult)}`);
-  if (x) x.hidden = Math.abs(disp.xmult - 1) < 1e-9;
-  set('[data-cb-total]', core.fmt(product(disp)));
-  if (disp.caption) set('[data-cb-cap]', disp.caption);
-  const fill = $('[data-cb-hpfill]');
-  if (fill) fill.style.inlineSize = pct(disp.foeHp, c.enemy.maxHp);
-  const sh = $('[data-cb-shieldfill]');
-  if (sh) sh.style.inlineSize = pct(disp.foeShield, c.enemy.maxHp);
-  const ht = $('[data-cb-hptext]');
-  if (ht) ht.innerHTML = hpText(core, c, disp.foeHp, disp.foeShield);
-  const gauge = $('[data-cb-gauge]');
-  if (gauge && c.wager) gauge.style.inlineSize = pct(product(disp), c.wager.target);
-  if (!reduced()) for (const sel of bumped) $(sel)?.animate([{ transform: 'scale(1.22)' }, { transform: 'none' }], { duration: 240, easing: 'cubic-bezier(0.16, 1, 0.3, 1)' });
+/** Remplace un morceau de l'écran par son HTML du moment, sans toucher au tapis de dés. */
+function swap(sel, html) {
+  const el = $(sel);
+  if (!el) return;
+  const t = document.createElement('template');
+  t.innerHTML = html.trim();
+  const next = t.content.firstElementChild;
+  if (next?.tagName === el.tagName && next.dataset.key === el.dataset.key) morph(el, next);
+  else if (next) el.replaceWith(next);
 }
 
-/** Pastilles d'état redessinées tout de suite (poison posé ou rongé) sans attendre la fin de la séquence. */
-function refreshMarks() {
+/** Récrit tout ce qui porte un chiffre (HUD, ennemi, compteur, bande, en-tête) d'après la vue courante. */
+function paint() {
   const run = st().run;
   const c = run?.combat;
-  const el = $('[data-cb-marks]');
-  if (el && c && ctxRef) el.innerHTML = marksHtml(ctxRef.core, run, c);
+  if (!c || !ctxRef || !$('')) return;
+  const { core } = ctxRef;
+  const { gate, preview, cast, shown } = scene(run, c);
+  swap('.oss-cb-hud', hudHtml(ctxRef, shown.run));
+  swap('.oss-cb-scene', foeHtml(core, shown.run, shown.c, cast));
+  swap('[data-cb-tally]', tallyHtml(core, shown.run, shown.c, preview, cast, gate));
+  swap('.oss-cb-band', bandHtml(core, shown.run, shown.c, gate));
+  swap('.oss-cb-turn', turnHtml(core, run, c));
+  if (testing()) track({ screen: readScreen() });
 }
 
-function flashRef(ref) {
-  if (!ref || reduced()) return;
+function setView(v) {
+  disp = v;
+  paint();
+}
+
+const TERM_OF = GL?.PASSIVE_TERM ?? {};
+const mark = (k) => $(`[data-cb-marks] [data-k="${k}"]`);
+
+/** Ce qui s'allume pour une source : éléments ou rects (dés déjà repartis : leur place d'avant). */
+function sourcesOf(src, rects) {
+  const die = (slot) => rectOf($(`.oss-cb-row [data-cb-die][data-slot="${slot}"]`)) ?? rects?.get(slot) ?? null;
   const run = st().run;
-  const pulse = [{ transform: 'scale(1)', filter: 'brightness(1)' }, { transform: 'scale(1.18)', filter: 'brightness(1.25)', offset: 0.4 }, { transform: 'scale(1)', filter: 'brightness(1)' }];
-  for (const el of document.querySelectorAll('.oss-combat .oss-cb-relic')) if (el.dataset.uid === ref) el.animate(pulse, { duration: 420 });
-  const slot = run?.dice.findIndex((d) => d.uid === ref);
-  if (slot >= 0) $(`.oss-cb-cell[data-slot="${slot}"]`)?.animate(pulse, { duration: 420 });
+  switch (src.kind) {
+    case 'combo': return (src.slots ?? []).map(die);
+    case 'trait': return (src.ref ?? []).map((uid) => die(run.dice.findIndex((d) => d.uid === uid)));
+    case 'relic': {
+      const el = $(`.oss-cb-relic[data-uid="${src.ref?.[0]}"]`);
+      const band = el?.closest('.oss-cb-band');
+      // relique hors de la bande visible : la bande s'y rend, sinon la lumière s'allumerait hors de l'écran
+      if (band && el) {
+        const a = el.getBoundingClientRect();
+        const b = band.getBoundingClientRect();
+        if (a.right > b.right || a.left < b.left) band.scrollLeft += a.left - b.left - (b.width - a.width) / 2;
+      }
+      return [rectOf(el)];
+    }
+    case 'rule': return [rectOf($('.oss-cb-turn'))];
+    case 'curse': return [rectOf(mark(`curse-${src.curse}`)) ?? rectOf($('[data-cb-marks]'))];
+    case 'rune': return [src.rect ?? null];
+    case 'fiole': return [rectOf($('.oss-cb-tok.is-fiole'))];
+    case 'grace': return [rectOf($('.oss-cb-tok.is-grace'))];
+    case 'poison': return [rectOf(mark('poison')) ?? rectOf($('[data-cb-sigil]'))];
+    case 'shield': return [rectOf(mark('bouclier')) ?? rectOf($('.oss-cb-foe-life'))];
+    case 'intent': return [rectOf($('[data-cb-intent]'))];
+    case 'passive': return [rectOf(mark(TERM_OF[src.passive])) ?? rectOf($('[data-cb-sigil]'))];
+    case 'affix': return [rectOf($('[data-cb-marks] [data-k^="affix-"]')) ?? rectOf($('[data-cb-sigil]'))];
+    default: return [];
+  }
+}
+
+const TARGET = {
+  points: '[data-cb-q="points"]',
+  mult: '[data-cb-q="mult"]',
+  damage: '[data-cb-q="damage"]',
+  foe: '.oss-cb-foe-life',
+  shield: '.oss-cb-foe-life',
+  poison: '[data-cb-marks] [data-k="poison"]',
+  force: '[data-cb-intent]',
+  curse: '[data-cb-marks]',
+  hp: '.oss-hud-hp',
+  guard: '.oss-cb-tok.is-guard',
+  gold: '.oss-hud-gold',
+  grace: '.oss-cb-tok.is-grace',
+};
+/** Où va un gain ; un jeton qui n'existe pas encore (Garde, poison) naîtra au début de sa rangée. */
+const targetOf = (q) => {
+  const r = rectOf($(TARGET[q] ?? ''));
+  if (r) return r;
+  if (q === 'poison') return rectOf($('[data-cb-sigil]'));
+  const band = q === 'guard' || q === 'grace' ? rectOf($('.oss-cb-band')) : null;
+  return band && { left: band.left, top: band.top, width: 44, height: band.height };
+};
+
+/** L'étiquette se pose sous le compteur (tour du joueur) ou sous l'en-tête (tour ennemi) : rien d'utile dessous. */
+function perch(parts, foe) {
+  // elle reste au-dessus du plateau : téléphone couché, la barre d'action est juste à côté
+  const mat = rectOf($('.oss-cb-table'));
+  const edges = mat && { left: mat.left, right: mat.right };
+  if (foe) {
+    const r = rectOf($('.oss-cb-turn'));
+    return r && { ...edges, x: r.left + r.width / 2, y: r.bottom + 24 };
+  }
+  const t = rectOf($('.oss-cb-count'));
+  if (!t) return null;
+  const aims = new Set(parts.filter((p) => p.q === 'points' || p.q === 'mult').map((p) => p.q));
+  const one = aims.size === 1 ? targetOf([...aims][0]) : null;
+  return { ...edges, x: one ? one.left + one.width / 2 : t.left + t.width / 2, y: t.bottom + 21 };
+}
+
+/** Un gain se montre : la source s'allume, l'étiquette vole, puis (à l'appelant) le chiffre change. */
+function showGain(s, ms, { rects, foe = false } = {}) {
+  track({ gain: s.name, note: s.note, parts: s.parts.map((p) => `${p.q} ${p.text}`) });
+  const say = $('[data-cb-say]');
+  if (say) say.textContent = `${s.name}${s.note ? `, ${s.note}` : ''}${s.parts.length ? ` : ${s.parts.map((p) => `${p.text}${SAY[p.q] ?? ''}`).join(', ')}` : ''}`;
+  const lit = sourcesOf(s.src, rects).filter(Boolean);
+  const main = s.parts[0]?.q ?? 'points';
+  for (const r of lit) FX.fxLamp(r, main, ms);
+  FX.fxGain({ name: s.name, note: s.note, parts: s.parts.map((p) => ({ ...p, to: targetOf(p.q) })), from: lit[Math.floor((lit.length - 1) / 2)], at: perch(s.parts, foe), ms });
+}
+const SAY = { points: ' points', mult: ' mult', guard: ' Garde', gold: ' or', poison: ' poison', shield: ' bouclier' };
+
+/** Le chiffre qui vient de changer bat une fois. */
+function pulse(parts) {
+  if (reduced()) return;
+  for (const q of new Set(parts.map((p) => p.q))) {
+    const el = $(q === 'hp' ? '.oss-hud-hpn' : q === 'foe' || q === 'shield' ? '.oss-cb-foe-hp' : `${TARGET[q]}${['points', 'mult', 'damage'].includes(q) ? ' > b' : ''}`);
+    el?.animate([{ transform: 'scale(1.2)' }, { transform: 'none' }], { duration: 260, easing: 'cubic-bezier(0.16, 1, 0.3, 1)' });
+  }
 }
 
 function shake(sel) {
@@ -649,132 +856,101 @@ function shake(sel) {
   $(sel)?.animate([{ transform: 'none' }, { transform: 'translateX(-5px)' }, { transform: 'translateX(4px)' }, { transform: 'translateX(-2px)' }, { transform: 'none' }], { duration: 260 });
 }
 
-/** L'intention arrache son badge avant le coup. */
-function lift(sel) {
-  if (reduced()) return;
-  $(sel)?.animate([{ transform: 'none' }, { transform: 'translateY(6px) scale(1.25)', offset: 0.45 }, { transform: 'none' }], { duration: STRIKE_MS, easing: 'cubic-bezier(0.3, 0.6, 0.25, 1)' });
+/** Un temps entier : montrer, attendre que les pastilles entrent, changer le chiffre. */
+async function beat(my, s, ms, opts = {}) {
+  if (!alive(my)) return;
+  if (!hurry) showGain(s, ms, opts);
+  await pause(ms * FX.GAIN_LAND);
+  if (!alive(my)) return;
+  if (hurry) FX.fxStop();
+  setView(s.after);
+  pulse(s.parts);
+  if (s.parts.some((p) => p.q === 'hp' && p.n < 0)) {
+    shake('.oss-hud-hp');
+    ctxRef.core.vibrate?.(40);
+  }
+  await pause(ms * (1 - FX.GAIN_LAND));
 }
 
-/** Intention pour fxEnemy : l'objet du moteur (kind, value, hits, curse), plus son libellé (aussi en texte). */
-function intentArg(intent) {
-  if (!intent) return null;
-  const label = intentLabel(intent);
-  return Object.assign({ ...intent }, { label, toString: () => label });
+/** Les sources du tour, pour le détail (toucher DÉGÂTS). */
+function record(run, c, steps) {
+  const key = srcKey(run, c);
+  if (journal.key !== key) journal = { key, steps: [], prev: journal.steps.length ? journal.steps : null };
+  journal.steps.push(...steps.filter((s) => (s.type === 'gain' && !s.quiet) || s.type === 'join'));
 }
 
-/** Genre d'une étape de calcul pour fxStep. */
-function stepKind(ev) {
-  if (ev.kind === 'relic' || ev.kind === 'rune') return 'relic';
-  if (ev.xmult !== undefined && ev.xmult !== 1) return 'xmult';
-  if (ev.mult) return 'mult';
-  if (ev.points) return 'points';
-  return ev.kind === 'trait' ? 'trait' : 'relic';
-}
+/* ------------------------------------------------------------------ */
+/* Relance : les gains arrivent pendant que les dés roulent            */
+/* ------------------------------------------------------------------ */
 
-/** Pulsation discrète d'un chiffre de la ligne du tour. */
-function pulse(sels) {
-  if (reduced()) return;
-  for (const sel of sels) $(sel)?.animate([{ transform: 'scale(1.22)' }, { transform: 'none' }], { duration: 240, easing: 'cubic-bezier(0.16, 1, 0.3, 1)' });
-}
-
-/**
- * Petits gains qui montent au-dessus de la ligne du tour (« +150 », « +1 mult », « Dés brûlants »), sans rien bloquer :
- * posés dans un calque que le re-rendu garde (data-morph-keep), retirés à la fin de leur course. Mouvement réduit :
- * un fondu sur place.
- */
-function bump(chips) {
-  const layer = $('[data-key="bumps"]');
-  const tally = $('[data-cb-tally]');
-  if (!layer || !tally || !chips.length) return;
-  const box = tally.getBoundingClientRect();
-  const still = reduced();
-  chips.forEach(([cls, text, sel], i) => {
-    const at = (sel && $(sel)?.getBoundingClientRect()) || null;
-    const el = document.createElement('span');
-    el.className = `oss-cb-bump ${cls}`;
-    el.textContent = text;
-    el.style.insetInlineStart = `${at ? at.left + at.width / 2 - box.left : box.width / 2}px`;
-    layer.append(el);
-    const rise = still ? ['none', 'none'] : ['translate(-50%, 6px)', 'translate(-50%, -16px)'];
-    const a = el.animate(
-      [
-        { opacity: 0, transform: still ? 'translateX(-50%)' : rise[0] },
-        { opacity: 1, offset: 0.2 },
-        { opacity: 1, offset: 0.7 },
-        { opacity: 0, transform: still ? 'translateX(-50%)' : rise[1] },
-      ],
-      { duration: still ? 700 : 900, delay: i * 60, easing: 'cubic-bezier(0.16, 1, 0.3, 1)', fill: 'both' }
-    );
-    a.finished.catch(() => {}).then(() => el.remove());
-  });
+/** Fin du récit de la relance : l'écran montre le moteur (moins ce que le lancer cache encore). */
+function endFlow() {
+  if (!flow) return;
+  for (const t of flow.timers) clearTimeout(t);
+  flow = null;
+  paint();
 }
 
 /**
- * Relance : la mise de côté se lit sans attendre (ruban « Ce tour », chiffres qui pulsent, « +N »), les dés sont déjà
- * repartis. Ce qui dépend des nouveaux dés (Grâce) attend qu'ils soient posés ; les tutos levés ici attendent le
- * prochain moment calme qui n'est pas une relance (début de tour).
+ * Relance : les dés sont déjà repartis ; chaque gain quitte ses dés (ou sa relique) pour son bloc, sans rien retenir.
+ * Si les dés se posent avant la fin, le compteur saute au total. Ce qui dépend des nouveaux dés (Grâce, Farkle) attend
+ * qu'ils soient posés ; les tutos levés ici attendent le prochain moment calme qui n'est pas une relance.
  */
 function rerolled(p, my) {
   const run = st().run;
   const c = run.combat;
-  const core = ctxRef.core;
-  const events = c.lastEvents.slice();
-  addSources(run, c, events);
-  const now = tallyOf(c);
-  const dp = Math.round(now.points - p.from.points);
-  const dm = Math.round((now.mult - p.from.mult) * 100) / 100;
-  const dx = Math.abs(now.xmult - p.from.xmult) > 1e-9;
-  const hot = events.some((e) => e.kind === 'rule' && e.source === 'Dés brûlants');
-  const chips = [];
-  if (dp) chips.push(['is-pts', `${dp > 0 ? '+' : '−'}${core.fmt(Math.abs(dp))}`, '[data-cb-points]']);
-  if (dm) chips.push(['is-mult', `${dm > 0 ? '+' : '−'}${num(core, Math.abs(dm))} mult`, '[data-cb-mult]']);
-  if (hot) chips.push(['is-hot', 'Dés brûlants', '[data-cb-total]']);
-  pulse([dp ? '[data-cb-points]' : '', dm ? '[data-cb-mult]' : '', dx ? '[data-cb-xmult]' : ''].filter(Boolean));
-  bump(chips);
-  for (const ev of events) flashRef(ev.ref);
-  if (hot) tutoHold.push('hot');
-  if (events.some((e) => /poison/i.test(e.text ?? ''))) tutoHold.push('poison');
+  const { steps } = scoreStory(p.view, run, c, p.combos);
+  record(run, c, steps);
+  lastHp = steps.at(-1)?.after.hp ?? p.view.hp; // un Farkle mortel se tait jusqu'à ce que les dés soient posés
+  const beats = steps.filter((s) => !s.quiet);
+  if (flow) for (const t of flow.timers) clearTimeout(t);
+  const f = (flow = { view: p.view, timers: [] });
+  paint();
+  const D = Math.min(460, FLOW / Math.max(1, beats.length));
+  beats.forEach((s, i) => {
+    f.timers.push(setTimeout(() => flow === f && live(my) && showGain(s, D, p), i * D));
+    f.timers.push(setTimeout(() => {
+      if (flow !== f || !live(my)) return;
+      f.view = s.after;
+      paint();
+      pulse(s.parts);
+    }, (i + FX.GAIN_LAND) * D));
+  });
+  f.timers.push(setTimeout(() => flow === f && live(my) && endFlow(), beats.length * D));
+  if (steps.some((s) => s.name === 'Dés brûlants')) tutoHold.push('hot');
+  if (steps.some((s) => s.parts.some((x) => x.q === 'poison'))) tutoHold.push('poison');
   if (c.grace < p.grace) {
-    // la Grâce a relancé une table qui ne marquait pas : dit une fois les dés posés, sans bannière
-    graceSeen = srcKey(run, c);
+    // la Grâce a relancé une table qui ne marquait pas : dit une fois les dés posés, sans rien bloquer
     const key = dice.rollKey(run, c);
     dice.landing().then(() => {
       const c2 = live(my) ? st().run.combat : null;
-      if (!c2 || c2.phase !== 'selecting' || dice.rollKey(st().run, c2) !== key) return;
+      if (!c2 || dice.rollKey(st().run, c2) !== key || c2.phase !== 'selecting') return;
       noteEffect('grace');
-      if (sources.key === srcKey(st().run, c2)) sources.list.push({ source: 'Grâce', kind: 'rule', text: 'table relancée' });
-      bump([['is-grace', 'Grâce : table relancée', '[data-cb-total]']]);
+      showGain(graceStep(), 900);
+      graceSeen = srcKey(st().run, c2);
+      paint();
     });
   }
 }
 
-const graceBanner = (my) => fx(my, 'fxStatus', { kind: 'grace', text: 'Rien ne marquait : les dés de la table sont relancés.', anchor: $('[data-cb-tally]') }, 'status');
+const graceStep = () => ({ type: 'gain', name: 'Grâce', note: 'table relancée', src: { kind: 'grace' }, parts: [{ q: 'grace', n: -1, text: '−1' }], quiet: false });
 
-async function phaseBanner(my, text) {
-  await fx(my, 'fxBanner', { title: 'Seconde phase', sub: text, tone: 'phase' }, 'banner');
+/** Grâce dépensée, gestes coupés (début de tour, rune) : un temps, comme les autres. */
+async function graceBeat(my) {
+  noteEffect('grace');
+  const run = st().run;
+  const c = run.combat;
+  const from = shownView(run, c);
+  await beat(my, { ...graceStep(), after: { ...from, grace: c.grace } }, 900);
+  graceSeen = srcKey(run, c);
+}
+
+async function phaseBanner(my, s) {
+  await announce(my, 'fxBanner', { title: 'Seconde phase', sub: s.note, tone: 'phase' });
+  if (!alive(my)) return;
+  setView(s.after);
   queueTuto('phase2');
 }
-
-/** Évènements comptés dans le « Ce tour ». */
-function addSources(run, c, events) {
-  if (sources.key !== srcKey(run, c)) sources = { key: srcKey(run, c), list: [] };
-  for (const ev of events) {
-    if (ev.kind === 'bank') continue;
-    if (ev.kind === 'curse' && /PV$/.test(ev.text)) continue;
-    sources.list.push(ev);
-  }
-}
-
-/** Lignes du journal ajoutées par la dernière action. */
-function newLog(c, last) {
-  const i = last ? c.log.lastIndexOf(last) : -1;
-  return i >= 0 ? c.log.slice(i + 1) : c.log.slice(-3);
-}
-
-const firstInt = (text) => {
-  const m = String(text).match(/(\d[\d\s\u202f\u00a0]*)/);
-  return m ? Number(m[1].replace(/\D/g, '')) : 0;
-};
 
 /** Attend que tous les cubes soient posés (filet : environ 10 s). */
 async function untilLanded(my) {
@@ -842,176 +1018,144 @@ async function play(p, my) {
     else await playScore(p, my);
   } finally {
     if (my === epoch) {
-      busy = false;
-      hurry = false;
-      disp = null;
+      lastHp = disp?.hp ?? null;
+      quiet();
       if (live(my)) ctxRef.core.render();
     }
   }
 }
 
+/** Fin d'une séquence : les gestes reviennent, l'écran montre le moteur. */
+function quiet() {
+  busy = false;
+  hurry = false;
+  disp = null;
+  scoring = false;
+  counting = false;
+  side = null;
+}
+
 /**
- * Encaisser, rune, fiole : chaque évènement s'annonce à son tour sur la ligne de calcul et par fx.js ; un lancer
- * retenu (rune) part ensuite, et ce qui dépend des nouveaux dés (Grâce) attend qu'ils soient posés. La relance n'y
- * passe pas (rerolled), sauf quand le moteur l'a tournée en encaissement.
+ * Encaisser, rune, fiole : un temps par source, puis la réunion et le coup. Un lancer retenu (rune) part ensuite, et ce
+ * qui dépend des nouveaux dés (Grâce) attend qu'ils soient posés. La relance n'y passe pas (rerolled), sauf quand le
+ * moteur l'a tournée en encaissement.
  */
 async function playScore(p, my) {
   const run = st().run;
   const c = run.combat;
-  const core = ctxRef.core;
-  // la fiole ne touche pas lastEvents : ceux qui y traînent appartiennent à l'action précédente
-  const events = p.kind === 'fiole' ? [] : c.lastEvents.slice();
-  addSources(run, c, events);
-  disp = { ...p.from, foeHp: p.foe.hp, foeShield: p.foe.shield, caption: '' };
-  core.render();
-  if (events.length) await pause(pace('lead'));
-  let cur = { ...p.from };
-  const tally = () => $('[data-cb-tally]');
-  const sigil = () => $('[data-cb-sigil]');
-  for (const ev of events) {
+  // rune, fiole : la vue d'après est celle de l'écran (ce que le lancer cache encore reste caché)
+  disp = null;
+  const steps =
+    p.kind === 'fiole' ? diffStory(p.view, shownView(run, c), 'Fiole', { kind: 'fiole' })
+    : p.kind === 'rune' ? diffStory(p.view, shownView(run, c), p.from.name, { kind: 'rune', rect: p.from.rect }, p.from.text())
+    : scoreStory(p.view, run, c, p.combos).steps;
+  record(run, c, steps);
+  disp = p.view;
+  side = 'you';
+  counting = steps.some((s) => s.type === 'join');
+  ctxRef.core.render();
+  await pause(LEAD);
+  const beats = steps.filter((s) => s.type === 'gain' && !s.quiet).length;
+  const D = p.kind === 'score' ? beatMs(beats) : 760;
+  for (const s of steps) {
     if (!alive(my)) return;
-    const next = applyEvent(cur, ev);
-    const bumped = [];
-    if (next.points !== cur.points) bumped.push('[data-cb-points]');
-    if (next.mult !== cur.mult) bumped.push('[data-cb-mult]');
-    if (next.xmult !== cur.xmult) bumped.push('[data-cb-xmult]');
-    cur = next;
-    if (ev.kind === 'bank') {
-      // Points × Mult = Dégâts, puis les dégâts sur l'ennemi
-      Object.assign(disp, cur, { caption: `${core.fmt(Math.round(cur.points))} × ${num(core, cur.mult * cur.xmult)} = ${core.fmt(c.lastDamage ?? 0)} dégâts` });
-      paint(['[data-cb-total]']);
-      await fx(my, 'fxBank', { points: Math.round(cur.points), mult: Math.round(cur.mult * cur.xmult * 100) / 100, total: c.lastDamage ?? 0 }, 'bank');
-      if (!alive(my)) return;
-      if (!c.wager) {
-        disp.foeHp = c.enemy.hp;
-        disp.foeShield = c.enemy.shield;
-        const absorbed = Math.max(0, p.foe.shield - c.enemy.shield);
-        disp.caption = `${core.fmt(c.lastDamage ?? 0)} dégâts${absorbed > 0 ? `, dont ${core.fmt(absorbed)} sur son bouclier` : ''}`;
-        paint();
-        if ((c.lastDamage ?? 0) > 0) shake('.oss-cb-sigil');
-        await fx(my, 'fxDamage', { amount: c.lastDamage ?? 0, absorbed, anchor: sigil() }, 'damage');
-      } else {
-        paint();
-      }
-      continue;
-    }
-    Object.assign(disp, cur, { caption: eventLine(ev) });
-    paint(bumped);
-    flashRef(ev.ref);
-    if (ev.kind === 'combo') {
-      await fx(my, 'fxCombo', { name: ev.source, points: ev.points ?? 0, mult: ev.mult ?? 0, anchor: tally() }, 'combo');
-    } else if (ev.kind === 'curse' && /PV$/.test(ev.text)) {
-      // épines : chaque encaissement contre un ennemi debout coûte des PV
-      shake('.oss-cb-hud');
-      await fx(my, 'fxStatus', { kind: 'thorns', amount: firstInt(ev.text), anchor: $('.oss-cb-hud') }, 'status');
-    } else {
-      await fx(my, 'fxStep', { label: ev.source, value: ev.text, kind: stepKind(ev), anchor: tally() }, 'step');
-      if (/poison/i.test(ev.text)) {
-        // venin : le poison se voit dès qu'il est posé
-        refreshMarks();
-        queueTuto('poison');
-      }
-    }
+    if (s.type === 'gain') {
+      if (s.quiet) continue;
+      await beat(my, s, D, p);
+      if (s.parts.some((x) => x.q === 'poison')) queueTuto('poison');
+    } else if (s.type === 'join') await join(my, s, c);
+    else if (s.type === 'strike') await strike(my, s);
+    else if (s.type === 'phase') await phaseBanner(my, s);
   }
   if (!alive(my)) return;
-  Object.assign(disp, tallyOf(c));
-  if (p.kind === 'rune') {
-    disp.foeHp = c.enemy.hp;
-    disp.foeShield = c.enemy.shield;
-    paint();
-    refreshMarks();
-  } else if (p.kind === 'fiole') {
-    await fx(my, 'fxStatus', { kind: 'heal', label: 'Fiole', amount: run.hp - p.hp, anchor: $('.oss-cb-hud') }, 'status');
-  }
-  // la relance part maintenant ; ce qui dépend des nouveaux dés attend qu'ils soient posés
+  if (c.grace < p.grace) disp = { ...disp, grace: p.grace };
+  // la relance d'une rune part maintenant ; ce qui dépend des nouveaux dés attend qu'ils soient posés
   dice.release();
   await untilLanded(my);
-  if (!alive(my)) return;
-  if (c.grace < p.grace) {
-    graceSeen = srcKey(run, c);
-    await graceBanner(my);
-  }
-  if (c.phaseShift && p.foe.hp !== c.enemy.hp) await phaseBanner(my, c.phaseShift);
+  if (alive(my) && c.grace < p.grace) await graceBeat(my);
 }
 
-/** Tour ennemi, dans l'ordre du moteur : poison qui ronge, régénération, intention qui frappe, malédictions. */
+/** POINTS et MULT se rejoignent : DÉGÂTS apparaît. */
+async function join(my, s, c) {
+  noteEffect('fxBank');
+  if (!hurry) FX.fxJoin({ items: ['points', 'mult'].map((q) => ({ q, text: $(`[data-cb-${q}]`)?.textContent ?? '', rect: rectOf($(TARGET[q])) })), to: rectOf($(TARGET.damage)), ms: JOIN });
+  await pause(JOIN * 0.72);
+  if (!alive(my)) return;
+  counting = false;
+  track({ join: s.damage });
+  setView(s.after);
+  pulse([{ q: 'damage' }]);
+  const say = $('[data-cb-say]');
+  if (say) say.textContent = `${ctxRef.core.fmt(s.damage)} dégâts`;
+  recap = { key: '', you: c.wager ? '' : `${ctxRef.core.fmt(s.damage)} dégâts`, foe: '' };
+  await pause(JOIN * 0.28 + (c.wager ? 500 : 0));
+}
+
+/** Le nombre part frapper : le bouclier d'abord, puis les PV. */
+async function strike(my, s) {
+  const { fmt } = ctxRef.core;
+  noteEffect('strike');
+  let from = rectOf($(TARGET.damage));
+  const throwIt = (q, n, ms) => {
+    track({ strike: q, n });
+    if (!hurry) FX.fxStrike({ q, text: `−${fmt(n)}${q === 'shield' ? '' : ' PV'}`, from, to: targetOf('foe'), ms });
+  };
+  if (s.absorbed > 0) {
+    throwIt('shield', s.absorbed, HIT + SHIELD);
+    await pause(HIT);
+    if (!alive(my)) return;
+    setView(s.afterShield);
+    pulse([{ q: 'shield' }]);
+    await pause(SHIELD);
+    from = null; // le reste passe au travers : il se lit sur place
+  }
+  if (s.rest > 0 && alive(my)) {
+    throwIt('foe', s.rest, HIT + REST);
+    await pause(from ? HIT : 60);
+    if (!alive(my)) return;
+    setView(s.after);
+    pulse([{ q: 'foe' }]);
+    shake('.oss-cb-sigil');
+    await pause(REST);
+  }
+  if (alive(my)) setView(s.after);
+}
+
+/** Tour ennemi, dans l'ordre du moteur, puis la main revient au joueur. */
 async function playEnemy(p, my) {
   const run = st().run;
   const c = run.combat;
-  const core = ctxRef.core;
-  const def = safeEnemy(c);
-  const name = def?.name ?? 'L’ennemi';
-  const events = c.lastEvents.slice();
-  const lines = newLog(c, p.logLast);
-  const maxHp = c.enemy.maxHp;
-  let hp = p.foe.hp;
-  disp = { ...tallyOf(c), foeHp: hp, foeShield: p.foe.shield, caption: `Au tour de ${name}` };
-  core.render();
-  await pause(pace('lead'));
-  if (!alive(my)) return;
-
-  // 1. poison : en début de son tour, 1,5 % de ses PV max par charge, puis une charge s'en va
-  if (events.some((e) => e.source === 'Poison')) {
-    const loss = poisonLoss(maxHp, p.foe.poison, hp);
-    hp -= loss;
-    disp.foeHp = hp;
-    disp.caption = `Le poison ronge ${name} : −${core.fmt(loss)} PV`;
-    paint();
-    refreshMarks();
-    await fx(my, 'fxStatus', { kind: 'poison', amount: loss, anchor: $('[data-cb-sigil]') }, 'status');
-    queueTuto('poison');
-    if (!alive(my) || c.phase === 'won') return;
-  }
-  // 2. régénération
-  const regen = lines.find((l) => /se régénère/.test(l.text));
-  if (regen) {
-    const n = firstInt(regen.text.split(':').pop());
-    hp = Math.min(maxHp, hp + n);
-    disp.foeHp = hp;
-    disp.caption = `${name} se régénère : +${core.fmt(n)} PV`;
-    paint();
-    await fx(my, 'fxStatus', { kind: 'regen', amount: n, anchor: $('[data-cb-sigil]') }, 'status');
+  const steps = enemyStory(p.view, run, c, { shifted: p.shifted });
+  disp = p.view;
+  side = 'foe';
+  ctxRef.core.render();
+  await pause(TURN);
+  const n = steps.filter((s) => s.type === 'gain' && !s.quiet).length;
+  const D = n > 4 ? 500 : FOE;
+  for (const s of steps) {
     if (!alive(my)) return;
-  }
-  // 3. l'intention frappe
-  const intent = p.intent;
-  if (intent) {
-    const lost = Math.max(0, p.hp - run.hp);
-    const hit = intent.kind === 'attack' || intent.kind === 'multiAttack';
-    const line = lines.find((l) => l.tone === 'enemy' && !/régénère|repaît|maudit|force$/.test(l.text) && l !== regen) ?? lines.find((l) => l.tone === 'enemy');
-    disp.caption = hit && lost === 0 && c.lastEnemyHit === 0 ? 'Votre Garde absorbe le coup.' : line?.text ?? intentLabel(intent);
-    paint();
-    lift('[data-cb-intent]');
-    await pause(STRIKE_MS);
-    if (!alive(my)) return;
-    if (lost > 0) {
-      shake('.oss-cb-hud');
-      core.vibrate?.(40);
+    if (s.type === 'phase') await phaseBanner(my, s);
+    else if (s.type === 'turn') {
+      side = 'you';
+      setView(s.after);
+      await pause(260);
+    } else if (!s.quiet) {
+      if (s.intent) {
+        noteEffect('fxEnemy');
+        lift();
+      }
+      await beat(my, s, s.intent ? D + 160 : D, { foe: side === 'foe' });
+      if (s.src.kind === 'poison') queueTuto('poison');
+      if (s.parts.some((x) => x.q === 'curse')) queueTuto('curse');
     }
-    await fx(my, 'fxEnemy', { intent: intentArg(intent), amount: hit ? c.lastEnemyHit ?? lost : intent.value, name }, 'enemy');
-    if (!alive(my)) return;
   }
-  // 4. vampirisme, puis l'état final de l'ennemi (soin, bouclier)
-  const vamp = lines.find((l) => /se repaît/.test(l.text));
-  disp.foeHp = c.enemy.hp;
-  disp.foeShield = c.enemy.shield;
-  paint();
-  if (vamp) {
-    disp.caption = vamp.text;
-    paint();
-    await fx(my, 'fxStatus', { kind: 'vampiric', amount: firstInt(vamp.text.split(':').pop()), anchor: $('[data-cb-sigil]') }, 'status');
-  }
-  // 5. malédictions posées en plus de l'intention (envoûteur, affixe maudit)
-  for (const ev of events.filter((e) => e.kind === 'curse')) {
-    if (!alive(my)) return;
-    disp.caption = `${ev.source} : ${ev.text}`;
-    paint();
-    refreshMarks();
-    await fx(my, 'fxStatus', { kind: 'hexer', label: ev.source, text: ev.text, anchor: $('[data-cb-marks]') }, 'status');
-    queueTuto('curse');
-  }
-  if (!alive(my) || ENDED.includes(c.phase)) return;
-  if (c.phaseShift) await phaseBanner(my, c.phaseShift);
+  if (recap && !ENDED.includes(c.phase)) recap = { ...recap, key: srcKey(run, c), foe: foeWords(steps).join(', ') };
+}
+
+/** L'intention avance d'un pas avant le coup. */
+function lift() {
+  if (reduced() || hurry) return;
+  $('[data-cb-intent]')?.animate([{ transform: 'none' }, { transform: 'translateY(6px) scale(1.18)', offset: 0.45 }, { transform: 'none' }], { duration: 300, easing: 'cubic-bezier(0.3, 0.6, 0.25, 1)' });
 }
 
 /** Étapes automatiques selon la phase (aussi au retour sur une sauvegarde). */
@@ -1030,11 +1174,17 @@ function idle(my) {
     return;
   }
   if (!dice.landed()) return; // l'atterrissage redessine l'écran (watchLanding)
+  // dés posés d'un coup (mouvement réduit) sur un Farkle : le compteur est complet avant de se vider
+  if (c.phase !== 'selecting') endFlow();
   // Grâce dépensée sur le lancer de début de tour : annoncée une fois les dés posés
   if (c.turn.graceUsed && graceSeen !== srcKey(run, c) && c.phase === 'selecting') {
-    graceSeen = srcKey(run, c);
-    sequence(my, async () => graceBanner(my));
-    return;
+    if (c.turn.rolls > 1) {
+      graceSeen = srcKey(run, c); // relance (dite par rerolled) ou reprise : pas deux fois
+      paint();
+    } else {
+      sequence(my, () => graceBeat(my));
+      return;
+    }
   }
   if (c.phase === 'enemyTurn' && !c.wager) {
     const k = `enemy:${c.turnNumber}`;
@@ -1077,8 +1227,7 @@ async function sequence(my, fn) {
     await fn();
   } finally {
     if (my === epoch) {
-      busy = false;
-      hurry = false;
+      quiet();
       if (live(my)) ctxRef.core.render();
     }
   }
@@ -1086,52 +1235,73 @@ async function sequence(my, fn) {
 
 async function enemySoon(my, k) {
   busy = true;
-  await pause(ENEMY_DELAY_MS);
+  await pause(300); // l'en-tête a basculé : on le lit
   if (!alive(my)) return;
   busy = false;
   // premier encaissement : les dégâts sont tombés, l'ennemi attend que la carte soit lue
   if (st().run.combat.lastDamage > 0) queueTuto('combat:2');
-  if (flushTuto()) {
-    await sheetClosed(my);
-    if (!alive(my)) return;
-  }
+  flushTuto();
+  // une feuille ouverte (carte, fiche de l'ennemi) cacherait son tour : il attend qu'elle se ferme
+  await sheetClosed(my);
+  if (!alive(my)) return;
   const run = st().run;
   const c = run.combat;
   if (c.phase !== 'enemyTurn' || armed.has(`${k}:done`)) return;
   armed.add(`${k}:done`);
+  // reprise au milieu de l'échange : ce que votre tour a donné se relit dans le moteur
+  recap ??= { key: '', you: c.lastDamage === null ? 'rien ne marque, tour perdu' : `${ctxRef.core.fmt(c.lastDamage)} dégâts`, foe: '' };
   plan = snapshot('enemy', run, c);
-  busy = true;
+  hold(plan.view);
+  side = 'foe';
   session.act(ctxRef.core, runEnemyTurn);
 }
 
-/** Farkle : les dés posés, l'annonce, les PV éventuellement perdus, puis la rune salvatrice ou le tour ennemi. */
-async function farkle(my, k) {
-  busy = true;
+/** Ce que le Farkle fait perdre tombe du compteur. */
+async function fall(my) {
+  const items = ['points', 'mult'].map((q) => ({ q, text: $(`[data-cb-${q}]`)?.textContent ?? '', rect: rectOf($(TARGET[q])) }));
+  if (!hurry) FX.fxFall({ items, ms: FALL + 120 });
+  track({ fall: items.map((i) => `${i.q} ${i.text}`) });
+  fell = srcKey(st().run, st().run.combat);
+  if (disp) disp = { ...disp, points: 0, mult: 0, xmult: 1 };
+  record(st().run, st().run.combat, [lostStep(shownView(st().run, st().run.combat))]);
+  paint();
+  await pause(FALL);
+}
+
+/**
+ * Le Farkle, une fois les dés posés : la perte (sauf si une rune peut encore sauver le tour), la bannière, puis ses
+ * effets un par un (reliques, PV perdus). Rend vrai si une rune peut sauver.
+ */
+async function bust(my, k) {
   await untilLanded(my);
-  if (!alive(my)) return;
+  await sheetClosed(my);
+  if (!alive(my)) return false;
   const run = st().run;
   const c = run.combat;
-  const core = ctxRef.core;
+  const from = shownView(run, c); // vue d'avant l'annonce : rien du Farkle dedans
+  const lost = { points: Math.round(from.points), mult: Math.round(from.mult * from.xmult * 100) / 100 };
+  const { bust: events } = splitBust(c.lastEvents, run, c);
+  const saving = c.phase === 'busted' && run.runes.some((id) => RUNES[id]?.usableIn.includes('busted'));
+  disp = from;
+  side = 'you';
   told = k;
-  disp = { ...tallyOf(c), foeHp: c.enemy.hp, foeShield: c.enemy.shield, caption: 'Rien ne marque : les points et le mult du tour sont perdus' };
-  paint();
-  $('[data-cb-tally]')?.classList.add('is-lost');
-  await fx(my, 'fxFarkle', { lost: { points: Math.round(c.turn.points), mult: Math.round(c.turn.mult * c.turn.xmult * 100) / 100 } }, 'farkle');
-  for (const ev of c.lastEvents.filter((e) => e.kind === 'curse' && /PV$/.test(e.text))) {
-    if (!alive(my)) return;
-    disp.caption = eventLine(ev);
-    paint();
-    shake('.oss-cb-hud');
-    await fx(my, 'fxStep', { label: ev.source, value: ev.text, kind: 'relic', anchor: $('.oss-cb-hud') }, 'step');
-  }
+  recap = { key: '', you: lost.points > 0 ? `rien ne marque, ${ctxRef.core.fmt(lost.points)} points perdus` : 'rien ne marque, tour perdu', foe: '' };
+  if (!saving) await fall(my);
+  await announce(my, 'fxFarkle', { lost, saved: saving });
+  const steps = bustStory(disp ?? from, run, c, events);
+  record(run, c, steps);
+  for (const s of steps) if (!s.quiet && alive(my)) await beat(my, s, FOE, { foe: true });
+  return saving;
+}
+
+async function farkle(my, k) {
+  busy = true;
+  const saving = await bust(my, k);
   if (!alive(my)) return;
-  busy = false;
-  hurry = false;
-  disp = null;
+  quiet();
   queueTuto('farkle');
-  const saving = run.runes.some((id) => RUNES[id]?.usableIn.includes('busted'));
   if (saving) revealed = k;
-  core.render();
+  ctxRef.core.render();
   if (flushTuto()) await sheetClosed(my);
   if (!saving) ackBust(my, k);
 }
@@ -1144,6 +1314,11 @@ async function ending(my) {
   const run = st().run;
   const c = run.combat;
   const core = ctxRef.core;
+  // mort sur un Farkle : le Farkle d'abord, avec ce qu'il coûte
+  if (lostOnBust(run, c)) {
+    await bust(my, endKey(c));
+    if (!alive(my)) return;
+  }
   const name = safeEnemy(c)?.name ?? 'L’ennemi';
   let title;
   let sub;
@@ -1163,9 +1338,11 @@ async function ending(my) {
     const ash = run.cendres > 1 ? ` Les ${core.fmt(run.cendres)} cendres portées sont perdues.` : run.cendres === 1 ? ' La cendre portée est perdue.' : '';
     sub = `${name} a eu raison de vous.${ash}`;
   }
+  await sheetClosed(my); // la bannière et l'écran suivant ne passent pas sous une feuille ouverte
+  if (!alive(my)) return;
   told = endKey(c);
-  if (c.phase === 'wagerLost') $('[data-cb-tally]')?.classList.add('is-lost');
-  await fx(my, 'fxBanner', { title, sub, tone }, 'banner');
+  ctxRef.core.render(); // la barre passe à « Prendre le butin » : elle abrège la bannière au lieu de montrer un tour éteint
+  await announce(my, 'fxBanner', { title, sub, tone });
   if (!alive(my)) return;
   busy = false;
   finish(my);
@@ -1178,6 +1355,17 @@ function ackBust(my, k) {
   if (c.phase !== 'busted' || bustKey(run, c) !== k) return;
   revealed = null;
   session.act(ctxRef.core, acknowledgeBust);
+}
+
+/** « Continuer » après avoir renoncé à la rune : le tour tombe pour de bon, puis la suite. */
+async function giveUp(my, k) {
+  busy = true;
+  revealed = null;
+  ctxRef.core.render();
+  await fall(my);
+  if (!alive(my)) return;
+  quiet();
+  ackBust(my, k);
 }
 
 function finish(my) {
@@ -1195,13 +1383,15 @@ function finish(my) {
 /* Gestes                                                              */
 /* ------------------------------------------------------------------ */
 
-// Un toucher pendant une séquence raccourcit les pauses qui suivent ; fx.js abrège lui-même l'annonce en cours.
+// Un toucher pendant une séquence la finit tout de suite ; fx.js abrège lui-même l'annonce en cours.
 if (typeof document !== 'undefined') {
   document.addEventListener(
     'pointerdown',
     () => {
       if (!busy || !live(epoch)) return;
       hurry = true;
+      FX.fxStop();
+      wake?.();
     },
     { capture: true, passive: true }
   );
@@ -1211,11 +1401,26 @@ function scoreAct(core, kind, fn, ...args) {
   const s = st();
   const c = s.run?.combat;
   if (!c || busy || isGated(c) || !dice.landed()) return;
-  plan = snapshot(kind, s.run, c);
+  endFlow();
+  plan = snapshot(kind, s.run, c, kind === 'rune' ? runeFrom(s.run, c, args[0]) : null);
   // rendu suivant : gestes coupés jusqu'à la fin de la séquence (play) ; une relance ne coupe rien, ses dés en vol
   // suffisent (les boutons reviennent à l'atterrissage)
-  if (kind !== 'reroll') busy = true;
+  if (kind === 'reroll') flow = { view: plan.view, timers: [] };
+  else hold(plan.view);
+  scoring = kind === 'score';
   session.act(core, fn, ...args);
+}
+
+/** L'action va muter le moteur : l'écran garde ses chiffres jusqu'au récit (sinon le total passerait en un éclair). */
+function hold(view) {
+  busy = true;
+  disp = view;
+}
+
+/** La rune qui part : son nom, sa place dans la bande, et le mot du moteur si aucun chiffre ne change. */
+function runeFrom(run, c, i) {
+  const name = RUNES[run.runes[i]]?.name ?? 'Rune';
+  return { name, rect: rectOf($(`.oss-cb-tok.is-rune[data-i="${i}"]`)), text: () => (c.lastEvents.find((e) => e.kind === 'rune')?.text ?? '').replace(/^Rune [^:]+ : /, '').replace(/\.$/, '') };
 }
 
 const canTouch = (c) => !!c && c.phase === 'selecting' && !busy && !isGated(c) && dice.landed();
@@ -1233,11 +1438,13 @@ export const actions = {
     if (!canTouch(c)) return;
     const slot = Number(el.dataset.slot ?? el.closest('[data-slot]')?.dataset.slot);
     if (!Number.isInteger(slot)) return;
+    endFlow(); // le joueur reprend la main : le compteur est à jour tout de suite
     session.act(core, toggleHold, slot);
   },
   'oss-cb-best': (_el, core) => {
     const c = st().run?.combat;
     if (!canTouch(c)) return;
+    endFlow();
     session.act(core, holdBest);
   },
   'oss-cb-reroll': (_el, core) => {
@@ -1257,23 +1464,34 @@ export const actions = {
     if (!c) return;
     if (busy) {
       hurry = true;
+      wake?.();
       FX?.fxSkip?.();
       return;
     }
     if (!dice.landed()) return;
-    if (c.phase === 'busted') return ackBust(my, bustKey(run, c));
+    if (c.phase === 'busted') {
+      const k = bustKey(run, c);
+      if (fell === srcKey(run, c)) ackBust(my, k);
+      else giveUp(my, k);
+      return;
+    }
     if (ENDED.includes(c.phase)) finish(my);
   },
   'oss-cb-foe': (_el, core) => {
     const run = st().run;
-    if (run?.combat) core.openModal(foeSheet(core, run, run.combat), 'oss-cb-sheet');
+    if (!run?.combat) return;
+    const shown = shownState(run, run.combat);
+    core.openModal(foeSheet(core, shown.run, shown.c), 'oss-cb-sheet');
   },
   'oss-cb-tally': (_el, core) => {
     const run = st().run;
     const c = run?.combat;
     if (!c) return;
-    const list = sources.key === srcKey(run, c) && sources.list.length ? sources.list : c.turn.combos.map((cb) => ({ source: comboLabel(cb), kind: 'combo', text: `+${cb.points} points${cb.mult ? `, +${cb.mult} mult` : ''}` }));
-    core.openModal(tallySheet(core, run, c, list), 'oss-cb-sheet');
+    const now = journal.key === srcKey(run, c) ? journal.steps : [];
+    const shown = shownState(run, c);
+    // tapis vide : le tour qui vient de finir ; sinon celui qui se joue
+    const before = !now.length && isGated(c) ? (journal.key === srcKey(run, c) ? journal.prev : journal.steps) : null;
+    core.openModal(tallySheet(core, shown.run, shown.c, before?.length ? before : now, { past: !!before?.length }), 'oss-cb-sheet');
   },
   'oss-cb-rune': (el, core) => {
     const run = st().run;
@@ -1287,26 +1505,28 @@ export const actions = {
     const def = RUNES[run?.runes[i]];
     core.closeModal();
     if (!c || !def || !def.usableIn.includes(c.phase)) return;
+    if (busy || !dice.landed()) return; // une fiole se boit encore : le choix reste à l'écran
     revealed = null;
     scoreAct(core, 'rune', useRune, i);
   },
   'oss-cb-fiole': (_el, core) => {
     const run = st().run;
-    if (run?.combat) core.openModal(fioleSheet(core, run), 'oss-cb-sheet');
+    if (run?.combat) core.openModal(fioleSheet(core, shownState(run, run.combat).run), 'oss-cb-sheet');
   },
   'oss-cb-fiole-use': (_el, core) => {
     core.closeModal();
     const run = st().run;
     const c = run?.combat;
-    if (!c || busy) return;
+    if (!c || busy || ENDED.includes(c.phase)) return;
     if (run.fioles.charges <= 0 || run.hp >= run.maxHp || fiolesBlocked(run)) return;
     // la fiole ne touche pas aux dés : permise avant « Lancer », et sans attendre un lancer
+    endFlow();
     plan = snapshot('fiole', run, c);
-    busy = true;
+    hold(plan.view);
     session.act(core, useFiole);
   },
   'oss-cb-note': (el, core) => {
     const run = st().run;
-    if (run?.combat) core.openModal(noteSheet(core, run, run.combat, el.dataset.k), 'oss-cb-sheet');
+    if (run?.combat) core.openModal(noteSheet(core, run, shownState(run, run.combat).c, el.dataset.k), 'oss-cb-sheet');
   },
 };

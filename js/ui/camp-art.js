@@ -1,5 +1,6 @@
 // Campagne : illustrations façon enluminure (médaillon doré, fond losangé, silhouettes à l'encre rehaussées)
 // et petites icônes (classes, lieux, reliques, cœur, bouclier, sceau). Tout en SVG, sans image à charger.
+import { soft } from './images.js';
 
 let uid = 0;
 
@@ -137,7 +138,11 @@ const PAINTED = new Set(['loups', 'brigands', 'sanglier', 'chevalier_noir', 'sei
   'goules', 'feux_follets', 'troll', 'sorciere', 'gargouilles', 'cultistes', 'liche', 'dragon', 'spectres', 'roi_mort']);
 /** Classes : les têtes de capybara des joueurs (img/heads/). */
 const CLASS_HEAD = { chevalier: 'chevalier', pretre: 'eveque', mage: 'mage', voleur: 'ombre', barde: 'troubadour' };
-const img = (src, cls) => `<img class="${cls}" src="${src}" alt="" decoding="async" draggable="false">`;
+/** Largeur et hauteur du fichier : la place est gardée avant son arrivée. */
+const img = (src, cls, w, h = w) => `<img class="${cls}" src="${src}" alt="" width="${w}" height="${h}" decoding="sync" fetchpriority="high" ${soft} draggable="false">`;
+
+/** Images de la suite d'un acte (data.js, ACTS), à préparer pendant la route (js/app.js) : combats, élite, boss. */
+export const actArt = (act) => [...act.fights, act.elite, act.boss].filter((id) => PAINTED.has(id)).flatMap((id) => [`img/camp/${id}.webp`, `img/camp/${id}-card.webp`]);
 
 /** Quadrilobe rouge des coins (cx, cy : centre). */
 const quatre = (x, y) =>
@@ -164,20 +169,20 @@ function framed(inner, cls) {
 /** Portrait d'un ennemi, vignette carrée encadrée. */
 export function enemyArt(id, cls = '') {
   const c = `enemy-art${cls ? ` ${cls}` : ''}`;
-  if (PAINTED.has(id)) return img(`img/camp/${id}.webp`, `${c} painted`);
+  if (PAINTED.has(id)) return img(`img/camp/${id}.webp`, `${c} painted`, 288);
   return framed(BEASTS[id] ?? BEASTS.loups, c);
 }
 
 /** Carte d'un ennemi avec son nom (grands écrans) ; la vignette s'il n'a pas de carte peinte. */
 export function enemyCard(id, cls = '') {
-  if (PAINTED.has(id)) return img(`img/camp/${id}-card.webp`, `enemy-card painted${cls ? ` ${cls}` : ''}`);
+  if (PAINTED.has(id)) return img(`img/camp/${id}-card.webp`, `enemy-card painted${cls ? ` ${cls}` : ''}`, 360, 438);
   return enemyArt(id, cls);
 }
 
 /** Portrait d'une classe (cartes de choix, compagnie). */
 export function classArt(id, cls = '') {
   const c = `class-art${cls ? ` ${cls}` : ''}`;
-  if (CLASS_HEAD[id]) return img(`img/heads/${CLASS_HEAD[id]}.webp`, `${c} capy`);
+  if (CLASS_HEAD[id]) return img(`img/heads/${CLASS_HEAD[id]}.webp`, `${c} capy`, 256);
   return framed(`<g transform="translate(20 18) scale(3.4)" fill="#1a120b">${(CLASS_ICONS[id] ?? '').replaceAll('fill="currentColor"', '')}</g>`, c);
 }
 

@@ -5,7 +5,9 @@
 // vides : réseau d'abord, pour voir ses modifications.
 //   MUST  page, scripts, styles : sans eux la version ne s'active pas
 //   MAY   manifeste, images, polices, icônes : installés aussi, mais un manquant est repris plus tard
-//   LAZY  images de L'Ossuaire : gardées à leur premier affichage, recopiées d'une version à l'autre
+//   LAZY  images de L'Ossuaire : gardées dès que la page les demande (écran, ou d'avance : js/ui/images.js), recopiées
+//         d'une version à l'autre
+// L'installation demande tout en priorité basse : à la première visite, les images à l'écran passent devant.
 /* build:start */
 const CACHE = 'des-de-taverne-dev';
 const MUST = {};
@@ -18,6 +20,7 @@ const PREFIX = 'des-de-taverne';
 const LISTED = { ...MAY, ...LAZY, ...MUST };
 const TRIES = 3;
 const LANES = 6; // téléchargements de front
+const SLOW_LANES = 2; // images : elles ne disputent pas le réseau à celles que l'écran attend
 const CODE = /^(js|css)\//;
 
 const pathOf = (url) => decodeURIComponent(new URL(url).pathname.slice(new URL(self.registration.scope).pathname.length)) || 'index.html';
@@ -66,7 +69,7 @@ async function take(cache, path, olds, net = true) {
     if (k) await wait(500 * 3 ** (k - 1));
     try {
       // le navigateur vient souvent de charger ce fichier : son cache suffit, l'empreinte fait foi ; ensuite, le réseau
-      const res = await fetch(path, { cache: k || path === 'index.html' ? 'reload' : 'default', signal: AbortSignal.timeout?.(30000) });
+      const res = await fetch(path, { priority: 'low', cache: k || path === 'index.html' ? 'reload' : 'default', signal: AbortSignal.timeout?.(30000) });
       if (await keep(cache, path, res)) return true;
     } catch {
       /* réseau : essai suivant */
@@ -76,13 +79,13 @@ async function take(cache, path, olds, net = true) {
 }
 
 /** Remplit le cache ; rend les fichiers qui manquent encore. */
-async function fill(cache, list, olds, net) {
+async function fill(cache, list, olds, net, lanes = LANES) {
   const todo = Object.keys(list);
   const missing = [];
   const lane = async () => {
     for (let p = todo.shift(); p; p = todo.shift()) if (!(await take(cache, p, olds, net).catch(() => false))) missing.push(p);
   };
-  await Promise.all(Array.from({ length: LANES }, lane));
+  await Promise.all(Array.from({ length: lanes }, lane));
   return missing;
 }
 
@@ -99,7 +102,7 @@ async function install() {
   const olds = await oldCaches();
   const missing = await fill(cache, MUST, olds);
   if (missing.length) throw new Error(`installation incomplète : ${missing.join(', ')}`);
-  await fill(cache, MAY, olds);
+  await fill(cache, MAY, olds, true, SLOW_LANES);
   await fill(cache, LAZY, olds, false);
 }
 
@@ -110,7 +113,7 @@ self.addEventListener('activate', (e) => e.waitUntil(tidy().then(() => self.clie
 /** Retire les anciennes versions une fois celle-ci complète, si aucune page ouverte ne peut encore en avoir besoin.
  *  `running` : une page de cette version vient de s'afficher ; les fichiers qui manquent sont redemandés au réseau. */
 async function tidy(running = false) {
-  const missing = await fill(await caches.open(CACHE), { ...MUST, ...MAY }, await oldCaches(), running);
+  const missing = await fill(await caches.open(CACHE), { ...MUST, ...MAY }, await oldCaches(), running, SLOW_LANES);
   const tabs = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
   if (missing.length || tabs.length > (running ? 1 : 0)) return;
   // du plus ancien au plus récent : ce qui suit CACHE est la version suivante, en train de s'installer

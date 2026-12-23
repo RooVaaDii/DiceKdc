@@ -11,7 +11,7 @@
                tools/check/ossuaire.cjs relit ces variables pour mesurer le contraste du texte posé sur le décor.
    ÉCRANS      Entrée d'un biome (.oss-entry, js/ui/ossuaire/entry.js) ; Passeur (.oss-pass-*, passeur.js : deux bandes
                pleine largeur l'une au-dessus de l'autre) ; Autel (.oss-ev-hall, event.js : tableau dans la salle, feuille
-               du bas) ; descente en cours de l'accueil (.oss-run-card, home.js) ; strates de la fin (.oss-end-strata, end.js).
+               du bas) ; accueil (css/ossuaire-home.css) ; strates de la fin (.oss-end-strata, end.js).
    Interdit : aucune barre ni bordure d'accent sur un flanc. Les anneaux de choix font le tour complet.
    ============================================================================= */
 
@@ -92,9 +92,9 @@
   text-shadow: 0 1px 6px rgb(20 8 4 / 0.9);
 }
 
-/* ---------- Entrée dans un biome ---------- */
+/* ---------- Entrée dans un biome (vit aussi dans un calque de passage, pendant « Descendre ») ---------- */
 
-#app .screen.oss.oss-entry {
+:is(#app, .oss-passage) .screen.oss.oss-entry {
   position: relative;
   display: flex;
   flex-direction: column;
@@ -112,7 +112,17 @@
   align-items: center;
   justify-content: center;
   gap: clamp(14px, 4svh, 40px);
-  padding: 20px 22px 92px;
+  padding: calc(20px + var(--safe-t)) 22px calc(92px + var(--safe-b));
+}
+/* sous la barre d'état : un peu de nuit, pour l'heure et les icônes du téléphone */
+.oss-entry-dc::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto;
+  z-index: -1;
+  height: calc(var(--safe-t) * 1.8);
+  pointer-events: none;
+  background: linear-gradient(to bottom, rgb(20 11 8 / 0.8), rgb(20 11 8 / 0));
 }
 .oss-entry-head { width: 100%; max-width: 420px; }
 .oss-entry-head > .oss-dc-halo { inset: -30% -34%; }
@@ -144,19 +154,19 @@
 @keyframes oss-entry-rise { from { opacity: 0; transform: translateY(14px); } }
 
 /* la barre du bas, posée sur le bas assombri du décor */
-#app .oss-entry > .action-bar.oss-entry-bar {
+:is(#app, .oss-passage) .oss-entry > .action-bar.oss-entry-bar {
   position: absolute;
   left: 0;
   right: 0;
   bottom: 0;
   margin: 0;
-  padding: 12px 16px 18px;
+  padding: 12px 16px calc(18px + var(--safe-b));
   background: none;
   box-shadow: none;
 }
 /* très basse hauteur : on ne garde que l'essentiel */
 @media (max-height: 600px) {
-  .oss-entry-in { gap: 10px; padding-top: 12px; }
+  .oss-entry-in { gap: 10px; padding-top: calc(12px + var(--safe-t)); }
   .oss-entry-head .oss-dc-t { margin: 4px 0 6px; }
   .oss-entry-head .oss-dc-d { font-size: var(--fs-15); }
 }
@@ -297,31 +307,6 @@
 .oss-ev-sheet.has-bar { padding-bottom: 0; }
 .oss-ev-sheet > .oss-head { margin: 0; }
 .oss-ev-sheet > .action-bar { bottom: 0; margin: 4px -16px 0; }
-
-/* ---------- Accueil : la descente en cours, le décor est la carte ---------- */
-
-.oss-run-card.oss-dc {
-  display: grid;
-  place-items: center;
-  min-height: 270px;
-  margin-bottom: 12px;
-  padding: 22px 18px;
-  border-radius: var(--radius);
-  box-shadow: 0 0 0 1.5px #3b1a12, 0 8px 18px rgb(20 8 4 / 0.28);
-}
-.oss-run-card .oss-dc-ctr { gap: 4px; width: 100%; }
-.oss-run-card .oss-dc-halo { inset: -26% -30%; --h-s: 0.6; --h-a: 0.74; }
-.oss-run-card .oss-dc-t { margin: 2px 0 2px; font-size: clamp(30px, 10cqi, 40px); }
-.oss-run-step { margin: 0; font-size: var(--fs-15); line-height: 1.3; text-shadow: 0 1px 4px rgb(20 8 4 / 0.95); }
-.oss-run-hp { display: flex; align-items: center; justify-content: center; gap: 10px; width: min(100%, 230px); margin-top: 6px; }
-.oss-run-hp .oss-hpbar { flex: 1 1 auto; background: rgb(253 246 234 / 0.28); }
-.oss-run-hp .num { flex: none; font-size: var(--fs-13); text-shadow: 0 1px 4px rgb(20 8 4 / 0.95); }
-.oss-run-hp b { font: 700 var(--fs-17) / 1 var(--font-display); }
-.oss-run-stats { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 14px; margin: 2px 0 0; font-size: var(--fs-13); text-shadow: 0 1px 4px rgb(20 8 4 / 0.95); }
-.oss-run-stats > span { display: inline-flex; align-items: center; gap: 4px; }
-.oss-run-stats .icon { width: 16px; height: 16px; }
-.oss-run-stats b { font: 700 var(--fs-17) / 1 var(--font-display); }
-.oss-run-who { margin: 0; font-size: var(--fs-13); font-style: italic; text-shadow: 0 1px 4px rgb(20 8 4 / 0.95); }
 
 /* ---------- Fin de descente : les biomes traversés en strates ---------- */
 

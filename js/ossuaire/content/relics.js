@@ -30,7 +30,7 @@ export const RELICS = {
         name: 'Crâne fêlé',
         rarity: 'common',
         price: 6,
-        desc: '+2 mult si la combinaison est un brelan.',
+        desc: '+2 mult par brelan.',
         unlockedByDefault: true,
         onCombo: (_ctx, combo) => (combo.kind === 'triple' ? { mult: 2 } : undefined),
     },
@@ -39,7 +39,7 @@ export const RELICS = {
         name: 'Chope ébréchée',
         rarity: 'common',
         price: 5,
-        desc: '+100 points par as isolé.',
+        desc: '+100 points par as seul.',
         unlockedByDefault: true,
         onCombo: (_ctx, combo) => (combo.kind === 'one' ? { points: 100 } : undefined),
     },
@@ -48,7 +48,7 @@ export const RELICS = {
         name: 'Main à cinq doigts',
         rarity: 'common',
         price: 5,
-        desc: '+50 points et +1 mult par 5 isolé.',
+        desc: '+50 points et +1 mult par 5 seul.',
         unlockedByDefault: true,
         onCombo: (_ctx, combo) => (combo.kind === 'five' ? { points: 50, mult: 1 } : undefined),
     },
@@ -57,7 +57,7 @@ export const RELICS = {
         name: 'Lanterne sourde',
         rarity: 'common',
         price: 6,
-        desc: '+6 mult si la combinaison est une suite.',
+        desc: '+6 mult par suite.',
         unlockedByDefault: true,
         onCombo: (_ctx, combo) => (STRAIGHTS.includes(combo.kind) ? { mult: 6 } : undefined),
     },
@@ -66,7 +66,7 @@ export const RELICS = {
         name: 'Dent de rat',
         rarity: 'common',
         price: 5,
-        desc: '+200 points pour un brelan de 2 ou de 3.',
+        desc: '+200 points par brelan de 2 ou de 3.',
         unlockedByDefault: true,
         onCombo: (_ctx, combo) => combo.kind === 'triple' && (combo.face === 2 || combo.face === 3) ? { points: 200 } : undefined,
     },
@@ -75,7 +75,7 @@ export const RELICS = {
         name: 'Sablier de cave',
         rarity: 'common',
         price: 6,
-        desc: '+2 mult si vous encaissez dès le premier lancer du tour.',
+        desc: '+2 mult si vous encaissez au premier lancer.',
         unlockedByDefault: true,
         onBank: (ctx) => (ctx.combat.turn.rolls === 1 ? { mult: 2 } : undefined),
     },
@@ -84,7 +84,7 @@ export const RELICS = {
         name: 'Corde de puits',
         rarity: 'common',
         price: 6,
-        desc: '+1 mult par relance effectuée ce tour.',
+        desc: '+1 mult par relance du tour.',
         unlockedByDefault: true,
         onBank: (ctx) => {
             const rerolls = ctx.combat.turn.rolls - 1;
@@ -96,7 +96,7 @@ export const RELICS = {
         name: 'Sac d’osselets',
         rarity: 'common',
         price: 5,
-        desc: '+40 points par combinaison mise de côté ce tour.',
+        desc: '+40 points par combinaison du tour.',
         unlockedByDefault: true,
         onBank: (ctx) => {
             const n = ctx.combat.turn.combos.length;
@@ -117,7 +117,7 @@ export const RELICS = {
         name: 'Bourse percée',
         rarity: 'common',
         price: 5,
-        desc: '+6 or à chaque combat gagné.',
+        desc: '+6 or par combat gagné.',
         unlockedByDefault: true,
         onCombatWon: () => ({ gold: 6 }),
     },
@@ -126,7 +126,7 @@ export const RELICS = {
         name: 'Linceul propre',
         rarity: 'common',
         price: 5,
-        desc: 'Soigne 4 PV à chaque combat gagné.',
+        desc: '+4 PV par combat gagné.',
         unlockedByDefault: true,
         onCombatWon: () => ({ heal: 4 }),
     },
@@ -145,7 +145,7 @@ export const RELICS = {
         name: 'Compas de maçon',
         rarity: 'common',
         price: 5,
-        desc: '+500 points si la combinaison est une suite.',
+        desc: '+500 points par suite.',
         unlockedByDefault: true,
         onCombo: (_ctx, combo) => (STRAIGHTS.includes(combo.kind) ? { points: 500 } : undefined),
     },
@@ -154,7 +154,7 @@ export const RELICS = {
         name: 'Clou de cercueil',
         rarity: 'common',
         price: 6,
-        desc: '+2 mult pour un brelan, un carré, cinq identiques ou six identiques, de 5 ou de 6.',
+        desc: '+2 mult par brelan de 5 ou de 6, ou mieux (carré, cinq, six identiques).',
         unlockedByDefault: true,
         onCombo: (_ctx, combo) => SETS.includes(combo.kind) && (combo.face === 5 || combo.face === 6) ? { mult: 2 } : undefined,
     },
@@ -163,7 +163,7 @@ export const RELICS = {
         name: 'Escarcelle',
         rarity: 'common',
         price: 5,
-        desc: '+2 or par as isolé.',
+        desc: '+2 or par as seul.',
         unlockedByDefault: true,
         onCombo: (_ctx, combo) => (combo.kind === 'one' ? { gold: 2 } : undefined),
     },
@@ -172,7 +172,7 @@ export const RELICS = {
         name: 'Herbier noir',
         rarity: 'common',
         price: 5,
-        desc: '+2 poison sur l’ennemi au début de chaque combat.',
+        desc: '+2 poison sur l’ennemi au début du combat.',
         unlockedByDefault: true,
         onCombatStart: () => ({ poison: 2 }),
     },
@@ -181,7 +181,7 @@ export const RELICS = {
         name: 'Fiole de venin',
         rarity: 'common',
         price: 6,
-        desc: '+1 poison sur l’ennemi au premier encaissement, puis tous les quatre encaissements. Encaissements : {counter}.',
+        desc: '+1 poison au premier encaissement, puis tous les quatre. Encaissements : {counter}.',
         unlockedByDefault: true,
         onBank: (ctx) => {
             ctx.relic.counter += 1;
@@ -202,7 +202,7 @@ export const RELICS = {
         name: 'Pain noir',
         rarity: 'common',
         price: 5,
-        desc: 'Soigne 3 PV si vous encaissez 1000 points ou plus.',
+        desc: '+3 PV si vous encaissez 1 000 points ou plus.',
         unlockedByDefault: true,
         onBank: (ctx) => (ctx.combat.turn.points >= 1000 ? { heal: 3 } : undefined),
     },
@@ -211,7 +211,7 @@ export const RELICS = {
         name: 'Rondache de chêne',
         rarity: 'common',
         price: 6,
-        desc: '+1 Garde par dé de la combinaison mise de côté.',
+        desc: '+1 Garde par dé mis de côté.',
         unlockedByDefault: true,
         onCombo: (_ctx, combo) => (combo.dice.length > 0 ? { guard: combo.dice.length } : undefined),
     },
@@ -221,7 +221,7 @@ export const RELICS = {
         name: 'Chapelet de phalanges',
         rarity: 'uncommon',
         price: 8,
-        desc: '+1 mult par tranche de huit Farkles subis pendant la descente. Farkles comptés : {counter}.',
+        desc: '+1 mult tous les huit Farkles. Farkles : {counter}.',
         unlockedByDefault: true,
         onBust: (ctx) => {
             ctx.relic.counter += 1;
@@ -234,7 +234,7 @@ export const RELICS = {
         name: 'Braise de l’âtre',
         rarity: 'uncommon',
         price: 9,
-        desc: '+4 mult par dés brûlants obtenus ce tour.',
+        desc: '+4 mult par dés brûlants du tour.',
         unlockedByDefault: true,
         onBank: (ctx) => {
             const n = ctx.combat.turn.hotDice;
@@ -246,7 +246,7 @@ export const RELICS = {
         name: 'Clochette de lépreux',
         rarity: 'uncommon',
         price: 9,
-        desc: '+5 mult pour un carré, cinq identiques ou six identiques.',
+        desc: '+5 mult par carré, cinq ou six identiques.',
         unlockedByDefault: true,
         onCombo: (_ctx, combo) => (BIG_SETS.includes(combo.kind) ? { mult: 5 } : undefined),
     },
@@ -255,7 +255,7 @@ export const RELICS = {
         name: 'Registre des morts',
         rarity: 'uncommon',
         price: 8,
-        desc: 'Gagne +10 points à chaque combat gagné. Actuellement : +{counter} points à chaque encaissement.',
+        desc: 'Chaque combat gagné ajoute 10 points à tous vos encaissements. Total : +{counter}.',
         unlockedByDefault: true,
         onCombatWon: (ctx) => {
             ctx.relic.counter += 10;
@@ -268,7 +268,7 @@ export const RELICS = {
         name: 'Cotte trouée',
         rarity: 'uncommon',
         price: 8,
-        desc: 'Un Farkle vous donne 10 Garde.',
+        desc: '+10 Garde à chaque Farkle.',
         unlockedByDefault: true,
         onBust: () => ({ guard: 10 }),
     },
@@ -277,7 +277,7 @@ export const RELICS = {
         name: 'Tambour de peau',
         rarity: 'uncommon',
         price: 9,
-        desc: '+0,5 mult par encaissement déjà fait dans ce combat (max +1). Encaissements : {counter}.',
+        desc: '+0,5 mult par encaissement déjà fait ce combat (max +1). Encaissements : {counter}.',
         unlockedByDefault: false,
         // Le compteur repart de zéro à chaque combat.
         onCombatStart: (ctx) => {
@@ -294,7 +294,7 @@ export const RELICS = {
         name: 'Balance du changeur',
         rarity: 'uncommon',
         price: 9,
-        desc: '+0,5 mult par tranche de 40 or détenus (max +1).',
+        desc: '+0,5 mult par tranche de 40 or en poche (max +1).',
         unlockedByDefault: false,
         onBank: (ctx) => {
             const bonus = Math.min(2, Math.floor(ctx.run.gold / 40)) / 2;
@@ -306,7 +306,7 @@ export const RELICS = {
         name: 'Grimoire rongé',
         rarity: 'uncommon',
         price: 10,
-        desc: '+0,5 mult par niveau de la combinaison au-delà du premier.',
+        desc: '+0,5 mult par niveau de la combinaison après le premier.',
         unlockedByDefault: false,
         onCombo: (ctx, combo) => {
             const extra = (ctx.run.comboLevels[combo.kind] ?? 1) - 1;
@@ -319,7 +319,7 @@ export const RELICS = {
         name: 'Tison éternel',
         rarity: 'uncommon',
         price: 9,
-        desc: 'Gagne +0,5 mult pour la descente à chaque dés brûlants (max +1). Dés brûlants comptés : {counter}.',
+        desc: '+0,5 mult à chaque dés brûlants, pour toute la descente (max +1). Dés brûlants : {counter}.',
         unlockedByDefault: true,
         onHotDice: (ctx) => {
             ctx.relic.counter += 1;
@@ -332,7 +332,7 @@ export const RELICS = {
         name: 'Lancette de saignée',
         rarity: 'uncommon',
         price: 8,
-        desc: '+1 mult par tranche de 35 PV manquants.',
+        desc: '+1 mult par tranche de 35 PV qui vous manquent.',
         unlockedByDefault: true,
         onBank: (ctx) => {
             const bonus = Math.floor(Math.max(0, ctx.run.maxHp - ctx.run.hp) / 35);
@@ -344,7 +344,7 @@ export const RELICS = {
         name: 'Soufflet de forge',
         rarity: 'uncommon',
         price: 9,
-        desc: '+0,5 mult par dé à trait parmi vos dés (max +1).',
+        desc: '+0,5 mult par dé à trait (max +1).',
         unlockedByDefault: false,
         onBank: (ctx) => {
             const n = Math.min(2, ctx.run.dice.filter((d) => d.trait !== undefined).length);
@@ -356,7 +356,7 @@ export const RELICS = {
         name: 'Mortier d’apothicaire',
         rarity: 'uncommon',
         price: 8,
-        desc: '+2 poison sur l’ennemi au début de chaque combat par dé venin parmi vos dés.',
+        desc: '+2 poison par dé venin, au début du combat.',
         unlockedByDefault: false,
         onCombatStart: (ctx) => {
             const n = countTrait(ctx.run, 'venin');
@@ -377,7 +377,7 @@ export const RELICS = {
         name: 'Stigmate',
         rarity: 'uncommon',
         price: 8,
-        desc: '+5 mult par malédiction de descente active.',
+        desc: '+5 mult par malédiction de descente.',
         unlockedByDefault: false,
         onBank: (ctx) => {
             const n = (ctx.run.runCurses ?? []).length;
@@ -389,7 +389,7 @@ export const RELICS = {
         name: 'Sceau du marchand',
         rarity: 'uncommon',
         price: 8,
-        desc: '+3 or de plus pour chaque dé doré de la combinaison.',
+        desc: '+3 or par dé doré qui marque.',
         unlockedByDefault: false,
         onCombo: (ctx, _combo, dice) => {
             const n = comboTrait(ctx.run, dice, 'dore');
@@ -402,7 +402,7 @@ export const RELICS = {
         name: 'Suaire du saint',
         rarity: 'rare',
         price: 12,
-        desc: '×2 mult pour chaque suite mise de côté.',
+        desc: '×2 mult par suite.',
         unlockedByDefault: true,
         onCombo: (_ctx, combo) => (STRAIGHTS.includes(combo.kind) ? { xmult: 2 } : undefined),
     },
@@ -411,7 +411,7 @@ export const RELICS = {
         name: 'Œil du borgne',
         rarity: 'rare',
         price: 14,
-        desc: '×2 mult si aucun as ni 5 isolé n’a été mis de côté ce tour.',
+        desc: '×2 mult si vous encaissez sans as ni 5 seul.',
         unlockedByDefault: true,
         onBank: (ctx) => {
             const combos = ctx.combat.turn.combos;
@@ -426,7 +426,7 @@ export const RELICS = {
         name: 'Couronne du pendu',
         rarity: 'rare',
         price: 13,
-        desc: '×2 mult si vous encaissez au 4e lancer du tour ou plus tard.',
+        desc: '×2 mult à partir du quatrième lancer du tour.',
         unlockedByDefault: false,
         onBank: (ctx) => (ctx.combat.turn.rolls >= 4 ? { xmult: 2 } : undefined),
     },
@@ -435,7 +435,7 @@ export const RELICS = {
         name: 'Masque de bouffon',
         rarity: 'rare',
         price: 12,
-        desc: '×1,75 mult si un Joker (★) fait partie de la combinaison.',
+        desc: '×1,75 mult par combinaison avec un Joker ★.',
         unlockedByDefault: false,
         onCombo: (_ctx, _combo, dice) => (dice.some((d) => d.value === 0) ? { xmult: 1.75 } : undefined),
     },
@@ -444,7 +444,7 @@ export const RELICS = {
         name: 'Glas',
         rarity: 'rare',
         price: 13,
-        desc: '×1,5 mult à l’encaissement si vos PV sont à la moitié ou moins.',
+        desc: '×1,5 mult tant que vous avez la moitié de vos PV ou moins.',
         unlockedByDefault: false,
         onBank: (ctx) => (ctx.run.hp <= ctx.run.maxHp / 2 ? { xmult: 1.5 } : undefined),
     },
@@ -454,7 +454,7 @@ export const RELICS = {
         name: 'Calice noir',
         rarity: 'rare',
         price: 13,
-        desc: '×1,3 mult si l’ennemi est empoisonné, ×1,6 s’il a 8 poison ou plus.',
+        desc: '×1,3 mult si l’ennemi est empoisonné, ×1,6 dès 8 charges.',
         unlockedByDefault: true,
         onBank: (ctx) => {
             const poison = ctx.combat.enemy.poison ?? 0;
@@ -481,7 +481,7 @@ export const RELICS = {
         name: 'Cœur de fournaise',
         rarity: 'rare',
         price: 14,
-        desc: '×1,5 mult à chaque dés brûlants (cumulatif dans le tour).',
+        desc: '×1,5 mult à chaque dés brûlants du tour.',
         unlockedByDefault: false,
         onHotDice: () => ({ xmult: 1.5 }),
     },
@@ -490,7 +490,7 @@ export const RELICS = {
         name: 'Ostensoir',
         rarity: 'rare',
         price: 15,
-        desc: '×1,05 mult par trait différent parmi vos dés (cumulatif : ×1,1 avec deux, ×1,16 avec trois…).',
+        desc: '×1,05 mult par trait différent sur vos dés.',
         unlockedByDefault: false,
         onBank: (ctx) => {
             const kinds = new Set(ctx.run.dice.flatMap((d) => (d.trait ? [d.trait] : [])));
@@ -502,7 +502,7 @@ export const RELICS = {
         name: 'Couronne d’or fondu',
         rarity: 'rare',
         price: 13,
-        desc: '×1,15 mult à l’encaissement si vous détenez 50 or ou plus.',
+        desc: '×1,15 mult si vous avez 50 or ou plus.',
         unlockedByDefault: false,
         onBank: (ctx) => (ctx.run.gold >= 50 ? { xmult: 1.15 } : undefined),
     },

@@ -15,8 +15,10 @@
 // after() pose sur <body> : data-oss = nom de l'écran (le CSS rouvre #dice-layer en combat), data-oss-tier
 // (1 à 4, biome de la run ; 0 hors run) et --oss-depth (0 → 1), qui assombrit le papier avec la profondeur.
 // Changement d'écran interne : fondu d'entrée et défilement remis en haut (app.js ne le fait qu'entre écrans hôtes).
+// Entrée du biome → carte → salle : passages continus (./ossuaire/passage.js, joués par map.js), l'écran suivant déjà
+// en place dessous.
 // Tutos (./ossuaire/tuto.js) : au premier passage sur un écran, after() attend la fin de ses animations d'entrée
-// (fondu, strates de l'accueil), puis montre la carte de cet écran si personne n'a changé d'écran ni ouvert de feuille
+// (fondu, arrivée de l'accueil), puis montre la carte de cet écran si personne n'a changé d'écran ni ouvert de feuille
 // entre-temps. Une carte au plus par passage sur un écran (screenLessons). Le combat déclenche lui-même ses tutos.
 // Mode test (?test=1) : window.__oss = { session, run, combat, meta, content, entry }.
 import { testMode } from '../core.js';
@@ -29,6 +31,7 @@ import * as end from './ossuaire/end.js';
 import * as passeur from './ossuaire/passeur.js';
 import * as entry from './ossuaire/entry.js';
 import * as map from './ossuaire/map.js';
+import * as passage from './ossuaire/passage.js';
 import * as combat from './ossuaire/combat.js';
 import * as reward from './ossuaire/reward.js';
 import * as shop from './ossuaire/shop.js';
@@ -104,7 +107,7 @@ export function after(_g, core) {
 
 /** Écrans qui ont leur tuto ; le combat appelle les siens (combat, farkle, poison…) à ses moments calmes. */
 const SCREEN_TUTOS = new Set(['reward', 'shop', 'forge', 'event', 'treasure', 'cursed', 'sanctuary', 'gamble', 'passeur', 'chapel', 'end']);
-/** Au plus, attente des animations d'entrée (les strates de l'accueil durent ≈ 660 ms). */
+/** Au plus, attente des animations d'entrée (l'arrivée de l'accueil dure ≈ 660 ms). */
 const ENTRY_WAIT_MAX = 1500;
 /** Un temps pour voir l'écran avant que la carte monte. */
 const ENTRY_PAUSE = 250;
@@ -140,7 +143,7 @@ function tutoKey(name, s) {
 let tutoTimer = 0;
 let tutoFor = null;
 
-/** Fin des animations d'entrée de l'écran (les animations sans fin, comme la pulsation des salles, ne comptent pas). */
+/** Fin des animations d'entrée de l'écran (les animations sans fin, comme la lueur des salles, ne comptent pas). */
 function entrySettled(root) {
   const anims = (root?.getAnimations?.({ subtree: true }) ?? []).filter((a) => {
     const t = a.effect?.getComputedTiming?.();
@@ -158,6 +161,7 @@ function queueTuto(core, key) {
   clearTimeout(tutoTimer);
   tutoFor = key;
   tutoTimer = setTimeout(async () => {
+    await passage.settled(); // l'ancien écran, en calque, finit de partir
     await entrySettled(document.querySelector('#app > .oss'));
     const still = () => session.active() && tutoKey(current()[0], session.state()) === key;
     if (still()) await new Promise((r) => setTimeout(r, ENTRY_PAUSE));

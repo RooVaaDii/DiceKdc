@@ -31,7 +31,7 @@ export const RUNES = {
     rune_fer: {
         id: 'rune_fer',
         name: 'Rune de fer',
-        desc: 'Vous gagnez 12 Garde.',
+        desc: '+12 Garde.',
         price: 4,
         rarity: 'common',
         usableIn: ['selecting'],
@@ -43,7 +43,7 @@ export const RUNES = {
     rune_sel: {
         id: 'rune_sel',
         name: 'Rune de sel',
-        desc: 'Détruit tout le bouclier de l’ennemi.',
+        desc: 'Détruit le bouclier de l’ennemi.',
         price: 4,
         rarity: 'common',
         usableIn: ['selecting'],
@@ -56,7 +56,7 @@ export const RUNES = {
     rune_taille: {
         id: 'rune_taille',
         name: 'Rune du tailleur',
-        desc: 'Le dé le moins utile de la table devient un 1.',
+        desc: 'Votre dé le moins utile devient un 1.',
         price: 5,
         rarity: 'common',
         usableIn: ['selecting'],
@@ -72,7 +72,7 @@ export const RUNES = {
     rune_cuivre: {
         id: 'rune_cuivre',
         name: 'Rune de cuivre',
-        desc: 'Ajoute 1d6 × 50 points au tour.',
+        desc: '+50 à +300 points, au hasard.',
         price: 4,
         rarity: 'common',
         usableIn: ['selecting'],
@@ -85,7 +85,7 @@ export const RUNES = {
     rune_verre: {
         id: 'rune_verre',
         name: 'Rune de verre',
-        desc: '×1,5 mult pour ce tour.',
+        desc: '×1,5 mult ce tour.',
         price: 7,
         rarity: 'uncommon',
         usableIn: ['selecting'],
@@ -97,7 +97,7 @@ export const RUNES = {
     rune_revenant: {
         id: 'rune_revenant',
         name: 'Rune du revenant',
-        desc: 'Après un Farkle : un dé de la table devient un 1 et le tour continue.',
+        desc: 'Après un Farkle : un dé devient un 1, le tour continue.',
         price: 7,
         rarity: 'rare',
         usableIn: ['busted'],
@@ -113,7 +113,7 @@ export const RUNES = {
     rune_braise: {
         id: 'rune_braise',
         name: 'Rune de braise',
-        desc: '+3 mult pour ce tour.',
+        desc: '+3 mult ce tour.',
         price: 4,
         rarity: 'common',
         usableIn: ['selecting'],
@@ -137,7 +137,7 @@ export const RUNES = {
     rune_sang: {
         id: 'rune_sang',
         name: 'Rune de sang',
-        desc: 'Soigne 15 PV.',
+        desc: '+15 PV.',
         price: 5,
         rarity: 'common',
         usableIn: ['selecting', 'busted'],
@@ -150,7 +150,7 @@ export const RUNES = {
     rune_givre: {
         id: 'rune_givre',
         name: 'Rune de givre',
-        desc: 'L’ennemi perd toute sa force. S’il n’en avait pas, vous gagnez 8 Garde.',
+        desc: 'L’ennemi perd toute sa force. S’il n’en a pas : +8 Garde.',
         price: 6,
         rarity: 'uncommon',
         usableIn: ['selecting'],
@@ -167,7 +167,7 @@ export const RUNES = {
     rune_cendre: {
         id: 'rune_cendre',
         name: 'Rune de cendre',
-        desc: 'Après un Farkle : vous gagnez 15 Garde et l’ennemi reçoit 3 poison. Le tour reste perdu.',
+        desc: 'Après un Farkle : +15 Garde et +3 poison. Le tour reste perdu.',
         price: 5,
         rarity: 'uncommon',
         usableIn: ['busted'],
@@ -180,7 +180,7 @@ export const RUNES = {
     rune_echo: {
         id: 'rune_echo',
         name: 'Rune d’écho',
-        desc: 'Double les points déjà accumulés ce tour.',
+        desc: 'Double les points déjà gagnés ce tour.',
         price: 8,
         rarity: 'rare',
         usableIn: ['selecting'],

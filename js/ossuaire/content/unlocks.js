@@ -1,4 +1,9 @@
 // Porté du prototype Ossuaire (TypeScript) : ne pas changer de règle sans relancer l'équilibrage (docs/ossuaire/BALANCE.md).
+import { DICE } from './dice.js';
+import { HERITAGES } from './heritages.js';
+import { RELICS } from './relics.js';
+import { RUNES } from './runes.js';
+import { TRAITS } from './traits.js';
 /**
  * Registre des déblocages (Chapelle). Clé = id.
  * Chaque relique / dé / rune / héritage verrouillé est accordé ici, ainsi que les Carrières de craie.
@@ -8,26 +13,28 @@
  * (mort au biome 2), ~50 (mort au Puits) à ~85 (victoire), davantage aux cercles élevés (×1,15 par cercle) ; mesuré par
  * `npm run balance` : ~25–30 runs du bot malin pour tout débloquer (docs/BALANCE.md).
  */
+/** Ce que fait l'objet accordé, avec son propre texte : trait du dé d'abord, sans la phrase du compteur d'une relique. */
+const effect = (def) => `${def.trait ? `${TRAITS[def.trait].name}. ` : ''}${def.desc.replace(/ [^.]*\{counter\}\.$/u, '')}`;
 export const UNLOCKS = {
     // ───────────── Bonus de départ ─────────────
     bourse_depart: {
         id: 'bourse_depart',
         name: 'Bourse de départ',
-        desc: 'Commencez chaque descente avec 15 or de plus.',
+        desc: '+15 or au départ de chaque descente.',
         cost: 20,
         grants: { kind: 'startBonus', bonus: 'gold', amount: 15 },
     },
     vigueur: {
         id: 'vigueur',
         name: 'Vigueur',
-        desc: 'Commencez chaque descente avec 10 PV max de plus.',
+        desc: '+10 PV max au départ de chaque descente.',
         cost: 40,
         grants: { kind: 'startBonus', bonus: 'hp', amount: 10 },
     },
     fiole_sup: {
         id: 'fiole_sup',
         name: 'Troisième fiole',
-        desc: 'Une charge de fiole de plus.',
+        desc: 'Une fiole de plus au départ.',
         cost: 80,
         requires: ['vigueur'],
         grants: { kind: 'startBonus', bonus: 'fiole', amount: 1 },
@@ -35,7 +42,7 @@ export const UNLOCKS = {
     de_braise_depart: {
         id: 'de_braise_depart',
         name: 'Braise au creux de la main',
-        desc: 'Un de vos Dés d’os de départ est remplacé par un Dé de braise (ardent : +50 points).',
+        desc: 'Un de vos Dés d’os devient un Dé de braise : +50 points quand il marque.',
         cost: 50,
         grants: { kind: 'startBonus', bonus: 'startDie', amount: 1, dieId: 'braise' },
     },
@@ -59,7 +66,7 @@ export const UNLOCKS = {
     her_parieur: {
         id: 'her_parieur',
         name: 'Héritage : le Parieur',
-        desc: 'Débloque le Parieur : 1 Dé du parieur, le Chapelet de phalanges, chaque Farkle coûte 5 PV.',
+        desc: effect(HERITAGES.parieur),
         cost: 60,
         requires: ['de_parieur'],
         grants: { kind: 'heritage', id: 'parieur' },
@@ -67,7 +74,7 @@ export const UNLOCKS = {
     her_usurier: {
         id: 'her_usurier',
         name: 'Héritage : l’Usurier',
-        desc: 'Débloque l’Usurier : 3 dés dorés, +35 or de départ, intérêts plafonnés à +10.',
+        desc: effect(HERITAGES.usurier),
         cost: 70,
         requires: ['bourse_depart'],
         grants: { kind: 'heritage', id: 'usurier' },
@@ -75,7 +82,7 @@ export const UNLOCKS = {
     her_forgeron: {
         id: 'her_forgeron',
         name: 'Héritage : le Forgeron',
-        desc: 'Débloque le Forgeron : 1 Dé du bouffon, une Rune du tailleur, −20 % sur la forge.',
+        desc: effect(HERITAGES.forgeron),
         cost: 100,
         requires: ['de_bouffon'],
         grants: { kind: 'heritage', id: 'forgeron' },
@@ -83,7 +90,7 @@ export const UNLOCKS = {
     her_flagellant: {
         id: 'her_flagellant',
         name: 'Héritage : le Flagellant',
-        desc: 'Débloque le Flagellant : 1 Dé saignant, 1 Dé écorché, la Lancette de saignée, −25 PV max, soin de 1 PV à chaque encaissement.',
+        desc: effect(HERITAGES.flagellant),
         cost: 110,
         requires: ['vigueur'],
         grants: { kind: 'heritage', id: 'flagellant' },
@@ -92,7 +99,7 @@ export const UNLOCKS = {
     carrieres: {
         id: 'carrieres',
         name: 'Les Carrières de craie',
-        desc: 'Débloque un second biome d’entrée, à choisir au départ de la descente.',
+        desc: 'Un second biome d’entrée, à choisir avant de descendre.',
         cost: 75,
         grants: { kind: 'biome', id: 'carrieres' },
     },
@@ -100,42 +107,42 @@ export const UNLOCKS = {
     de_parieur: {
         id: 'de_parieur',
         name: 'Dé du parieur',
-        desc: 'Ajoute le Dé du parieur (1, 1, 1, 6, 6, 6) aux tirages.',
+        desc: effect(DICE.parieur),
         cost: 15,
         grants: { kind: 'die', id: 'parieur' },
     },
     de_pierre: {
         id: 'de_pierre',
         name: 'Dé de pierre tombale',
-        desc: 'Ajoute le Dé de pierre tombale (deux as, pierre : +3 Garde) aux tirages.',
+        desc: effect(DICE.pierre),
         cost: 25,
         grants: { kind: 'die', id: 'pierre' },
     },
     de_vipere: {
         id: 'de_vipere',
         name: 'Dé de vipère',
-        desc: 'Ajoute le Dé de vipère (venin, deux 6) aux tirages.',
+        desc: effect(DICE.vipere),
         cost: 30,
         grants: { kind: 'die', id: 'vipere' },
     },
     de_reliquaire: {
         id: 'de_reliquaire',
         name: 'Dé de reliquaire',
-        desc: 'Ajoute le Dé de reliquaire (deux as, doré) aux tirages.',
+        desc: effect(DICE.reliquaire),
         cost: 35,
         grants: { kind: 'die', id: 'reliquaire' },
     },
     de_deux_tours: {
         id: 'de_deux_tours',
         name: 'Dé des deux tours',
-        desc: 'Ajoute le Dé des deux tours (2, 2, 2, 4, 4, 4) aux tirages.',
+        desc: effect(DICE.deux_tours),
         cost: 40,
         grants: { kind: 'die', id: 'deux_tours' },
     },
     de_chanoine: {
         id: 'de_chanoine',
         name: 'Dé du chanoine',
-        desc: 'Ajoute le Dé du chanoine (quatre 5, marque 5 fois sur 6) aux tirages.',
+        desc: effect(DICE.chanoine),
         cost: 45,
         requires: ['de_pierre'],
         grants: { kind: 'die', id: 'chanoine' },
@@ -143,7 +150,7 @@ export const UNLOCKS = {
     de_supplicie: {
         id: 'de_supplicie',
         name: 'Dé du supplicié',
-        desc: 'Ajoute le Dé du supplicié (deux as, deux 6, écorché) aux tirages.',
+        desc: effect(DICE.supplicie),
         cost: 65,
         requires: ['her_flagellant'],
         grants: { kind: 'die', id: 'supplicie' },
@@ -151,7 +158,7 @@ export const UNLOCKS = {
     de_bouffon: {
         id: 'de_bouffon',
         name: 'Dé du bouffon',
-        desc: 'Ajoute le Dé du bouffon (une face Joker) aux tirages.',
+        desc: effect(DICE.bouffon),
         cost: 70,
         requires: ['de_parieur'],
         grants: { kind: 'die', id: 'bouffon' },
@@ -159,7 +166,7 @@ export const UNLOCKS = {
     de_rosace: {
         id: 'de_rosace',
         name: 'Dé de rosace',
-        desc: 'Ajoute le Dé de rosace (vitrail qui marque 4 fois sur 6) aux tirages.',
+        desc: effect(DICE.rosace),
         cost: 75,
         requires: ['de_reliquaire'],
         grants: { kind: 'die', id: 'rosace' },
@@ -167,7 +174,7 @@ export const UNLOCKS = {
     de_devin: {
         id: 'de_devin',
         name: 'Dé du devin',
-        desc: 'Ajoute le Dé du devin (Joker, 1 à 5) aux tirages.',
+        desc: effect(DICE.devin),
         cost: 90,
         requires: ['de_bouffon'],
         grants: { kind: 'die', id: 'devin' },
@@ -175,7 +182,7 @@ export const UNLOCKS = {
     de_fou: {
         id: 'de_fou',
         name: 'Dé du fou',
-        desc: 'Ajoute le Dé du fou (une face Joker, paires) aux tirages.',
+        desc: effect(DICE.fou),
         cost: 120,
         requires: ['de_bouffon'],
         grants: { kind: 'die', id: 'fou' },
@@ -184,14 +191,14 @@ export const UNLOCKS = {
     rune_revenant: {
         id: 'rune_revenant',
         name: 'Rune du revenant',
-        desc: 'Ajoute la Rune du revenant (sauve un tour après un Farkle) aux tirages.',
+        desc: effect(RUNES.rune_revenant),
         cost: 40,
         grants: { kind: 'rune', id: 'rune_revenant' },
     },
     rune_echo: {
         id: 'rune_echo',
         name: 'Rune d’écho',
-        desc: 'Ajoute la Rune d’écho (double les points du tour) aux tirages.',
+        desc: effect(RUNES.rune_echo),
         cost: 60,
         requires: ['rune_revenant'],
         grants: { kind: 'rune', id: 'rune_echo' },
@@ -200,49 +207,49 @@ export const UNLOCKS = {
     rel_mortier: {
         id: 'rel_mortier',
         name: 'Mortier d’apothicaire',
-        desc: 'Ajoute la relique Mortier d’apothicaire (poison par dé venin) aux tirages.',
+        desc: effect(RELICS.mortier),
         cost: 35,
         grants: { kind: 'relic', id: 'mortier' },
     },
     rel_tambour: {
         id: 'rel_tambour',
         name: 'Tambour de peau',
-        desc: 'Ajoute la relique Tambour de peau aux tirages.',
+        desc: effect(RELICS.tambour),
         cost: 35,
         grants: { kind: 'relic', id: 'tambour' },
     },
     rel_soufflet: {
         id: 'rel_soufflet',
         name: 'Soufflet de forge',
-        desc: 'Ajoute la relique Soufflet de forge (mult par dé à trait) aux tirages.',
+        desc: effect(RELICS.soufflet),
         cost: 40,
         grants: { kind: 'relic', id: 'soufflet' },
     },
     rel_sceau: {
         id: 'rel_sceau',
         name: 'Sceau du marchand',
-        desc: 'Ajoute la relique Sceau du marchand (or des dés dorés) aux tirages.',
+        desc: effect(RELICS.sceau_marchand),
         cost: 40,
         grants: { kind: 'relic', id: 'sceau_marchand' },
     },
     rel_balance: {
         id: 'rel_balance',
         name: 'Balance du changeur',
-        desc: 'Ajoute la relique Balance du changeur aux tirages.',
+        desc: effect(RELICS.balance),
         cost: 45,
         grants: { kind: 'relic', id: 'balance' },
     },
     rel_stigmate: {
         id: 'rel_stigmate',
         name: 'Stigmate',
-        desc: 'Ajoute la relique Stigmate (mult par malédiction de descente) aux tirages.',
+        desc: effect(RELICS.stigmate),
         cost: 45,
         grants: { kind: 'relic', id: 'stigmate' },
     },
     rel_chandelier: {
         id: 'rel_chandelier',
         name: 'Chandelier à deux branches',
-        desc: 'Ajoute la relique Chandelier à deux branches (deux brelans) aux tirages.',
+        desc: effect(RELICS.chandelier),
         cost: 50,
         requires: ['de_deux_tours'],
         grants: { kind: 'relic', id: 'chandelier' },
@@ -250,14 +257,14 @@ export const UNLOCKS = {
     rel_grimoire: {
         id: 'rel_grimoire',
         name: 'Grimoire rongé',
-        desc: 'Ajoute la relique Grimoire rongé aux tirages.',
+        desc: effect(RELICS.grimoire_ronge),
         cost: 55,
         grants: { kind: 'relic', id: 'grimoire_ronge' },
     },
     rel_glas: {
         id: 'rel_glas',
         name: 'Glas',
-        desc: 'Ajoute la relique Glas aux tirages.',
+        desc: effect(RELICS.glas),
         cost: 80,
         requires: ['vigueur'],
         grants: { kind: 'relic', id: 'glas' },
@@ -265,7 +272,7 @@ export const UNLOCKS = {
     rel_masque: {
         id: 'rel_masque',
         name: 'Masque de bouffon',
-        desc: 'Ajoute la relique Masque de bouffon aux tirages.',
+        desc: effect(RELICS.masque_bouffon),
         cost: 90,
         requires: ['de_bouffon'],
         grants: { kind: 'relic', id: 'masque_bouffon' },
@@ -273,7 +280,7 @@ export const UNLOCKS = {
     rel_couronne: {
         id: 'rel_couronne',
         name: 'Couronne du pendu',
-        desc: 'Ajoute la relique Couronne du pendu aux tirages.',
+        desc: effect(RELICS.couronne_pendu),
         cost: 100,
         requires: ['rel_tambour'],
         grants: { kind: 'relic', id: 'couronne_pendu' },
@@ -281,7 +288,7 @@ export const UNLOCKS = {
     rel_couronne_or: {
         id: 'rel_couronne_or',
         name: 'Couronne d’or fondu',
-        desc: 'Ajoute la relique Couronne d’or fondu aux tirages.',
+        desc: effect(RELICS.couronne_or),
         cost: 110,
         requires: ['rel_balance'],
         grants: { kind: 'relic', id: 'couronne_or' },
@@ -289,7 +296,7 @@ export const UNLOCKS = {
     rel_crane_jumeau: {
         id: 'rel_crane_jumeau',
         name: 'Crâne bicéphale',
-        desc: 'Ajoute la relique Crâne bicéphale (trois paires, deux brelans) aux tirages.',
+        desc: effect(RELICS.crane_jumeau),
         cost: 110,
         requires: ['rel_chandelier'],
         grants: { kind: 'relic', id: 'crane_jumeau' },
@@ -297,7 +304,7 @@ export const UNLOCKS = {
     rel_fournaise: {
         id: 'rel_fournaise',
         name: 'Cœur de fournaise',
-        desc: 'Ajoute la relique Cœur de fournaise (dés brûlants) aux tirages.',
+        desc: effect(RELICS.fournaise),
         cost: 120,
         requires: ['rel_tambour'],
         grants: { kind: 'relic', id: 'fournaise' },
@@ -305,7 +312,7 @@ export const UNLOCKS = {
     rel_ostensoir: {
         id: 'rel_ostensoir',
         name: 'Ostensoir',
-        desc: 'Ajoute la relique Ostensoir (traits différents) aux tirages.',
+        desc: effect(RELICS.ostensoir),
         cost: 130,
         requires: ['rel_soufflet'],
         grants: { kind: 'relic', id: 'ostensoir' },

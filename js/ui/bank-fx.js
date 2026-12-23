@@ -76,6 +76,8 @@ const ART = [
 ];
 const artUrl = (t) => ART[t];
 const FARKLE_ART = new URL('../../img/bank/farkle.webp', import.meta.url).href;
+/** À préparer dès la partie (js/app.js) : une bannière ne dure que 2 à 3 s. */
+export const BANK_ART = [ART[0], ART[1], FARKLE_ART, ART[2], ART[3], ART[4]];
 
 export function bankTier(points) {
   let t = 0;
@@ -147,7 +149,7 @@ export function bankFx({ points, name = '', total = null, sub = '' }) {
   el.style.cssText = `${frame()};--ms:${ms}ms`;
   el.innerHTML = `<div class="bf-card">
       ${t >= 3 ? '<div class="bf-burst" aria-hidden="true"><i class="bf-rays"></i><i class="bf-rays bf-rays2"></i></div>' : ''}
-      <div class="bf-pic"><img class="bf-art" src="${artUrl(t)}" alt="" draggable="false">${ribbonSvg(t, tier.title)}${t >= 2 ? sparksHtml(4 + t * 3) : ''}</div>
+      <div class="bf-pic"><img class="bf-art" src="${artUrl(t)}" alt="" width="${RIBBON[t].w}" height="${RIBBON[t].h}" decoding="sync" fetchpriority="high" draggable="false">${ribbonSvg(t, tier.title)}${t >= 2 ? sparksHtml(4 + t * 3) : ''}</div>
       ${tier.coins && !reduced() ? coinsHtml(tier.coins) : ''}
       <div class="bf-plaque">
         <p class="bf-amount num">+${fmt(points)}</p>
@@ -178,7 +180,7 @@ export function farkleFx({ points = 0, name = '' }) {
   el.setAttribute('aria-live', 'polite');
   el.style.cssText = `${frame()};--ms:${ms}ms`;
   el.innerHTML = `<div class="bf-card">
-      <div class="bf-pic"><img class="bf-art" src="${FARKLE_ART}" alt="" draggable="false"></div>
+      <div class="bf-pic"><img class="bf-art" src="${FARKLE_ART}" alt="" width="560" height="478" decoding="sync" fetchpriority="high" draggable="false"></div>
       <div class="bf-plaque">
         <p class="bf-amount">Rien ne marque</p>
         <p class="bf-sub">${points ? `${esc(name)} perd ${fmt(points)}` : `${esc(name)} passe son tour`}</p>

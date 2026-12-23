@@ -35,7 +35,7 @@ export const BIOMES = {
         rule: {
             id: 'poussiere_craie',
             name: 'Poussière de craie',
-            desc: 'Les 5 isolés ne marquent pas. Les as isolés rapportent +1 mult.',
+            desc: 'Les 5 seuls ne marquent pas. As seul : +1 mult.',
             scoring: { disabledSingles: [5] },
             onCombo: (combo) => (combo.kind === 'one' ? { mult: 1, text: '+1 mult (Poussière de craie)' } : undefined),
         },
@@ -56,7 +56,7 @@ export const BIOMES = {
         rule: {
             id: 'miasmes',
             name: 'Miasmes',
-            desc: 'Os friables en permanence : chaque Farkle vous coûte 6 PV.',
+            desc: 'Chaque Farkle vous coûte 6 PV.',
             curse: 'brittle',
         },
         enemies: {
@@ -75,7 +75,7 @@ export const BIOMES = {
         rule: {
             id: 'encre_delavee',
             name: 'Encre délavée',
-            desc: 'Les suites rapportent +3 mult. Les 5 isolés rapportent 25 points de moins.',
+            desc: 'Suite : +3 mult. 5 seul : −25 points.',
             onCombo: (combo) => {
                 if (STRAIGHTS.includes(combo.kind))
                     return { mult: 3, text: '+3 mult (Encre délavée)' };
@@ -100,7 +100,7 @@ export const BIOMES = {
         rule: {
             id: 'gisants_jumeaux',
             name: 'Gisants jumeaux',
-            desc: 'Les trois paires rapportent +300 points et +4 mult. Les carrés rapportent 1 mult de moins.',
+            desc: 'Trois paires : +300 points et +4 mult. Carré : −1 mult.',
             onCombo: (combo) => {
                 if (combo.kind === 'threePairs')
                     return { points: 300, mult: 4, text: '+300 points, +4 mult (Gisants jumeaux)' };
@@ -126,7 +126,7 @@ export const BIOMES = {
         rule: {
             id: 'glas_continu',
             name: 'Glas continu',
-            desc: 'Brelan, carré, cinq identiques et six identiques rapportent +2 mult. Les as isolés rapportent 50 points de moins.',
+            desc: 'Brelan, carré, cinq ou six identiques : +2 mult. As seul : −50 points.',
             onCombo: (combo) => {
                 if (SETS.includes(combo.kind))
                     return { mult: 2, text: '+2 mult (Glas continu)' };
@@ -151,7 +151,7 @@ export const BIOMES = {
         rule: {
             id: 'murs_sel',
             name: 'Murs de sel',
-            desc: 'Les suites ne comptent pas. Les 5 isolés rapportent +1 mult.',
+            desc: 'Les suites ne comptent pas. 5 seul : +1 mult.',
             scoring: { noStraights: true },
             onCombo: (combo) => (combo.kind === 'five' ? { mult: 1, text: '+1 mult (Murs de sel)' } : undefined),
         },
@@ -171,7 +171,7 @@ export const BIOMES = {
         rule: {
             id: 'nef_noyee',
             name: 'Nef noyée',
-            desc: 'Cinq maudits en permanence : les 5 isolés ne marquent pas. Chaque suite rapporte ×1,5 mult à l’encaissement.',
+            desc: 'Les 5 seuls ne marquent pas. Suite : ×1,5 mult.',
             curse: 'noFives',
             onCombo: (combo) => (STRAIGHTS.includes(combo.kind) ? { xmult: 1.5, text: '×1,5 mult (Nef noyée)' } : undefined),
         },
@@ -192,7 +192,7 @@ export const BIOMES = {
         rule: {
             id: 'fond_du_puits',
             name: 'Fond du puits',
-            desc: 'Dés froids en permanence : six dés mis de côté encaissent le tour. Chaque combinaison de 3 dés ou plus rapporte +1 mult.',
+            desc: 'Pas de dés brûlants : six dés encaissent le tour. Combinaison de 3 dés ou plus : +1 mult.',
             curse: 'noHotDice',
             onCombo: (combo) => (combo.dice.length >= 3 ? { mult: 1, text: '+1 mult (Fond du puits)' } : undefined),
         },

@@ -198,14 +198,14 @@ function home(core) {
         const meta = m === 'adventure' && camps ? `${camps} campagne${camps > 1 ? 's' : ''} en cours` : m === 'ossuaire' ? OSS.bannerMeta() : M.meta;
         return `<button class="mode-banner mb-${m}" type="button" style="--k:${k}" data-act="setup-opt" data-key="mode" data-v="${m}" aria-label="${M.title} : ${M.short}">
           ${frameHtml('banner', 'mb-frame')}
-          <img class="mb-art" src="${ART[m]}" alt="" width="96" height="96" decoding="async">
+          <img class="mb-art" src="${ART[m]}" alt="" width="96" height="96" decoding="sync" fetchpriority="high">
           <span class="mb-txt"><b class="mb-title">${M.title}</b><span class="mb-tag">${M.short}</span><span class="mb-meta">${meta}</span></span>
           ${core.ico('chevron', 'mb-go')}
         </button>`;
       }).join('')}
       <button class="mode-banner mb-online" type="button" style="--k:${MODE_IDS.length}" data-act="online-open" aria-label="${ONLINE_BANNER.title} : ${ONLINE_BANNER.short}">
           ${frameHtml('banner', 'mb-frame')}
-          <img class="mb-art" src="${ART.online}" alt="" width="96" height="96" decoding="async">
+          <img class="mb-art" src="${ART.online}" alt="" width="96" height="96" decoding="sync" fetchpriority="high">
           <span class="mb-txt"><b class="mb-title">${ONLINE_BANNER.title}</b><span class="mb-tag">${ONLINE_BANNER.short}</span><span class="mb-meta">${ONLINE.bannerMeta(core)}</span></span>
           ${core.ico('chevron', 'mb-go')}
         </button>
@@ -248,7 +248,7 @@ export function render(_game, core) {
       <button class="btn btn-ghost sm-back" type="button" data-act="setup-back">${core.ico('back')}Les modes</button>
     </div>
     <header class="sm-head">
-      <img class="sm-art" src="${ART[m]}" alt="" width="84" height="84">
+      <img class="sm-art" src="${ART[m]}" alt="" width="84" height="84" decoding="sync" fetchpriority="high">
       <div class="sm-id"><h1 class="sm-title">${M.title}</h1><p class="sm-tag">${M.tag}</p></div>
     </header>
     ${START.tabsHtml()}
@@ -264,7 +264,7 @@ export function render(_game, core) {
       ${m === 'classic' ? `<button class="btn btn-ghost sm-how" type="button" data-act="setup-rules">${core.ico('book')}Comment jouer</button>` : ''}
     </div>
     <header class="sm-head">
-      <img class="sm-art" src="${ART[m]}" alt="" width="84" height="84">
+      <img class="sm-art" src="${ART[m]}" alt="" width="84" height="84" decoding="sync" fetchpriority="high">
       <div class="sm-id"><h1 class="sm-title">${M.title}</h1><p class="sm-tag">${M.tag}</p></div>
     </header>
     ${campTab ? START.tabsHtml() : ''}

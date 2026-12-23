@@ -4,10 +4,10 @@
 //
 //   NODE_PATH=…/node_modules PW_CHROME=…/chrome-headless-shell node tools/check/ossuaire.cjs http://127.0.0.1:8871 [--json=sortie.json]
 //     [--sans-descente | --descente-seule] [--320] [--sans-tutos] [--sans-flux] [--sans-repli] [--contraste-detail]
-//     [--section=ecrans,salles,decors,tutos,cartes,flux,repli,descente] [--taille=375x667] [--minutes=9]
+//     [--section=ecrans,salles,decors,tutos,cartes,feuilles,combats,flux,repli,descente] [--taille=375x667] [--minutes=9]
 //   --section : seulement ces parties, chacune se lance seule ; --taille : seulement cette taille (parties ecrans,
-//   salles, decors, tutos et cartes). « ecrans » va de l'accueil au Passeur, « salles » du tripot aux écrans de fin ; « tutos » joue une première descente ;
-//   « cartes » mesure toutes les cartes d'aide. --minutes : durée de la descente jouée avant de la mener à sa fin.
+//   salles, decors, tutos, cartes et feuilles). « ecrans » va de l'accueil au Passeur, « salles » du tripot aux écrans de fin ; « tutos » joue une première descente ;
+//   « cartes » mesure toutes les cartes d'aide, « feuilles » toutes les feuilles d'explication (volets ouverts). --minutes : durée de la descente jouée avant de la mener à sa fin.
 //
 // Entrée : ?test=1, écran Jouer, toucher de la bannière « L’Ossuaire » (setup-opt). Les états sont ensuite préparés
 // par window.__oss (session, run, combat, meta, content) et par des touchers réels (data-act) : accueil, préparation,
@@ -56,6 +56,10 @@
 //   biomes, l'accueil avec la descente en cours, le Passeur (deux suites, une seule, choisie), la fin en 9 strates ;
 //   contraste du texte posé sur le décor (decorContrast, sans capture) d'au moins 4,5 partout (--contraste-detail : le
 //   relevé par cas). Les décors et lieux peints à l'écran (img[data-oss-picimg]) sont chargés comme les portraits.
+// États rares du combat (sauf --sans-combats, 320 × 568) : Farkle mortel (PV tus jusqu'à la bannière), écran quitté pendant
+//   une relance qui dépense la Grâce, feuille ouverte pendant l'échange (l'ennemi et le butin attendent), fiole bue
+//   devant le choix d'une rune, reprise pendant le tour ennemi (le résumé revient), détail du tour après un Farkle,
+//   légendes entières, Garde, Grâce et légende lisibles (contraste d'au moins 4,5) dans les 9 biomes.
 // Flux (sauf --sans-flux, 393 × 852) : préparation, entrée, carte, combat, butin, gardien, Passeur, entrée du biome 2,
 //   carte, avec un rechargement après chaque étape (la reprise doit retrouver l'écran : l'entrée tant qu'elle n'est pas
 //   validée, la carte ensuite).
@@ -79,7 +83,7 @@ if (process.argv.includes('--320')) SIZES.push({ name: '320x568', width: 320, he
 const MIN = 44;
 const has = (flag) => process.argv.includes(flag);
 const TUTOS = !has('--sans-tutos');
-const SECTIONS = ['ecrans', 'salles', 'decors', 'tutos', 'cartes', 'flux', 'repli', 'descente'];
+const SECTIONS = ['ecrans', 'salles', 'decors', 'tutos', 'cartes', 'feuilles', 'combats', 'flux', 'repli', 'descente'];
 const only = (process.argv.find((a) => a.startsWith('--section=')) ?? '').slice(10).split(',').filter(Boolean);
 const MINUTES = Number((process.argv.find((a) => a.startsWith('--minutes=')) ?? '').slice(10)) || 9;
 const TAILLE = (process.argv.find((a) => a.startsWith('--taille=')) ?? '').slice(9);
@@ -99,12 +103,17 @@ const want = (x) => {
 function measure({ min, safeT, safeB, known }) {
   const W = innerWidth;
   const H = innerHeight;
+  // volet replié (« Détails », Règles) : Chrome garde ses rectangles, mais rien n'est à l'écran
+  const folded = (el) => {
+    const d = el.closest('details:not([open])');
+    return !!d && !el.closest('summary');
+  };
   const vis = (el) => {
     const r = el.getBoundingClientRect();
     if (r.width < 1 || r.height < 1) return null;
     const cs = getComputedStyle(el);
     if (cs.visibility === 'hidden' || cs.display === 'none' || Number(cs.opacity) === 0) return null;
-    if (el.closest('[aria-hidden="true"], [hidden], .sheet-ghost')) return null;
+    if (el.closest('[aria-hidden="true"], [hidden], .sheet-ghost') || folded(el)) return null;
     if (r.bottom <= 0 || r.top >= H || r.right <= 0 || r.left >= W) return null;
     return r;
   };
@@ -114,7 +123,7 @@ function measure({ min, safeT, safeB, known }) {
     if (r.width < 1 || r.height < 1) return null;
     const cs = getComputedStyle(el);
     if (cs.visibility === 'hidden' || cs.display === 'none' || Number(cs.opacity) === 0) return null;
-    if (el.closest('[aria-hidden="true"], [hidden], .sheet-ghost')) return null;
+    if (el.closest('[aria-hidden="true"], [hidden], .sheet-ghost') || folded(el)) return null;
     return r;
   };
   const sheet = document.querySelector('#sheet:not([hidden]) .sheet');
@@ -123,7 +132,8 @@ function measure({ min, safeT, safeB, known }) {
   const TOUCH = 'button, a[href], input, select, textarea, [role="button"], [data-act]';
   const hscroll = [];
   if (document.documentElement.scrollWidth > W) hscroll.push(`page ${document.documentElement.scrollWidth}px`);
-  for (const s of document.querySelectorAll('#app .screen, #sheet .sheet')) if (s.scrollWidth > s.clientWidth + 1) hscroll.push(`${name(s)} ${s.scrollWidth}/${s.clientWidth}px`);
+  // overflow: clip ne défile pas : le décor de la carte, plus grand que l'écran, y est rogné exprès
+  for (const s of document.querySelectorAll('#app .screen, #sheet .sheet')) if (s.scrollWidth > s.clientWidth + 1 && getComputedStyle(s).overflowX !== 'clip') hscroll.push(`${name(s)} ${s.scrollWidth}/${s.clientWidth}px`);
   // hors cadre : un élément touchable ou un texte qui sort de l'écran en largeur (rogné par un overflow: hidden, il
   // échappe au contrôle de défilement), hors bande qui défile en largeur
   const scroller = (el) => {
@@ -197,6 +207,7 @@ function measure({ min, safeT, safeB, known }) {
   for (const root of roots) for (const el of root.querySelectorAll('[data-act]')) if (!known.includes(el.dataset.act)) unknown.add(el.dataset.act);
   // mots-clés : le centre de chaque fragment de ligne d'un .oss-kw touchable se touche lui-même (pas un voisin)
   for (const el of (sheet ?? document.querySelector('#app')).querySelectorAll('button.oss-kw')) {
+    if (folded(el)) continue;
     for (const r of el.getClientRects()) {
       const cx = r.left + r.width / 2;
       const cy = r.top + r.height / 2;
@@ -210,6 +221,7 @@ function measure({ min, safeT, safeB, known }) {
   const overlap = [];
   {
     const drawn = (el) => {
+      if (folded(el)) return false;
       for (let p = el; p && p !== document.body; p = p.parentElement) {
         const cs = getComputedStyle(p);
         if (cs.display === 'none' || Number(cs.opacity) === 0) return false;
@@ -221,7 +233,8 @@ function measure({ min, safeT, safeB, known }) {
     const layerOf = (el) => {
       for (let p = el; p; p = p.parentElement) {
         const pos = getComputedStyle(p).position;
-        if (pos === 'fixed' || pos === 'sticky') return p;
+        // le puits de la carte défile sous ses barres (fond opaque à 90 % et plus), comme un écran sous une barre collante
+        if (pos === 'fixed' || pos === 'sticky' || p.matches('.oss-mp-scroll')) return p;
       }
       return null;
     };
@@ -755,7 +768,7 @@ function installHelpers() {
     return { ctx, page, errors, known };
   }
 
-  for (const size of ['ecrans', 'salles', 'decors', 'tutos', 'cartes'].some(want) ? SIZES.filter((z) => !TAILLE || z.name === TAILLE) : []) {
+  for (const size of ['ecrans', 'salles', 'decors', 'tutos', 'cartes', 'feuilles'].some(want) ? SIZES.filter((z) => !TAILLE || z.name === TAILLE) : []) {
     let ctx, page, errors, known;
     const check = async (label, prep, wait = 500, opts = {}) => {
       const before = errors.length;
@@ -1070,7 +1083,63 @@ function installHelpers() {
         }, 450, { expect: 'entry', arg: b });
         note(`entrée/${b}`, await contrast(`entrée ${b}`));
       }
-      await check('carte (Puits)', () => window.__ok.click('#app [data-act="oss-entry-go"]'), 500, { expect: 'map' });
+      await check('carte (Puits)', () => window.__ok.click('#app [data-act="oss-entry-go"]'), 1700, { expect: 'map' });
+      // carte : chaque biome, chaque étape d'une descente ; aucun anneau coupé par un bord, une barre ou un voisin,
+      // les portes entières, l'écran jusqu'au bord physique du bas
+      {
+        const m = await page.evaluate((all) => {
+          const ok = window.__ok;
+          const R = ok.o.run;
+          const bad = new Set();
+          let views = 0;
+          const box = (sel) => document.querySelector(`#app ${sel}`).getBoundingClientRect();
+          for (const b of all) {
+            ok.act((run) => {
+              run.map = R.generateMap(run, b);
+              run.biomeIndex = (ok.o.content.BIOMES[b].tier ?? 1) - 1;
+              Object.assign(run, { phase: 'map', combat: null, currentNodeId: null });
+              ok.o.entry.markSeen(run);
+            });
+            for (let step = 0; ; step++) {
+              const run = ok.s().run;
+              const open = R.reachableNodes(run);
+              if (!open.length) break;
+              views++;
+              for (const x of document.getAnimations()) if (x.effect?.getTiming?.().iterations !== Infinity) x.finish(); // vue de repos
+              const top = box('.oss-mp-head').bottom;
+              const foot = box('.oss-mp-foot');
+              const rings = [...document.querySelectorAll('#app .oss-mp-room')].map((e) => {
+                const q = e.getBoundingClientRect();
+                return { x: q.left + q.width / 2, y: q.top + q.height / 2, r: parseFloat(getComputedStyle(e, '::after').width) / 2, open: e.dataset.state === 'reachable' };
+              });
+              rings.forEach((n, i) => {
+                if (n.x - n.r < 0 || n.x + n.r > innerWidth) bad.add(`${b} ${step} : anneau coupé au bord`);
+                if (n.open && (n.y - n.r < top || n.y + n.r > foot.top)) bad.add(`${b} ${step} : porte ouverte coupée`);
+                for (const o of rings.slice(i + 1)) if (Math.hypot(o.x - n.x, o.y - n.y) < o.r + n.r) bad.add(`${b} ${step} : anneaux superposés`);
+              });
+              if (document.querySelectorAll('#app .oss-mp-door').length !== open.length) bad.add(`${b} ${step} : portes manquantes`);
+              if (Math.round(foot.bottom) < innerHeight) bad.add(`${b} : bande sous la barre`);
+              // au bout du défilement, le gardien et sa légende tiennent entre les barres (rien ne défile au-delà) ;
+              // à 320 × 568 la fenêtre est trop basse pour les deux : on les voit l'un après l'autre
+              const sc = document.querySelector('#app .oss-mp-scroll');
+              const rest = sc.scrollTop;
+              sc.scrollTop = 1e6;
+              const bossBox = box('.oss-mp-room[data-kind="boss"]');
+              if (foot.top - top >= bossBox.height + 124 && (bossBox.top < top || box('.oss-mp-end').bottom > foot.top)) bad.add(`${b} ${step} : gardien caché au bout du chemin`);
+              sc.scrollTop = rest;
+              ok.act((r) => {
+                const n = r.map.nodes.find((x) => x.id === open[step % open.length].id);
+                n.visited = true;
+                r.currentNodeId = n.id;
+              });
+            }
+          }
+          return { views, bad: [...bad] };
+        }, ALL);
+        if (m.bad.length) fails++;
+        report.push({ size: size.name, label: 'carte (géométrie)', ok: !m.bad.length, ...m });
+        console.log(`${size.name}  ${'carte (géométrie)'.padEnd(24)} ${m.views} vues  ${m.bad.length ? `DÉFAUT : ${m.bad.slice(0, 6).join(' ; ')}` : 'ok'}`);
+      }
       // accueil avec la descente en cours, sur chaque biome
       for (const b of ALL) {
         await page.evaluate((b) => {
@@ -1082,6 +1151,13 @@ function installHelpers() {
         }, b);
         await page.waitForTimeout(150);
         note(`accueil/${b}`, await contrast(`accueil ${b}`));
+        // plein écran jusqu'aux bords physiques (zones sûres comprises), et rien à faire défiler
+        const fit = await page.evaluate(() => {
+          const r = document.querySelector('#app .oss-home-bg').getBoundingClientRect();
+          const box = document.querySelector('#app .oss-home-in');
+          return { edge: r.left <= 0 && r.top <= 0 && r.right >= innerWidth && r.bottom >= innerHeight, over: box.scrollHeight - box.clientHeight };
+        });
+        if (!fit.edge || fit.over > 0) worst.push({ label: `accueil ${b}`, text: fit.edge ? `défile de ${fit.over} px` : 'décor pas bord à bord', ratio: 0 });
       }
       await check('accueil (descente en cours)', () => {}, 400, { expect: 'home' });
       // Passeur : chaque biome qui en mène à d'autres (les bandes des biomes suivants)
@@ -1279,6 +1355,273 @@ function installHelpers() {
       report.push({ size: size.name, label: '(console, cartes)', errors });
       await ctx.close();
     }
+    // feuilles d'explication : chaque terme, chaque objet (un sur trois pour les longs registres), les Règles et les
+    // fiches du combat ; repliées, elles tiennent sans défiler (hors ennemis et Règles) ; volets ouverts, elles sont mesurées
+    if (want('feuilles')) {
+      ({ ctx, page, errors, known } = await openPage(size));
+      await page.evaluate(async () => {
+        window.__oss.session.startRun(window.__dk.core);
+        await window.__ok.enter('combat');
+        await window.__ok.settle(20000);
+        const run = window.__oss.session.state().run;
+        Object.assign(run.combat.enemy, { poison: 4, strength: 2, shield: 200 });
+        run.combat.playerGuard = 5;
+        run.hp = Math.max(1, run.hp - 20);
+        run.runes = ['rune_revenant'];
+      });
+      const list = await page.evaluate(async () => {
+        const at = (p) => import(new URL(p, document.baseURI).href);
+        const [G, K, I] = await Promise.all([at('js/ui/ossuaire/glossary.js'), at('js/ui/ossuaire/kit.js'), at('js/ui/ossuaire/combat-info.js')]);
+        const C = window.__oss.content;
+        const core = window.__dk.core;
+        const run = window.__oss.session.state().run;
+        const jobs = Object.keys(G.TERMS).map((k) => [`terme ${k}`, () => G.actions['oss-kw']({ dataset: { k } }, core)]);
+        const info = (kind, ids) => ids.forEach((id) => jobs.push([`${kind} ${id}`, () => K.actions['oss-info']({ dataset: { kind, id: String(id) } }, core)]));
+        const third = (o) => Object.keys(o).filter((_, i) => i % 3 === 0);
+        info('die', third(C.DICE)), info('relic', third(C.RELICS)), info('rune', third(C.RUNES));
+        info('enemy', [...third(C.ENEMIES), 'celui_den_bas']), info('heritage', Object.keys(C.HERITAGES)), info('biome', Object.keys(C.BIOMES));
+        info('cercle', [0, 4, 8]), info('fiole', ['fiole']), info('node', run.map.nodes.slice(0, 4).map((n) => n.id));
+        const cb = (name, html) => jobs.push([name, () => core.openModal(html(), 'oss-cb-sheet')]);
+        cb('combat ennemi', () => I.foeSheet(core, run, run.combat));
+        cb('combat rune', () => I.runeSheet(core, run, run.combat, 0));
+        cb('combat fiole', () => I.fioleSheet(core, run));
+        cb('combat garde', () => I.noteSheet(core, run, run.combat, 'garde'));
+        jobs.push(['règles', () => K.actions['oss-rules'](null, core)]);
+        window.__sheets = jobs;
+        return jobs.map(([n]) => n);
+      });
+      const bad = [];
+      let tallest = [0, ''];
+      for (let i = 0; i < list.length; i++) {
+        const before = errors.length;
+        const h = await page.evaluate((i) => {
+          window.__dk.core.closeModal();
+          window.__sheets[i][1]();
+          const box = document.querySelector('#sheet:not([hidden]) .sheet');
+          for (const a of document.getAnimations()) if (a.effect?.getTiming?.().iterations !== Infinity) a.finish();
+          const over = box ? box.scrollHeight - box.clientHeight : -1;
+          for (const d of box?.querySelectorAll('details') ?? []) d.open = true;
+          return { over, h: box?.offsetHeight ?? 0 };
+        }, i);
+        await page.evaluate(() => Promise.all([...document.images].filter((i) => !i.complete).map((i) => new Promise((r) => ((i.onload = i.onerror = r), setTimeout(r, 2000))))));
+        const m = await measureNow();
+        m.errors = errors.slice(before);
+        const v = verdict(m, null);
+        const flags = [...v.flags];
+        if (h.over > 1 && !/^(enemy|règles|combat ennemi|cercle)/.test(list[i])) flags.push(`défile de ${h.over} px, volets fermés`);
+        if (!v.ok || flags.length > v.flags.length) bad.push(`${list[i]} : ${flags.join(' · ')}`);
+        if (/^terme/.test(list[i]) && h.h > tallest[0]) tallest = [h.h, list[i]];
+      }
+      if (bad.length) fails++;
+      report.push({ size: size.name, label: 'feuilles (toutes)', ok: !bad.length, n: list.length, bad });
+      console.log(`${size.name}  ${'feuilles'.padEnd(24)} ${list.length} feuilles, la plus haute « ${tallest[1]} » ${tallest[0]} px  ${bad.length ? bad.join(' | ') : 'ok'}`);
+      report.push({ size: size.name, label: '(console, feuilles)', errors });
+      await ctx.close();
+    }
+  }
+
+  /* ---------------------------------------------------------------- */
+  /* États rares du combat (320 × 568)                                  */
+  /* ---------------------------------------------------------------- */
+  if (want('combats')) {
+    const size = { name: '320x568', width: 320, height: 568, safeT: 20, safeB: 0 };
+    const { ctx, page, errors } = await openPage(size);
+    await page.evaluate(() => {
+      const ok = window.__ok;
+      const C = window.__oss.combat;
+      const txt = (q) => document.querySelector(`.oss-combat ${q}`)?.innerText.replace(/\s+/g, ' ').trim() ?? '';
+      const T = (window.__cb = {
+        C,
+        txt,
+        calm: () => ok.until(() => ok.dbg()?.landed && !ok.dbg()?.busy && (ok.dbg().gated || ok.s().run?.combat?.phase === 'selecting'), 20000),
+        async fight(prep) {
+          ok.o.session.startRun(ok.core, { seed: 7 });
+          ok.act((run) => {
+            run.currentNodeId = run.map.nodes[0].id;
+            run.relics = [];
+            C.startCombat(run, 'fossoyeur');
+            const e = run.combat.enemy;
+            e.hp = e.maxHp = 9000;
+            run.combat.grace = 0;
+            prep?.(run);
+          });
+          await T.calm();
+        },
+        /** Lance, pose ces valeurs, garde ces dés. */
+        async hold(values, slots) {
+          ok.act((run) => run.combat.dice.forEach((d, i) => Object.assign(d, { value: values[i], state: 'table' })) ?? (run.combat.phase = 'selecting'));
+          if (ok.dbg()?.gated) ok.click('[data-act="oss-cb-roll"]');
+          await T.calm();
+          for (const s of slots) ok.act(C.toggleHold, s);
+          await ok.sleep(60);
+        },
+        /** Règle le hasard pour que la relance finisse comme voulu. */
+        rig(good) {
+          const run = ok.s().run;
+          for (let k = 1; k < 200000; k++) {
+            const sim = structuredClone(run);
+            sim.rngState = k;
+            C.rollAgain(sim);
+            if (good(sim.combat)) return void (run.rngState = k);
+          }
+          throw new Error('aucun lancer voulu');
+        },
+      });
+    });
+    const bad = [];
+    const seen = [];
+    const state = async (label, fn) => {
+      let out;
+      try {
+        out = await page.evaluate(fn);
+      } catch (e) {
+        out = String(e.message).split('\n')[0];
+      }
+      seen.push(label);
+      if (out) bad.push(`${label} : ${out}`);
+    };
+    await state('Farkle mortel', async () => {
+      const { __ok: ok, __cb: T } = window;
+      await T.fight((run) => ((run.hp = 4), (run.combat.activeCurses = ['brittle'])));
+      await T.hold([1, 2, 3, 3, 4, 6], [0]);
+      T.rig((c) => c.phase === 'lost');
+      ok.click('[data-act="oss-cb-reroll"]');
+      const hp = new Set();
+      while (ok.s().run?.combat && !(ok.dbg()?.effects ?? []).some((e) => e.kind === 'fxFarkle' && e.t > ok.dbg().throwAt)) {
+        hp.add(T.txt('.oss-hud-hpn'));
+        await ok.sleep(40);
+      }
+      await ok.until(() => ok.s().run?.phase !== 'combat', 9000);
+      return [...hp].every((x) => x.startsWith('4/')) ? '' : `PV montrés avant la bannière : ${[...hp].join(', ')}`;
+    });
+    await state('Grâce, écran quitté', async () => {
+      const { __ok: ok, __cb: T } = window;
+      await T.fight((run) => (run.combat.grace = 1));
+      await T.hold([1, 2, 3, 3, 4, 6], [0]);
+      ok.act((run) => ((run.combat.grace = 1), (run.combat.turn.graceUsed = false)));
+      T.rig((c) => c.phase === 'selecting' && c.turn.graceUsed);
+      ok.click('[data-act="oss-cb-reroll"]');
+      await ok.sleep(120);
+      ok.o.session.go(ok.core, 'home');
+      await ok.sleep(3000);
+      ok.o.session.go(ok.core, null);
+      await T.calm();
+      await ok.sleep(300);
+      const shown = T.txt('.is-grace .num') || '0';
+      return shown === String(ok.s().run.combat.grace) ? '' : `Grâce affichée ${shown}, moteur ${ok.s().run.combat.grace}`;
+    });
+    await state('fiche ouverte pendant l’échange', async () => {
+      const { __ok: ok, __cb: T } = window;
+      await T.fight();
+      await T.hold([5, 5, 5, 2, 3, 6], [0, 1, 2]);
+      ok.click('[data-act="oss-cb-bank"]');
+      await ok.sleep(150);
+      ok.click('.oss-combat .oss-cb-foe-hit');
+      await ok.sleep(4500);
+      if (ok.s().run.combat.phase !== 'enemyTurn') return 'l’ennemi a joué sous la feuille';
+      ok.core.closeModal();
+      await T.calm();
+      ok.act((run) => ((run.combat.enemy.hp = 50), (run.combat.enemy.shield = 0), (run.combat.activeCurses = [])));
+      await T.hold([5, 5, 5, 2, 3, 6], [0, 1, 2]);
+      ok.click('[data-act="oss-cb-bank"]');
+      await ok.sleep(150);
+      ok.click('.oss-combat .oss-cb-foe-hit');
+      await ok.sleep(4500);
+      if (ok.s().run.phase !== 'combat') return 'la fiche de l’ennemi vaincu est restée sur le butin';
+      ok.core.closeModal();
+      await ok.until(() => document.querySelector('.oss-fx-banner'), 3000);
+      const bar = T.txt('.oss-cb-actions');
+      if (bar !== 'Prendre le butin') return `barre pendant la bannière de victoire : « ${bar} »`;
+      return (await ok.until(() => ok.s().run.phase === 'reward', 6000)) ? '' : 'le butin ne vient pas';
+    });
+    await state('rune et fiole', async () => {
+      const { __ok: ok, __cb: T } = window;
+      // trois runes salvatrices, le plus que la bourse porte : le choix tient sans recouvrir la barre
+      await T.fight((run) => ((run.runes = ['rune_revenant', 'rune_sang', 'rune_cendre']), (run.hp = 20)));
+      await T.hold([5, 5, 5, 2, 3, 6], [0, 1, 2]);
+      T.rig((c) => c.phase === 'busted');
+      ok.click('[data-act="oss-cb-reroll"]');
+      await ok.until(() => document.querySelector('.oss-cb-over'), 9000);
+      await ok.sleep(300);
+      const card = document.querySelector('.oss-cb-over-card');
+      const low = card.getBoundingClientRect().bottom - document.querySelector('.oss-cb-actions').getBoundingClientRect().top;
+      if (low > 0 || card.scrollHeight > card.clientHeight + 1) return `choix de rune : ${Math.round(low)} px sur la barre, contenu ${card.scrollHeight}/${card.clientHeight} px`;
+      ok.click('[data-act="oss-cb-fiole"]');
+      await ok.sleep(200);
+      ok.click('[data-act="oss-cb-fiole-use"]');
+      await ok.sleep(120);
+      document.querySelector('.oss-cb-over [data-act="oss-cb-rune-use"]')?.click();
+      await ok.until(() => !ok.dbg().busy, 5000);
+      await ok.sleep(100);
+      return document.querySelector('.oss-cb-over') ? '' : 'le choix de la rune a disparu';
+    });
+    await state('détail après un Farkle, reprise pendant le tour ennemi', async () => {
+      const { __ok: ok, __cb: T } = window;
+      await T.fight();
+      await T.hold([5, 5, 5, 2, 3, 6], [0, 1, 2]);
+      T.rig((c) => c.phase === 'busted');
+      ok.click('[data-act="oss-cb-reroll"]');
+      await ok.until(() => ok.dbg()?.gated && !ok.dbg()?.busy, 15000);
+      ok.click('.oss-cb-q.is-damage');
+      await ok.sleep(200);
+      const sum = document.querySelector('#sheet .oss-cb-tl-sum')?.innerText.replace(/\s+/g, ' ').trim();
+      ok.core.closeModal();
+      if (!/= 0 dégâts/.test(sum)) return `détail : ${sum}`;
+      ok.act((run) => (run.combat.activeCurses = []));
+      await T.hold([5, 5, 5, 2, 3, 6], [0, 1, 2]);
+      ok.click('[data-act="oss-cb-bank"]');
+      await ok.sleep(400);
+      ok.o.session.close(ok.core);
+      ok.o.session.open(ok.core);
+      ok.o.session.go(ok.core, null);
+      await ok.until(() => ok.dbg()?.gated && !ok.dbg()?.busy, 15000);
+      const recap = T.txt('.oss-cb-recap');
+      return /1 000 dégâts/.test(recap.replace(/[\u202f\u00a0]/g, ' ')) ? '' : `résumé après reprise : « ${recap} »`;
+    });
+    await state('légendes et contrastes', async () => {
+      const { __ok: ok, __cb: T } = window;
+      const out = [];
+      const cap = () => {
+        const e = document.querySelector('.oss-cb-cap');
+        if (e.scrollWidth > e.clientWidth + 1) out.push(`« ${e.innerText} » coupé (${e.scrollWidth}/${e.clientWidth} px)`);
+      };
+      await T.fight();
+      cap();
+      await T.hold([1, 5, 2, 3, 4, 6], []);
+      cap();
+      for (const s of [2, 3]) ok.act(T.C.toggleHold, s);
+      await ok.sleep(60);
+      cap();
+      const cv = document.createElement('canvas').getContext('2d', { willReadFrequently: true });
+      const flat = (...layers) => {
+        cv.clearRect(0, 0, 1, 1);
+        for (const l of layers) ((cv.fillStyle = l), cv.fillRect(0, 0, 1, 1));
+        return [...cv.getImageData(0, 0, 1, 1).data].slice(0, 3);
+      };
+      const lum = (m) => m.map((v) => ((v /= 255) <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)).reduce((n, v, i) => n + v * [0.2126, 0.7152, 0.0722][i], 0);
+      const ratio = (a, b) => {
+        const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p);
+        return (x + 0.05) / (y + 0.05);
+      };
+      for (const biome of Object.keys(ok.o.content.BIOMES)) {
+        await T.fight((run) => ((run.map.biome = biome), (run.combat.grace = 1), (run.combat.playerGuard = 5)));
+        const paper = getComputedStyle(document.querySelector('.oss-cb-actions')).backgroundColor;
+        const leather = getComputedStyle(document.querySelector('.oss-cb-mat')).getPropertyValue('--oss-mat-leather').trim();
+        for (const [sel, under] of [['.oss-cb-tok.is-guard', paper], ['.oss-cb-tok.is-grace', paper], ['.oss-cb-cap', leather], ['.oss-cb-row-empty', leather]]) {
+          const e = document.querySelector(`.oss-combat ${sel}`);
+          const cs = getComputedStyle(e);
+          const fill = sel.includes('tok') ? cs.getPropertyValue('--fill').trim() : cs.backgroundColor;
+          const r = ratio(flat(under, fill, cs.color), flat(under, fill));
+          if (r < 4.5) out.push(`${biome}, ${sel} : contraste ${r.toFixed(1)}`);
+        }
+      }
+      return out.join(', ');
+    });
+    const okC = !bad.length && !errors.length;
+    if (!okC) fails++;
+    report.push({ size: size.name, label: 'états rares du combat', ok: okC, seen, bad, errors });
+    console.log(`\n${size.name}  ${'états rares du combat'.padEnd(24)} ${okC ? 'ok' : `DÉFAUT : ${[...bad, ...errors].join(' ; ')}`}\n    ${seen.join(' → ')}`);
+    await ctx.close();
   }
 
   /* ---------------------------------------------------------------- */
@@ -1389,6 +1732,8 @@ function installHelpers() {
         prepErr = String(e.message).split('\n')[0];
       }
       await page.waitForTimeout(700);
+      // un refus met parfois plus longtemps à revenir : on juge le repli, pas l'attente
+      await page.waitForFunction(() => [...document.querySelectorAll('#app img, #sheet img')].every((i) => i.complete), null, { timeout: 5000 }).catch(() => {});
       const m = await page.evaluate(measure, { min: MIN, safeT: size.safeT, safeB: size.safeB, known });
       m.errors = errors.slice(before);
       if (prepErr) m.errors.unshift(`préparation : ${prepErr}`);

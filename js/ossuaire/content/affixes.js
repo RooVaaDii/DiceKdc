@@ -7,31 +7,31 @@ export const AFFIXES = {
     blinde: {
         id: 'blinde',
         name: 'Blindé',
-        desc: 'PV ×1,4.',
+        desc: '+40 % de PV.',
         hpMult: 1.4,
     },
     vampire: {
         id: 'vampire',
         name: 'Vampire',
-        desc: 'Récupère en PV 50 % des dégâts qu’il vous inflige.',
+        desc: 'Se soigne de la moitié des PV qu’il vous prend.',
         passive: { kind: 'vampiric', value: 50 },
     },
     epineux: {
         id: 'epineux',
         name: 'Épineux',
-        desc: 'Chaque encaissement vous coûte 3 PV (la Garde absorbe).',
+        desc: 'Vous perdez 3 PV chaque fois que vous encaissez.',
         passive: { kind: 'thorns', value: 3 },
     },
     enrage: {
         id: 'enrage',
         name: 'Enragé',
-        desc: 'Gagne 1 de force à chaque tour.',
+        desc: 'Gagne 1 de force à la fin de chacun de ses tours.',
         strengthPerTurn: 1,
     },
     maudit: {
         id: 'maudit',
         name: 'Maudit',
-        desc: 'Pose une malédiction au hasard à chaque tour, en plus de son intention.',
+        desc: 'Vous maudit à chacun de ses tours, en plus de son action.',
         curseEveryTurn: true,
     },
 };

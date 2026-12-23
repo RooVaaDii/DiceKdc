@@ -165,8 +165,11 @@ writeFileSync(join(DIST, '_headers'), headers);
 /* ---------- Service worker ---------- */
 
 const lists = { MUST: {}, MAY: {}, LAZY: {} };
-for (const abs of walk(DIST)) {
-  const f = relative(DIST, abs).split('\\').join('/');
+// le service worker suit cet ordre : d'abord les images des premiers écrans
+const SOON = ['img/modes/', 'img/heads/', 'img/bank/', 'fonts/', 'img/taunts/', 'img/camp/'];
+const rank = (f) => (SOON.findIndex((d) => f.startsWith(d)) + 1 || SOON.length + 1);
+const files = walk(DIST).map((abs) => [relative(DIST, abs).split('\\').join('/'), abs]).sort(([a], [b]) => rank(a) - rank(b));
+for (const [f, abs] of files) {
   // hors du précache : images de lancement d'iOS (chargées par le système), licences des polices
   if (f === '_headers' || f.startsWith('icons/lancement/') || f.endsWith('.txt')) continue;
   const list = /\.(html|js|css)$/.test(f) ? 'MUST' : f.startsWith('img/ossuaire/') ? 'LAZY' : 'MAY';

@@ -14,7 +14,7 @@ export const TRAITS = {
     vitrail: {
         id: 'vitrail',
         name: 'Vitrail',
-        desc: '×1,5 mult à l’encaissement s’il a marqué ce tour. 1 chance sur 6 de se briser en fin de combat (remplacé par un Dé d’os).',
+        desc: '×1,5 mult s’il a marqué ce tour. 1 chance sur 6 de se briser après le combat.',
         forgePrice: 14,
     },
     dore: {
@@ -26,7 +26,7 @@ export const TRAITS = {
     sanglant: {
         id: 'sanglant',
         name: 'Sanglant',
-        desc: 'Soigne 2 PV quand il marque.',
+        desc: '+2 PV quand il marque.',
         forgePrice: 9,
     },
     pierre: {
@@ -38,31 +38,31 @@ export const TRAITS = {
     echo: {
         id: 'echo',
         name: 'Écho',
-        desc: 'La combinaison qui le contient rapporte +1 mult.',
+        desc: '+1 mult quand il marque.',
         forgePrice: 12,
     },
     lunaire: {
         id: 'lunaire',
         name: 'Lunaire',
-        desc: '+3 mult si sa mise de côté déclenche des dés brûlants.',
+        desc: '+3 mult s’il déclenche des dés brûlants.',
         forgePrice: 11,
     },
     givre: {
         id: 'givre',
         name: 'Givre',
-        desc: 'Quand il marque, l’ennemi perd 2 de force (min 0) ; s’il n’en a pas, +2 Garde.',
+        desc: 'Quand il marque, l’ennemi perd 2 de force. S’il n’en a pas : +2 Garde.',
         forgePrice: 10,
     },
     venin: {
         id: 'venin',
         name: 'Venin',
-        desc: 'Quand il marque, +1 poison sur l’ennemi (une fois par tour).',
+        desc: '+1 charge de poison quand il marque, une fois par tour.',
         forgePrice: 30,
     },
     ecorche: {
         id: 'ecorche',
         name: 'Écorché',
-        desc: 'Sa combinaison rapporte ×1,5 points, mais vous perdez 3 PV (sans descendre sous 1 PV).',
+        desc: '×1,5 points sur sa combinaison, mais vous perdez 3 PV.',
         forgePrice: 22,
     },
 };

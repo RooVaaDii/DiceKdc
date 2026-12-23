@@ -20,6 +20,7 @@
 // ligne du classement sur l'écran de fin ; i : index du joueur dans la partie). Une case du calque par joueur
 // (.tt-slot[data-seat="<i>"]). Elles ne prennent aucun toucher (pointer-events: none). Styles : css/taunts.css.
 import { TAUNTS } from '../online/proto.js';
+import { soft } from './images.js';
 
 /** Les huit, dans l'ordre de TAUNTS. Passer `art` à vrai quand img/taunts/<id>.webp existe. */
 export const LIST = [
@@ -41,12 +42,14 @@ export const SHOW_MS = 2500;
 const OUT_MS = 220;
 
 const artUrl = (id) => new URL(`../../img/taunts/${id}.webp`, import.meta.url).href;
+/** Illustrations à préparer là où l'on peut provoquer (js/app.js) : la bulle ne reste que SHOW_MS. */
+export const art = (core) => (source(core) ? LIST.filter((t) => t.art).map((t) => artUrl(t.id)) : []);
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 
 /** Illustration carrée (seulement si art est vrai : sinon rien, ni requête ni cadre vide). */
 function artHtml(t, px, cls) {
   if (!t.art) return '';
-  return `<img class="${cls}" src="${artUrl(t.id)}" width="${px}" height="${px}" alt="${esc(t.text)}" loading="lazy" decoding="async">`;
+  return `<img class="${cls}" src="${artUrl(t.id)}" width="${px}" height="${px}" alt="${esc(t.text)}" decoding="sync" fetchpriority="high" ${soft}>`;
 }
 
 /* Bulle de parole : tracé maison aux conventions de js/ui/icons.js (grille 24, trait 2,1, bouts ronds). Muet : barré. */

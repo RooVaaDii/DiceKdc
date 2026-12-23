@@ -4,6 +4,7 @@
 import { read, write } from './store.js';
 import { FREE_HEADS, headNeed, ownsHead, RULE } from './unlocks.js';
 import { icon } from './ui/icons.js';
+import { soft } from './ui/images.js';
 
 export const HEADS = [
   ['chevalier', 'Chevalier'], ['chaperon', 'Chaperon'], ['mage', 'Mage'], ['eveque', 'Évêque'], ['roi', 'Roi'], ['archer', 'Archer'],
@@ -15,6 +16,8 @@ const IDS = new Set(HEADS.map((h) => h.id));
 const KEY = 'des-de-taverne.tetes.v1'; // { clé du nom: id } choix locaux pas encore sur le serveur
 
 export const isHead = (id) => typeof id === 'string' && IDS.has(id);
+/** Tête à l'écran : petite, décodée avec lui (decoding="async" laissait une image sans tête), en fondu si elle arrive après. */
+const IMG_ATTRS = `width="256" height="256" decoding="sync" fetchpriority="high" ${soft}`;
 export const headUrl = (id) => `img/heads/${isHead(id) ? id : HEADS[0].id}.webp`;
 const key = (name) => String(name ?? '').trim().toLowerCase();
 
@@ -68,4 +71,4 @@ export function clearLocalHead(name) {
 
 /** Image d'une tête, dans son médaillon (span.head). */
 export const headHtml = (id, cls = '') =>
-  `<span class="head${cls ? ` ${cls}` : ''}" aria-hidden="true"><img src="${headUrl(id)}" alt="" draggable="false" decoding="async"></span>`;
+  `<span class="head${cls ? ` ${cls}` : ''}" aria-hidden="true"><img src="${headUrl(id)}" alt="" draggable="false" ${IMG_ATTRS}></span>`;

@@ -1,0 +1,371 @@
+/* =============================================================================
+   L'Ossuaire, la carte du biome (js/ui/ossuaire/map.js) et les passages d'écran (js/ui/ossuaire/passage.js).
+
+   Un seul lieu : le décor peint reste derrière, fixe, et l'on descend dedans. Du fond vers l'avant :
+     .oss-mp-bg      le décor (transform posé par map.js : glissement lent) ; .oss-mp-veil : voile de lisibilité
+     .oss-mp-scroll  toute la hauteur de l'écran ; ses marges (--mp-top, --mp-bot, posées par map.js) sont les hauteurs de
+                     la barre du haut et des portes, sous lesquelles le chemin se perd dans le noir
+     .oss-mp-world   le puits (320 px, map-geo.js) : .oss-mp-stairs, .oss-mp-room > .oss-mp-seal, .oss-mp-die ;
+                     .oss-mp-deep derrière lui : l'ombre qui s'épaissit jusqu'au gardien
+     .oss-mp-head, .oss-mp-foot (> .oss-mp-door)
+   Os = possible, rouille = fait, or = choisi, pierre sombre = à venir. L'anneau d'une salle (::after) est toujours
+   dessiné par-dessus tout le reste du puits, et rien ne se pose dessus.
+   Seule boucle : la lueur des salles ouvertes varie tant qu'aucune n'est choisie.
+   Les sélecteurs ne dépendent ni de #app ni de body[data-oss] : la carte vit aussi dans un calque de passage.
+   ============================================================================= */
+
+.screen.oss.oss-map {
+  --ink: #f4ead6;
+  --muted: #d3c2a6;
+  --line: rgba(244, 234, 214, 0.22);
+  --line-2: rgba(244, 234, 214, 0.5);
+  --zone: rgba(244, 234, 214, 0.1);
+  --zone-2: rgba(244, 234, 214, 0.22);
+  --oss-accent-ink: #f0a083;
+  --mp-night: 20 11 8;
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  grid-template: "head" auto "view" minmax(0, 1fr) "foot" auto / minmax(0, 1fr);
+  max-width: 600px;
+  padding: 0;
+  overflow: hidden;
+  overflow: clip;
+  background: #1a0f0a;
+  color: var(--ink);
+}
+.oss-map :focus-visible { outline-color: #fdf6ea; }
+
+/* ---------- Décor ---------- */
+
+.oss-mp-bg { position: absolute; inset: 0; z-index: -2; display: block; pointer-events: none; will-change: transform; }
+.oss-mp-bg > .oss-pic { width: 100%; height: 100%; }
+.oss-mp-bg > .oss-pic.is-fallback > .oss-pic-fb { display: none; }
+.oss-mp-veil { position: absolute; inset: 0; z-index: -1; pointer-events: none; background: rgb(var(--mp-night) / 0.3); }
+.oss-map:is([data-biome="forteresse"], [data-biome="carrieres"]) .oss-mp-veil { background: rgb(var(--mp-night) / 0.46); }
+
+/* ---------- Le puits ---------- */
+
+.oss-mp-scroll {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  padding: var(--mp-top, 100px) 0 var(--mp-bot, 260px);
+  overflow: hidden auto;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+  scrollbar-width: none;
+}
+.oss-mp-scroll::-webkit-scrollbar { display: none; }
+.oss-mp-well { position: relative; }
+/* l'ombre s'épaissit avec la profondeur : elle défile avec le chemin et descend sous les portes, exactement jusqu'au
+   bout de la marge du bas (plus loin, elle allongerait le défilement et le gardien passerait sous la barre du haut) */
+.oss-mp-deep {
+  position: absolute;
+  inset: 0 0 calc(-1 * var(--mp-bot, 260px));
+  pointer-events: none;
+  background: linear-gradient(to bottom, rgb(var(--mp-night) / 0), rgb(var(--mp-night) / 0.34) 40%, rgb(var(--mp-night) / 0.66) calc(100% - var(--mp-bot, 260px) - 20px));
+}
+.oss-mp-world { position: relative; margin: 0 auto; will-change: transform; }
+.oss-mp-stairs { position: absolute; inset: 0; overflow: visible; pointer-events: none; }
+.oss-mp-stairs path { fill: none; }
+
+/* l'escalier : l'encre dessous, les marches, puis le filet qui dit l'état */
+.st-ink { stroke: rgb(var(--mp-night)); stroke-width: 20; stroke-opacity: 0.62; }
+.st-ink.is-shut { stroke-opacity: 0.3; }
+.st-step { stroke: #cdb994; stroke-width: 14; stroke-dasharray: 3.4 5; stroke-opacity: 0.42; }
+.st-step.is-shut { stroke-opacity: 0.16; }
+.st-step.is-open { stroke: #f4ead6; stroke-opacity: 1; }
+.st-step.is-walked { stroke: #e8957a; stroke-opacity: 1; }
+.st-core { stroke-width: 3; stroke-dasharray: 1; stroke-dashoffset: 0; }
+.st-core.is-open { stroke: #f4ead6; }
+.st-core.is-walked { stroke: #c9482e; stroke-width: 7; }
+.st-core.is-chosen { stroke: var(--sel); stroke-width: 7; }
+
+/* le seuil : une dalle claire, d'où part l'escalier */
+.oss-mp-in {
+  position: absolute;
+  width: 34px;
+  height: 34px;
+  margin: -17px 0 0 -17px;
+  border-radius: 50%;
+  background: #6a5342;
+  box-shadow: 0 0 0 3px rgb(var(--mp-night)), inset 0 0 0 2px rgb(244 234 214 / 0.4);
+}
+
+/* une salle : la cible carrée contient tout l'anneau */
+.oss-mp-room {
+  position: absolute;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  width: var(--box);
+  height: var(--box);
+  margin: calc(var(--box) / -2) 0 0 calc(var(--box) / -2);
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  color: var(--ink);
+  -webkit-tap-highlight-color: transparent;
+}
+.oss-mp-room::before, .oss-mp-room::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: var(--ring);
+  height: var(--ring);
+  border-radius: 50%;
+  translate: -50% -50%;
+  pointer-events: none;
+  opacity: 0;
+}
+/* la lueur (::before) et l'anneau (::after) */
+.oss-mp-room::before { width: calc(var(--ring) * 1.8); height: calc(var(--ring) * 1.8); background: radial-gradient(closest-side, rgb(255 214 140 / 0.7), rgb(255 190 110 / 0.24) 58%, rgb(255 190 110 / 0)); }
+.oss-mp-room::after { border: 2.5px solid #fdf6ea; transition: opacity var(--fast); }
+.oss-mp-room[data-state="reachable"]::before { opacity: 0.6; animation: oss-mp-lueur 1.7s ease-in-out infinite alternate; }
+.oss-mp-room[data-state="reachable"]::after { opacity: 0.6; }
+.oss-mp-world:has(.oss-mp-room[aria-pressed="true"]) .oss-mp-room[data-state="reachable"]::before { animation: none; opacity: 0.3; }
+.oss-mp-world .oss-mp-room[aria-pressed="true"]::before { opacity: 1; }
+.oss-mp-room[aria-pressed="true"]::after { opacity: 1; border: 4px solid var(--sel); }
+.oss-mp-room[data-far]::after { opacity: 0.9; border-style: dashed; }
+.oss-mp-room:focus-visible { outline: none; }
+.oss-mp-room:focus-visible::after { opacity: 1; border-color: #fff; }
+.oss-mp-room:active > .oss-mp-seal { scale: 0.94; }
+@keyframes oss-mp-lueur { from { opacity: 0.35; } to { opacity: 0.95; } }
+
+/* ---------- Médaillons (puits, feuille du biome) ---------- */
+
+.oss-mp-seal {
+  --rim: #1a0f0a;
+  --face: #6a5342;
+  --edge: rgb(244 234 214 / 0.4);
+  --sign: #eadfc6;
+  position: relative;
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: var(--s);
+  height: var(--s);
+  color: var(--sign);
+  transition: scale var(--fast) var(--ease);
+}
+.oss-mp-seal[data-state="open"] { --face: #f4ead6; --edge: rgb(168 52 31 / 0.7); --sign: #3b1a12; }
+.oss-mp-seal[data-state="shut"] { --face: #3a2a21; --edge: rgb(244 234 214 / 0.14); --sign: #a4937d; }
+.oss-mp-seal.is-wax { --sign: #fdf6ea; }
+.oss-mp-seal-bg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.oss-mp-seal-ico { position: relative; display: grid; place-items: center; }
+.oss-mp-seal .s-rim { fill: var(--rim); }
+.oss-mp-seal .s-face { fill: var(--face); }
+.oss-mp-seal .s-line { fill: none; stroke: var(--edge); stroke-width: 3; }
+.oss-mp-seal .s-band { fill: #a8341f; }
+.oss-mp-seal[data-state="next"] .s-band { fill: #7e2c1c; }
+.oss-mp-seal[data-state="shut"] .s-band { fill: #4c2018; }
+.oss-mp-seal .s-gold { fill: #d9a73a; stroke: var(--rim); stroke-width: 4; stroke-linejoin: round; }
+.oss-mp-seal.is-boss { --face: #4a3429; }
+.oss-mp-seal.is-boss[data-state="open"] { --face: #e3d2a8; }
+.oss-mp-seal.is-boss[data-state="next"] .s-gold { fill: #a87f2e; }
+.oss-mp-seal .s-wax { fill: #a8341f; stroke: var(--rim); stroke-width: 5; stroke-linejoin: round; }
+.oss-mp-seal .s-waxline { fill: none; stroke: #7e2313; stroke-width: 4; }
+.oss-mp-boss { position: relative; display: block; line-height: 0; }
+.oss-mp-boss > .oss-pt.is-sticker { display: block; filter: none; }
+
+/* sous le gardien : son nom, puis ce qui suit (le seul texte du puits, hors du chemin) */
+.oss-mp-end { position: absolute; left: 0; right: 0; display: grid; justify-items: center; gap: 6px; padding: 0 16px; text-align: center; }
+.oss-mp-end-name { font: 700 var(--fs-17) / 1.15 var(--font-label); }
+.oss-mp-end-name > .oss-pt-banner { white-space: normal; text-wrap: balance; }
+.oss-mp-end-next { font: italic 400 var(--fs-15) / 1.3 var(--font); color: #f4ead6; }
+
+/* le dé du joueur, posé sur sa salle */
+.oss-mp-die { position: absolute; z-index: 2; width: 34px; height: 34px; margin: -17px 0 0 -17px; pointer-events: none; will-change: transform; }
+.oss-mp-die > .oss-die { --die: 34px; display: block; box-shadow: 0 0 0 2px #1a0f0a, 0 5px 8px rgb(0 0 0 / 0.5); }
+
+/* ---------- Barre du haut ---------- */
+
+.oss-mp-head {
+  grid-area: head;
+  position: relative;
+  z-index: 2;
+  padding: calc(2px + var(--safe-t)) 8px 14px;
+  background: linear-gradient(to bottom, rgb(var(--mp-night) / 0.92), rgb(var(--mp-night) / 0.84) calc(100% - 14px), rgb(var(--mp-night) / 0));
+}
+.oss-mp-top { display: grid; grid-template-columns: 44px minmax(0, 1fr) 44px; align-items: center; }
+.oss-mp-top > .icon-btn { color: var(--ink); }
+.oss-mp-where { display: grid; justify-items: center; align-content: center; gap: 1px; min-width: 0; min-height: 48px; padding: 0 4px; border: 0; background: none; color: var(--ink); text-align: center; }
+.oss-mp-name { max-width: 100%; font: 700 clamp(19px, 6vw, 24px) / 1.05 var(--font-display); }
+.oss-mp-rule { display: inline-flex; align-items: center; justify-content: center; gap: 4px; max-width: 100%; font: 500 var(--fs-15) / 1.2 var(--font); color: var(--muted); }
+.oss-mp-rule > .icon { width: 16px; height: 16px; }
+
+/* ---------- Les portes ---------- */
+
+.oss-map > .action-bar.oss-mp-foot {
+  grid-area: foot;
+  position: relative;
+  bottom: auto;
+  z-index: 2;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+  margin: 0;
+  padding: 30px 12px calc(12px + var(--safe-b));
+  background: linear-gradient(to bottom, rgb(var(--mp-night) / 0), rgb(var(--mp-night) / 0.9) 30px, rgb(var(--mp-night) / 0.97));
+  box-shadow: none;
+}
+.oss-mp-line { min-height: 36px; margin: 0; color: var(--ink); font-size: var(--fs-15); line-height: 18px; text-align: center; text-wrap: balance; }
+.oss-mp-line .oss-kw { color: inherit; }
+.oss-mp-doors { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); justify-content: center; gap: 8px; }
+.oss-mp-doors[data-n="2"] { grid-auto-columns: minmax(0, 190px); gap: 14px; }
+.oss-mp-door {
+  --arch: clamp(62px, 12.5svh, 112px);
+  display: grid;
+  grid-template-rows: auto 1fr;
+  justify-items: center;
+  gap: 6px;
+  min-width: 0;
+  padding: 7px 0 2px;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  text-align: center;
+  -webkit-tap-highlight-color: transparent;
+  transition: scale var(--fast) var(--ease);
+}
+.oss-mp-door:active { scale: 0.975; }
+.oss-mp-door:focus-visible { outline: 2px solid #fdf6ea; outline-offset: 2px; border-radius: 12px; }
+
+/* l'arche : un cintre de pierre cerné d'encre ; l'or l'allume quand la porte est choisie */
+.oss-mp-arch {
+  position: relative;
+  display: block;
+  width: min(100%, 132px);
+  height: var(--arch);
+  padding: 6px 6px 0;
+  border-radius: 999px 999px 3px 3px;
+  background: #b3a283;
+  box-shadow: 0 0 0 2.5px #120906, inset 0 3px 0 rgb(255 255 255 / 0.28);
+}
+.oss-mp-arch::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border: 6px solid var(--sel);
+  border-bottom-width: 0;
+  border-radius: inherit;
+  opacity: 0;
+  transition: opacity var(--ui) var(--ease);
+  pointer-events: none;
+}
+.oss-mp-arch-in {
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  place-items: end center;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  border-radius: 999px 999px 0 0;
+  background: linear-gradient(to top, color-mix(in oklab, var(--oss-tint, #8c7f72) 72%, #1a0f0a), #1a0f0a 92%);
+  box-shadow: 0 0 0 2px #120906;
+}
+.oss-mp-arch-in > .oss-pic { grid-area: 1 / 1; width: 100%; height: 100%; }
+.oss-mp-arch-in > .oss-pic.is-fallback { min-height: 0; }
+.oss-mp-fig { grid-area: 1 / 1; display: block; width: 100%; height: 92%; }
+.oss-mp-fig > .oss-pt.is-sticker { display: block; width: 100%; height: 100%; filter: none; }
+.oss-mp-fig .oss-pt-img { object-position: 50% 100%; }
+.oss-mp-sign { grid-area: 1 / 1; align-self: center; display: grid; place-items: center; width: 46%; margin-top: 12%; color: #f4ead6; }
+.oss-mp-sign svg { display: block; width: 100%; height: auto; max-height: calc(var(--arch) * 0.5); }
+/* l'ombre d'une porte fermée au choix (::before) et la lumière de la porte choisie (::after) */
+.oss-mp-lit { position: absolute; inset: 0; z-index: 1; pointer-events: none; }
+.oss-mp-lit::before, .oss-mp-lit::after { content: ""; position: absolute; inset: 0; transition: opacity var(--ui) var(--ease); }
+.oss-mp-lit::before { background: rgb(18 9 6 / 0.44); }
+.oss-mp-lit::after { opacity: 0; background: radial-gradient(ellipse 70% 60% at 50% 100%, rgb(255 206 120 / 0.5), rgb(255 206 120 / 0)); mix-blend-mode: screen; }
+.oss-mp-door[aria-pressed="true"] .oss-mp-lit::before { opacity: 0; }
+.oss-mp-door[aria-pressed="true"] :is(.oss-mp-lit, .oss-mp-arch)::after { opacity: 1; }
+/* la herse : relevée au repos ; elle ne se voit que quand les portes s'ouvrent (map.js) */
+.oss-mp-herse {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  transform: translateY(-102%);
+  background:
+    repeating-linear-gradient(to bottom, transparent 0 13px, #0e0705 13px 17px),
+    repeating-linear-gradient(to right, transparent 0 9px, #0e0705 9px 13px),
+    rgb(18 9 6 / 0.6);
+}
+/* la clef de voûte porte le signe de la salle, le même que sur son médaillon */
+.oss-mp-key {
+  position: absolute;
+  left: 50%;
+  top: -7px;
+  z-index: 3;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  translate: -50% 0;
+  background: #f4ead6;
+  color: #3b1a12;
+  box-shadow: 0 0 0 2.5px #120906;
+}
+.oss-mp-door[data-kind="elite"] .oss-mp-key { background: #a8341f; color: #fdf6ea; }
+.oss-mp-door[data-kind="boss"] .oss-mp-key { background: #d9a73a; }
+
+.oss-mp-door-txt { display: grid; align-content: start; justify-items: center; gap: 1px; min-width: 0; max-width: 100%; }
+.oss-mp-door-name { font: 700 var(--fs-17) / 1.08 var(--font-display); text-wrap: balance; hyphens: auto; }
+.oss-mp-door-kind { font: 600 var(--fs-13) / 1.2 var(--font-label); color: #f0a083; }
+.oss-mp-door:not([data-kind="elite"], [data-kind="boss"]) .oss-mp-door-kind { color: var(--muted); }
+.oss-mp-door-stake { font: 500 var(--fs-13) / 1.2 var(--font); color: var(--muted); text-wrap: balance; }
+.oss-mp-doors[data-n="3"] .oss-mp-door-name { font-size: 16px; }
+
+/* une seule porte : l'arche à gauche, le texte à côté */
+.oss-mp-doors[data-n="1"] .oss-mp-door { grid-template: none / auto minmax(0, 1fr); align-items: center; justify-items: start; gap: 16px; width: min(100%, 340px); margin: 0 auto; text-align: left; }
+.oss-mp-doors[data-n="1"] .oss-mp-arch { width: calc(var(--arch) * 1.12); }
+.oss-mp-doors[data-n="1"] .oss-mp-door-txt { justify-items: start; align-content: center; gap: 3px; }
+.oss-mp-doors[data-n="1"] .oss-mp-door-name { font-size: var(--fs-22); }
+.oss-mp-doors[data-n="1"] .oss-mp-door-stake { font-size: var(--fs-15); }
+
+.oss-mp-go { display: flex; gap: 8px; }
+.oss-mp-go > .btn-primary { flex: 1 1 0; min-width: 0; }
+.oss-mp-go > .oss-mp-info { flex: none; width: 52px; padding: 0; }
+.oss-mp-go > .btn:disabled { opacity: 0.5; }
+
+/* petit téléphone : l'essentiel des portes, le plus de carte possible */
+@media (max-height: 600px) {
+  .oss-mp-head { padding-bottom: 12px; }
+  .oss-map > .action-bar.oss-mp-foot { gap: 6px; padding-top: 24px; padding-bottom: calc(8px + var(--safe-b)); }
+  .oss-mp-door { --arch: 56px; gap: 4px; }
+}
+
+/* téléphone couché : le puits à gauche, les portes à droite (les zones sûres des côtés sont déjà dans #shell) */
+@media (orientation: landscape) and (max-height: 500px) {
+  :is(#app, .oss-passage) .screen.oss.oss-map { --mp-side: 1; max-width: none; grid-template: "head foot" auto "view foot" minmax(0, 1fr) / minmax(0, 1fr) minmax(0, 1.05fr); }
+  .oss-mp-scroll { right: 51.2%; }
+  .oss-mp-name { font-size: 20px; }
+  .oss-map > .action-bar.oss-mp-foot { align-content: end; padding: calc(8px + var(--safe-t)) 12px calc(8px + var(--safe-b)) 26px; background: linear-gradient(to right, rgb(var(--mp-night) / 0), rgb(var(--mp-night) / 0.9) 26px, rgb(var(--mp-night) / 0.97)); }
+  .oss-mp-door { --arch: clamp(56px, 24svh, 96px); }
+}
+
+/* ---------- Feuille du biome (papier clair) ---------- */
+
+.oss-mp-sheet .oss-mp-sheet-h { margin: 14px 0 8px; font: 700 var(--fs-17) / 1.2 var(--font-label); }
+.oss-mp-legend { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 8px 14px; }
+.oss-mp-legend > li { display: flex; align-items: center; gap: 12px; font-size: var(--fs-15); line-height: 1.25; }
+.oss-mp-legend > li > span:last-child { display: grid; }
+
+/* ---------- Passages (passage.js) : l'ancien écran, en calque, au-dessus de tout sauf des feuilles (50) ---------- */
+
+.oss-passage { position: fixed; z-index: 47; pointer-events: none; }
+.oss-passage-tap { position: fixed; z-index: 48; background: none; }
+.oss-passage > .screen { width: 100%; height: 100%; max-width: none; margin: 0; }
+/* changer de parent relancerait les animations CSS : le calque n'a que celles de map.js */
+.oss-passage *, .oss-passage *::before, .oss-passage *::after { animation: none !important; transition: none !important; }
+/* l'écran d'entrée sans son décor : la carte, dessous, l'a repris */
+.oss-passage.is-bare > .oss-entry, .oss-passage.is-bare .oss-entry-dc { background: none !important; }
+.oss-passage.is-bare .oss-dc-bg { visibility: hidden; }
+
+@media (prefers-reduced-motion: reduce) {
+  .oss-mp-room[data-state="reachable"]::before { animation: none; opacity: 0.6; }
+  .oss-mp-room::after, .oss-mp-seal, .oss-mp-door, .oss-mp-arch::after, .oss-mp-lit::before, .oss-mp-lit::after { transition: none; }
+}

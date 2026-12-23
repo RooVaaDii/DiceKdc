@@ -231,14 +231,14 @@ test('textes : aucune valeur brute, chiffres du moteur', async () => {
   }
   const plain = (k) => all[k].replace(/<[^>]+>/g, '').replace(/\s+/g, ' ').replace(/\u00a0/g, ' ');
   assert.match(plain('poison'), /1,5 % de ses PV max par charge/);
-  assert.match(plain('poison'), /2 000 PV perd 30 PV par charge : avec 4 charges, 120, puis 90, puis 60, puis 30/);
-  assert.match(plain('combat'), /600 × 2/);
-  assert.match(plain('combat'), /repartent alors de zéro, et le mult de 1/);
+  assert.match(plain('poison'), /−1204 charges→−903 charges→−602 charges→−301 charge ?Un ennemi de 2 000 PV/);
+  assert.match(plain('combat'), /600Points×2Mult=1 200Dégâts/);
+  assert.match(plain('combat'), /Le mult repart à 1/);
   assert.match(plain('map'), /40 % de vos PV max/);
   assert.match(plain('sanctuary'), /30 % de vos PV max/);
-  assert.match(plain('gamble'), /600 au premier biome à 7 000 au Puits/);
-  assert.match(plain('reward'), /tranche de 5 or gardés \(5 au plus\)/);
-  assert.match(plain('forge'), /coûte 5 or/);
+  assert.match(plain('gamble'), /600La cible/);
+  assert.match(plain('forge'), /2 gravures par visite/);
+  assert.match(plain('farkle'), /67 % avec un seul/);
 });
 
 test('leçons : une carte seule, sans la série ; une série vue les couvre, toutes vues elles font la série', async () => {

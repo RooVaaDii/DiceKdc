@@ -215,7 +215,8 @@ test('portraits : chaque ennemi a son fichier, et enemyPortrait pointe dessus', 
     assert.equal(img.src, ART.portraitUrl('enemy', id), `${id} : l'image pointe sur son fichier`);
     assert.equal(img.kind, 'enemy');
     assert.equal(img.alt, '', `${id} : alt vide par défaut (le nom est affiché à côté)`);
-    assert.equal(img.decoding, 'async');
+    assert.equal(img.decoding, 'sync', `${id} : petite image, décodée avec l'écran`);
+    assert.match(img.tag, / data-soft /, `${id} : fondu si elle se fait attendre`);
     assert.equal(img.loading, 'lazy', `${id} : chargé à la demande hors combat`);
     assert.equal(ART.enemyPortrait(id), out, `${id} : même portrait à chaque appel`);
     assert.ok(!/undefined|NaN|null|\[object/.test(out.replace(/data-oss-pt="[^"]*"/, '')), `${id} : aucune valeur manquante`);
@@ -238,6 +239,7 @@ test('portraits : le rang se lit au médaillon (normal, élite avec ruban, boss 
   assert.match(ART.enemyPortrait('squelette', { rank: 'boss' }), /is-boss[^>]*>.*oss-pt-crown/);
   assert.match(ART.enemyPortrait('squelette', { size: 72 }), /style="--oss-pt:72px"/);
   assert.doesNotMatch(ART.enemyPortrait('squelette', { lazy: false }), /loading=/, 'en combat : chargement immédiat');
+  assert.match(ART.enemyPortrait('squelette', { lazy: false }), /fetchpriority="high"/, 'et en tête de file');
   assert.match(ART.enemyPortrait('squelette', { unknown: true }), /is-unknown[^>]*>.*<span class="oss-pt-q">\?<\/span>/, 'silhouette et « ? »');
   assert.equal(ART.rankBanner('Le Roi', 'boss'), '<span class="oss-pt-banner">Le Roi</span>');
   assert.equal(ART.rankBanner('Goule', 'elite'), 'Goule');
@@ -309,12 +311,12 @@ test('décors : chaque biome a ses deux fichiers, et biomeArt pointe dessus', ()
       assert.equal(img.src, ART.biomeArtUrl(id, size), `${id} ${size} : l'image pointe sur son fichier`);
       assert.equal(img.kind, 'biome');
       assert.equal(img.alt, '');
-      assert.equal(img.decoding, 'async');
+      assert.equal(img.decoding, size === 'sm' ? 'sync' : 'async', `${id} ${size} : un grand décor pas encore prêt ne retient pas l'écran`);
       assert.equal(img.loading, 'lazy');
       const dims = size === 'sm' ? sm : lg;
       assert.deepEqual([Number(img.w), Number(img.h)], [dims.w, dims.h], `${id} ${size} : width/height du fichier`);
       assert.match(out, new RegExp(`class="oss-pic oss-pic-biome is-${size}"`));
-      assert.match(out, /style="--oss-tint:#[0-9a-f]{6}"/i);
+      assert.match(out, /style="--oss-tint:#[0-9a-f]{6};background-image:url\(data:image\/png;base64,[\w+/=]+\);background-size:cover;[^"]*"/i, `${id} : fond d'attente`);
       assert.equal(ART.biomeArt(id, { size }), out, `${id} : même rendu à chaque appel`);
     }
   }
@@ -334,8 +336,9 @@ test('lieux : chaque évènement, la chapelle, le sanctuaire et les deux fins on
     const img = picOf(out);
     assert.equal(img.src, ART.sceneArtUrl(id));
     assert.equal(img.kind, 'scene');
-    assert.equal(img.decoding, 'async');
+    assert.equal(img.decoding, 'sync');
     assert.equal(img.loading, 'lazy');
+    assert.match(out, /background-image:url\(data:/, `${id} : fond d'attente`);
     assert.ok(Math.abs(Number(img.w) - dims.w) <= 2 && Math.abs(Number(img.h) - dims.h) <= 5, `${id} : rapport du fichier (${dims.w}×${dims.h})`);
   }
   for (const e of events) assert.equal(ART.eventScene(e), ART.sceneArt(`event-${e}`), `${e} : eventScene`);

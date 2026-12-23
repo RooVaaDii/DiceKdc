@@ -1,8 +1,8 @@
 /* =============================================================================
    L'Ossuaire : écran de combat (js/ui/ossuaire/combat.js, combat-dice.js, combat-info.js).
    DA de l'app (css/app.css). Le tapis est celui du jeu principal, décliné par biome (mat.js, css/ossuaire-mat.css) ;
-   la ligne « Points du tour × Mult du tour = Dégâts » est gravée dans son cuir comme le « Ce tour » de l'hôte.
-   Les annonces (combinaisons, étapes, dégâts, tour ennemi) sont celles de fx.js (css/ossuaire-fx.css).
+   un seul compteur (.oss-cb-count) y porte POINTS × MULT = DÉGÂTS, et l'en-tête (.oss-cb-turn) dit à qui c'est.
+   Ce qui vole et les deux grandes annonces sont dans fx.js (css/ossuaire-fx.css).
 
    Téléphone d'abord : une colonne sans défilement (320 × 568 au moins), de haut en bas :
      .oss-cb-hud     HUD compact du kit
@@ -246,14 +246,16 @@ body[data-screen="ossuaire"][data-oss="combat"] #dice-layer { display: block; }
 .oss-cb-foe-life > .oss-cb-bar { flex: 1 1 auto; min-width: 40px; }
 
 .oss-cb-bar { position: relative; display: block; height: 9px; border-radius: 999px; background: var(--line); overflow: visible; }
-.oss-cb-bar > i { position: absolute; inset-block: 0; inset-inline-start: 0; display: block; border-radius: 999px; }
-.oss-cb-fill { background: var(--cb-sang); transition: inline-size 520ms var(--ease); }
+/* la barre se découpe (clip-path) à --v ; les PV perdus restent pâles un instant (.oss-cb-trail suit avec retard) */
+.oss-cb-bar > i { position: absolute; inset: 0; display: block; }
+.oss-cb-bar > i:not(.oss-cb-notch) { clip-path: inset(0 calc(100% - var(--v, 100%)) 0 0 round 999px); transition: clip-path 200ms var(--ease); }
+.oss-cb-fill { background: var(--cb-sang); }
+.oss-cb-bar > .oss-cb-trail { background: #e79a63; transition: clip-path 420ms var(--ease) 380ms; }
 .oss-cb-shieldbar {
   background: repeating-linear-gradient(135deg, var(--cb-givre) 0 4px, color-mix(in srgb, var(--cb-givre) 55%, white) 4px 7px);
-  opacity: 0.9; transition: inline-size 520ms var(--ease);
 }
 /* cran de la seconde phase : un trait d'encre qui déborde la barre */
-.oss-cb-notch { inset-block: -4px !important; width: 2px; margin-inline-start: -1px; border-radius: 1px !important; background: var(--ink); }
+.oss-cb-bar > .oss-cb-notch { inset: -4px auto; width: 2px; margin-inline-start: -1px; border-radius: 1px !important; background: var(--ink); }
 .oss-cb-bar.is-gauge .oss-cb-fill { background: var(--gold); }
 .oss-cb-bar.is-gauge.is-reached .oss-cb-fill { background: var(--good); }
 .oss-cb-ghost { background: color-mix(in srgb, var(--gold) 35%, transparent); }
@@ -311,7 +313,9 @@ body[data-screen="ossuaire"][data-oss="combat"] #dice-layer { display: block; }
   display: flex; align-items: center; justify-content: center; gap: 2px;
   min-height: 48px; padding: 0 6px;
 }
-.oss-cb-row-empty { font: italic 500 var(--fs-13) / 1.2 var(--font); color: color-mix(in srgb, var(--oss-mat-ink, var(--on-accent)) 62%, transparent); }
+.oss-cb-row-empty { padding: 3px 10px; font: italic 500 var(--fs-13) / 1.2 var(--font); color: var(--oss-mat-ink, var(--on-accent)); }
+/* texte posé sur le cuir : une ombre d'encre dessous, pour rester lisible sur les cuirs clairs (forteresse, carrières) */
+.oss-cb-row-empty, .oss-cb-cap:not(:empty) { border-radius: 7px; background: rgb(24 10 5 / 0.42); }
 .oss-cb-cell {
   position: relative; display: inline-grid; place-items: center;
   min-width: 46px; min-height: 48px; padding: 0; border: 0; background: none; color: inherit;
@@ -326,58 +330,72 @@ body[data-screen="ossuaire"][data-oss="combat"] #dice-layer { display: block; }
 .oss-cb-cell:active:not(:disabled) { transform: scale(0.94); }
 .oss-cb-cell:focus-visible { outline: 2px solid var(--sel); outline-offset: 1px; border-radius: 8px; }
 
-/* ---------- La ligne gravée dans le cuir : Points du tour × Mult du tour = Dégâts ---------- */
+/* ---------- LE compteur : POINTS × MULT = DÉGÂTS ----------
+   Une couleur par grandeur, partout la même (compteur, pastilles qui volent, légende, détail du tour) :
+   points os, mult or, dégâts sang (jetons --q-* ; css/ossuaire-fx.css les reprend). Chaque bloc est une plaque émaillée
+   cernée d'encre : lisible sur les neuf cuirs. --n : longueur de ce qui est écrit ; le chiffre rapetisse pour tenir. */
 
-.oss-cb-tally {
-  display: flex; flex-direction: column; align-items: center; gap: 0;
-  padding: 2px 0 0;
-  border-top: 1.5px solid color-mix(in srgb, var(--oss-mat-ink, var(--on-accent)) 22%, transparent);
-  color: var(--oss-mat-ink, var(--on-accent));
+.oss-cb-tally { display: flex; flex-direction: column; align-items: stretch; gap: 0; padding: 2px 0 0; }
+.oss-cb-count { display: grid; grid-template-columns: minmax(0, 1.1fr) auto minmax(0, 1fr) auto minmax(0, 1.15fr); align-items: center; gap: 2px; width: 100%; max-width: 420px; margin: 0 auto; }
+.oss-cb-q {
+  container-type: inline-size;
+  position: relative;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
+  min-width: 0; min-height: 52px; padding: 3px 5px 4px; border: 0; border-radius: 9px;
+  background: var(--q-fill); color: var(--q-ink);
+  box-shadow: 0 0 0 1.5px #3b1a12, inset 0 0 0 2px var(--q-fill), inset 0 0 0 3px color-mix(in srgb, var(--q-ink) 28%, transparent), 0 3px 7px rgb(20 6 2 / 0.35);
 }
-.oss-cb-line { display: flex; align-items: stretch; justify-content: center; gap: 2px; width: 100%; }
-.oss-cb-term {
-  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px;
-  min-width: 64px; min-height: 48px; padding: 2px 6px; border: 0; border-radius: 10px;
-  background: none; color: inherit;
+.oss-cb-q.is-points { --q-fill: #f4e8cf; --q-ink: #3b1a12; }
+.oss-cb-q.is-mult { --q-fill: #e9b44c; --q-ink: #3b1a12; }
+.oss-cb-q.is-damage { --q-fill: #a3261a; --q-ink: #fff4e6; }
+.oss-cb-q > b {
+  display: flex; align-items: baseline; justify-content: center; gap: 0 0.28em; min-height: 28px; white-space: nowrap;
+  font: 700 26px / 1 var(--font-display); font-size: clamp(14px, calc(168cqi / max(var(--n, 1), 1)), 26px);
 }
-.oss-cb-term b { display: flex; align-items: baseline; gap: 3px; font: 700 clamp(22px, 7vw, 28px) / 1 var(--font-display); letter-spacing: 0.01em; white-space: nowrap; }
-.oss-cb-term small {
-  font: 500 11.5px / 1.1 var(--font-label); letter-spacing: 0.03em; white-space: nowrap;
-  color: color-mix(in srgb, var(--oss-mat-ink, var(--on-accent)) 78%, transparent);
-  text-decoration: underline dotted 1px; text-underline-offset: 3px;
-}
-.oss-cb-term:active { transform: scale(0.97); }
-.oss-cb-term:focus-visible { outline: 2px solid var(--sel); outline-offset: -2px; }
-.oss-cb-term.is-mult b { color: var(--sel); }
-.oss-cb-x { font-size: 0.78em; }
-.oss-cb-term.is-total b { font-size: clamp(26px, 8.4vw, 33px); text-shadow: 0 1.5px 0 rgba(30, 6, 2, 0.35); }
-.oss-cb-op { align-self: center; padding-bottom: 14px; font: 700 20px / 1 var(--font-display); color: color-mix(in srgb, var(--oss-mat-ink, var(--on-accent)) 55%, transparent); }
-.oss-cb-tally.is-lost .oss-cb-line b { opacity: 0.5; text-decoration: line-through 2px; }
+.oss-cb-q.is-two { gap: 0; }
+.oss-cb-q.is-two > b { flex-direction: column; align-items: center; justify-content: center; gap: 0; font-size: clamp(14px, calc(168cqi / max(var(--n, 1), 1)), 18px); }
+.oss-cb-q.is-damage > b { font-size: clamp(14px, calc(168cqi / max(var(--n, 1), 1)), 28px); }
+.oss-cb-q > b > i { font-style: normal; font-size: max(0.8em, 13px); color: var(--q-plus, #8f2216); }
+.oss-cb-q > small { font: 600 11.5px / 1 var(--font-label); letter-spacing: 0.02em; white-space: nowrap; color: color-mix(in srgb, var(--q-ink) 88%, transparent); }
+.oss-cb-q > small em { font-style: normal; }
+.oss-cb-q:active { transform: scale(0.97); }
+.oss-cb-q:focus-visible { outline: 2px solid var(--sel); outline-offset: 2px; }
+.oss-cb-op { font: 700 18px / 1 var(--font-display); color: var(--oss-mat-ink, var(--on-accent)); }
+/* encaissement : DÉGÂTS attend que les deux autres soient complets */
+.oss-cb-tally.is-counting .oss-cb-q.is-damage > b { opacity: 0; }
+
 .oss-cb-cap {
-  max-width: 100%; min-height: 20px; padding: 0 8px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
-  font: italic 500 var(--fs-13) / 1.5 var(--font); color: color-mix(in srgb, var(--oss-mat-ink, var(--on-accent)) 88%, transparent);
+  width: fit-content; max-width: 100%; height: 21px; margin: 3px auto 0; padding: 0 8px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: center;
+  font: 500 var(--fs-13) / 21px var(--font); color: var(--oss-mat-ink, var(--on-accent));
 }
-.oss-cb-cap.is-bad { color: #ffcdbd; font-style: normal; font-weight: 700; }
-.oss-cb-srcs {
-  display: flex; gap: 5px; max-width: 100%; min-height: 20px; overflow: hidden; white-space: nowrap;
-  mask-image: linear-gradient(90deg, #000 80%, transparent);
-}
-.oss-cb-src { flex: none; padding: 1px 8px; border-radius: 999px; background: rgba(30, 6, 2, 0.18); font: 500 12px / 1.4 var(--font-label); }
-.oss-cb-src i { font-style: normal; color: var(--sel); }
+.oss-cb-cap b { font-weight: 700; }
+/* nom de la combinaison, puis ce que l'encaissement ajoute : si la place manque, c'est le nom qui se coupe */
+.oss-cb-cap:has(> .oss-cb-more) { display: flex; justify-content: center; gap: 8px; }
+.oss-cb-combo { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.oss-cb-more { flex: none; }
+.oss-cb-cap b:is(.is-points, .is-mult) { padding: 0 5px; border-radius: 5px; font: 700 12.5px / 1.2 var(--font-display); background: #f4e8cf; color: #3b1a12; }
+.oss-cb-cap b.is-mult { background: #e9b44c; }
+.oss-cb-cap.is-bad { color: #ffcdbd; font-weight: 700; }
 
-/* Relance : les gains de la mise de côté montent au-dessus de la ligne, sans rien bloquer (combat.js, bump) */
-.oss-cb-tally { position: relative; }
-.oss-cb-bumps { position: absolute; inset: 0; z-index: 2; overflow: visible; pointer-events: none; }
-.oss-cb-bump {
-  position: absolute; top: -8px; white-space: nowrap; pointer-events: none;
-  font: 700 16px / 1 var(--font-display); letter-spacing: 0.01em;
-  color: var(--oss-mat-ink, var(--on-accent)); text-shadow: 0 1px 0 rgba(30, 6, 2, 0.45);
+/* ---------- L'en-tête du tour, à cheval sur le bord du plateau : à qui c'est ---------- */
+
+.oss-cb-turn { position: absolute; z-index: 3; left: 0; right: 0; top: 2px; display: grid; justify-items: center; pointer-events: none; animation: oss-cb-turn-in 260ms var(--ease) both; }
+.oss-cb-turn > span {
+  max-width: calc(100% - 40px); padding: 3px 15px 4px; border-radius: 7px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  font: 700 16px / 1.15 var(--font-display);
+  background: #fcf6ec; color: #3b1a12; box-shadow: 0 0 0 1.5px #3b1a12, 0 3px 7px rgb(20 6 2 / 0.32);
 }
-.oss-cb-bump.is-mult { color: var(--sel); }
-.oss-cb-bump.is-hot, .oss-cb-bump.is-grace {
-  top: -12px; padding: 2px 9px; border-radius: 999px; background: rgba(30, 6, 2, 0.32);
-  font: 600 12px / 1.3 var(--font-label); letter-spacing: 0.03em; text-shadow: none;
+.oss-cb-turn.is-foe > span { background: #3b1a12; color: #fcf6ec; box-shadow: 0 0 0 1.5px #fcf6ec, 0 0 0 3px #3b1a12, 0 3px 7px rgb(20 6 2 / 0.32); }
+@keyframes oss-cb-turn-in { from { opacity: 0; transform: translateY(-6px); } }
+
+/* ---------- Après l'échange : une ligne pour vous, une pour lui, jusqu'au prochain lancer (à la place de la devise) ---------- */
+
+.oss-cb-recap {
+  display: grid; gap: 3px; max-width: 100%; padding: 7px 12px 8px; border-radius: 9px; text-align: center; text-wrap: balance;
+  background: #fcf6ec; color: #3b1a12; box-shadow: 0 0 0 1.5px #3b1a12, 0 3px 8px rgb(20 6 2 / 0.3);
+  font: 500 var(--fs-15) / 1.3 var(--font);
 }
+.oss-cb-recap b { font-weight: 700; }
 
 /* ---------- Farkle avec une rune salvatrice : le choix, sur un cartouche de parchemin ---------- */
 
@@ -389,7 +407,7 @@ body[data-screen="ossuaire"][data-oss="combat"] #dice-layer { display: block; }
 }
 .oss-cb-over-card {
   display: flex; flex-direction: column; align-items: center; gap: 8px;
-  width: min(100%, 340px); padding: 18px 16px 14px;
+  width: min(100%, 340px); max-height: 100%; padding: 18px 16px 14px; overflow-y: auto; overscroll-behavior: contain;
   border-radius: 14px; background: var(--surface); color: var(--ink); text-align: center;
   box-shadow: inset 0 0 0 2px var(--ink), inset 0 0 0 5px var(--surface), inset 0 0 0 6px var(--line-2), 0 10px 26px rgba(30, 6, 2, 0.35);
 }
@@ -430,8 +448,11 @@ body[data-screen="ossuaire"][data-oss="combat"] #dice-layer { display: block; }
 .oss-cb-tok:active { transform: scale(0.96); }
 .oss-cb-tok:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .oss-cb-tok.is-idle { opacity: 0.55; }
-.oss-cb-tok.is-guard { color: var(--cb-givre); }
-.oss-cb-tok.is-grace { color: var(--gold); }
+/* Garde et Grâce : les plaques des pastilles qui y volent (css/ossuaire-fx.css), encre fixe : lisibles à tous les paliers */
+.oss-cb-tok.is-guard { --fill: #dbe8ef; color: #3b1a12; }
+.oss-cb-tok.is-grace { --fill: #f4e8cf; color: #3b1a12; }
+.oss-cb-tok.is-guard .icon { color: #3f5a69; }
+.oss-cb-tok.is-grace .icon { color: #7a5410; }
 .oss-cb-tok.is-rune { --fill: color-mix(in srgb, var(--accent) 12%, transparent); }
 .oss-cb-sep { flex: none; width: 1.5px; height: 26px; margin: 0 2px; background: var(--line); }
 .oss-cb-relic { flex: none; display: inline-flex; }
@@ -445,7 +466,7 @@ body[data-screen="ossuaire"][data-oss="combat"] #dice-layer { display: block; }
   padding: 8px 12px 12px; /* le bas sûr est posé par #shell (css/ossuaire-kit.css) */
   align-items: stretch;
 }
-.oss-cb-actions > .btn { min-height: 54px; min-width: 0; }
+.oss-cb-actions > .btn { min-height: 58px; min-width: 0; }
 .oss-cb-actions > .oss-cb-best {
   flex: 0 0 76px;
   padding: 4px 4px;
@@ -455,10 +476,8 @@ body[data-screen="ossuaire"][data-oss="combat"] #dice-layer { display: block; }
 }
 .oss-cb-actions > .oss-cb-best.btn { flex-direction: column; }
 .oss-cb-actions > .oss-cb-best .icon { width: 18px; height: 18px; }
-/* --n : longueur du libellé ; à cinq chiffres et plus, il rapetisse pour tenir dans le bouton */
-.oss-combat .oss-cb-actions { container-type: inline-size; }
-.oss-cb-actions > .oss-cb-bank { flex: 1.45 1 0; padding-inline: 4px; font-size: clamp(15px, 4.6vw, 19px); font-size: min(clamp(15px, 4.6vw, 19px), calc(80cqi / var(--n, 16))); white-space: nowrap; overflow: hidden; }
-.oss-cb-actions > .oss-cb-reroll { flex: 1 1 0; }
+.oss-cb-actions > .oss-cb-bank { flex: 1.45 1 0; padding-inline: 4px; white-space: nowrap; overflow: hidden; }
+.oss-cb-actions > .oss-cb-reroll { flex: 1 1 0; padding-inline: 4px; }
 .oss-cb-actions > .oss-cb-reroll.is-hot:not(:disabled) { --fill: color-mix(in srgb, var(--gold) 30%, transparent); }
 .oss-cb-actions .btn small { max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 /* « Lancer » : le bouton de l'hôte (game-roll), icône des dés à gauche, nombre de dés dessous */
@@ -466,32 +485,31 @@ body[data-screen="ossuaire"][data-oss="combat"] #dice-layer { display: block; }
 .oss-cb-roll > .icon { width: 26px; height: 26px; }
 .oss-cb-roll .btn-t small { font-size: 13.5px; }
 .oss-cb-actions.is-wait { justify-content: center; }
-.oss-cb-wait { display: grid; place-items: center; min-height: 54px; font: italic 500 var(--fs-15) / 1.3 var(--font); color: var(--muted); }
+.oss-cb-wait { display: grid; place-items: center; min-height: 58px; font: italic 500 var(--fs-15) / 1.3 var(--font); color: var(--muted); }
 
 /* ---------- Feuilles d'info (core.openModal, classe oss-cb-sheet) ---------- */
 
-.oss-cb-sheet .oss-cb-sub { margin: -4px 0 8px; font: 500 var(--fs-13) / 1.2 var(--font-label); color: var(--accent); }
-.oss-cb-dl { display: flex; flex-direction: column; margin: 0 0 8px; }
-.oss-cb-dl-row { display: grid; grid-template-columns: 96px minmax(0, 1fr); gap: 10px; padding: 8px 0; border-top: 1px solid var(--line); }
-.oss-cb-dl dt { font: 500 var(--fs-13) / 1.5 var(--font-label); color: var(--muted); }
-.oss-cb-dl dd { margin: 0; font-weight: 700; font-variant-numeric: tabular-nums lining-nums; }
-.oss-cb-dl dd small { display: block; font-weight: 500; font-size: var(--fs-13); color: var(--muted); }
 .oss-cb-h { margin: 16px 0 4px; font: 600 var(--fs-15) / 1.2 var(--font-label); color: var(--muted); }
-.oss-cb-list li { padding: 8px 0; border-top: 1px solid var(--line); }
-.oss-cb-list li.is-pending { opacity: 0.8; }
-.oss-cb-list p { margin-top: 2px; color: var(--muted); font-size: var(--fs-15); }
-.oss-cb-kind { font: 500 12.5px / 1 var(--font-label); color: var(--muted); }
-.oss-cb-formula-k { display: flex; gap: 14px; margin: -6px 0 10px; font: 500 12px / 1.2 var(--font-label); color: var(--muted); }
-.oss-cb-scope li { display: grid; gap: 1px; padding: 7px 0; border-top: 1px solid var(--line); }
-.oss-cb-scope b { font: 600 var(--fs-15) / 1.2 var(--font-label); color: var(--accent); }
-.oss-cb-scope span { font-size: var(--fs-15); line-height: 1.4; }
-.oss-cb-gain { float: right; margin-left: 8px; font-weight: 700; color: var(--gold); font-variant-numeric: tabular-nums lining-nums; }
-.oss-cb-formula { margin: 2px 0 8px; font: 700 30px / 1.1 var(--font-display); }
 .oss-cb-note { margin: 8px 0; font-size: var(--fs-15); color: var(--muted); }
-.oss-cb-plain li { padding: 3px 0; }
 .oss-cb-log li { padding: 4px 0; font-size: var(--fs-15); color: var(--muted); }
 .oss-cb-log li.t-good { color: var(--good); }
 .oss-cb-log li.t-bad, .oss-cb-log li.t-enemy { color: var(--bad); }
+
+/* détail du tour : une ligne par source, son gain dans sa couleur, le compteur juste après */
+.oss-cb-tl li { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(72px, auto); align-items: center; gap: 8px; min-height: 36px; padding: 4px 0; border-top: 1px solid var(--line); }
+.oss-cb-tl li:first-child { border-top: 0; }
+.oss-cb-tl-n { min-width: 0; font: 600 var(--fs-15) / 1.2 var(--font); overflow-wrap: anywhere; }
+.oss-cb-tl-n small { display: block; font: 500 12px / 1.2 var(--font-label); color: var(--muted); }
+.oss-cb-tl-g { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 3px; max-width: 128px; font-size: var(--fs-13); color: var(--muted); }
+.oss-cb-tl-g i { font-style: normal; text-align: right; }
+.oss-cb-tl-v { text-align: right; font-size: var(--fs-13); color: var(--muted); white-space: nowrap; }
+.oss-cb-tl-g b, .oss-cb-tl-sum b { padding: 1px 7px 2px; border-radius: 6px; font: 700 14px / 1.3 var(--font-display); white-space: nowrap; background: #fcf6ec; color: #3b1a12; box-shadow: 0 0 0 1px rgb(59 26 18 / 0.35); }
+.oss-cb-tl-sum { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 6px; margin: 10px 0 4px; padding-top: 12px; border-top: 1.5px solid var(--line-2); font: 700 18px / 1.2 var(--font-display); }
+.oss-cb-tl-sum b { font-size: 20px; }
+.oss-cb-tl-sum small { font: 500 var(--fs-13) / 1.2 var(--font-label); color: var(--muted); }
+:is(.oss-cb-tl-g, .oss-cb-tl-sum) b.is-points { background: #f4e8cf; }
+:is(.oss-cb-tl-g, .oss-cb-tl-sum) b.is-mult { background: #e9b44c; }
+:is(.oss-cb-tl-g, .oss-cb-tl-sum) b.is-damage { background: #a3261a; color: #fff4e6; }
 
 /* ---------- Petits écrans en hauteur, grand écran, mouvement réduit ---------- */
 
@@ -499,19 +517,29 @@ body[data-screen="ossuaire"][data-oss="combat"] #dice-layer { display: block; }
   .oss-combat { --cb-gap: 6px; }
   .oss-cb-intent { min-height: 50px; padding-block: 3px 5px; }
   .oss-cb-intent .oss-cb-intent-k { display: none; }
-  .oss-cb-term b { font-size: 22px; }
-  .oss-cb-term.is-total b { font-size: 26px; }
-  .oss-cb-row { min-height: 44px; }
+  .oss-cb-q { min-height: 49px; padding-block: 2px 3px; }
+  .oss-cb-row { min-height: 48px; }
+  /* le choix d'une rune (jusqu'à trois) tient sur le plateau */
+  .oss-cb-over { padding: 4px 14px; }
+  .oss-cb-over-card { gap: 6px; padding: 12px 14px; }
+  .oss-cb-over-card::before { display: none; }
+  .oss-cb-over-t { font-size: 27px; }
+  .oss-cb-over p { line-height: 1.25; }
+  .oss-cb-saves { gap: 6px; margin-top: 0; }
 }
 /* très petit téléphone (320 × 568) : le cuir garde ses dés ; marges du plateau resserrées au plus près des bosses */
 @media (max-height: 620px) {
   .oss-cb-table .oss-mat-in { padding: 31px 18px 27px; gap: 2px; }
-  .oss-cb-term { min-height: 44px; padding-block: 0; }
-  .oss-cb-cap, .oss-cb-srcs { min-height: 18px; line-height: 1.35; }
+  .oss-cb-q { min-height: 44px; gap: 0; padding-block: 1px 2px; }
+  .oss-cb-q.is-two > b { font-size: clamp(14px, calc(168cqi / max(var(--n, 1), 1)), 16px); }
+  .oss-cb-cap { height: 18px; margin-top: 2px; line-height: 18px; }
+  .oss-cb-turn > span { padding: 2px 12px 3px; font-size: 15px; }
+  .oss-cb-recap { padding: 4px 10px 5px; font-size: var(--fs-13); }
   .oss-combat .oss-cb-actions { padding-block: 6px 8px; }
 }
 /* … debout : l'ennemi à gauche sur toute la hauteur de la scène ; à sa droite, pastilles et intention, puis la plaque */
 @media (max-height: 620px) and (orientation: portrait) {
+  .oss-cb-over { bottom: calc(-48px - var(--cb-gap)); } /* … et sur la bande, dont les runes sont déjà dans le choix */
   .oss-cb-scene {
     --cb-s: clamp(96px, calc(0.31 * var(--cb-avail) - 72px), 132px);
     --cb-over: 0px;
@@ -543,8 +571,6 @@ body[data-screen="ossuaire"][data-oss="combat"] #dice-layer { display: block; }
   .oss-combat .oss-hud { margin-inline: -16px; }
   .oss-cb-scene { margin-inline: -16px; padding-inline: 16px; }
   .oss-cb-zone { --die: clamp(44px, 8.5vh, 72px); }
-  .oss-cb-term b { font-size: 32px; }
-  .oss-cb-term.is-total b { font-size: 40px; }
 }
 /* téléphone couché : deux colonnes, le tapis à droite sur toute la hauteur ; à gauche, le HUD, la scène (toute la
    hauteur qui reste : l'ennemi y est debout, au centre), la bande et la barre */
@@ -571,7 +597,8 @@ body[data-screen="ossuaire"][data-oss="combat"] #dice-layer { display: block; }
   .oss-cb-zone { --die: clamp(44px, 11vh, 52px); }
 }
 @media (prefers-reduced-motion: reduce) {
-  .oss-cb-fill, .oss-cb-shieldbar { transition: none; }
+  .oss-cb-bar > i:not(.oss-cb-notch) { transition: none; }
+  .oss-cb-turn { animation: none; }
   .oss-cb-over { animation: none; }
   .oss-cb-foe-hit, .oss-cb-intent, .oss-cb-cell, .oss-cb-tok { transition: none; }
 }

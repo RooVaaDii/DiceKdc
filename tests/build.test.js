@@ -35,6 +35,12 @@ test('L’Ossuaire n’est pas dans le paquet de départ, la Campagne si', () =>
   assert.ok(js(A).some((f) => f.startsWith('ossuaire-')));
 });
 
+test('le service worker télécharge d’abord les images des premiers écrans, puis le reste', () => {
+  const list = JSON.parse(/\bMAY\s*=\s*(\{[^}]*\})/.exec(readFileSync(join(A, 'dist/sw.js'), 'utf8'))[1].replace(/([{,])([\w$]+):/g, '$1"$2":'));
+  const dirs = Object.keys(list).filter((f) => f.startsWith('img/')).map((f) => f.split('/')[1]);
+  assert.deepEqual([...new Set(dirs)], ['modes', 'heads', 'bank', 'taunts', 'camp']);
+});
+
 test('le Worker reçoit tout ce qu’il importe', () => {
   for (const f of ['index.js', 'online.js', 'valid.js', 'campaign/data.js', 'online/referee.js']) assert.ok(readFileSync(join(A, 'worker', f), 'utf8').length, f);
 });

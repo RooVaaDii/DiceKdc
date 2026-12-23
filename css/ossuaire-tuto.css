@@ -8,8 +8,9 @@
                        d'encre et de crème, lys aux bosses et aux coins. Dedans (.oss-tuto-scene) :
                          .oss-tuto-dice   dés d'os du kit (.oss-die), gardés : anneau --sel
                          .oss-tuto-icons  dessins du mode (art.js) et icônes de l'app, une légende en petites capitales
-                         .oss-tuto-calc   ligne de calcul « 600 × 2 = 1 200 » en Taverne Fraktur, chaque terme nommé
-     .oss-tuto-card    titre (Taverne Fraktur) et texte court (Alegreya)
+                         .oss-tuto-calc   ligne de calcul « 600 × 2 = 1 200 » en Taverne Fraktur, chaque terme nommé ;
+                         .oss-tuto-cap    la précision d'un exemple, dessous
+     .oss-tuto-card    titre (Taverne Fraktur) et une ou deux phrases (.oss-tuto-text, Alegreya, 140 caractères au plus)
      .oss-tuto-pager   lys de la série (rouille : la carte lue), bouton « Carte précédente »
      .sheet-actions    « Passer » et « Suivant », ou « Compris » ; puis .oss-tuto-off « Ne plus afficher les tutos »
    La feuille reste sur papier clair à tous les paliers (comme les autres feuilles du mode).
@@ -37,6 +38,7 @@
   container-type: inline-size;
   color: var(--on-accent);
 }
+.oss-tuto-sheet .oss-tuto-stage { height: clamp(148px, 24vh, 192px); margin-bottom: 16px; }
 .oss-tuto-frame { position: absolute; inset: 0; z-index: 0; pointer-events: none; }
 .oss-tuto-frame svg { display: block; width: 100%; height: 100%; overflow: visible; }
 .oss-tuto-scene {
@@ -94,13 +96,20 @@
   padding-top: clamp(2px, 1cqw, 6px);
 }
 
+/* la précision d'un exemple (« Un ennemi de 2 000 PV ») */
+.oss-tuto-cap { font: 500 var(--fs-13) / 1.2 var(--font-label); letter-spacing: 0.02em; color: rgba(253, 246, 234, 0.86); }
+
 /* ---------- Texte ---------- */
 
 .oss-tuto-title { margin: 0 0 8px; }
+/* tuto du Farkle (js/ui/tuto.js, hors du mode) : même carte, deux paragraphes */
 .oss-tuto-text { max-width: 60ch; }
 .oss-tuto-text p { margin: 0 0 8px; font-size: var(--fs-17); line-height: 1.45; color: var(--ink); }
 .oss-tuto-text p + p { color: var(--muted); }
 .oss-tuto-text b { font-weight: 700; color: var(--ink); }
+/* carte de l'Ossuaire : une ou deux phrases, en grand */
+p.oss-tuto-text { max-width: 34ch; margin: 0 0 8px; font: 400 20px / 1.4 var(--font); color: var(--ink); text-wrap: pretty; }
+p.oss-tuto-text b { font-weight: 800; }
 
 /* ---------- Suite des cartes ---------- */
 
@@ -135,11 +144,22 @@
 @media (max-height: 700px) {
   .oss-tuto-top { min-height: 36px; }
   .oss-tuto-stage { height: clamp(104px, 19vh, 128px); margin-bottom: 10px; }
+  .oss-tuto-sheet .oss-tuto-stage { height: clamp(128px, 22vh, 150px); margin-bottom: 12px; }
   .oss-tuto-scene { padding: 28px clamp(16px, 6cqw, 20px) 24px; }
   .oss-tuto-dice .oss-die.is-md { --die: clamp(26px, 9.5cqw, 38px); }
   .oss-tuto-title { font-size: 24px; margin-bottom: 6px; }
   .oss-tuto-text p { font-size: var(--fs-15); line-height: 1.4; margin-bottom: 6px; }
+  p.oss-tuto-text { font-size: 18px; margin-bottom: 6px; }
   .oss-tuto-pager { margin-top: 0; }
   .oss-tuto .sheet-actions { margin-top: 6px; }
   .oss-tuto-off.btn { margin-top: 0; }
+}
+
+/* téléphone couché (le combat s'y joue) : la vignette à gauche, la phrase et les boutons à droite, sans défiler */
+@media (max-height: 480px) and (min-width: 560px) {
+  .oss-tuto-sheet .oss-tuto { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); column-gap: 20px; }
+  .oss-tuto-sheet .oss-tuto > * { grid-column: 2; }
+  .oss-tuto-sheet .oss-tuto > .oss-tuto-top { grid-column: 1 / -1; min-height: 30px; }
+  .oss-tuto-sheet .oss-tuto > .oss-tuto-stage { grid-column: 1; grid-row: 2 / span 4; align-self: center; height: 160px; margin: 0; }
+  .oss-tuto-sheet .oss-tuto > .oss-tuto-off { justify-self: center; }
 }

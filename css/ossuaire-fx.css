@@ -1,9 +1,8 @@
 /* =============================================================================
-   L'Ossuaire : annonces du combat (js/ui/ossuaire/fx.js), dans la langue de l'hôte :
-     ruban à pans repliés et bannière sur sa barre  → js/ui/intro.js, css/app.css .intro
-     médaillon et plaque crème                       → js/ui/bank-fx.js, css/app.css .bank-fx
-     fanion suspendu, fleur de lys                   → pennant(), lys() de js/ui/art.js
-     cartel à queue d'aronde                         → frameHtml('banner') de js/ui/art.js
+   L'Ossuaire : ce qui bouge pendant un tour de combat (js/ui/ossuaire/fx.js).
+     .oss-fx-m      gains : lumière sur la source, étiquette, pastilles qui entrent dans le compteur, coup qui part
+     .oss-fx        deux annonces seulement : ruban déchiré du Farkle, grande bannière (js/ui/intro.js)
+   Une couleur par grandeur, la même que les blocs du compteur (css/ossuaire-combat.css, .oss-cb-q).
    Encre #3b1a12, crème #fcf6ec, rouille #a8341f, or #e3a43b ; Taverne Fraktur pour les noms et les chiffres,
    Alegreya SC pour les petites étiquettes.
    Calque : fixe sur <body>, z-index 45 : au-dessus de #dice-layer (1) et de #die-ghosts (40), sous #sheet (50).
@@ -15,7 +14,6 @@
   pointer-events: none; user-select: none;
   color: var(--ink);
   max-width: calc(100vw - 16px);
-  --oss-fx-gold: #9a6a12;
   --oss-fx-sang: #a3261a;
 }
 .oss-fx * { pointer-events: none; }
@@ -43,80 +41,47 @@
 .oss-fx-rib-art { filter: drop-shadow(0 5px 8px rgba(48, 10, 4, 0.3)); }
 .oss-fx-rib-t text { font: 700 38px var(--font-display); letter-spacing: 0.01em; }
 
-/* ---------- Combinaison ---------- */
+/* ---------- Gains : de la source au compteur ----------
+   Les nœuds sont posés à leur place finale ; fx.js n'anime que transform et opacity. */
 
-.oss-fx-combo { width: min(290px, calc(100vw - 24px)); }
-.oss-fx-combo .oss-fx-rib { transform-origin: 50% 50%; animation: oss-fx-unfurl 380ms var(--ease) both; }
-.oss-fx-combo .oss-fx-plaque { width: max-content; animation: oss-fx-up 280ms var(--ease) 240ms both; }
-.oss-fx-g { display: inline-flex; align-items: baseline; gap: 5px; font: 500 var(--fs-15) / 1.2 var(--font-label); letter-spacing: 0.02em; color: var(--muted); white-space: nowrap; }
-.oss-fx-g b { font: 700 26px / 1 var(--font-display); font-variant-numeric: tabular-nums lining-nums; color: var(--ink); }
-.oss-fx-g.is-mult b { color: var(--oss-fx-gold); }
-.oss-fx-sep { width: 13px; height: 13px; align-self: center; flex: none; }
+.oss-fx-m { position: fixed; z-index: 45; left: 0; top: 0; pointer-events: none; user-select: none; will-change: transform, opacity; }
 
-/* ---------- Étape du calcul : cartel à queue d'aronde ---------- */
+/* la source s'allume : un anneau de lumière, forme fixe */
+.oss-fx-lamp { border-radius: 11px; box-shadow: 0 0 0 2px var(--fx-lamp, #ffe9a8), 0 0 14px 4px color-mix(in srgb, var(--fx-lamp, #ffe9a8) 70%, transparent), inset 0 0 12px color-mix(in srgb, var(--fx-lamp, #ffe9a8) 45%, transparent); }
+.oss-fx-lamp:is(.is-hp, .is-foe) { --fx-lamp: #ffb59c; }
+.oss-fx-lamp.is-poison { --fx-lamp: #bfe0cd; }
+.oss-fx-lamp:is(.is-guard, .is-shield) { --fx-lamp: #cfe4f0; }
 
-.oss-fx-step {
-  display: flex; align-items: center; gap: 10px;
-  min-width: 200px; max-width: calc(100vw - 24px); min-height: 54px;
-  padding: 7px 40px 7px 14px;
-  filter: drop-shadow(0 4px 8px rgba(48, 10, 4, 0.28));
-  animation: oss-fx-slide 260ms var(--ease) both;
+.oss-fx-gain {
+  display: flex; align-items: center; gap: 6px; width: max-content; max-width: calc(100vw - 12px);
+  padding: 4px 5px 5px 11px; border-radius: 9px;
 }
-.oss-fx-step-frame { position: absolute; inset: 0; z-index: 0; }
-.oss-fx-step-frame svg { display: block; width: 100%; height: 100%; overflow: visible; }
-.oss-fx-step > :not(.oss-fx-step-frame) { position: relative; z-index: 1; }
-.oss-fx-ico { flex: none; width: 30px; height: 30px; display: grid; place-items: center; }
-.oss-fx-ico svg { width: 100%; height: 100%; }
-.oss-fx-step-t { display: flex; flex-direction: column; min-width: 0; }
-.oss-fx-step-l { font: 500 var(--fs-15) / 1.15 var(--font-label); letter-spacing: 0.02em; color: var(--ink); overflow-wrap: anywhere; }
-.oss-fx-step-v { font: 700 23px / 1.05 var(--font-display); font-variant-numeric: tabular-nums lining-nums; color: var(--ink); }
-.oss-fx-step.tone-mult .oss-fx-step-v { color: var(--oss-fx-gold); }
-.oss-fx-step.tone-xmult .oss-fx-step-v { color: var(--accent); }
-.oss-fx-step .oss-fx-ico { animation: oss-fx-pop 300ms cubic-bezier(0.3, 1.6, 0.5, 1) 120ms both; }
-
-/* ---------- Dégâts : sceau de cire ---------- */
-
-.oss-fx-dmg { display: grid; justify-items: center; width: 104px; }
-.oss-fx-dmg.is-crit { width: 132px; }
-.oss-fx-seal, .oss-fx-dmg-n { grid-area: 1 / 1; }
-.oss-fx-seal { width: 100%; height: auto; overflow: visible; filter: drop-shadow(0 5px 8px rgba(48, 10, 4, 0.4)); animation: oss-fx-stamp 400ms cubic-bezier(0.3, 1.6, 0.5, 1) both; }
-.oss-fx-dmg-n {
-  align-self: center; margin-top: 6px;
-  font: 700 32px / 1 var(--font-display); font-variant-numeric: tabular-nums lining-nums;
-  color: #fff4e6; text-shadow: 0 2px 0 rgba(59, 10, 4, 0.75);
-  white-space: nowrap;
-  animation: oss-fx-stamp 400ms cubic-bezier(0.3, 1.6, 0.5, 1) 60ms both;
+.oss-fx-gain-l {
+  position: static; display: flex; align-items: baseline; gap: 6px; min-width: 0;
+  font: 600 var(--fs-15) / 1.2 var(--font-label); color: #3b1a12;
 }
-.oss-fx-dmg.is-crit .oss-fx-dmg-n { font-size: 40px; }
-.oss-fx-dmg.is-crit .oss-fx-seal { animation: oss-fx-stamp 420ms cubic-bezier(0.3, 1.6, 0.5, 1) both, oss-fx-shake 380ms ease-in-out 420ms; }
-.oss-fx-dmg-c, .oss-fx-dmg-ab {
-  margin-top: 4px; padding: 3px 10px 4px; border-radius: 8px; white-space: nowrap;
-  background: var(--ink); color: #f3d79a;
-  font: 600 var(--fs-13) / 1.2 var(--font-label); letter-spacing: 0.03em;
-  animation: oss-fx-up 240ms var(--ease) 300ms both;
-}
-.oss-fx-dmg-ab { background: rgba(252, 246, 236, 0.96); color: var(--muted); box-shadow: inset 0 0 0 1.2px rgba(59, 26, 18, 0.45); white-space: normal; text-align: center; max-width: calc(100vw - 24px); }
+.oss-fx-gain-l > span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.oss-fx-gain-l > i { font: 500 var(--fs-13) / 1.2 var(--font); white-space: nowrap; color: #74513f; }
+/* le fond de l'étiquette vit avec son texte : il s'efface pendant que les pastilles partent */
+.oss-fx-gain-l::before { content: ""; position: absolute; inset: 0; z-index: -1; border-radius: 9px; background: #fcf6ec; box-shadow: 0 0 0 1.5px #3b1a12, 0 4px 10px rgb(20 6 2 / 0.4); }
 
-/* ---------- Encaissement : Points × Mult, puis le médaillon des dégâts ---------- */
-
-.oss-fx-bank { display: flex; flex-direction: column; align-items: center; gap: 8px; width: min(280px, calc(100vw - 24px)); }
-.oss-fx-eq {
-  display: flex; align-items: center; justify-content: center; gap: 10px;
-  padding: 6px 18px 7px; border-radius: 10px;
-  background: rgba(252, 246, 236, 0.96);
-  box-shadow: inset 0 0 0 1.5px rgba(59, 26, 18, 0.55), inset 0 0 0 4px rgba(252, 246, 236, 0.96), inset 0 0 0 5px rgba(168, 52, 31, 0.35), 0 4px 14px rgba(48, 10, 4, 0.32);
-  animation: oss-fx-up 260ms var(--ease) both;
+.oss-fx-pill {
+  position: relative; flex: none; display: inline-flex; align-items: center; gap: 3px; padding: 2px 8px 3px; border-radius: 7px; white-space: nowrap;
+  font: 700 17px / 1.2 var(--font-display); font-variant-numeric: tabular-nums lining-nums;
+  background: #fcf6ec; color: #3b1a12; box-shadow: 0 0 0 1.5px #3b1a12;
 }
-.oss-fx-eq > span { display: flex; flex-direction: column; align-items: center; }
-.oss-fx-eq b { font: 700 28px / 1 var(--font-display); font-variant-numeric: tabular-nums lining-nums; }
-.oss-fx-eq i { font: 500 12.5px / 1.2 var(--font-label); font-style: normal; letter-spacing: 0.04em; color: var(--muted); }
-.oss-fx-eq-m b { color: var(--oss-fx-gold); }
-.oss-fx-eq-x { font: 700 24px / 1 var(--font-display); color: var(--accent); animation: oss-fx-pop 260ms cubic-bezier(0.3, 1.6, 0.5, 1) 200ms both; }
-.oss-fx-eq-m { animation: oss-fx-up 240ms var(--ease) 320ms both; }
-.oss-fx-medal { position: relative; display: grid; place-items: center; width: 136px; aspect-ratio: 1; animation: oss-fx-stamp 440ms cubic-bezier(0.3, 1.6, 0.5, 1) 540ms both; }
-.oss-fx-medal-art { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; filter: drop-shadow(0 6px 10px rgba(48, 10, 4, 0.38)); }
-.oss-fx-medal-n { position: relative; margin-top: -6px; font: 700 38px / 1 var(--font-display); font-variant-numeric: tabular-nums lining-nums; color: #fff4e6; text-shadow: 0 2px 0 rgba(59, 10, 4, 0.7); white-space: nowrap; }
-.oss-fx-medal-k { position: absolute; bottom: 30%; font: 600 12.5px / 1 var(--font-label); letter-spacing: 0.06em; color: rgba(253, 246, 234, 0.85); }
+.oss-fx-pill .oss-fx-gly { width: 16px; height: 16px; flex: none; }
+.oss-fx-pill.is-points { background: #f4e8cf; }
+.oss-fx-pill.is-mult { background: #e9b44c; }
+.oss-fx-pill:is(.is-damage, .is-foe, .is-hp) { background: #a3261a; color: #fff4e6; }
+.oss-fx-pill.is-up { background: #2e6a37; color: #fff4e6; }
+.oss-fx-pill.is-poison { background: #d5e4d9; }
+.oss-fx-pill:is(.is-shield, .is-guard) { background: #dbe8ef; }
+.oss-fx-pill:is(.is-force, .is-curse) { background: #3b1a12; color: #fcf6ec; box-shadow: 0 0 0 1.5px #fcf6ec, 0 0 0 3px #3b1a12; }
+
+.oss-fx-ghost > .oss-fx-pill { font-size: 24px; padding: 3px 12px 4px; }
+.oss-fx-ghost.is-lost > .oss-fx-pill { background: #d9ccb6; color: #6b2a1c; }
+.oss-fx-strike > .oss-fx-pill { font-size: 25px; padding: 3px 13px 5px; box-shadow: 0 0 0 1.5px #3b1a12, 0 0 0 3.5px #fcf6ec, 0 5px 12px rgb(20 6 2 / 0.5); }
 
 /* ---------- Farkle : le ruban se déchire et retombe ---------- */
 
@@ -127,40 +92,6 @@
 .oss-fx-half.is-r { animation: oss-fx-tear-r 420ms var(--ease) 520ms both; }
 .oss-fx-rib-t.is-farkle { animation: oss-fx-dim 420ms var(--ease) 520ms both; }
 .oss-fx-plaque.is-lost { width: max-content; font: 500 var(--fs-15) / 1.3 var(--font); color: var(--oss-fx-sang); animation: oss-fx-up 260ms var(--ease) 640ms both; }
-
-/* ---------- Coup de l'ennemi : fanion qui tombe, plaque ---------- */
-
-.oss-fx-enemy { display: flex; flex-direction: column; align-items: center; width: min(300px, calc(100vw - 24px)); }
-.oss-fx-pennant { width: 66px; height: auto; overflow: visible; transform-origin: 50% 0; filter: drop-shadow(0 5px 8px rgba(48, 10, 4, 0.35)); animation: oss-fx-swing 520ms var(--ease) both; }
-.oss-fx-plaque.is-enemy { flex-direction: column; align-items: center; gap: 1px; margin-top: -6px; padding: 7px 18px 8px; animation: oss-fx-up 260ms var(--ease) 260ms both; }
-.oss-fx-en-t { font: 700 22px / 1.1 var(--font-display); color: var(--ink); }
-.oss-fx-en-s { font: 500 var(--fs-13) / 1.2 var(--font-label); letter-spacing: 0.03em; color: var(--muted); }
-.oss-fx-en-c { font: 700 28px / 1.05 var(--font-display); font-variant-numeric: tabular-nums lining-nums; color: var(--oss-fx-sang); animation: oss-fx-stamp 360ms cubic-bezier(0.3, 1.6, 0.5, 1) 420ms both; }
-.oss-fx-enemy:is(.is-guard, .is-heal, .is-enrage) .oss-fx-en-c { color: var(--ink); }
-
-/* ---------- Effet d'état : jeton héraldique et sa ligne ---------- */
-
-.oss-fx-status {
-  display: flex; align-items: center; gap: 10px;
-  max-width: calc(100vw - 24px);
-  padding: 6px 16px 6px 6px; border-radius: 30px 12px 12px 30px;
-  background: rgba(252, 246, 236, 0.96);
-  box-shadow: inset 0 0 0 1.5px rgba(59, 26, 18, 0.55), 0 4px 12px rgba(48, 10, 4, 0.3);
-  animation: oss-fx-rise 300ms var(--ease) both;
-}
-.oss-fx-token {
-  flex: none; display: grid; place-items: center; width: 42px; height: 42px; border-radius: 50%;
-  background: #f4e5cb; box-shadow: inset 0 0 0 2px var(--ink), inset 0 0 0 4.5px #f4e5cb, inset 0 0 0 5.5px rgba(168, 52, 31, 0.45);
-  animation: oss-fx-pop 320ms cubic-bezier(0.3, 1.6, 0.5, 1) 80ms both;
-}
-.oss-fx-token .oss-fx-gly { width: 26px; height: 26px; }
-.oss-fx-st-t { display: flex; flex-direction: column; min-width: 0; }
-.oss-fx-st-t b { font: 600 var(--fs-15) / 1.15 var(--font-label); letter-spacing: 0.02em; color: var(--ink); overflow-wrap: anywhere; }
-.oss-fx-st-t i { font: 700 24px / 1.05 var(--font-display); font-style: normal; font-variant-numeric: tabular-nums lining-nums; color: var(--ink); }
-.oss-fx-status:is(.is-poison, .is-thorns) .oss-fx-st-t i { color: var(--oss-fx-sang); }
-.oss-fx-status.is-poison .oss-fx-st-t b { color: #3c5649; }
-.oss-fx-status:is(.is-regen, .is-heal, .is-vampiric) .oss-fx-st-t i { color: var(--good); }
-.oss-fx-status:is(.is-shield, .is-guard) .oss-fx-st-t i { color: #3f5a6a; }
 
 /* ---------- Grande bannière ---------- */
 
@@ -184,11 +115,6 @@
 
 @keyframes oss-fx-unfurl { from { transform: scaleX(0.6); opacity: 0; } }
 @keyframes oss-fx-up { from { transform: translateY(8px); opacity: 0; } }
-@keyframes oss-fx-rise { from { transform: translateY(12px); opacity: 0; } }
-@keyframes oss-fx-slide { from { transform: translateX(-14px); opacity: 0; } }
-@keyframes oss-fx-pop { from { transform: scale(0.5); opacity: 0; } }
-@keyframes oss-fx-stamp { 0% { transform: scale(1.8); opacity: 0; } 60% { opacity: 1; } 100% { transform: none; } }
-@keyframes oss-fx-shake { 0%, 100% { translate: 0; } 20% { translate: -4px 1px; } 40% { translate: 4px -1px; } 60% { translate: -3px 0; } 80% { translate: 2px 1px; } }
 @keyframes oss-fx-swing { from { transform: translateY(-40%) rotate(-4deg); opacity: 0; } }
 @keyframes oss-fx-sag { 0% { transform: translateY(-24px) scale(0.88); opacity: 0; } 55% { transform: translateY(6px) scale(1.02, 0.96); opacity: 1; } 75% { transform: translateY(-2px); } }
 @keyframes oss-fx-tear-l { to { transform: translate(-7px, 5px) rotate(-5deg); } }
