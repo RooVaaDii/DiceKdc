@@ -32,10 +32,11 @@ function trophyBlock(g, core, ranks, trophies) {
       const d = trophies.of(p);
       if (!d || !Number.isFinite(d.delta)) return '';
       const dir = d.delta > 0 ? 'up' : d.delta < 0 ? 'down' : '';
-      const from = Number.isFinite(d.before) ? d.before : d.after - d.delta;
+      const after = Number(d.after) || 0;
+      const from = Number.isFinite(d.before) ? d.before : after - d.delta;
       return `<li class="row tr-evo ${dir}">
-        <span class="row-main">${esc(p.name)}${d.xp > 0 ? `<small class="tr-xp">dont +${d.xp} d’expérience</small>` : ''}</span>
-        <span class="row-end tr-path num" aria-label="${fmt(from)} à ${fmt(d.after)} trophées">${core.ico('trophy', 'troph-ico')}<span class="tr-from">${fmt(from)}</span><span class="tr-arrow" aria-hidden="true">›</span><b class="tr-to" data-from="${from}" data-to="${d.after}">${fmt(d.after)}</b><span class="pill rk-delta ${dir}">${core.signed(d.delta)}</span></span>
+        <span class="row-main">${esc(p.name)}${d.xp > 0 ? `<small class="tr-xp">dont +${Number(d.xp)} d’expérience</small>` : ''}</span>
+        <span class="row-end tr-path num" aria-label="${fmt(from)} à ${fmt(after)} trophées">${core.ico('trophy', 'troph-ico')}<span class="tr-from">${fmt(from)}</span><span class="tr-arrow" aria-hidden="true">›</span><b class="tr-to" data-from="${from}" data-to="${after}">${fmt(after)}</b><span class="pill rk-delta ${dir}">${core.signed(d.delta)}</span></span>
       </li>`;
     })
     .join('');
@@ -43,9 +44,10 @@ function trophyBlock(g, core, ranks, trophies) {
   return `<section class="stack over-troph" style="--gap:8px"><h2 class="over-h">Trophées</h2><ul class="list">${rows}</ul>${trophies.note ? `<p class="hint over-note">${trophies.note}</p>` : ''}</section>`;
 }
 
-export function render(g, core) {
+export function render(state, core) {
+  const g = G.tidy(state); // état reçu d'une table : sûr à écrire dans du HTML
   if (isOnlineOver(core, g)) return onlineOverHtml(g, core);
-  const { esc, fmt, plural } = core;
+  const { esc, fmt } = core;
   const ranks = G.ranking(g.players);
   const winners = g.winners.map((i) => esc(g.players[i].name));
   const tie = winners.length > 1;
@@ -59,7 +61,7 @@ export function render(g, core) {
         <span class="rk-pos num">${p.rank}</span>
         ${headHtml(core.headOf(p), `rk-head${p.rank === 1 ? ' on' : ''}`)}
         <span class="row-main"><span class="rk-name">${p.bot ? `${core.ico('bot', 'rk-bot')} ` : ''}${esc(p.name)}</span>
-          <span class="row-sub rk-stats">Moyenne ${fmt(G.average(p))} par tour, meilleur tour ${fmt(p.bestTurn)}, ${plural(p.farkles, 'tour')} à vide</span></span>
+          <span class="row-sub rk-stats">Moyenne ${fmt(G.average(p))} par tour, meilleur tour ${fmt(p.bestTurn)}, rien ne marque ${Number(p.farkles) || 0} fois</span></span>
         <span class="row-end"><span class="rk-score score-pts">${fmt(p.score)}</span></span>
       </li>`;
     })
@@ -77,7 +79,7 @@ export function render(g, core) {
     <button class="btn btn-ghost over-undo" type="button" data-act="undo" ${core.canUndo() ? '' : 'disabled'} style="margin-top:8px">${core.ico('undo')}Annuler le dernier coup</button>
     <div class="action-bar over-actions">
       <button class="btn btn-secondary over-new" type="button" data-act="over-new" aria-label="Fermer et revenir à l'accueil">${core.ico('close')}Fermer</button>
-      <button class="btn btn-primary over-rematch" type="button" data-act="over-rematch">Revanche</button>
+      <button class="btn btn-primary over-rematch" type="button" data-act="over-rematch">Revanche<small>${esc(g.players[G.rematchStarter(g)].name)} commence</small></button>
     </div>
   </main>`;
 }

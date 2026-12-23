@@ -104,7 +104,7 @@ export const BEST_DEPTH_VICTORY = 4;
  * Reconstruit un MetaState v2 valide à partir de n'importe quoi (JSON lu sur disque).
  * Migration v1 → v2 : les champs absents prennent leur valeur par défaut.
  */
-function sanitizeMeta(raw) {
+export function sanitizeMeta(raw) {
     const meta = defaultMeta();
     if (!raw || typeof raw !== 'object' || Array.isArray(raw))
         return meta;
@@ -148,6 +148,18 @@ export function canBuyUnlock(meta, unlockId) {
     if ((def.requires ?? []).some((req) => !isUnlocked(meta, req)))
         return false;
     return meta.cendresBank >= def.cost;
+}
+/**
+ * Ce que permet la banque : `buyable` (achetables maintenant, le plus cher d'abord) et, si rien ne l'est,
+ * `next` { def, missing } : le moins cher dont les prérequis sont remplis. `next` est null quand tout est acquis.
+ */
+export function unlockGoal(meta) {
+    const open = Object.values(UNLOCKS)
+        .filter((u) => !isUnlocked(meta, u.id) && (u.requires ?? []).every((r) => isUnlocked(meta, r)))
+        .sort((a, b) => a.cost - b.cost);
+    const buyable = open.filter((u) => canBuyUnlock(meta, u.id)).reverse();
+    const next = !buyable.length && open.length ? { def: open[0], missing: open[0].cost - meta.cendresBank } : null;
+    return { buyable, next };
 }
 /** Achète un déblocage (cendres de la banque) et sauvegarde. false si impossible. */
 export function buyUnlock(meta, unlockId) {
@@ -289,6 +301,8 @@ export function availableStartBiomes(meta) {
     }
     return out;
 }
+/** Toute première descente : la préparation est sautée. L'autre héritage ouvert d'office se choisit dès la deuxième. */
+export const firstDescent = (meta) => !(meta.runs > 0) && !(meta.cercleMax > 0) && !meta.unlocked.length;
 /** Fusionne run.seen dans meta.seen (sans doublon). Tolère une méta ou une run sans codex. */
 export function recordSeen(meta, run) {
     meta.seen ??= { relics: [], dice: [], enemies: [] };

@@ -13,7 +13,7 @@ import core, { configure, restore, joinInvite, loadProfiles, getGame, testMode, 
 import * as setupView from './ui/setup.js';
 import * as draftView from './ui/draft.js';
 import * as campView from './ui/campaign.js';
-import * as ossView from './ui/ossuaire.js';
+import * as ossView from './ui/ossuaire-porte.js';
 import * as overView from './ui/over.js';
 import * as tableView from './ui/table.js';
 import * as rankingView from './ui/ranking.js';
@@ -48,6 +48,7 @@ const ACTIONS = {};
 function mergeActions() {
   for (const k of Object.keys(ACTIONS)) delete ACTIONS[k];
   for (const v of [gameView, setupView, draftView, campView, overView, tableView, rankingView, rulesView, profileView, meView, modals, onlineView, taunts, ossView]) Object.assign(ACTIONS, v.actions ?? {});
+  Object.assign(ACTIONS, ossView.modeActions());
 }
 
 /* ------------------------------------------------------------------ */
@@ -145,7 +146,10 @@ function botDelay(g) {
   if (g.phase === 'draft') return Math.max(1100, draftView.busyUntil() - now + 900);
   // 2-2, 4-4, 6-6 au premier lancer : laisser aux joueurs le temps de crier « Trou de bite »
   if (G.canTdb(g) && g.virtual) return Math.max(4200, air + 3000);
-  // une paire sur les 3 derniers dés : le temps de crier « Fion »
+  // 3 derniers dés, avec ou sans paire : le même temps pour crier « Fion » (l'attente ne dit rien du lancer)
+  const cry = BOT.fionWait(g);
+  if (cry) return Math.max(cry + 1000, air + cry);
+  // campagne : une paire sur les 3 derniers dés
   if (G.canFion(g) && g.virtual) return Math.max(2800, air + 1800);
   // choix des dés : le premier peu après l'arrêt des dés, les suivants à la file, puis on garde aussitôt
   const next = BOT.nextMove(g)?.fn;
@@ -236,10 +240,10 @@ function announce(ev) {
     else farkleFx({ points: ev.points ?? 0, name });
   } else if (ev.type === 'hot' || ev.type === 'keep') {
     if (ev.type === 'hot') core.vibrate(40);
-    say(comboLine(ev), { tone: 'accent', sub: ev.type === 'hot' ? 'Main chaude : relancez tous les dés' : '' });
+    say(comboLine(ev), { tone: 'accent', sub: ev.type === 'hot' ? `Main chaude : ${game.campaign ? 'relancez' : 'relance'} tous les dés` : '' });
   } else if (ev.type === 'draft-next') {
     const seated = core.mySeat() != null || core.live.takenByOthers().size > 0;
-    say(`À ${name} de tirer`, { sub: seated ? '5 pouvoirs, gardez-en 3.' : "Passez-lui l'appareil : 5 pouvoirs, gardez-en 3.", ms: 2600, now: true });
+    say(`À ${name} de tirer`, { sub: seated ? '5 pouvoirs, garde-en 3.' : "Passe-lui l'appareil : 5 pouvoirs, garde-en 3.", ms: 2600, now: true });
   } else if (ev.type === 'draft-done') {
     say('Que la partie commence', { sub: `${name} lance les dés.`, ms: 2000, now: true });
   } else if (ev.type === 'draft-reroll') {
@@ -480,7 +484,7 @@ document.addEventListener('submit', (e) => {
     meView.submit(e.target, core);
     return onlineView.afterMe(core);
   }
-  if (form === 'pro-rename') {
+  if (form === 'pro-rename' || form === 'pro-code') {
     e.preventDefault();
     return profileView.submit(e.target, core);
   }
@@ -610,6 +614,9 @@ if (testMode) {
     },
     act: (fn, ...args) => core.act(fn, ...args),
     core,
+    /** Moteur et bots : les scripts de test n'ont pas à les importer (fichiers sans nom fixe une fois l'app construite). */
+    G,
+    BOT,
     /** Changements de page et geste retour (js/ui/nav.js). */
     get nav() {
       return nav.state();
@@ -633,6 +640,51 @@ if (testMode) {
   };
 }
 
+/* ---------- Mise à jour de l'app ---------- */
+
+// Nouvelle version installée : l'app se recharge à un moment calme (accueil ou fin de partie, rien d'ouvert, pas de
+// duel), ou dès qu'elle passe en arrière-plan : jamais sous les doigts. La partie est sauvegardée à chaque coup ;
+// l'Ossuaire ouvert se rouvre après.
+const REOPEN_KEY = 'des-de-taverne.rouvrir'; // sessionStorage : 'ossuaire'
+let onCalm = null; // ce qui attend un moment calme
+function isCalm() {
+  if (core.online?.active || core.online?.phase === 'searching') return false;
+  if (document.visibilityState === 'hidden') return true;
+  return (shownScreen === 'setup' || shownScreen === 'over') && !ossView.active() && !core.modalOpen() && (!core.paneOpen() || docked) && !revealOpen() && !document.activeElement?.matches?.('input, textarea');
+}
+function whenCalm(run) {
+  if (!onCalm) {
+    setInterval(tryCalm, 2000);
+    document.addEventListener('visibilitychange', tryCalm);
+  }
+  onCalm = run;
+  tryCalm();
+}
+function tryCalm() {
+  if (!onCalm || !isCalm()) return;
+  const run = onCalm;
+  onCalm = () => {}; // une seule fois
+  run();
+}
+function reload(to = ossView.active() ? 'ossuaire' : '') {
+  try {
+    if (to) sessionStorage.setItem(REOPEN_KEY, to);
+  } catch {
+    /* stockage indisponible : l'app s'ouvrira sur l'accueil */
+  }
+  location.reload();
+}
+/** Après un rechargement de mise à jour : l'Ossuaire se rouvre s'il l'était (la descente est sauvegardée à chaque geste). */
+function reopenOssuaire() {
+  try {
+    if (sessionStorage.getItem(REOPEN_KEY) !== 'ossuaire') return;
+    sessionStorage.removeItem(REOPEN_KEY);
+  } catch {
+    return;
+  }
+  if (!getGame() && !core.online?.active) ossView.open(core);
+}
+
 async function boot() {
   restore(S.loadGame());
   // Lien d'invitation : ?t=CODE
@@ -641,13 +693,25 @@ async function boot() {
   }
   fitViewport();
   initShell();
+  ossView.init({ onLoad: mergeActions, onFail: ossuaireFailed });
   mergeActions();
   keys.initKeys(core, { onTab });
   nav.init({ app: $app, pane: document.getElementById('pane') });
   onTier(onTierChange);
   document.body.dataset.tab = 'jouer';
-  render();
+  try {
+    render();
+  } catch (e) {
+    // la partie gardée ne s'affiche pas : mise de côté comme un état invalide (js/store.js), l'app s'ouvre sur l'accueil
+    console.error('[reprise]', e);
+    core.shelveGame();
+    shownScreen = null;
+    render();
+  }
+  if (S.aside) core.toast('Partie illisible', { sub: 'Elle est mise de côté : tu peux en commencer une autre.', tone: 'bad', ms: 3600 });
   onLive();
+  started();
+  reopenOssuaire();
   // Profils partagés (trophées) : l'app joue sans eux s'ils manquent.
   if (await loadProfiles(onProfiles)) {
     core.profiles.migrateRoster();
@@ -661,65 +725,138 @@ async function boot() {
     render();
   }
 }
-boot();
-// dés 3D chargés dès l'ouverture (au repos), pas au premier lancer : le premier lancer roule comme les autres
-setTimeout(() => (window.requestIdleCallback ?? ((f) => setTimeout(f, 0)))(() => gameView.preload3d?.()), 1500);
+/** Premier rendu fait : l'écran de chargement (index.html) s'efface à l'image suivante, sans jamais retenir l'app. */
+function started() {
+  const go = () => dispatchEvent(new Event('app-ready'));
+  if (document.visibilityState === 'hidden') go();
+  else requestAnimationFrame(go);
+}
 
-if ('serviceWorker' in navigator && location.protocol !== 'file:') {
-  // Nouvelle version installée : on recharge aussitôt (la partie est sauvegardée), plus de version périmée.
-  const hadController = !!navigator.serviceWorker.controller;
-  let reloading = false;
+// Feuilles de style chargées par index.html à côté de l'écran de chargement : le premier rendu mesure la page, il les attend.
+if (window.__css) await window.__css;
+boot();
+// Au repos : dés 3D (le premier lancer roule comme les autres), puis L'Ossuaire.
+const idle = (fn) => (window.requestIdleCallback ?? ((f) => setTimeout(f, 0)))(fn);
+setTimeout(
+  () =>
+    idle(async () => {
+      if ((await gameView.preload3d?.()) === false) checkStale();
+      idle(() => ossView.preload());
+    }),
+  1500
+);
+
+/* ---------- Service worker (sw.js) ---------- */
+
+const swOn = 'serviceWorker' in navigator && location.protocol !== 'file:';
+// Paquet de cette page (« app-XXXX.js ») : sw.js cite ceux de la version en ligne. Absent des sources, servies telles quelles.
+const ENTRY = /\/(app-[\w-]+\.js)$/.exec(import.meta.url)?.[1] ?? null;
+const RETRY = [60_000, 300_000, 900_000]; // installation ratée : nouveaux essais
+let swTries = 0;
+const watched = new WeakSet();
+
+/** Demande la version en ligne ; si son installation échoue, l'ancienne continue de servir et on redemande plus tard. */
+function registerSW() {
+  return navigator.serviceWorker
+    .register('sw.js', { updateViaCache: 'none' })
+    .then((r) => {
+      const watch = () => {
+        const sw = r.installing;
+        if (!sw || watched.has(sw)) return;
+        watched.add(sw);
+        sw.addEventListener('statechange', () => {
+          if (sw.state === 'redundant' && swTries < RETRY.length) setTimeout(registerSW, RETRY[swTries++]);
+          if (sw.state === 'activated') swTries = 0;
+        });
+      };
+      r.onupdatefound = watch;
+      watch();
+      return r.update();
+    })
+    .catch(() => {});
+}
+/** L'app tourne : le service worker complète les images manquantes, puis retire l'ancienne version. */
+const tellReady = () => navigator.serviceWorker.controller?.postMessage({ type: 'ready', entry: ENTRY });
+
+if (swOn) {
+  let controlled = !!navigator.serviceWorker.controller; // première visite : rien à recharger
   navigator.serviceWorker.addEventListener('controllerchange', () => {
-    if (!hadController || reloading) return;
-    reloading = true;
-    location.reload();
+    if (controlled) return whenCalm(reload);
+    controlled = true;
+    tellReady();
   });
-  const registerSW = () => navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then((r) => r.update()).catch(() => {});
   if (document.readyState === 'complete') registerSW();
   else window.addEventListener('load', registerSW);
+  setTimeout(tellReady, 6000);
+  addEventListener('online', () => {
+    registerSW();
+    tellReady();
+  });
   document.addEventListener('visibilitychange', () => {
-    if (document.visibilityState === 'visible') {
-      navigator.serviceWorker.getRegistration().then((r) => r?.update()).catch(() => {});
-      checkStale();
-    }
+    if (document.visibilityState !== 'visible') return;
+    registerSW();
+    checkStale();
   });
   if (!testMode) setTimeout(checkStale, 4000);
 }
 
+/** sw.js en ligne : { cache, mine } (nom de son cache ; cette page en fait-elle partie ?), ou null (hors ligne). */
+async function liveVersion() {
+  try {
+    const r = await fetch('sw.js', { cache: 'no-store' });
+    const txt = r.ok ? await r.text() : '';
+    const cache = /\bCACHE\s*=\s*["']([^"']+)["']/.exec(txt)?.[1];
+    return cache ? { cache, mine: !ENTRY || txt.includes(ENTRY) } : null;
+  } catch {
+    return null;
+  }
+}
+
+/** L'Ossuaire ne se charge pas : page d'une version que le serveur n'a plus, ou deuxième échec réseau revenu, on recharge
+ *  (il se rouvre après). Rend vrai si l'app se recharge. */
+async function ossuaireFailed(again) {
+  const live = await liveVersion();
+  if (!live || (live.mine && !again) || !onceIn10min('ossuaire')) return false;
+  reload('ossuaire');
+  return true;
+}
+function onceIn10min(what) {
+  const KEY = `des-de-taverne.reset-${what}`;
+  try {
+    if (Date.now() - Number(sessionStorage.getItem(KEY) || 0) < 600000) return false;
+    sessionStorage.setItem(KEY, String(Date.now()));
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 /**
- * Garde-fou : si l'app tourne sur une version dont le serveur n'est plus (le cache de la version en ligne n'apparaît
- * pas dans les 25 s qui suivent, malgré la demande de mise à jour), on vide les fichiers de l'app et on recharge
- * depuis le réseau. Les données (localStorage : profil, campagnes, réglages) ne sont pas touchées. Une fois par
- * 10 minutes au plus, pour ne jamais boucler.
+ * Garde-fou : la version en ligne n'est pas celle de cette page, et 25 s après l'avoir demandée son cache n'existe
+ * toujours pas (sw.js le crée dès le début de l'installation : une installation lente ou à reprendre ne compte pas).
+ * On vide alors les fichiers de l'app et on recharge depuis le réseau, s'il répond. Les données (localStorage :
+ * profil, campagnes, réglages) ne sont pas touchées. Une fois par 10 minutes au plus, pour ne jamais boucler.
  */
 let staleCheck = null;
 function checkStale() {
-  if (staleCheck || !navigator.serviceWorker?.controller || !navigator.onLine || !('caches' in window)) return;
-  staleCheck = fetch('sw.js', { cache: 'no-store' })
-    .then((r) => (r.ok ? r.text() : ''))
-    .then((txt) => {
-      const live = /const CACHE = '([^']+)'/.exec(txt)?.[1];
-      if (!live) return;
-      const has = () => caches.keys().then((k) => k.includes(live));
-      return has().then((ok) => {
-        if (ok) return;
-        navigator.serviceWorker.getRegistration().then((r) => r?.update()).catch(() => {});
-        return new Promise((res) => setTimeout(res, 25000)).then(has).then((ok2) => {
-          if (ok2) return;
-          const KEY = 'des-de-taverne.reset-cache';
-          if (Date.now() - Number(sessionStorage.getItem(KEY) || 0) < 600000) return;
-          sessionStorage.setItem(KEY, String(Date.now()));
-          return navigator.serviceWorker
-            .getRegistrations()
-            .then((rs) => Promise.all(rs.map((r) => r.unregister())))
-            .then(() => caches.keys())
-            .then((ks) => Promise.all(ks.filter((k) => k.startsWith('des-de-taverne')).map((k) => caches.delete(k))))
-            .then(() => location.reload());
-        });
-      });
-    })
-    .catch(() => {})
-    .finally(() => {
-      staleCheck = null;
+  if (!swOn || staleCheck || !navigator.serviceWorker.controller || !navigator.onLine || !('caches' in window)) return;
+  const stuck = async () => {
+    const live = await liveVersion();
+    return !!live && !(await caches.has(live.cache));
+  };
+  staleCheck = (async () => {
+    if (!(await stuck())) return;
+    registerSW();
+    await new Promise((r) => setTimeout(r, 25000));
+    if (!(await stuck())) return;
+    whenCalm(async () => {
+      const page = await fetch('./', { cache: 'no-store' }).catch(() => null);
+      if (!page?.ok || !onceIn10min('cache')) return;
+      for (const r of await navigator.serviceWorker.getRegistrations()) await r.unregister();
+      for (const k of await caches.keys()) if (k.startsWith('des-de-taverne')) await caches.delete(k);
+      reload();
     });
+  })()
+    .catch(() => {})
+    .finally(() => (staleCheck = null));
 }

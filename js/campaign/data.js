@@ -468,6 +468,8 @@ export const RELIC_IDS = Object.keys(RELICS);
 
 export const PRICES = { rest: 20, potion: 15, scar: 40, dice: { commun: 25, peu: 35, rare: 50, legend: 80 } };
 export const POTION_HEAL = 2;
+/** Halte ouverte après une défaite contre un boss : ce que la défaite apprend, et ce que le barbier offre. */
+export const HALT = { xp: 60, scar: true };
 
 /* ------------------------------------------------------------------ */
 /* Rencontres                                                          */

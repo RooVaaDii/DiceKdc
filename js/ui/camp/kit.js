@@ -13,6 +13,7 @@ import { powerBadge } from '../power-icons.js';
 import { classArt, relicIcon, heartIcon, shieldIcon } from '../camp-art.js';
 import { icon } from '../icons.js';
 import { headHtml } from '../../heads.js';
+import { safe } from './safe.js';
 
 /* ================================================================== */
 /* 1. Kit de la refonte                                                */
@@ -77,11 +78,11 @@ export const unpick = (key) => PICKED.delete(key);
  */
 export function choiceList(key, items, core, { act } = {}) {
   const cur = picked(key);
-  return `<div class="ck-choices" role="group" data-ck="${key}">${items
+  return `<div class="ck-choices" role="group" data-ck="${core.esc(key)}">${items
     .map((it) => {
       const on = cur === it.id && !it.disabled;
       const sub = it.disabled && it.reason ? it.reason : it.sub;
-      return `<button class="card row ck-choice${on ? ' on' : ''}" type="button" data-act="${CONFIRM_TWICE ? 'camp-pick' : act}" data-ck="${key}" data-id="${core.esc(String(it.id))}" data-label="${core.esc(it.label ?? it.title)}" aria-pressed="${on}" ${it.disabled ? 'disabled' : ''}>
+      return `<button class="card row ck-choice${on ? ' on' : ''}" type="button" data-act="${CONFIRM_TWICE ? 'camp-pick' : act}" data-ck="${core.esc(key)}" data-id="${core.esc(String(it.id))}" data-label="${core.esc(it.label ?? it.title)}" aria-pressed="${on}" ${it.disabled ? 'disabled' : ''}>
         ${it.lead ? `<span class="ck-choice-lead">${it.lead}</span>` : ''}
         <span class="row-main"><span class="ck-choice-title">${core.esc(it.title)}</span>${sub ? `<span class="row-sub">${core.esc(sub)}</span>` : ''}</span>
         ${it.end ? `<span class="row-end">${it.end}</span>` : ''}
@@ -94,7 +95,7 @@ export function choiceList(key, items, core, { act } = {}) {
 export function choiceButton(key, items, core, { act, idle = 'Choisissez', extra = '' } = {}) {
   if (!CONFIRM_TWICE) return '';
   const it = items.find((x) => x.id === picked(key) && !x.disabled);
-  return `<button class="btn btn-primary btn-lg ck-confirm" type="button" data-act="${act}" data-ck-confirm="${key}" data-id="${it ? core.esc(String(it.id)) : ''}" ${extra} ${it ? '' : 'disabled'}>${core.esc(it ? (it.label ?? it.title) : idle)}</button>`;
+  return `<button class="btn btn-primary btn-lg ck-confirm" type="button" data-act="${act}" data-ck-confirm="${core.esc(key)}" data-id="${it ? core.esc(String(it.id)) : ''}" ${extra} ${it ? '' : 'disabled'}>${core.esc(it ? (it.label ?? it.title) : idle)}</button>`;
 }
 
 /** Cœurs (pleins, vides) et boucliers d'un héros, en tracés ; même structure que l'ancien (.ht[data-k], .sh) pour la séquence du combat. */
@@ -158,7 +159,7 @@ export function companySheet(g, core) {
 }
 
 /** Ouvre la feuille Compagnie (classe ck-sheet, pas camp-sheet : les surcharges héritées ne s'y appliquent pas). */
-export const openCompany = (core) => core.openModal(companySheet(core.getGame(), core), 'ck-sheet ck-company-sheet');
+export const openCompany = (core) => core.openModal(companySheet(safe(core.getGame()), core), 'ck-sheet ck-company-sheet');
 
 /** Gestionnaires du kit (agrégés par js/ui/campaign.js). */
 export const actions = {

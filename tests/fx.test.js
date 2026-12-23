@@ -157,5 +157,5 @@ test('bannière cuite : animations retirées sous .is-baked seulement, will-chan
 
 test('sans document (node) : plus de reflet SMIL ni d’import à la volée', () => {
   const src = readFileSync(new URL('../js/ui/fx.js', import.meta.url), 'utf8');
-  assert.ok(!/plate-defs-live|liveShine|import\(/.test(src));
+  assert.ok(!/plate-defs-live|import\(/.test(src));
 });

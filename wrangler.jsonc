@@ -5,6 +5,8 @@
   "compatibility_date": "2026-11-01",
   "workers_dev": true,
   "preview_urls": false,
+  // Journaux du Worker et de ses objets dans le tableau de bord Cloudflare (hérité par la préprod).
+  "observability": { "enabled": true },
   // Fichiers de l'app servis par Workers Static Assets ; le Worker passe d'abord pour /api/*.
   // Chemin inconnu : index.html (application d'une seule page). html_handling "none" : /index.html est servi
   // tel quel (200, pas de redirection vers /), comme avant ; le service worker le met en cache sous ce nom.

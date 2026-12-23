@@ -10,7 +10,6 @@
 // Animations : seules les bannières à l'écran (ou presque) bougent (IntersectionObserver : classe cb-still et
 // setMotion du module des effets) ; prefers-reduced-motion fige tout. La page sert aussi d'écran de téléphone
 // pour l'éditeur (?ecran=editeur, en iframe) ; le classement est l'écran de labo-banniere.html (?ecran=m2).
-import { liveShine } from '../../js/ui/plate.js';
 import { HEADS, headHtml } from '../../js/heads.js';
 import { PARTS, RULES, RULE, GROUPS, HEAD_UNLOCKS } from '../../js/unlocks.js';
 import { DEFS as LPR_DEFS, RANKS, statsFor, esc, f1, fixSrc } from './labo-prestige.js';
@@ -481,8 +480,6 @@ export async function mount(el) {
   primeFrames();
   el.innerHTML = pageHtml();
   const reduce = typeof matchMedia === 'function' ? matchMedia('(prefers-reduced-motion: reduce)') : null;
-  liveShine(!reduce?.matches);
-  reduce?.addEventListener?.('change', () => liveShine(!reduce.matches));
   watchMotion(el, reduce);
   fitPhones();
   placePins();
@@ -545,7 +542,6 @@ async function mountEditor(el) {
   renderEditor(box);
   const reduce = typeof matchMedia === 'function' ? matchMedia('(prefers-reduced-motion: reduce)') : null;
   const motion = () => {
-    liveShine(!reduce?.matches);
     EFX.mod?.setMotion?.(el, !reduce?.matches);
   };
   motion();

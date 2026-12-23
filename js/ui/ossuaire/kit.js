@@ -42,7 +42,7 @@ import {
   AFFIXES, BIOMES, CERCLES, COMBOS, CURSES, DICE, ENEMIES, HERITAGES, RELICS, RUNES, RUN_CURSES, TRAITS, UNLOCKS, MAX_CERCLE,
 } from '../../ossuaire/content/index.js';
 import { currentNode, fioleHeal, fiolesBlocked, offerInfo, reachableNodes, useFiole, SCROLL_INFO } from '../../ossuaire/core/run.js';
-import { intentLabel } from '../../ossuaire/core/combat.js';
+import { BRUTALITE_MULT, TACTIQUE_POINTS, intentLabel } from '../../ossuaire/core/combat.js';
 import { availableHeritages, isUnlocked } from '../../ossuaire/core/meta.js';
 import {
   actions as kwActions, bindState, comboPoints, kwText, poisonPerCharge, scopeLine, scopeOf, statusChips, termFor, TERMS,
@@ -385,9 +385,10 @@ const para = (t, cls = '', skip = null) =>
 /** Nom d'un terme, touchable : ouvre sa feuille. */
 const kwName = (id, label) =>
   TERMS[id] ? `<button class="oss-kw oss-kw-name" type="button" data-act="oss-kw" data-k="${esc(id)}">${esc(label ?? TERMS[id].name)}</button>` : `<b>${esc(label ?? id)}</b>`;
+/** Liste clé / valeur. Clés et valeurs sont du HTML (textes fixes, kwName) : ce qui vient d'ailleurs est échappé par l'appelant. */
 const facts = (rows) => {
   const list = rows.filter((r) => r && r[1] !== '' && r[1] != null);
-  return list.length ? `<dl class="oss-facts">${list.map(([k, v]) => `<div><dt>${esc(k)}</dt><dd>${v}</dd></div>`).join('')}</dl>` : '';
+  return list.length ? `<dl class="oss-facts">${list.map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join('')}</dl>` : '';
 };
 const facesRow = (faces) => `<div class="oss-info-faces" role="img" aria-label="Faces : ${faces.map(faceName).join(', ')}">${faces.map((f) => dieBody(f, { size: 'sm', cls: 'oss-face' })).join('')}</div>`;
 
@@ -759,7 +760,7 @@ const li = (t, skip = RULE_SKIP) => `<li>${kwText(t, { skip })}</li>`;
 
 /** Mult de départ de chaque tour pour cette descente (moteur : freshTurn). */
 function startMult(run) {
-  return 1 + 0.5 * (run?.scrolls?.brutalite ?? 0) + (run?.mods?.baseMult ?? 0);
+  return 1 + BRUTALITE_MULT * (run?.scrolls?.brutalite ?? 0) + (run?.mods?.baseMult ?? 0);
 }
 
 export function rulesHtml() {
@@ -775,6 +776,7 @@ export function rulesHtml() {
     return `<tr${up > 0 ? ' class="is-up"' : ''}><th scope="row">${kwName(termFor('combo', k), c.name)}</th><td>${esc(comboPoints(k))}${plusP}</td><td class="num">${c.baseMult ? `+${fmt(c.baseMult)}` : '–'}${plusM}</td>${lvCol ? `<td class="num oss-rt-lv">${lv}</td>` : ''}</tr>`;
   }).join('');
   const brut = run?.scrolls?.brutalite ?? 0;
+  const tact = run?.scrolls?.tactique ?? 0;
   const multNow = run && m0 !== 1 ? ` Pour vous, il part de ${fmt(m0)}${brut ? ` (${plural(brut, 'parchemin')} de Brutalité)` : ''}.` : '';
   const ups = run ? COMBO_ORDER.filter((k) => (run.comboLevels?.[k] ?? 1) > 1).length : 0;
   const relics = run?.relics?.length ?? 0;
@@ -805,7 +807,7 @@ export function rulesHtml() {
         <li class="oss-rung is-turn">
           <h4 class="oss-rung-h">Ce qui repart à zéro à chaque tour</h4>
           <ul class="oss-rung-list">
-            ${li(`Les points du tour : ils partent de 0.`, ['tour'])}
+            ${li(`Les points du tour : ils partent de 0${tact ? `, de ${fmt(TACTIQUE_POINTS * tact)} pour vous (${plural(tact, 'parchemin')} de Tactique)` : ''}.`, ['tour'])}
             ${li(`Le mult du tour : il part de 1 et ne vaut que pour l’encaissement de ce tour. Il n’y a pas de mult de combat ni de mult de descente.${multNow}`, ['tour', 'encaisser'])}
             ${li('Les multiplicateurs × : ils jouent à l’encaissement, puis s’effacent.')}
             ${li('Votre Garde : elle retombe à 0 au début de votre tour.')}

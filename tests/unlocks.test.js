@@ -281,7 +281,7 @@ test('look v2 : PARTS sans shape, decor ni crown ; défauts ; MEDALS_MAX = 2', (
   for (const k of ['shape', 'decor', 'crown']) assert.ok(!(k in U.PARTS), k);
   assert.equal(U.MEDALS_MAX, 2);
   assert.equal(U.LOOK_VERSION, 2);
-  assert.equal(U.UNLOCK_RULES, 2);
+  assert.equal(U.UNLOCK_RULES, 3);
   assert.deepEqual({ ...U.DEFAULT_LOOK }, { v: 2, field: 'plein', t1: 'gueules', t2: 'or', charge: 'de', ct: 'or', frame: 'parchemin', fx: 'aucun', prestige: 'auto', medals: [] });
   assert.ok(Object.isFrozen(U.DEFAULT_LOOK));
   assert.deepEqual(U.LOOK_KEYS, { field: 'field', t1: 'tincture', t2: 'tincture', charge: 'charge', ct: 'tincture', frame: 'frame', fx: 'fx' });
@@ -294,7 +294,7 @@ test('nouvelles règles : groupe, métrique, objectif, rang, ordre dans le group
   const NEW = {
     w5: ['parties', 'wins', 5, 2], w100: ['parties', 'wins', 100, 5], g200: ['parties', 'games', 200, 5], b5: ['bots', 'botWins', 5, 2],
     tr550: ['trophees', 'peak', 550, 3], 'x-powers1': ['exploits', 'powersWins', 1, 2], 'x-hot3': ['exploits', 'hot', 3, 2],
-    'x-tdb20': ['exploits', 'tdb', 20, 3], 'x-fion20': ['exploits', 'fion', 20, 3], 'x-turn2000': ['exploits', 'bestTurn', 2000, 4],
+    'x-tdb5': ['exploits', 'tdb', 1, 2], 'x-tdb20': ['exploits', 'tdb', 3, 3], tr800: ['trophees', 'peak', 750, 4], tr1000: ['trophees', 'peak', 850, 5], 'x-fion20': ['exploits', 'fion', 20, 3], 'x-turn2000': ['exploits', 'bestTurn', 2000, 4],
     'x-clean3': ['exploits', 'cleanWins', 3, 4], 'x-streak5': ['exploits', 'streak', 5, 5],
   };
   for (const [id, [group, metric, goal, tier]] of Object.entries(NEW)) {
@@ -347,4 +347,17 @@ test('sceaux : la liste du profil suit celle de la campagne', async () => {
   assert.deepEqual(U.sealsOfFeats(['c-fight', 's-heroique', 's-inconnu']), ['heroique']);
   const f = U.factsOf([], { feats: ['s-heroique'] });
   assert.equal(f['s-heroique'], undefined); // un sceau ne compte pour aucun palier
+});
+
+test('règles 3 : seuils abaissés, textes accordés aux seuils, bannières et droits d’avant gardés', () => {
+  // le seuil écrit dans le texte est celui de la règle
+  for (const r of U.RULES.filter((x) => x.group === 'trophees')) assert.equal(Number(r.label.replace(/\D/g, '')), r.goal, r.id);
+  assert.equal(U.RULE.tr1000.desc, 'Atteindre 850 trophées.');
+  assert.match(U.RULE['x-tdb5'].desc, /une fois/);
+  assert.match(U.RULE['x-tdb20'].desc, / 3 fois/);
+  assert.deepEqual(U.unlockedOf({ peak: 760, tdb: 1 }).filter((id) => /^tr[78]|^x-tdb|^tr1000/.test(id)), ['tr700', 'tr800', 'x-tdb5']);
+  assert.ok(U.unlockedOf({ peak: 850, tdb: 3 }).includes('tr1000'));
+  // une pièce portée grâce à l'ancien palier reste valide : même id
+  const look = { ...U.defaultLook(), fx: 'lueur-3', charge: 'cor' };
+  assert.equal(U.cleanLook(look, new Set(['tr1000', 'x-tdb5'])).fx, 'lueur-3');
 });

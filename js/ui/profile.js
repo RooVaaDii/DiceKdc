@@ -1,8 +1,10 @@
 // Page profil (panneau « profil », arg { id, from, local }) : la bannière, puis, sur un profil de l'appareil, deux onglets
 // Statistiques (ouvert d'office) et Exploits (route des trophées, paliers), et Campagnes dans l'onglet Moi.
 // Profil de l'appareil (isLocal) : le joueur de l'appareil, le profil d'essai, ou un joueur connu ici (habitués, joueurs
-// de l'écran Jouer) ; sa bannière, son nom et sa tête se modifient. Le profil d'un joueur absent de l'appareil (ouvert
-// depuis le Classement) montre sa bannière et ses statistiques, rien d'autre.
+// de l'écran Jouer) : ses exploits se lisent. Le profil d'un joueur absent de l'appareil (ouvert depuis le Classement)
+// montre sa bannière et ses statistiques, rien d'autre.
+// Seul le sien se modifie (canEdit) : bannière, nom, tête, et dans Moi ses appareils (code de récupération, déconnecter
+// les autres) et sa suppression, annulable 30 jours. S'il appartient à un autre appareil : son code le déverrouille ici.
 // La bannière se modifie dans la fenêtre « Ma bannière » (st.edit) : aperçu collé en haut, rubriques collées dessous.
 // Elle est validée par le serveur (PATCH /api/profiles/:id { look }) d'après les paliers atteints.
 import * as U from '../unlocks.js';
@@ -10,13 +12,13 @@ import { RULE } from '../unlocks.js';
 import { PSEUDO_MAX } from '../elo.js';
 import { HEADS, headHtml } from '../heads.js';
 import { medalSvg, partSwatch, pruneShared } from './arms.js';
-import { plateHtml, partPreview, frameThumb, liveShine } from './plate.js';
+import { plateHtml, partPreview, frameThumb } from './plate.js';
 import { prestigeCard } from './prestige.js';
 import { ensureFx, mountBanners, FX_BLEED } from './fx.js';
 import { statsHtml, scrollRoot } from './ranking.js';
 import { onlineRecord, recordText } from './online.js';
 import { revealFor } from './reveal.js';
-import { meName } from './me.js';
+import { errorText, setMe, clearMe } from './me.js';
 import * as S from '../store.js';
 import * as CSTORE from '../campaign/store.js';
 import { actions as setupActions } from './setup.js';
@@ -63,7 +65,7 @@ function fresh(id) {
   // swap : le contenu glisse à l'arrivée et au changement d'onglet, pas à chaque retouche ;
   // bar : barre Enregistrer déjà montrée (elle ne remonte qu'à son apparition) ;
   // edit : fenêtre « Ma bannière » ouverte, ed : sa rubrique ; draft / head : brouillon du look et de la tête
-  return { id, from: null, local: false, load: 'idle', data: null, tab: 'stats', edit: id === ESSAI, ed: 'perso', draft: null, head: null, navX: 0, jump: false, top: false, saving: false, entered: false, swap: true, bar: false };
+  return { id, from: null, local: false, load: 'idle', data: null, tab: 'stats', edit: id === ESSAI, ed: 'perso', draft: null, head: null, navX: 0, jump: false, top: false, saving: false, code: '', codeErr: '', busy: false, entered: false, swap: true, bar: false };
 }
 
 const ESSAI_KEY = 'des-de-taverne.essai.v1';
@@ -96,11 +98,15 @@ const rightsOf = (p) => U.rightsOf(p);
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 const fold = (n) => String(n ?? '').trim().toLowerCase();
 /** Profil du joueur de l'appareil (« C'est toi »). */
-const isMe = (core, p) => !!p && !!meName(core) && fold(meName(core)) === fold(p.name);
+const isMe = (core, p) => !!p?.id && core.mePid() === p.id;
+/** Le sien, mais il appartient à un autre appareil : on joue avec, on ne le modifie pas ici sans son code. */
+const isLocked = (core, p) => isMe(core, p) && core.profiles.ownership(p.id).state === 'other';
+/** Bannière, nom et tête modifiables : le sien (pas verrouillé), ou le profil d'essai. */
+const canEdit = (core, p) => !!p && (!!p.essai || (isMe(core, p) && !isLocked(core, p)));
 /**
- * Profil de l'appareil, donc modifiable (bannière, nom, tête) et avec ses exploits : l'onglet Moi, le profil d'essai,
- * le joueur de l'appareil, un habitué de l'appareil, un joueur de l'écran Jouer, ou un profil ouvert depuis l'écran
- * Jouer (« Profil et bannière »). Un joueur absent de l'appareil (Classement) : lecture seule.
+ * Profil de l'appareil, donc avec ses exploits : l'onglet Moi, le profil d'essai, le joueur de l'appareil, un habitué
+ * de l'appareil, un joueur de l'écran Jouer, ou un profil ouvert depuis l'écran Jouer (« Profil et bannière »). Un
+ * joueur absent de l'appareil (Classement) : bannière et statistiques seulement.
  */
 const isLocal = (core, p) => {
   if (!p) return false;
@@ -118,11 +124,121 @@ const lookV2 = (l) => ({ ...Object.fromEntries(Object.keys(U.DEFAULT_LOOK).map((
 /* ------------------------------------------------------------------ */
 
 function showcase(core, p, look, own) {
+  // sa bannière verrouillée ici : de quoi saisir le code, à la place du bouton « Ma bannière »
   return `<header class="pro-show" style="--fxb:${FX_BLEED}">
     ${plateHtml({ ...p, head: headOfP(core, p) }, look, { h: 80, edit: own, cls: 'pro-plate' })}
     ${p.essai ? '<p class="pro-essai">Profil d’essai : tout est débloqué, rien n’est enregistré en ligne.</p>' : ''}
-    ${own ? `<button class="btn btn-secondary btn-block pro-ed-open" type="button" data-act="pro-ed-open">${core.ico('edit')}Ma bannière</button>` : ''}
+    ${own ? `<button class="btn btn-secondary btn-block pro-ed-open" type="button" data-act="pro-ed-open">${core.ico('edit')}Ma bannière</button>` : isLocked(core, p) ? lockHtml(core) : ''}
   </header>`;
+}
+
+/* ------------------------------------------------------------------ */
+/* Mon profil sur mes appareils (Moi)                                  */
+/* ------------------------------------------------------------------ */
+
+const CODE_LEN = 10;
+/** « xxxxx xxxxx » saisi n'importe comment → « XXXXX-XXXXX » (le code n'a ni I, ni O, ni 0, ni 1). */
+const cleanCode = (t) => {
+  const c = String(t ?? '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, CODE_LEN);
+  return c.length > 5 ? `${c.slice(0, 5)}-${c.slice(5)}` : c;
+};
+
+/** Le profil choisi appartient à un autre appareil : la phrase, et le champ du code. */
+function lockHtml(core) {
+  return `<section class="card pro-lock" aria-labelledby="pro-lock-t">
+      <h3 class="pf-h" id="pro-lock-t">Ce profil est à un autre appareil</h3>
+      <p>Tu peux jouer avec. Pour le modifier ici aussi, saisis son code de récupération : sur l’autre appareil, onglet Moi, « Afficher mon code ».</p>
+      <form class="pro-code-form" data-form="pro-code" autocomplete="off">
+        <input class="input code-input" name="code" maxlength="14" value="${core.esc(st.code)}" placeholder="ABCDE-FGHJK" aria-label="Code de récupération" autocapitalize="characters" spellcheck="false" enterkeyhint="go">
+        <button class="btn btn-primary" type="submit"${st.busy ? ' disabled' : ''}>Valider</button>
+      </form>
+      <p class="join-err" role="alert">${core.esc(st.codeErr)}</p>
+    </section>`;
+}
+
+const longDate = (at) => new Date(at).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' });
+
+/** Profil supprimé depuis cet appareil : de quoi annuler, pendant 30 jours. */
+export function deletedHtml(core) {
+  return core.profiles
+    .deletedProfiles()
+    .map(
+      (x) => `<section class="card pro-undel">
+      <p>Le profil « ${core.esc(x.name)} » est supprimé. Tu peux annuler jusqu’au ${longDate(core.num(x.at) + 30 * 24 * 3600_000)}.</p>
+      <button class="btn btn-secondary btn-block" type="button" data-act="pro-restore" data-id="${core.esc(x.id)}" data-name="${core.esc(x.name)}">Annuler la suppression</button>
+    </section>`
+    )
+    .join('');
+}
+
+/** Bas de l'onglet Moi : ses appareils, le code de récupération, la suppression. */
+function devicesHtml(core, p) {
+  const { state, devices } = core.profiles.ownership(p.id);
+  if (state === 'other') return deletedHtml(core);
+  const n = core.num(devices);
+  const text =
+    state !== 'mine'
+      ? 'Cet appareil sera relié à ton profil au retour du réseau.'
+      : n > 1
+        ? `Ton profil est ouvert sur ${n} appareils, dont celui-ci.`
+        : 'Ton profil n’est relié qu’à cet appareil.';
+  return `<section class="pro-dev" aria-labelledby="pro-dev-t">
+      <h3 class="pf-h" id="pro-dev-t">Mon profil sur mes appareils</h3>
+      <p class="hint">${text}</p>
+      ${state === 'mine' ? `<button class="btn btn-secondary btn-block" type="button" data-act="pro-code"${st.busy ? ' disabled' : ''}>Afficher mon code</button>` : ''}
+      ${state === 'mine' && n > 1 ? `<button class="btn btn-secondary btn-block" type="button" data-act="pro-alone">Déconnecter les autres appareils</button>` : ''}
+      <button class="btn btn-ghost pro-del" type="button" data-act="pro-del">Supprimer mon profil</button>
+    </section>${deletedHtml(core)}`;
+}
+
+/** Après un geste sur ses appareils : le panneau suit (même ouvert ailleurs entre-temps). */
+const redraw = (core) => {
+  if (SHOWN.has(core.paneName())) core.refreshPane(here(core));
+};
+const sorry = (core, r) => {
+  const [text, sub] = errorText(r);
+  core.toast(text, { sub, tone: 'bad', ms: 3000, now: true });
+};
+
+async function showCode(core) {
+  const p = profileOf(core);
+  if (!p || st.busy) return;
+  st.busy = true;
+  redraw(core);
+  const r = await core.profiles.newRecoveryCode(p.id);
+  st.busy = false;
+  redraw(core);
+  if (!r?.ok) return sorry(core, r);
+  core.openModal(
+    `<h2 class="sheet-title">Ton code de récupération</h2>
+    <p class="pro-code-big num" translate="no">${core.esc(r.code)}</p>
+    <p class="sheet-text">Note-le : il ouvre ton profil sur un autre appareil, ou ici si l’app est effacée. Il remplace le code précédent, et l’app ne pourra plus te le montrer : elle en fera un nouveau.</p>
+    <div class="sheet-actions"><button class="btn btn-primary" type="button" data-act="pro-code-copy" data-code="${core.esc(r.code)}">Copier le code</button></div>`,
+    'pro-code-sheet'
+  );
+}
+
+/** Code saisi pour déverrouiller son profil ici. */
+async function sendCode(form, core) {
+  const p = profileOf(core);
+  st.code = cleanCode(form.elements.code.value);
+  if (!p || st.busy) return;
+  if (st.code.length !== CODE_LEN + 1) {
+    st.codeErr = 'Le code fait 10 caractères, par exemple ABCDE-FGHJK.';
+    form.elements.code.focus();
+    form.closest('.pro-lock').querySelector('.join-err').textContent = st.codeErr;
+    return;
+  }
+  st.busy = true;
+  form.querySelector('[type=submit]').disabled = true;
+  const r = await core.profiles.claimProfile(p.id, st.code);
+  st.busy = false;
+  st.codeErr = r?.ok ? '' : errorText(r).join('. ');
+  if (r?.ok) {
+    st.code = '';
+    core.toast('Profil relié à cet appareil', { now: true });
+  }
+  redraw(core);
 }
 
 /** Avancée des paliers (en tête des Exploits). */
@@ -300,7 +416,7 @@ function exploits(core, p, look) {
         .map((r) => {
           const own = unlocked.has(r.id);
           const pr = facts ? U.progressOf(r, facts) : { cur: own ? r.goal : 0, goal: r.goal, done: own };
-          const bar = r.goal > 1 ? `<span class="pro-bar" style="--at:${own ? 1 : pr.cur / pr.goal}"><small class="num">${own ? r.goal : pr.cur} / ${r.goal}</small></span>` : '';
+          const bar = r.goal > 1 ? `<span class="pro-bar" style="--at:${own ? 1 : core.num(pr.cur / pr.goal)}"><small class="num">${own ? r.goal : core.num(pr.cur)} / ${r.goal}</small></span>` : '';
           return `<li class="row pro-rule${own ? ' is-done' : ''}"><button type="button" class="pro-rule-btn" data-act="pro-rule" data-rule="${r.id}">
             ${medalSvg(r.id, 'pro-rule-medal')}<span class="row-main"><b>${core.esc(r.label)}</b><small>${core.esc(r.desc)}</small>${bar}</span>${rewardChips(core, r.id, look)}</button></li>`;
         })
@@ -335,7 +451,8 @@ export function render(_game, core, arg) {
   if (!mine && st.tab === 'camps') st.tab = 'stats';
   const p = profileOf(core);
   const own = isLocal(core, p);
-  if (p && !own) st.edit = false;
+  const edits = canEdit(core, p);
+  if (p && !edits) st.edit = false;
   if (st.edit && p) {
     return `<div class="pro pro-ed-view" data-view="edit">
       <div class="pro-top"><button class="btn btn-ghost pf-back" type="button" data-act="pro-ed-close">${core.ico('back')}Profil</button><h2 class="pro-ed-title">Ma bannière</h2></div>
@@ -371,8 +488,9 @@ export function render(_game, core, arg) {
   if (st.tab === 'exploits') body = exploits(core, p, look);
   else if (st.tab === 'camps') body = campaigns(core, p);
   else body = statsBody(core);
+  if (mine) body += devicesHtml(core, p);
   return `<div class="pro${st.entered ? '' : ' pro-enter'}" data-tab="${st.tab}">${back}
-    ${showcase(core, p, look, true)}
+    ${showcase(core, p, look, edits)}
     <div class="seg pro-tabs" role="tablist">${(mine ? MINE_TABS : TABS).map(([k, label]) => `<button type="button" role="tab" data-act="pro-tab" data-tab="${k}" aria-selected="${k === st.tab}">${label}</button>`).join('')}</div>
     <div class="pro-body${st.swap ? ' is-swap' : ''}">${body}</div></div>`;
 }
@@ -385,8 +503,8 @@ function campaigns(core, p) {
     const s = x.sum ?? {};
     const won = s.result === 'won';
     const others = (s.names ?? []).filter((n) => key(n) !== key(p.name));
-    return `<li class="row pro-camp${won ? ' is-won' : ''}" data-key="pc${x.id}">
-      <span class="row-main"><b>${core.esc(s.name ?? 'Campagne')}</b><small class="muted">${won ? `Terminée en ${s.acts} actes` : `Acte ${ROMAN[(s.act ?? 1) - 1] ?? s.act} · ${core.esc(s.actName ?? '')}`}${others.length ? ` · avec ${others.map(core.esc).join(', ')}` : ''} · niv. ${(s.levels ?? []).join('/')}</small></span>
+    return `<li class="row pro-camp${won ? ' is-won' : ''}" data-key="pc${core.esc(x.id)}">
+      <span class="row-main"><b>${core.esc(s.name ?? 'Campagne')}</b><small class="muted">${won ? `Terminée en ${core.num(s.acts)} actes` : `Acte ${ROMAN[(s.act ?? 1) - 1] ?? core.num(s.act)} · ${core.esc(s.actName ?? '')}`}${others.length ? ` · avec ${others.map(core.esc).join(', ')}` : ''} · niv. ${(Array.isArray(s.levels) ? s.levels : []).map(core.num).join('/')}</small></span>
       <button class="btn ${won ? 'btn-secondary' : 'btn-primary'} btn-sm" type="button" data-act="moi-resume" data-id="${core.esc(x.id)}">${won ? 'Revoir' : 'Reprendre'}</button>
     </li>`;
   };
@@ -410,8 +528,11 @@ async function load(core) {
     st.load = 'ok';
     st.data = r.data;
   } else if (!st.data) st.load = 'err';
-  if (SHOWN.has(core.paneName())) core.refreshPane(here(core));
+  if (!typing()) redraw(core);
 }
+
+/** Code en cours de saisie : le panneau n'est pas redessiné sous les doigts. */
+const typing = () => !!document.activeElement?.matches?.('.pro-code-form input');
 
 /** Compteur de trophées qui défile jusqu'à sa valeur. */
 function countUp(el) {
@@ -475,7 +596,6 @@ export function after(el, core) {
   if (!st.id) return;
   st.swap = false;
   pruneShared();
-  liveShine(true);
   ensureFx();
   // une seule bannière animée : la mienne (ou l'aperçu de l'éditeur) ; les vignettes restent figées
   mountBanners(el, { scroller: scrollRoot(el.querySelector('.pro')), max: 1 });
@@ -521,8 +641,9 @@ function openRename(core, p, err = '') {
   input?.select();
 }
 
-/** Formulaire de renommage (app.js : submit). */
+/** Formulaires (app.js : submit) : renommage, code de récupération. */
 export async function submit(form, core) {
+  if (form.dataset.form === 'pro-code') return sendCode(form, core);
   const p = profileOf(core);
   if (!p) return;
   const typed = String(form.elements.name.value ?? '').trim().replace(/\s+/g, ' ');
@@ -530,7 +651,7 @@ export async function submit(form, core) {
   // 14 caractères au plus (les noms plus longs déjà pris sont gardés tant qu'on n'y touche pas)
   const name = typed.slice(0, PSEUDO_MAX).trim();
   const err = form.querySelector('.join-err');
-  if (!name) return void (err.textContent = 'Un nom, s’il vous plaît.');
+  if (!name) return void (err.textContent = 'Un nom, s’il te plaît.');
   if (name === p.name) return core.closeModal();
   if (p.essai) {
     essaiStore.set({ name });
@@ -548,8 +669,7 @@ export async function submit(form, core) {
     core.refreshPane(here(core));
     return;
   }
-  err.textContent =
-    r?.error === 'name_taken' ? 'Ce nom est déjà pris par un autre profil.' : r?.status === 0 ? 'Hors ligne : réessayez plus tard.' : 'Nom refusé.';
+  err.textContent = r?.status === 400 ? 'Nom refusé : essaie autre chose.' : errorText(r).join('. ');
 }
 
 function openRule(core, ruleId) {
@@ -566,7 +686,7 @@ function openRule(core, ruleId) {
       ${medalSvg(r.id, 'pro-rs-medal')}
       <h2 class="sheet-title">${core.esc(r.label)}</h2>
       <p class="sheet-text">${core.esc(r.desc)}</p>
-      ${own ? '<p class="pro-rs-ok">Atteint</p>' : pr ? `<span class="pro-bar pro-rs-bar" style="--at:${pr.cur / pr.goal}"><small class="num">${core.fmt(pr.cur)} / ${core.fmt(pr.goal)}</small></span>` : ''}
+      ${own ? '<p class="pro-rs-ok">Atteint</p>' : pr ? `<span class="pro-bar pro-rs-bar" style="--at:${core.num(pr.cur / pr.goal)}"><small class="num">${core.fmt(pr.cur)} / ${core.fmt(pr.goal)}</small></span>` : ''}
       ${rewards.length ? `<h3 class="pf-h">Débloque</h3><ul class="pro-rewards pro-rs-rewards">${rewards.map((x) => `<li class="pro-reward">${rewardPreview(x, look)}<small>${KIND_LABEL[x.kind] ?? ''} · ${core.esc(x.label)}</small></li>`).join('')}</ul>` : '<p class="hint">Une médaille à épingler sous sa bannière.</p>'}
     </div>`,
     'rule'
@@ -579,7 +699,7 @@ function openRule(core, ruleId) {
 
 function edit(core, fn) {
   const p = profileOf(core);
-  if (!p) return;
+  if (!canEdit(core, p)) return;
   const base = U.lookOf(p.name, p);
   const next = structuredClone(st.draft ?? base);
   next.medals = [...(next.medals ?? [])];
@@ -589,6 +709,7 @@ function edit(core, fn) {
 }
 
 function openEditor(core, ed = null) {
+  if (!canEdit(core, profileOf(core))) return;
   st.edit = true;
   if (ed) st.ed = ed;
   st.top = true;
@@ -662,7 +783,7 @@ export const actions = {
   },
   'pro-save': async (_el, core) => {
     const p = profileOf(core);
-    if (!p || !(st.draft || st.head) || st.saving) return;
+    if (!canEdit(core, p) || !(st.draft || st.head) || st.saving) return;
     st.saving = true;
     core.refreshPane(here(core));
     let r = { ok: true };
@@ -682,16 +803,80 @@ export const actions = {
       st.draft = null;
       core.toast('Bannière enregistrée', { now: true });
     } else {
-      core.toast(r?.status === 0 ? 'Hors ligne' : r?.status === 403 ? 'Pièce pas encore débloquée' : 'Enregistrement refusé', {
-        sub: r?.status === 0 ? 'La bannière s’enregistre une fois en ligne.' : '',
-        now: true,
-      });
+      // le brouillon reste : rien n'est à refaire
+      sorry(core, r);
     }
     core.refreshPane(here(core));
   },
   'pro-rename': (_el, core) => {
     const p = profileOf(core);
-    if (p && isLocal(core, p)) openRename(core, p);
+    if (canEdit(core, p)) openRename(core, p);
+  },
+  'pro-code': (_el, core) => showCode(core),
+  'pro-code-copy': (el, core) => {
+    navigator.clipboard?.writeText(el.dataset.code).then(
+      () => core.toast('Code copié', { now: true }),
+      () => core.toast('Copie impossible', { sub: 'Note le code à la main.', now: true })
+    );
+  },
+  'pro-alone': (_el, core) =>
+    core.openModal(
+      `<h2 class="sheet-title">Déconnecter les autres appareils ?</h2>
+      <p class="sheet-text">Ils pourront encore jouer avec ton profil, mais plus le modifier. Ton code de récupération est effacé : pour relier un appareil, tu en feras un nouveau.</p>
+      <div class="sheet-actions row-2">
+        <button class="btn btn-secondary" type="button" data-act="close">Annuler</button>
+        <button class="btn btn-danger" type="button" data-act="pro-alone-yes">Déconnecter</button>
+      </div>`,
+      'confirm pro-alone'
+    ),
+  'pro-alone-yes': async (_el, core) => {
+    const p = profileOf(core);
+    core.closeModal();
+    if (!p) return;
+    const r = await core.profiles.keepOnlyMe(p.id);
+    if (r?.ok) core.toast('Autres appareils déconnectés', { now: true });
+    else sorry(core, r);
+    redraw(core);
+  },
+  'pro-del': (_el, core) => {
+    const p = profileOf(core);
+    if (!canEdit(core, p) || p.essai) return;
+    core.openModal(
+      `<h2 class="sheet-title">Supprimer ton profil ?</h2>
+      <p class="sheet-text">${core.esc(p.name)}, ses ${core.fmt(p.trophies)} trophées, sa bannière et ses statistiques disparaissent pour tous les appareils. Tu peux annuler pendant 30 jours, ici, dans l’onglet Moi.</p>
+      <div class="sheet-actions row-2">
+        <button class="btn btn-secondary" type="button" data-act="close">Garder</button>
+        <button class="btn btn-danger" type="button" data-act="pro-del-yes" data-id="${core.esc(p.id)}">Supprimer</button>
+      </div>`,
+      'confirm pro-del'
+    );
+  },
+  'pro-del-yes': async (el, core) => {
+    const name = core.profiles.get(el.dataset.id)?.name ?? '';
+    core.closeModal();
+    const r = await core.profiles.remove(el.dataset.id);
+    if (!r?.ok) {
+      sorry(core, r);
+      return redraw(core);
+    }
+    clearMe(core, name);
+    st = fresh(null);
+    core.toast(`Profil ${name} supprimé`, { sub: 'Tu peux annuler pendant 30 jours, dans Moi.', ms: 3200, now: true });
+    redraw(core);
+    core.render();
+  },
+  'pro-restore': async (el, core) => {
+    const { id, name } = el.dataset;
+    el.disabled = true;
+    const r = await core.profiles.restore(id);
+    if (r?.ok) {
+      setMe(core, core.profiles.get(id)?.name ?? name);
+      core.toast(`${name} est de retour`, { now: true });
+      core.render();
+    } else if (r?.status === 409) core.toast(`Le nom « ${name} » a été repris`, { sub: 'Un autre profil le porte : la suppression pourra être annulée s’il en change.', tone: 'bad', ms: 3600, now: true });
+    else if (r?.status === 404) core.toast('Trop tard', { sub: 'Ce profil a été effacé pour de bon.', tone: 'bad', now: true });
+    else sorry(core, r);
+    redraw(core);
   },
 };
 
@@ -699,5 +884,5 @@ export const actions = {
 export function sync(core) {
   // un résultat a pu être compté (partie, duel en ligne) : statistiques et bilan « En ligne : V-D » relus
   if (st.load === 'ok') st.stale = true;
-  if (SHOWN.has(core.paneName())) core.refreshPane(here(core));
+  if (!typing()) redraw(core);
 }

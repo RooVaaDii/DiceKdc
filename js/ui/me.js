@@ -22,8 +22,25 @@ export function meProfile(core) {
   return (me.id && core.profiles.get(me.id)) || core.profiles.byName(me.name) || null;
 }
 
-/** Joueur changé : l'onglet Moi suit, ses campagnes sont récupérées. */
+/** Ce qu'a répondu le serveur à un geste sur un profil : [titre, suite] d'un message utile. `r` absent : hors ligne. */
+export function errorText(r) {
+  const st = r?.status ?? 0;
+  const why = r?.error;
+  if (!st) return ['Hors ligne', 'Réessaie une fois connecté.'];
+  if (st === 401) return ['Appareil non reconnu', 'Ferme l’app, rouvre-la, puis réessaie.'];
+  if (st === 403 && why === 'code') return ['Ce code n’est pas le bon', 'Vérifie ses 10 caractères. Seul le dernier code affiché marche.'];
+  if (st === 403 && why === 'locked') return ['Pièce pas encore débloquée', 'Vois l’onglet Exploits.'];
+  if (st === 403) return ['Ce profil est à un autre appareil', 'Saisis son code dans Moi pour le modifier ici.'];
+  if (st === 409 && why === 'name_taken') return ['Ce nom est déjà pris', 'Un autre profil le porte : choisis-en un autre.'];
+  if (st === 409) return ['App à mettre à jour', 'Ferme l’app, rouvre-la, puis réessaie.'];
+  if (st === 429) return ['Trop d’essais', 'Réessaie dans une heure.'];
+  if (st === 404) return ['Profil introuvable', 'Il n’est plus sur le serveur.'];
+  return ['Refusé par le serveur', 'Réessaie dans un instant.'];
+}
+
+/** Joueur changé : son profil est réclamé pour cet appareil, l'onglet Moi suit, ses campagnes sont récupérées. */
 function changed(core) {
+  core.profiles.meChanged?.();
   if (core.paneName?.() === 'moi') core.refreshPane('moi');
   core.syncCampaigns?.();
 }
@@ -40,6 +57,7 @@ export function setMe(core, name) {
     core.setSetup({ ...s, names: ['', ...s.names.slice(1)] });
   }
   ensureMe(core);
+  if (p) core.profiles.meChanged?.();
   // profil partagé créé tout de suite (onglet Moi, campagnes sur les autres appareils) ; hors ligne, il attend le réseau
   if (!p) {
     core.profiles.ensure([n]).then(() => {
@@ -49,6 +67,16 @@ export function setMe(core, name) {
       changed(core);
     });
   }
+}
+
+/** Profil supprimé : l'appareil n'a plus de joueur, et son nom quitte l'écran Jouer (une partie recréerait le profil). */
+export function clearMe(core, name) {
+  S.write(KEY, null);
+  if (!name) return;
+  S.forgetPlayer(name);
+  const s = core.getSetup();
+  const same = (n, i) => !s.bots[i] && n.trim().toLowerCase() === name.toLowerCase();
+  if (s.names.some(same)) core.setSetup({ ...s, names: s.names.map((n, i) => (same(n, i) ? '' : n)) });
 }
 
 /** Écran Jouer (sans partie) : le joueur de l'appareil est en tête des joueurs. */

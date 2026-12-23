@@ -1,4 +1,4 @@
-// Onglet Règles : le tour, la fin, le barème, puis les pouvoirs par rareté (avec leur part des tirages).
+// Onglet Règles : le barème, le tour, la fin, les règles orales, puis les pouvoirs par rareté (avec leur part des tirages).
 import { SCORE_TABLE } from '../rules.js';
 import { POWERS, RARITIES, RARITY_ORDER, POWER_DIE, DIE_STYLES } from '../powers.js';
 import { powerBadge } from './power-icons.js';
@@ -15,7 +15,7 @@ export function powersRulesHtml(core) {
       <li>En début de partie, chaque joueur tire 5 pouvoirs et en garde 3. Plus un pouvoir est rare, moins il sort.</li>
       <li>Deux fois, il peut verrouiller 1 ou 2 pouvoirs et relancer les autres.</li>
       <li>Chaque pouvoir va toujours sur le même dé : obsidienne (noir), marbre (gris) ou ambre (jaune). On garde un pouvoir par dé.</li>
-      <li>En jeu, touchez le dé de la bonne couleur, puis sa face : l'app applique le pouvoir.</li>
+      <li>En jeu, touche le dé de la bonne couleur, puis sa face : l'app applique le pouvoir.</li>
     </ul>
     <p class="muted pw-odds">Tirages : ${RARITY_ORDER.map((r) => `${RARITIES[r].label} ${Math.round((RARITIES[r].weight / total) * 100)} %`).join(' · ')}</p>
     ${DIE_STYLES.map((st) => {
@@ -34,23 +34,25 @@ export function render(_game, core) {
   const turn = `
         <h3>Le tour</h3>
         <ul>
-          <li>Lancez les dés, puis mettez de côté au moins un dé qui marque.</li>
-          <li>Relancez le reste… ou encaissez vos points.</li>
+          <li>Lance les dés, puis mets de côté au moins un dé qui marque.</li>
+          <li>Relance le reste… ou encaisse tes points.</li>
           <li>Rien ne marque : les points du tour sont perdus.</li>
-          <li>Tous les dés ont marqué : relancez-les tous !</li>
+          <li>Tous les dés ont marqué : relance-les tous !</li>
           <li>Les combinaisons comptent dans un même lancer.</li>
+        </ul>
+        <h3>La fin</h3>
+        <ul>
+          <li>Dès qu'un joueur atteint l'objectif, ceux qui n'ont pas joué dans la manche ont un dernier tour.</li>
+          <li>Le meilleur score gagne ; l'égalité est possible.</li>
+          <li>À la revanche, le gagnant commence ; après une égalité, c'est au joueur suivant.</li>
         </ul>
         <h3>Règles orales</h3>
         <p>Le premier qui crie le nom de la règle l'emporte (bouton « Règles orales » en jeu).</p>
         <ul>
           <li><b>Trou de bite</b> : 2, 2, 4, 4, 6, 6 au premier lancer des six dés. Le premier qui le crie gagne : le lanceur rejoue, un autre joueur prend 250 points.</li>
           <li><b>Fion</b> : il reste 3 dés et le lancer fait une paire. Le premier qui le crie gagne : le lanceur change le 3e dé pour faire un brelan (main chaude, il relance tout) ; si c'est un autre joueur, le lanceur perd tout son tour. Crié sans paire : le lanceur ne marque rien (tour perdu), un autre joueur perd 500 points. Si plusieurs joueurs le crient à tort, chacun perd 500 points.</li>
-          <li><b>Duel en ligne</b> : pas de Trou de bite. Fion, mêmes règles : un bouton « Fion ! » paraît chez les deux joueurs une fois les dés posés, le premier qui le touche l'emporte.</li>
-        </ul>
-        <h3>La fin</h3>
-        <ul>
-          <li>Dès qu'un joueur atteint l'objectif, ceux qui n'ont pas joué dans la manche ont un dernier tour.</li>
-          <li>Le meilleur score gagne ; l'égalité est possible.</li>
+          <li><b>Duel en ligne</b> : pas de Trou de bite. Fion, mêmes règles : un bouton « Fion ! » paraît chez les deux joueurs, le même temps, après chaque lancer de 3 dés, paire ou non ; le premier qui le touche l'emporte. Le lanceur attend qu'il disparaisse pour jouer.</li>
+          <li><b>Contre un bot</b> : les bots crient « Fion » eux aussi, plus ou moins vite selon leur tempérament. Sois plus rapide qu'eux.</li>
         </ul>
       `;
   const scale = `
@@ -70,8 +72,8 @@ export function render(_game, core) {
   }
   return `<h2 class="pane-title">Règles du Farkle</h2>
     <div class="rules-cols">
-      <section>${turn}</section>
       <section>${scale}</section>
+      <section>${turn}</section>
     </div>
     <section class="rules-powers" id="rules-powers">${powersRulesHtml(core)}</section>`;
 }

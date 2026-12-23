@@ -4,7 +4,11 @@
 //  - un résultat part 5 s après la fin de partie (ou aussitôt avec flush({force:true}), et dès que l'app passe en
 //    arrière-plan), pour qu'annuler le dernier coup juste après la fin ne compte pas de trophées ; cancelResult
 //    le retire tant qu'il n'est pas parti ;
-//  - échec réseau : l'envoi est gardé et retenté (délai croissant) ; réponse 4xx : l'envoi est abandonné.
+//  - échec réseau : l'envoi est gardé et retenté (délai croissant) ; 401, 403, 429 (clé, droits, trop d'envois) :
+//    gardé aussi, retenté plus tard, sans bloquer les autres ; autre 4xx : l'envoi est abandonné ;
+//  - clé d'appareil : des-de-taverne.cle.v1, 32 octets au hasard, envoyée en en-tête (keyHeaders) de toute écriture,
+//    jamais affichée ni mise dans une URL. Le profil de l'appareil (« C'est moi ») est réclamé tout seul (claimMine) :
+//    au démarrage, au choix, puis à chaque synchronisation tant que ce n'est pas fait. ownership() dit où on en est.
 //  - duel en ligne : rien n'est envoyé (le serveur note la partie) ; applyOnline range les écarts reçus dans `over`.
 // Ce module ne dépend pas de app.js : il lit et écrit localStorage lui-même.
 import { nameKey } from './elo.js';
@@ -14,11 +18,18 @@ export const CACHE_KEY = 'des-de-taverne.profils.v1';
 export const OUTBOX_KEY = 'des-de-taverne.envois.v1';
 export const MIGRATED_KEY = 'des-de-taverne.migre.v1';
 export const ROSTER_KEY = 'des-de-taverne.joueurs.v1';
+export const KEY_KEY = 'des-de-taverne.cle.v1';
+export const ME_KEY = 'des-de-taverne.moi.v1';
+export const CLAIM_KEY = 'des-de-taverne.reclame.v1'; // { pid, state: 'mine' | 'other', devices }
+export const DELETED_KEY = 'des-de-taverne.supprimes.v1'; // [{ id, name, at }] : profils supprimés d'ici, à rendre
+export const RESTORE_FOR = 30 * 24 * 3600_000;
 export const RESULT_DELAY = 5_000;
 const SYNC_EVERY = 60_000;
 const RETRY_MIN = 5_000;
 const RETRY_MAX = 5 * 60_000;
 const MAX_RESULTS = 100;
+const HOLD = 15 * 60_000; // envoi refusé pour l'instant (401, 403, 429) : nouvel essai après ce délai
+const CLAIM_SLOW = 10 * 60_000; // réclamation sans réponse claire (vieux serveur, trop d'essais) : nouvel essai après
 
 let opts = {};
 let cache = { rev: null, at: 0, profiles: [], results: {}, feats: [] };
@@ -29,6 +40,11 @@ let retryTimer = null;
 let dueTimer = null;
 let syncTimer = null;
 let listeners = null;
+let key = null; // clé d'appareil (en mémoire aussi : le stockage peut manquer)
+let claim = null; // copie de CLAIM_KEY
+let claimed = ''; // profil déjà réclamé (ou refusé) depuis l'ouverture de l'app
+let claiming = null;
+let claimAfter = 0;
 
 const now = () => (opts.now ? opts.now() : Date.now());
 const store = () => opts.storage ?? globalThis.localStorage;
@@ -51,6 +67,108 @@ function write(key, value) {
   }
 }
 
+/* ---------- Clé d'appareil, profil de l'appareil ---------- */
+
+/** Clé de cet appareil (64 caractères hexadécimaux), créée au premier besoin. */
+export function deviceKey() {
+  if (key) return key;
+  const saved = read(KEY_KEY);
+  if (typeof saved === 'string' && /^[0-9a-f]{64}$/.test(saved)) return (key = saved);
+  key = [...crypto.getRandomValues(new Uint8Array(32))].map((b) => b.toString(16).padStart(2, '0')).join('');
+  write(KEY_KEY, key);
+  return key;
+}
+
+/** En-tête à joindre à toute écriture (/api/profiles, campaigns, results, feats, ossuaire). */
+export const keyHeaders = () => ({ 'x-dk-key': deviceKey() });
+
+/**
+ * Identifiant du profil choisi sur l'appareil (« C'est moi »), ou null. Un id qui n'existe plus (profil supprimé, puis
+ * recréé en jouant sous le même nom) laisse la place au profil vivant qui porte ce nom.
+ */
+export function myProfileId() {
+  const me = read(ME_KEY);
+  if (!me) return null;
+  const id = typeof me.id === 'string' && me.id ? me.id : null;
+  if (id && (get(id) || !cache.profiles.length)) return id;
+  const p = me.name ? byName(me.name) : null;
+  if (id && p) write(ME_KEY, { ...me, id: p.id, name: p.name });
+  return p?.id ?? id;
+}
+
+/**
+ * À qui est ce profil, vu d'ici : { state: 'mine' (modifiable) | 'other' (il faut son code) | 'unknown' (pas encore
+ * réclamé : hors ligne…), devices } ; devices : nombre d'appareils, null si inconnu.
+ */
+export function ownership(id = myProfileId()) {
+  if (id && claim?.pid === id) return { state: claim.state, devices: claim.devices ?? null };
+  return { state: 'unknown', devices: null };
+}
+
+function setClaim(next) {
+  const was = JSON.stringify(claim);
+  claim = next;
+  if (JSON.stringify(claim) === was) return;
+  write(CLAIM_KEY, claim);
+  changed('claim');
+}
+
+const offline = { ok: false, status: 0, error: 'offline' };
+/** Écriture sur un profil : { ok, status, error, data }, status 0 hors ligne. Une clé refusée (403) se retient. */
+async function own(method, id, path = '', body) {
+  let r;
+  try {
+    r = await api(method, `/api/profiles/${encodeURIComponent(id)}${path}`, body);
+  } catch {
+    return offline;
+  }
+  const error = r.ok ? null : r.data?.error ?? 'error';
+  if (r.status === 403 && error === 'key' && id === myProfileId()) setClaim({ pid: id, state: 'other', devices: null });
+  return { ok: r.ok, status: r.status, error, data: r.data };
+}
+
+/** Réclame le profil `id` pour cet appareil, avec son code de récupération s'il en faut un. */
+export async function claimProfile(id, code) {
+  const r = await own('POST', id, '/claim', { v: 1, ...(code ? { code } : {}) });
+  if (r.ok) setClaim({ pid: id, state: 'mine', devices: Number(r.data?.devices) || null });
+  else if (r.status === 403) setClaim({ pid: id, state: 'other', devices: null });
+  return { ok: r.ok, status: r.status, error: r.error };
+}
+
+/** Profil de l'appareil réclamé tout seul, une fois par ouverture ; hors ligne, au prochain essai (sync). */
+export function claimMine() {
+  const id = myProfileId();
+  if (!id || claimed === id || claiming || now() < claimAfter) return claiming ?? Promise.resolve();
+  claiming = claimProfile(id)
+    .then((r) => {
+      if (r.ok || r.status === 403) claimed = id;
+      else if (r.status) claimAfter = now() + CLAIM_SLOW;
+    })
+    .finally(() => {
+      claiming = null;
+    });
+  return claiming;
+}
+
+/** Le joueur de l'appareil a changé : son profil est réclamé tout de suite. */
+export function meChanged() {
+  claimAfter = 0;
+  return claimMine();
+}
+
+/** Nouveau code de récupération (remplace le précédent) : { ok, status, error, code }. */
+export async function newRecoveryCode(id) {
+  const r = await own('POST', id, '/code', { v: 1 });
+  return { ok: r.ok && typeof r.data?.code === 'string', status: r.status, error: r.error, code: r.data?.code ?? null };
+}
+
+/** Détache tous les autres appareils du profil. */
+export async function keepOnlyMe(id) {
+  const r = await own('POST', id, '/devices', { v: 1, keep: 'me' });
+  if (r.ok) setClaim({ pid: id, state: 'mine', devices: Number(r.data?.devices) || 1 });
+  return { ok: r.ok, status: r.status, error: r.error };
+}
+
 function changed(kind) {
   try {
     opts.onChange?.(kind);
@@ -66,7 +184,7 @@ async function api(method, path, body) {
   const f = opts.fetch ?? globalThis.fetch;
   const res = await f(`${opts.base ?? ''}${path}`, {
     method,
-    headers: body === undefined ? {} : { 'content-type': 'application/json' },
+    headers: { ...(body === undefined ? {} : { 'content-type': 'application/json' }), ...(method === 'GET' ? {} : keyHeaders()) },
     body: body === undefined ? undefined : JSON.stringify(body),
     keepalive: method !== 'GET',
   });
@@ -118,6 +236,12 @@ export function init(o = {}) {
   outbox = Array.isArray(ob) ? ob.filter((it) => it && (it.op === 'ensure' || it.op === 'result' || it.op === 'feat')) : [];
   flushing = null;
   retryDelay = 0;
+  key = null;
+  const cl = read(CLAIM_KEY);
+  claim = cl && typeof cl.pid === 'string' && (cl.state === 'mine' || cl.state === 'other') ? cl : null;
+  claimed = '';
+  claiming = null;
+  claimAfter = 0;
   if (opts.auto && typeof window !== 'undefined') {
     const wake = () => sync();
     // app fermée ou mise de côté : le résultat en attente part tout de suite (keepalive), sinon il attendrait la réouverture
@@ -147,13 +271,15 @@ export function stop() {
 function sync() {
   return flush()
     .then(() => refresh())
+    .catch(() => {})
+    .then(() => claimMine())
     .catch(() => {});
 }
 
 function scheduleDue() {
   if (!opts.auto) return;
   clearTimeout(dueTimer);
-  const next = Math.min(...outbox.filter((it) => it.op === 'result').map((it) => it.notBefore ?? 0));
+  const next = Math.min(...outbox.filter((it) => it.op === 'result' || it.heldUntil).map((it) => Math.max(it.notBefore ?? 0, it.heldUntil ?? 0)));
   if (Number.isFinite(next)) dueTimer = setTimeout(() => flush(), Math.max(0, next - now()) + 50);
 }
 
@@ -231,16 +357,44 @@ export async function ensure(names) {
   return clean.map((n) => byName(n));
 }
 
-/** Supprime un profil du classement partagé (en ligne uniquement). */
+/**
+ * Supprime son profil du classement partagé (en ligne, clé du profil). Réversible 30 jours depuis cet appareil
+ * (deletedProfiles, restore).
+ */
 export async function remove(id) {
-  const r = await api('DELETE', `/api/profiles/${encodeURIComponent(id)}`);
-  if (r.ok || r.status === 404) {
+  const name = get(id)?.name ?? '';
+  const r = await own('DELETE', id);
+  const ok = r.ok || r.status === 404;
+  if (ok) {
+    if (r.ok) write(DELETED_KEY, [{ id, name, at: now() }, ...deletedProfiles().filter((x) => x.id !== id)].slice(0, 5));
+    if (claim?.pid === id) setClaim(null);
+    if (claimed === id) claimed = '';
     cache.profiles = cache.profiles.filter((p) => p.id !== id);
     cache.rev = null;
     saveCache();
     changed('profiles');
   }
-  return { ok: r.ok || r.status === 404, status: r.status };
+  return { ok, status: r.status, error: r.error };
+}
+
+/** Profils supprimés depuis cet appareil et encore récupérables : [{ id, name, at }], le plus récent d'abord. */
+export function deletedProfiles() {
+  const list = read(DELETED_KEY);
+  return (Array.isArray(list) ? list : []).filter((x) => x && typeof x.id === 'string' && now() - x.at < RESTORE_FOR);
+}
+
+/** Rend un profil supprimé (même appareil, 30 jours). 409 : son nom a été repris ; 404 : trop tard. */
+export async function restore(id) {
+  const r = await own('POST', id, '/restore', { v: 1 });
+  if (r.ok || r.status === 404) write(DELETED_KEY, deletedProfiles().filter((x) => x.id !== id));
+  if (r.ok) {
+    if (r.data?.profile) mergeProfiles([r.data.profile]);
+    cache.rev = null;
+    saveCache();
+    changed('profiles');
+    await refresh().catch(() => {});
+  }
+  return { ok: r.ok, status: r.status, error: r.error };
 }
 
 /** Fiche d'un profil (en ligne uniquement) : {ok, data} ou {ok:false, status}. */
@@ -256,10 +410,10 @@ export async function stats(id) {
 /**
  * Renomme un profil ou change son écu (en ligne uniquement).
  * @returns {Promise<{ok:boolean, status:number, profile?:object, error?:string}>}
- *          409 : {ok:false, error:'name_taken', profile: le profil qui porte déjà ce nom}
+ *          409 : {ok:false, error:'name_taken', profile: le profil qui porte déjà ce nom} ; status 0 : hors ligne
  */
 export async function patch(id, change) {
-  const r = await api('PATCH', `/api/profiles/${encodeURIComponent(id)}`, change ?? {});
+  const r = await own('PATCH', id, '', change ?? {});
   if (r.ok && r.data?.profile) {
     mergeProfiles([r.data.profile]);
     saveCache();
@@ -267,7 +421,7 @@ export async function patch(id, change) {
     return { ok: true, status: r.status, profile: r.data.profile };
   }
   if (r.status === 409 && r.data?.profile) mergeProfiles([r.data.profile]);
-  return { ok: false, status: r.status, error: r.data?.error ?? 'error', profile: r.data?.profile };
+  return { ok: false, status: r.status, error: r.error ?? 'error', profile: r.data?.profile };
 }
 
 /** Corps envoyé au serveur pour une partie terminée. */
@@ -386,7 +540,8 @@ export function cancelResult(gameId) {
 
 /**
  * Envoie la file dans l'ordre. Les résultats pas encore dus (notBefore) attendent, sauf avec force.
- * Échec réseau ou 5xx : arrêt, l'envoi reste en file et sera retenté. 4xx : l'envoi est abandonné.
+ * Échec réseau ou 5xx : arrêt, l'envoi reste en file et sera retenté. 401, 403, 429 : gardé, nouvel essai après HOLD
+ * (les envois du même genre attendent avec lui). Autre 4xx : l'envoi est abandonné.
  */
 export function flush({ force = false } = {}) {
   if (flushing) {
@@ -404,7 +559,7 @@ async function run(force) {
   let i = 0;
   while (i < outbox.length) {
     const it = outbox[i];
-    if (it.op === 'result' && !force && (it.notBefore ?? 0) > now()) {
+    if ((it.heldUntil ?? 0) > now() || (it.op === 'result' && !force && (it.notBefore ?? 0) > now())) {
       i++;
       continue;
     }
@@ -423,6 +578,12 @@ async function run(force) {
     if (r.status >= 500 || r.status === 0) {
       scheduleRetry();
       return false;
+    }
+    if (r.status === 401 || r.status === 403 || r.status === 429) {
+      for (const x of outbox) if (x.op === it.op) x.heldUntil = now() + HOLD;
+      saveOutbox();
+      i++;
+      continue;
     }
     // Retire l'élément traité (la file a pu changer pendant l'attente).
     const at = outbox.indexOf(it);

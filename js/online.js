@@ -12,10 +12,14 @@
 // refreshCount (contrat), plus intent, isMyTurn, resume, serverNow (ajouts).
 //
 // PROTO 2 :
-//   Fion      intent('fion') part des DEUX places, quel que soit le tour (ANYONE), quand G.canCallFion(vue) ;
-//             rien n'est appliqué sur place, l'état du serveur tranche. canFion() : le bouton peut partir.
+//   Fion      intent('fion') part des DEUX places, quel que soit le tour (ANYONE), quand canFion() ;
+//             rien n'est appliqué sur place, l'état du serveur tranche.
 //             Course perdue (ou fenêtre refermée) : `no` -> changement 'fion-late' (late : heure locale), pas
 //             d'erreur ; l'état qui suit fait foi.
+//   PROTO 3   le serveur ouvre une fenêtre après chaque lancer de 3 dés : fion { in, for } (ms) dans `state` devient
+//             game.online.fion = { openAt, closeAt } (heure locale) ; changements 'fion-open' et 'fion-close' aux deux
+//             instants (redessin). Avant et après, canFion() est faux ; jusqu'à la fermeture, le lanceur choisit ses
+//             dés mais rien d'autre ne part (fionWait()). Un cri à tort : plus de cri sur ce lancer.
 //   Provoc.   taunt(id) (TAUNTS), en partie ou sur l'écran de fin, T.taunt entre deux (le serveur arbitre) ;
 //             canTaunt(), tauntReadyAt ; changement 'taunt-sent' puis 'taunt-ready' à la fin du délai.
 //             Reçue : taunted = { seat, id, at, n } et changement 'taunt' (info : { seat, id }).
@@ -24,13 +28,15 @@
 //
 // Testable sous Node : WebSocket, fetch, horloge, minuteries et stockage s'injectent (tests/online-client.test.js).
 import * as S from './store.js';
-import { toggleRolled, canCallFion } from './game.js';
+import { toggleRolled } from './game.js';
 import { PROTO, T, TARGET, LOBBY_PATH, MATCH_PATH, ONLINE_PATH, MATCH_ID, CLOSE_REPLACED, ACTIONS, ANYONE, TAUNTS, MATCH, END, ERR, CLIENT } from './online/proto.js';
 
 /** Même rythme que la table (js/live.js) : ping toutes les 15 s, connexion jugée morte après 40 s de silence. */
 const PING_EVERY = 15_000;
 const SILENT_MAX = 40_000;
 const RETRY_MAX = 15_000;
+/** Recherche lancée avant que le profil soit relié à l'appareil : attente au plus, puis on entre en file quand même. */
+const CLAIM_MAX = 2500;
 /** Échantillons d'écart d'horloge gardés (le plus grand est le plus juste : il a subi le moins de latence). */
 const SKEW_SAMPLES = 8;
 const OPEN = 1; // WebSocket.OPEN (sans dépendre de la classe globale)
@@ -45,6 +51,12 @@ function parse(raw) {
   } catch {
     return null;
   }
+}
+
+/** Lancer en cours, pour reconnaître un nouveau lancer d'un état à l'autre (dés choisis compris : ils n'y changent rien). */
+function rollKey(g) {
+  const t = g?.turn;
+  return t?.roll ? JSON.stringify([g.id, g.round, g.current, t.rolls, t.points, t.roll.map((d) => [d.c, d.v])]) : '';
 }
 
 function defaultEnv() {
@@ -81,14 +93,18 @@ export class Online {
    * @param {object} o
    * @param {(kind: string, info?: object) => void} [o.onChange] à chaque changement (core.js : hooks.onOnline)
    * @param {() => string|null} [o.getPid] profil de l'appareil (des-de-taverne.moi.v1)
+   * @param {() => string|null} [o.getKey] clé d'appareil (js/profiles.js), envoyée dans `hello` seulement
+   * @param {() => Promise|null} [o.claim] profil pas encore relié à cet appareil : sa réclamation en cours (sinon null)
    * @param {(r: {id, match, seat, players, winner, reason, deltas, game}) => void} [o.onResult] écarts reçus dans `over`
    * Le reste de `o` remplace l'environnement (defaultEnv) : WebSocket, fetch, now, setTimeout, clearTimeout,
    * setInterval, load, save, wsBase, httpBase, offline, requestUpdate, auto.
    */
-  constructor({ onChange = () => {}, getPid = () => null, onResult = () => {}, ...env } = {}) {
+  constructor({ onChange = () => {}, getPid = () => null, getKey = () => null, claim = () => null, onResult = () => {}, ...env } = {}) {
     this.env = { ...defaultEnv(), ...env };
     this.onChange = onChange;
     this.getPid = getPid;
+    this.getKey = getKey;
+    this.claim = claim;
     this.onResult = onResult;
 
     this.phase = CLIENT.idle;
@@ -165,10 +181,18 @@ export class Online {
     return [this.inflight, ...this.queue].some((it) => it && it.a !== 'toggle');
   }
 
-  /** « Fion » peut partir d'ici : partie en cours, connecté, G.canCallFion(vue), aucun geste à hasard en attente. */
+  /** « Fion » peut partir d'ici : fenêtre ouverte, connecté, pas déjà crié sur ce lancer, aucun geste à hasard en attente. */
   canFion() {
     const g = this.view;
-    return this.phase === CLIENT.playing && this.link === 'online' && !!g && canCallFion(g) && !this.fionOut && !this.gesturing;
+    const w = g?.online?.fion;
+    const now = this.env.now();
+    return this.phase === CLIENT.playing && this.link === 'online' && !!w && now >= w.openAt && now < w.closeAt && !this.fionOut && !this.cried && !this.gesturing;
+  }
+
+  /** Fenêtre « Fion » pas encore refermée : jusque-là, le lanceur ne peut ni garder, ni relancer, ni encaisser. */
+  fionWait() {
+    const w = this.view?.online?.fion;
+    return !!w && this.env.now() < w.closeAt;
   }
 
   /** Heure locale à partir de laquelle une provocation peut repartir (0 : tout de suite). */
@@ -211,9 +235,23 @@ export class Online {
     this.stopLobby();
     this.wantLobby = true;
     this.lobbyRetry = 0;
-    this.openLobby();
+    this.claimThenOpen();
     this.changed('phase');
     return true;
+  }
+
+  /** Entre en file ; profil pas encore relié à cet appareil (le serveur le refuserait) : après sa réclamation, CLAIM_MAX au plus. */
+  claimThenOpen() {
+    const wait = this.claim();
+    if (!wait) return this.openLobby();
+    let timer = 0;
+    const go = () => {
+      if (this.lobbyTimer !== timer) return; // annulée, relancée, ou déjà partie
+      this.env.clearTimeout(timer);
+      this.openLobby();
+    };
+    this.lobbyTimer = timer = this.env.setTimeout(go, CLAIM_MAX);
+    Promise.resolve(wait).then(go, go);
   }
 
   /** Quitte la file. */
@@ -241,6 +279,7 @@ export class Online {
   rematch() {
     if (this.phase !== CLIENT.over || this.seat == null || this.mws?.readyState !== OPEN) return false;
     if (this.over?.reason === END.cancel) return false;
+    if (!this.over?.deltas) return false; // note pas encore enregistrée : le serveur l'ignorerait (un second `over` suivra)
     if (this.over?.rematchUntil != null && this.env.now() > this.over.rematchUntil) return false;
     if (this.rematchBy.has(this.seat)) return true;
     this.transmit(this.mws, { t: 'rematch' });
@@ -306,7 +345,7 @@ export class Online {
       return true;
     }
     // un seul geste à hasard en attente : un double appui ne part pas deux fois
-    if (this.gesturing) return false;
+    if (this.gesturing || this.fionWait()) return false;
     this.queue.push({ a });
     this.pump();
     this.changed('sent');
@@ -359,6 +398,7 @@ export class Online {
     this.closeMatch();
     this.env.clearTimeout(this.readyTimer);
     this.env.clearTimeout(this.tauntTimer);
+    this.setFion(null);
   }
 
   /* ---------------------------------------------------------------- */
@@ -383,6 +423,8 @@ export class Online {
     this.queue = [];
     this.inflight = null;
     this.fionOut = false; // « Fion » parti (ou en file), pas encore tranché : ni accepté ni refusé
+    this.setFion(null); // fenêtre « Fion » du lancer en cours : { openAt, closeAt } (heure locale)
+    this.cried = false; // déjà crié à tort sur ce lancer
     this.late = null; // heure locale du dernier « Fion » arrivé trop tard (`no`)
     this.mute = false; // provocations de l'adversaire ignorées (nouveau duel : remis à faux)
     this.taunted = null; // dernière provocation reçue : { seat, id, at, n }
@@ -450,7 +492,27 @@ export class Online {
   }
 
   tag(g) {
-    return g && typeof g === 'object' ? { ...g, online: { match: this.match, seat: this.seat } } : null;
+    return g && typeof g === 'object' ? { ...g, online: { match: this.match, seat: this.seat, ...(this.fion ? { fion: this.fion } : {}) } } : null;
+  }
+
+  /** Fenêtre « Fion » du lancer (ou null) : redessin à son ouverture et à sa fermeture. */
+  setFion(w) {
+    this.fion = w;
+    if (!this.env) return;
+    for (const t of this.fionTimers ?? []) this.env.clearTimeout(t);
+    const now = this.env.now();
+    this.fionTimers = !w
+      ? []
+      : [['fion-open', w.openAt], ['fion-close', w.closeAt]].filter(([, at]) => at > now).map(([kind, at]) => this.env.setTimeout(() => this.changed(kind), at - now));
+  }
+
+  /** `fion: { in, for }` d'un état, relatif à l'envoi. La même fenêtre redite garde ses heures (la plus tôt reçue). */
+  readFion(f, fresh) {
+    if (!f || !Number.isFinite(f.in) || !Number.isFinite(f.for)) return this.setFion(null);
+    const openAt = this.env.now() + f.in;
+    const closeAt = openAt + f.for;
+    if (!fresh && this.fion && Math.abs(this.fion.closeAt - closeAt) < 1500) return;
+    this.setFion({ openAt, closeAt });
   }
 
   /** Base reçue + toggles pas encore confirmés par le serveur (jusqu'au premier geste à hasard). */
@@ -512,7 +574,8 @@ export class Online {
     ws.onopen = () => {
       if (this.lobby !== ws) return;
       this.lobbySeen = this.env.now();
-      this.transmit(ws, { t: 'hello', proto: PROTO, pid: this.pid });
+      const key = this.getKey();
+      this.transmit(ws, { t: 'hello', proto: PROTO, pid: this.pid, ...(key ? { key } : {}) });
     };
     ws.onmessage = (e) => this.lobby === ws && this.lobbyMsg(e.data);
     ws.onclose = (e) => {
@@ -676,13 +739,17 @@ export class Online {
     this.setError(ERR.busy);
   }
 
-  matchLost() {
-    // aucun coup n'attend la reconnexion : l'état du serveur fera foi (toggles pas confirmés compris)
+  /** Connexion perdue : aucun geste n'attend la suivante, l'état du serveur fera foi (toggles pas confirmés compris). */
+  forgetIntents() {
     this.queue = [];
     this.inflight = null;
     this.fionOut = false;
-    const prev = this.view;
     this.view = this.base;
+  }
+
+  matchLost() {
+    const prev = this.view;
+    this.forgetIntents();
     this.link = 'offline';
     this.changed('link', prev !== this.view ? { prev, next: this.view, announce: false } : undefined);
     if (!this.wantMatch) return;
@@ -772,11 +839,20 @@ export class Online {
     const prevBase = this.base;
     const prev = this.view;
     this.rev = Number.isInteger(msg.rev) ? msg.rev : this.rev;
+    // nouveau lancer (ou autre main) : ce qui a été crié avant ne compte plus
+    const roll = rollKey(msg.game);
+    const newRoll = roll !== this.rolled;
+    this.rolled = roll;
+    if (newRoll) this.cried = false;
+    this.readFion(msg.fion, newRoll);
     this.base = this.tag(msg.game);
     this.view = this.replay(this.base);
     // mon « Fion » tranché par le moteur (juste ou à tort) ; refusé, c'est `no` qui le dira
     const judged = this.base?.last;
-    if (this.fionOut && judged?.type === 'fion' && judged.by === this.seat && JSON.stringify(judged) !== JSON.stringify(prevBase?.last)) this.fionOut = false;
+    if (this.fionOut && judged?.type === 'fion' && judged.by === this.seat && JSON.stringify(judged) !== JSON.stringify(prevBase?.last)) {
+      this.fionOut = false;
+      this.cried = !!judged.wrong;
+    }
 
     const before = this.phase;
     if (msg.phase === MATCH.ready) {
@@ -818,6 +894,7 @@ export class Online {
     this.queue = [];
     this.inflight = null;
     this.fionOut = false;
+    this.setFion(null);
     if (msg.game) this.base = this.tag(msg.game);
     this.view = this.base;
     const deltas = Array.isArray(msg.deltas) ? msg.deltas : null;
@@ -919,7 +996,11 @@ export class Online {
       this.mws = null;
       Online.close(ws);
       this.matchRetry = 0;
+      // connexion remplacée sans avoir été fermée (silence) : un geste parti dessus est perdu lui aussi
+      const prev = this.view;
+      this.forgetIntents();
       this.openMatch();
+      if (prev !== this.view) this.changed('link', { prev, next: this.view, announce: false });
     }
   }
 }

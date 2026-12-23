@@ -7,7 +7,7 @@
 // des intentions.
 
 /** Version du protocole, envoyée dans `hello` et `join`. Un serveur qui ne la connaît plus répond error 'update'. */
-export const PROTO = 2; // 2 : Fion en ligne, provocations
+export const PROTO = 3; // 2 : Fion en ligne, provocations ; 3 : clé d'appareil dans `hello`, fenêtre du Fion
 
 /* ------------------------------------------------------------------ */
 /* Format du duel (décisions D2, D6 : duel à 2, 6 dés, 3 000, sans TDB ; Fion depuis PROTO 2)                      */
@@ -35,6 +35,15 @@ export const T = {
   rematch: 30_000,
   /** Ménage : le duel efface son stockage ce délai après la dernière fin sans revanche. */
   sweep: 10 * 60_000,
+  /** Résultat pas encore enregistré (Profiles en panne) : le duel est gardé tout ce temps, essais espacés. */
+  keep: 24 * 3600_000,
+  /** Nouvel essai d'enregistrement : premier délai, doublé à chaque échec jusqu'au plafond. */
+  retry: 5_000,
+  retryMax: 30 * 60_000,
+  /** « Fion » (PROTO 3) : la fenêtre s'ouvre ce délai après un lancer de 3 dés (le temps qu'ils se posent)… */
+  fionIn: 2_500,
+  /** … et reste ouverte tout ce temps. */
+  fionFor: 2_000,
   /** Recherche sans adversaire : au-delà, la page propose une table ou un bot (sans rien lancer). */
   lonely: 45_000,
   /** Provocations : écart minimal entre deux provocations d'une même place (le serveur ignore les autres). */
@@ -61,7 +70,8 @@ export const PAIR = {
 /* ------------------------------------------------------------------ */
 //
 // Lobby : WebSocket /api/lobby
-//   C → S  { t: 'hello', proto, pid }               entrer en file (pid : profil de l'appareil, des-de-taverne.moi.v1)
+//   C → S  { t: 'hello', proto, pid, key }          entrer en file (pid : profil de l'appareil, des-de-taverne.moi.v1 ;
+//                                                   key : clé de l'appareil, KEY_RE ; profil sans clé : elle lui est liée)
 //   C → S  { t: 'cancel' }                          quitter la file
 //   S → C  { t: 'queued', since, online }           en file ; since : heure serveur d'entrée ; online : { queue, playing }
 //   S → C  { t: 'found', match, ticket, seat, target, foe: { name, head, look, trophies } }
@@ -76,11 +86,13 @@ export const PAIR = {
 //   C → S  { t: 'resign' }
 //   C → S  { t: 'rematch' }
 //   C → S  { t: 'taunt', id }                       provocation (id : TAUNTS), en partie ou sur l'écran de fin
-//   S → C  { t: 'state', rev, phase, game, you, players, deadline, now, gone, strikes }
+//   S → C  { t: 'state', rev, phase, game, you, players, deadline, now, gone, strikes, fion? }
 //            phase : MATCH.* ; game : vue publique (sans seed) ; you : place de ce client (0 | 1) ;
 //            players : [{ pid, name, head, look, trophies }] ; deadline : heure serveur de l'échéance de décision
 //            (null hors partie) ; now : heure serveur à l'envoi (l'app corrige son écart d'horloge) ;
-//            gone : [null | heure serveur de la coupure] par place ; strikes : [n, n] délais dépassés de suite
+//            gone : [null | heure serveur de la coupure] par place ; strikes : [n, n] délais dépassés de suite ;
+//            fion : { in, for } (ms, à partir de l'envoi) : la fenêtre du « Fion » s'ouvre dans `in` (0 : ouverte) et
+//            reste ouverte `for` une fois ouverte ; absent s'il n'y a pas (ou plus) de fenêtre
 //   S → C  { t: 'no', rev, why }                    intention refusée (why : texte court pour le journal), suivie d'un state
 //   S → C  { t: 'over', game, reason, winner, deltas, rematchUntil }
 //            reason : END.* ; winner : place gagnante, ou null (égalité, annulation) ; deltas : [Δtrophées, Δtrophées]
@@ -108,6 +120,9 @@ export const ONLINE_PATH = '/api/online'; // GET : { queue, playing } (playing :
 /** Identifiant d'un duel (tiré par le Lobby) : 24 caractères hexadécimaux. */
 export const MATCH_ID = /^[0-9a-f]{24}$/;
 
+/** Clé d'un appareil : 32 octets en hexadécimal, créée par l'app (jamais affichée, jamais dans une URL). */
+export const KEY_RE = /^[0-9a-f]{64}$/i;
+
 /** Code de fermeture d'une connexion de duel remplacée par une autre connexion de la même place. */
 export const CLOSE_REPLACED = 4001;
 
@@ -115,9 +130,13 @@ export const CLOSE_REPLACED = 4001;
 export const ACTIONS = ['roll', 'toggle', 'keep', 'bank', 'farkle', 'fion'];
 
 /**
- * « Fion » (PROTO 2) : la seule intention permise aux DEUX places, quel que soit le tour. Recevable quand
- * G.canCallFion(game) (3 dés lancés, rien de choisi) ; le moteur tranche (G.fion : juste ou à tort, lanceur ou
- * adversaire). Le premier message reçu gagne : l'autre arrive avec un `rev` dépassé et reçoit `no` (why 'rev').
+ * « Fion » (PROTO 3) : la seule intention permise aux DEUX places, quel que soit le tour. Tout lancer de 3 dés, paire
+ * ou non, ouvre une fenêtre (T.fionIn après le lancer, pendant T.fionFor) ; avant et après, le cri est refusé (`no`,
+ * why 'fion'). Le moteur tranche (G.fion : juste ou à tort, lanceur ou adversaire).
+ *  - Choisir ou rendre un dé ne ferme rien : un cri envoyé avec le `rev` d'avant ce geste reste recevable.
+ *  - Jusqu'à la fermeture, le lanceur peut choisir des dés, mais keep, bank et farkle sont refusés ('fion-wait').
+ *  - Le premier cri reçu gagne : l'autre, envoyé avant d'en voir le résultat, est refusé ('rev' ou 'fion').
+ *  - Qui a crié à tort ne peut plus crier sur ce lancer ('fion').
  */
 export const ANYONE = ['fion'];
 
@@ -136,6 +155,7 @@ export const ERR = {
   profile: 'profile', // profil inconnu du serveur
   name: 'name', // nom refusé en ligne (js/online/names.js)
   busy: 'busy', // ce profil est déjà en file ailleurs (l'ancienne connexion est remplacée : rare)
+  key: 'key', // ce profil est lié à d'autres appareils : clé absente ou inconnue de lui (PROTO 3)
   ticket: 'ticket', // jeton de duel faux
   gone: 'gone', // duel effacé ou inconnu
   full: 'full', // les deux places du duel sont déjà tenues

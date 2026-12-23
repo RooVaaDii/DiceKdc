@@ -118,10 +118,18 @@ async function loadIcons() {
   }
 }
 
-const texCache = new Map();
+/* Une face = une texture de 512 px (≈ 1,4 Mo sur la carte graphique, autant pour son dessin) ; une partie à pouvoirs
+   en demande jusqu'à 132. On garde celles des dés à l'écran et une réserve des plus récentes, le reste est libéré. */
+const texCache = new Map(); // clé -> texture, de la moins récemment demandée à la plus récente
+const TEX_SPARE = 18; // trois dés à pouvoir : ceux du joueur d'avant
 function faceTexture(style, mark, v) {
   const k = `${style}|${mark ?? ''}|${v}`;
-  if (texCache.has(k)) return texCache.get(k);
+  const known = texCache.get(k);
+  if (known) {
+    texCache.delete(k);
+    texCache.set(k, known);
+    return known;
+  }
   const L = LOOK[style] ?? LOOK.bone;
   const S = 512;
   const cv = document.createElement('canvas');
@@ -213,6 +221,33 @@ function faceTexture(style, mark, v) {
   tex.magFilter = T.LinearFilter;
   texCache.set(k, tex);
   return tex;
+}
+
+function freeTexture(k, tex) {
+  texCache.delete(k);
+  tex.dispose();
+  tex.image.width = tex.image.height = 0; // le dessin aussi, sans attendre le ramasse-miettes
+}
+
+/** Libère les textures au-delà de celles des cubes présents et de `spare` autres, les plus anciennes d'abord. */
+function trimTextures(spare = TEX_SPARE) {
+  const used = new Set();
+  for (const cube of cubes.values()) for (const m of cube.mesh.material) used.add(m.map);
+  let extra = -spare;
+  for (const tex of texCache.values()) if (!used.has(tex)) extra++;
+  for (const [k, tex] of texCache) {
+    if (extra <= 0) break;
+    if (used.has(tex)) continue;
+    freeTexture(k, tex);
+    extra--;
+  }
+}
+
+/** Partie finie ou quittée : cubes et textures libérés (redessinés au prochain lancer). */
+export function release() {
+  if (phase !== 'ready') return;
+  clear();
+  trimTextures(0);
 }
 
 function makeShadowTex() {
@@ -317,7 +352,7 @@ function warmUp() {
     const textures = [...warm.mesh.material.map((m) => m.map), shadowTex];
     const compiled = renderer.compileAsync ? renderer.compileAsync(scene, camera) : Promise.resolve(renderer.compile(scene, camera));
     compiled
-      .then(() => textures.forEach((t) => renderer.initTexture?.(t)))
+      .then(() => textures.forEach((t) => t.image.width && renderer.initTexture?.(t)))
       .catch(() => {})
       .finally(() => scene.remove(warm.root, warm.shadow));
   } catch (e) {
@@ -715,6 +750,19 @@ function clearCubes() {
   cubes.clear();
 }
 
+// duel : le « Fion » s'ouvre 2 500 ms après le coup (js/online/proto.js), mise de côté comprise (460 ms)
+const THREE_MS = 2000;
+/** Le premier vol réussi des 24 tirages `draw(k)` ; à 3 dés, il doit aussi être court (à défaut, le plus court). */
+export function pickFlight(n, draw) {
+  const long = n === 3 ? THREE_MS : Infinity;
+  let best = null;
+  for (let k = 0; k < 24 && !(best?.dur <= long); k++) {
+    const s = draw(k);
+    if (s && !(s.dur >= best?.dur)) best = s;
+  }
+  return best;
+}
+
 /** Lance les dés : se résout à l'arrêt (true) ; false si un autre lancer l'a remplacé ou si la 3D a échoué. */
 export async function throwDice(key, zoneEl, dice, size) {
   if (phase !== 'ready' || !zoneEl || !dice.length) return false;
@@ -728,9 +776,8 @@ export async function throwDice(key, zoneEl, dice, size) {
   landed = null;
   clearCubes();
   const corner = throws++ % 2 ? 'r' : 'l';
-  let sim = null;
   const base = (Math.random() * 1e9) | 0;
-  for (let a = 0; a < 24 && !sim; a++) sim = simulate(dice.length, corner, base + a * 7919);
+  const sim = pickFlight(dice.length, (a) => simulate(dice.length, corner, base + a * 7919));
   if (!sim) {
     inFlight = null;
     return false;
@@ -741,6 +788,7 @@ export async function throwDice(key, zoneEl, dice, size) {
     cubes.set(d.c, cube);
     return cube;
   });
+  trimTextures();
   applyFrame(sim.frames[0], order);
   const ok = await new Promise((resolve) => {
     play = { frames: sim.frames, order, t0: performance.now(), last: performance.now(), clock: 0, dur: sim.dur, resolve };
@@ -799,6 +847,7 @@ export function placeDice(key, zoneEl, dice, size) {
     placeShadow(cube);
     cubes.set(d.c, cube);
   });
+  trimTextures();
   for (const cube of cubes.values()) at.set(cube.c, spotOf(cube));
   shownKey = key;
   landed = { key, at };
@@ -872,7 +921,10 @@ export function sync(key, zoneEl, dice) {
     out.add(d.c);
     moved = true;
   }
-  if (moved) kick();
+  if (moved) {
+    trimTextures();
+    kick();
+  }
   return out;
 }
 
@@ -909,7 +961,10 @@ export function clear() {
 window.Dice3D = {
   _test: {
     state: () => ({ count: cubes.size, rolling: !!play }),
+    // textures de faces gardées, et textures vivantes sur la carte graphique
+    textures: () => ({ faces: texCache.size, gpu: renderer?.info.memory.textures ?? 0 }),
     faces: () => [...cubes.values()].map(shownValue),
+    dur: () => play?.dur ?? 0, // durée du vol en cours, en ms
     // part des lancers simulés acceptés (n dés, coin), sur la dernière vue cadrée
     rate: (n, corner, k = 40) => {
       let ok = 0;

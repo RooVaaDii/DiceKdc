@@ -5,7 +5,6 @@
 //   2. Givre : des flocons plus petits qui se construisent sous les yeux (germe, bras, ramifications une à une),
 //      puis grandissent un peu ; la vitre givre peu à peu, puis fond. Deux variantes.
 // Une seule taille, 300 × 80. Rien ne suit le contour, aucune boule. Mouvement réduit : tout est figé.
-import { liveShine } from '../../js/ui/plate.js';
 import { RULE } from '../../js/unlocks.js';
 import { banner, defsHtml, setSize, A, T, rng, between, f1, esc, star4, flakeD, oct, W } from './labo-effets.js';
 import { ROWS3 } from './labo-effets-3.js';
@@ -325,7 +324,6 @@ export function mount(el) {
   root = el;
   rowsEl = el.querySelector('#led-rows');
   el.insertAdjacentHTML('afterbegin', defsHtml());
-  liveShine(false);
   render();
   el.querySelector('#led-motion').addEventListener('click', (e) => {
     state.motion = !state.motion;

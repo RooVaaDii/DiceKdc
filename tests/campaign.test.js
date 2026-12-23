@@ -298,3 +298,122 @@ test('cri oublié : un seul cœur par lancer, même en prenant et reposant un d�
   for (let k = 0; k < 3; k++) g = act(act(g, G.toggleRolled, c0), G.toggleRolled, c0);
   assert.equal(g.campaign.heroes[0].hearts, hearts - 1);
 });
+
+/** Compagnie de `n` devant le boss de l'acte II, au niveau `level` (chevaliers), avec `scars` cicatrices. */
+function atBoss(n, level, scars = 0) {
+  let g = C.newCampaign({ names: ['Ana', 'Bert', 'Cléo'].slice(0, n), rng });
+  for (let i = 0; i < n; i++) g = C.chooseClass(g, i, 'chevalier');
+  g = structuredClone(C.toMap(C.depart(g)));
+  const c = g.campaign;
+  c.act = 1;
+  c.step = C.actOf(c).route.length - 1;
+  c.heroes.forEach((h) => Object.assign(h, { level, xp: D.LEVELS[level], scars, talents: D.CLASSES.chevalier.talents.slice(0, level - 1), hearts: 1 }));
+  return g;
+}
+
+/** Perd le combat en cours : l'ennemi contre-attaque jusqu'à ce que tout le monde soit à terre. */
+function lose(g) {
+  for (let k = 0; C.inFight(g) && k < 200; k++) g = act(g, G.farkle);
+  assert.equal(g.campaign.screen, 'defeat');
+  return g;
+}
+
+test('héritier : un niveau de moins que le mort, ses talents à choisir, ses dés pipés gardés', () => {
+  let g = atBoss(1, 5, D.SCARS_TO_DIE - 1);
+  g.players[0].powers = [{ id: 'etoile', c: 2, used: false }];
+  g = lose(C.choosePlace(g, 0, rng));
+  assert.deepEqual(g.campaign.spoils.deaths, [0]);
+  g = C.proceed(g, rng);
+  assert.equal(g.campaign.screen, 'heir');
+  g = C.proceed(C.heirClass(g, 'mage'), rng);
+  const taught = [];
+  while (g.campaign.screen === 'talent') {
+    assert.ok(g.campaign.pending.opts.every((t) => D.CLASSES.mage.talents.includes(t) && !taught.includes(t)));
+    taught.push(g.campaign.pending.opts[0]);
+    g = C.chooseTalent(g, taught.at(-1), rng);
+  }
+  const h = g.campaign.heroes[0];
+  assert.equal(h.level, 4);
+  assert.equal(C.levelOf(h.xp), 4);
+  assert.deepEqual(h.talents, taught);
+  assert.equal(taught.length, 3);
+  assert.equal(h.scars, 0);
+  assert.equal(h.hearts, C.maxHearts(g.campaign, h));
+  assert.equal(g.players[0].powers[0].id, 'etoile');
+  assert.equal(g.campaign.screen, 'tavern', 'puis la halte');
+
+  // mort au niveau 1 : l'héritier est au niveau 1, sans talent
+  g = C.proceed(lose(C.choosePlace(atBoss(1, 1, 2), 0, rng)), rng);
+  g = C.proceed(C.heirClass(g, 'voleur'), rng);
+  assert.equal(g.campaign.heroes[0].level, 1);
+  assert.equal(g.campaign.screen, 'tavern');
+});
+
+test('halte : après une défaite contre un boss seulement ; une cicatrice offerte, puis le même boss', () => {
+  let g = atBoss(2, 3);
+  g.campaign.gold = 100;
+  g = lose(C.choosePlace(g, 0, rng));
+  assert.equal(g.campaign.gold, 50);
+  assert.deepEqual(g.campaign.heroes.map((h) => h.xp), [D.LEVELS[3] + D.HALT.xp, D.LEVELS[3] + D.HALT.xp]);
+  g = C.proceed(g, rng);
+  assert.equal(g.campaign.screen, 'tavern');
+  assert.ok(g.campaign.node.halt);
+  const step = g.campaign.step;
+  assert.equal(C.scarPrice(g), 0);
+  g = C.tavernScar(g, 0);
+  assert.equal(g.campaign.gold, 50);
+  assert.equal(g.campaign.heroes[0].scars, 0);
+  assert.equal(C.scarPrice(g), D.PRICES.scar, 'une seule est offerte');
+  g = C.tavernScar(g, 1);
+  assert.equal(g.campaign.gold, 50 - D.PRICES.scar);
+  g = C.leave(g);
+  assert.equal(g.campaign.screen, 'map');
+  assert.equal(g.campaign.step, step);
+  assert.deepEqual(C.choicesOf(g.campaign), ['boss']);
+  g = C.choosePlace(g, 0, rng);
+  assert.equal(g.campaign.fight.tier, 'boss');
+
+  // un combat ordinaire perdu : la carte, comme avant
+  g = party();
+  g = lose(C.choosePlace(g, 0, rng));
+  assert.equal(g.campaign.heroes[0].xp, 0);
+  assert.equal(C.proceed(g, rng).campaign.screen, 'map');
+});
+
+test('campagnes enregistrées avant la halte : talents déjà tirés, retraite et taverne se finissent', () => {
+  // victoire d'avant : le talent porte ses deux propositions
+  let g = structuredClone(party());
+  Object.assign(g.campaign, { screen: 'victory', after: 'step', queue: [{ k: 'talent', hero: 0, opts: ['riposte', 'vigueur'], level: 2 }], spoils: { enemy: 'loups', tier: 'fight' } });
+  g = C.proceed(g, rng);
+  assert.deepEqual(g.campaign.pending.opts, ['riposte', 'vigueur']);
+  g = C.chooseTalent(g, 'vigueur', rng);
+  assert.equal(g.campaign.screen, 'map');
+  assert.equal(g.campaign.step, 1);
+  // retraite d'avant (after « map ») et taverne d'avant (sans halt)
+  g = structuredClone(party());
+  Object.assign(g.campaign, { screen: 'defeat', after: 'map', queue: [], spoils: { enemy: 'loups', tier: 'fight', lost: 3, deaths: [] } });
+  assert.equal(C.proceed(g, rng).campaign.screen, 'map');
+  Object.assign(g.campaign, { screen: 'tavern', gold: 50, node: { place: 'tavern', shop: [], bought: [] } });
+  assert.equal(C.scarPrice(g), D.PRICES.scar);
+  assert.equal(C.leave(g).campaign.step, 1);
+});
+
+test('talents en file : lisibles par une ancienne version, retirés si l’un vient d’être appris', () => {
+  let g = structuredClone(party());
+  g.campaign.heroes.forEach((h) => (h.xp = D.LEVELS[3])); // deux niveaux d'un coup à la prochaine victoire
+  g = C.choosePlace(g, 0, rng);
+  g.campaign.fight.hp = 1;
+  g = bankTurn(g, [1, 1, 5, 2, 3, 4]);
+  assert.equal(g.campaign.screen, 'victory');
+  const talents = g.campaign.queue.filter((q) => q.k === 'talent');
+  assert.equal(talents.length, 4);
+  for (const q of talents) assert.ok(q.opts.length === 2 && q.opts.every((t) => D.CLASSES[g.campaign.heroes[q.hero].cls].talents.includes(t)));
+  g = C.proceed(g, rng);
+  assert.deepEqual(g.campaign.pending.opts, talents[0].opts);
+  while (g.campaign.screen === 'talent') {
+    const h = g.campaign.heroes[g.campaign.actor];
+    assert.ok(g.campaign.pending.opts.length && !g.campaign.pending.opts.some((t) => h.talents.includes(t)), 'jamais un talent déjà appris');
+    g = C.chooseTalent(g, g.campaign.pending.opts[0], rng);
+  }
+  assert.deepEqual(g.campaign.heroes.map((h) => h.talents.length), [2, 2]);
+});

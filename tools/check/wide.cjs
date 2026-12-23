@@ -2,7 +2,8 @@
 // Coquille grand écran, sans fenêtre (Chromium headless) : mesures aux quatre largeurs et contrôles du lot
 // coquille (PLAN 6.4). Fichiers locaux servis par interception, comme tools/check/boxes.cjs (aucun port).
 //
-//   NODE_PATH=…/node_modules node tools/check/wide.cjs [--api=fichier.json] [--json=sortie.json]
+//   npm run check wide      ou      node tools/check/wide.cjs [--api=fichier.json] [--vp=390x844] [--json=sortie.json]
+// Sans --api, les lectures d'API sont relayées à la prod (boxes.cjs) ; npm run check donne un fichier vide : rien ne sort.
 //
 // Formats : 390 × 844, 844 × 390, 820 × 1180, 1280 × 800, 1440 × 900.
 // Contrôles (une ligne « ok » ou « ÉCART » chacun ; code 1 au moindre écart) :
@@ -26,7 +27,8 @@ const { launch, openApp, sleep } = require('./boxes.cjs');
 const opt = (n, d = null) => (process.argv.find((a) => a.startsWith(`--${n}=`)) ?? '').slice(n.length + 3) || d;
 const API = opt('api');
 const JSON_OUT = opt('json');
-const VPS = [[390, 844], [844, 390], [820, 1180], [1280, 800], [1440, 900]];
+const VPS = [[390, 844], [844, 390], [820, 1180], [1280, 800], [1440, 900]].filter((v) => !opt('vp') || v.join('x') === opt('vp'));
+const WIDES = fs.readdirSync(`${__dirname}/../../css`).filter((f) => /^wide-/.test(f)).length;
 const results = [];
 const tables = {};
 let bad = 0;
@@ -132,7 +134,7 @@ async function main() {
       // feuilles larges : actives seulement à partir de 700 × 600
       const mm = await ev(() => [...document.querySelectorAll('link[rel="stylesheet"][media]')].map((l) => [l.getAttribute('href'), matchMedia(l.media).matches]));
       const wides = mm.filter(([href]) => /wide-/.test(href));
-      check(`${key} feuilles wide-*.css (${wides.length}) ${phone ? 'inactives' : 'actives'}`, wides.length === 5 && wides.every(([, m]) => m === !phone), JSON.stringify(wides));
+      check(`${key} feuilles wide-*.css (${wides.length}) ${phone ? 'inactives' : 'actives'}`, wides.length === WIDES && wides.every(([, m]) => m === !phone), JSON.stringify(wides));
 
       // D3 : Classement ouvert d'office à l'accueil (ordinateur seulement)
       const boot = await ev(() => ({ tab: document.body.dataset.tab, pane: document.body.dataset.pane ?? null }));

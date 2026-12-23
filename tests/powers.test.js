@@ -247,3 +247,7 @@ test('tirage : les dés noir, gris et jaune (0, 1, 4) sont attribués en premier
   assert.equal(new Set(Object.values(g.draft.colors)).size, 3);
   assert.ok(Object.values(g.draft.colors).every((col) => col >= 0 && col < 5));
 });
+
+test('descriptions : ni « tu » ni « vous » (Classique et Pouvoirs tutoient, la Campagne vouvoie)', () => {
+  for (const id of POWER_IDS) assert.doesNotMatch(POWERS[id].desc, /\b(tu|ton|ta|tes|vous|votre|vos)\b|[a-z]ez\b/i, id);
+});

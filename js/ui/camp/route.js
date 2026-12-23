@@ -12,6 +12,7 @@ import { classArt, relicIcon, enemyCard } from '../camp-art.js';
 import { mapHtml, placeBadge, placeName, chestSvg, actLandscape, MW } from '../camp-orn.js';
 import { CONFIRM_TWICE, ckScreen, topBar, choiceList, choiceButton, unpick, sectionH, chronicle, price, rarityTag, actions as KIT } from './kit.js';
 import { chosen, leave, enter, reduced } from './motion.js';
+import { guarded, safe } from './safe.js';
 
 const ROMAN = ['I', 'II', 'III', 'IV', 'V'];
 const n1 = (n, one, many = `${one}s`) => `${n} ${n > 1 ? many : one}`;
@@ -63,7 +64,7 @@ function tavRow({ ico, title, sub, reason, act, attrs = '', cost, ok, key }) {
   return `<div class="row ck-tav-row${ok ? '' : ' is-off'}" data-key="${key}">
     <span class="ck-tav-ico">${icon(ico)}</span>
     <span class="row-main"><span class="ck-choice-title">${title}</span><span class="row-sub">${ok ? sub : reason}</span></span>
-    <span class="row-end"><button class="btn btn-secondary ck-buy" type="button" data-act="${act}" ${attrs} ${ok ? '' : 'disabled'} aria-label="${title} : ${cost} or">${icon('coin')}<span class="num">${cost} or</span></button></span>
+    <span class="row-end"><button class="btn btn-secondary ck-buy" type="button" data-act="${act}" ${attrs} ${ok ? '' : 'disabled'} aria-label="${title} : ${cost ? `${cost} or` : 'offert'}">${cost ? `${icon('coin')}<span class="num">${cost} or</span>` : 'Offert'}</button></span>
   </div>`;
 }
 
@@ -73,7 +74,7 @@ let ware = null; // dé du marchand ouvert (« Pour qui ? »), état local
 /* Écrans                                                             */
 /* ------------------------------------------------------------------ */
 
-export const screens = {
+export const screens = guarded({
   /** S2 : ouverture d'un acte. */
   act(g, core) {
     const c = g.campaign;
@@ -133,12 +134,13 @@ export const screens = {
     const c = g.campaign;
     const n = c.node;
     const P = D.PRICES;
+    const scar = C.scarPrice(g);
     const short = (cost) => `Pas assez d’or : il en faut ${cost}`;
     const heal = [
-      tavRow({ key: 'rest', ico: 'bed', title: 'Une nuit au chaud', sub: 'Tous les cœurs reviennent', reason: n.rested ? 'Déjà reposés cette fois-ci' : short(P.rest), act: 'camp-rest', cost: P.rest, ok: !n.rested && c.gold >= P.rest }),
+      tavRow({ key: 'rest', ico: 'bed', title: 'Une nuit au chaud', sub: 'Tous les cœurs reviennent', reason: n.halt ? 'La retraite vous a déjà reposés' : n.rested ? 'Déjà reposés cette fois-ci' : short(P.rest), act: 'camp-rest', cost: P.rest, ok: !n.rested && c.gold >= P.rest }),
       tavRow({ key: 'potion', ico: 'potion', title: 'Une potion', sub: `+${D.POTION_HEAL} cœurs pendant un combat${c.potions ? `, vous en avez ${c.potions}` : ''}`, reason: short(P.potion), act: 'camp-potion-buy', cost: P.potion, ok: c.gold >= P.potion }),
       ...c.heroes.map((h, i) =>
-        h.scars ? tavRow({ key: `scar${i}`, ico: 'scar', title: `Recoudre ${core.esc(g.players[i].name)}`, sub: `${n1(h.scars, 'cicatrice')} sur ${D.SCARS_TO_DIE}, et un cœur de plus`, reason: short(P.scar), act: 'camp-scar', attrs: `data-i="${i}"`, cost: P.scar, ok: c.gold >= P.scar }) : ''
+        h.scars ? tavRow({ key: `scar${i}`, ico: 'scar', title: `Recoudre ${core.esc(g.players[i].name)}`, sub: `${n1(h.scars, 'cicatrice')} sur ${D.SCARS_TO_DIE}, et un cœur de plus`, reason: short(scar), act: 'camp-scar', attrs: `data-i="${i}"`, cost: scar, ok: c.gold >= scar }) : ''
       ),
     ].join('');
     const wares = n.shop.filter((id) => !n.bought.includes(id));
@@ -174,14 +176,15 @@ export const screens = {
       .join('');
     return ckScreen(
       'tavern',
-      `${topBar(g, core, { k: 'Taverne' })}
+      `${topBar(g, core, { k: n.halt ? 'Halte' : 'Taverne' })}
       <h1 class="ck-title">L’Auberge du Dé fêlé</h1>
+      ${n.halt ? `<p class="hint ck-sec-hint">${core.esc(D.ENEMIES[C.actOf(c).boss].name)} vous attend au bout de la route. Prenez des forces avant d’y retourner.</p>` : ''}
       <section class="ck-sec">${sectionH('Se soigner', core)}<div class="list ck-tav-list">${heal}</div></section>
       <section class="ck-sec">${sectionH('Le marchand de dés', core)}
         ${shop ? `<p class="hint ck-sec-hint">Touchez un dé pour choisir qui l’achète.</p><div class="ck-wares">${shop}</div>` : '<p class="hint">Plus rien à vendre.</p>'}
       </section>
       <p class="hint ck-tav-note">La boutique ferme à votre départ.</p>
-      <div class="action-bar"><button class="btn btn-primary btn-lg" type="button" data-act="camp-leave">Quitter la taverne</button></div>`
+      <div class="action-bar"><button class="btn btn-primary btn-lg" type="button" data-act="camp-leave">${n.halt ? 'Retourner à la carte' : 'Quitter la taverne'}</button></div>`
     );
   },
 
@@ -234,7 +237,7 @@ export const screens = {
       ${CONFIRM_TWICE ? `<div class="action-bar">${choiceButton(key, items, core, { act: 'camp-treasure', idle: 'Choisissez' })}</div>` : ''}`
     );
   },
-};
+});
 
 /* ------------------------------------------------------------------ */
 /* Mouvement                                                          */
@@ -331,7 +334,7 @@ function showResult() {
 /* ------------------------------------------------------------------ */
 
 function openJournal(core) {
-  const c = core.getGame().campaign;
+  const c = safe(core.getGame()).campaign;
   core.openModal(
     `<h2 class="sheet-title">Chronique</h2>
     <p class="sheet-text">${core.esc(c.name)}</p>

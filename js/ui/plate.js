@@ -62,12 +62,6 @@ function ensureDefs() {
   if (typeof document === 'undefined' || !document.body || document.querySelector('.plate-defs')) return;
   document.body.insertAdjacentHTML('beforeend', DEFS);
 }
-/**
- * Sans effet, gardée pour ses appelants (js/ui/profile.js, ranking.js, reveal.js). Le reflet des cadres est un calque
- * CSS (.plate-shine) qui se fige avec le reste de la bannière (.is-still, html.bfx-hidden : js/ui/fx.js) ; plus aucun
- * reflet SMIL ne reste à mettre en pause (le seul servait au décor « cité », retiré).
- */
-export function liveShine() {}
 
 /* ------------------------------------------------------------------ */
 /* Géométrie du cadre                                                  */

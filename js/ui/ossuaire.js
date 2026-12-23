@@ -17,7 +17,7 @@
 // Changement d'écran interne : fondu d'entrée et défilement remis en haut (app.js ne le fait qu'entre écrans hôtes).
 // Tutos (./ossuaire/tuto.js) : au premier passage sur un écran, after() attend la fin de ses animations d'entrée
 // (fondu, strates de l'accueil), puis montre la carte de cet écran si personne n'a changé d'écran ni ouvert de feuille
-// entre-temps. L'onglet Codex de la Chapelle a sa propre clé ('codex'). Le combat déclenche lui-même ses tutos.
+// entre-temps. Une carte au plus par passage sur un écran (screenLessons). Le combat déclenche lui-même ses tutos.
 // Mode test (?test=1) : window.__oss = { session, run, combat, meta, content, entry }.
 import { testMode } from '../core.js';
 import * as session from './ossuaire/session.js';
@@ -66,6 +66,7 @@ function current() {
 
 const ctxOf = (core) => ({ core, s: session.state() });
 let shown = null;
+let visit = 0; // passage courant sur un écran
 
 export function render(_g, core) {
   const [, mod] = current();
@@ -93,6 +94,7 @@ export function after(_g, core) {
       root.classList.add('screen-in');
     }
     shown = name;
+    visit += 1;
   }
   mod.after?.(ctxOf(core));
   queueTuto(core, tutoKey(name, s));
@@ -101,15 +103,38 @@ export function after(_g, core) {
 /* ---------- Tutos d'écran ---------- */
 
 /** Écrans qui ont leur tuto ; le combat appelle les siens (combat, farkle, poison…) à ses moments calmes. */
-const SCREEN_TUTOS = new Set(['home', 'prerun', 'map', 'reward', 'shop', 'forge', 'event', 'treasure', 'cursed', 'sanctuary', 'gamble', 'passeur', 'chapel', 'end']);
+const SCREEN_TUTOS = new Set(['reward', 'shop', 'forge', 'event', 'treasure', 'cursed', 'sanctuary', 'gamble', 'passeur', 'chapel', 'end']);
 /** Au plus, attente des animations d'entrée (les strates de l'accueil durent ≈ 660 ms). */
 const ENTRY_WAIT_MAX = 1500;
 /** Un temps pour voir l'écran avant que la carte monte. */
 const ENTRY_PAUSE = 250;
 
+/**
+ * Leçons d'un écran, dans l'ordre où elles servent : la première pas encore vue passe, une seule par visite.
+ * Le reste attend la visite où il sera utile (fioles une fois blessé, salles quand il y en a une à portée…).
+ */
+export function screenLessons(name, s) {
+  const { meta, run } = s;
+  switch (name) {
+    case 'home': return ['home:0'];
+    case 'prerun': return ['prerun:0', meta.cercleMax > 0 && 'prerun:1'];
+    case 'entry': return [run.biomeIndex > 0 && 'home:1'];
+    case 'map': return [
+      'map:0',
+      run.hp < run.maxHp && 'map:2',
+      RUN.reachableNodes(run).some((n) => n.kind !== 'combat') && 'map:1',
+      run.cendres > 0 && 'home:2',
+    ];
+    case 'chapel': return [s.ui?.chapel?.tab === 'codex' ? 'codex' : 'chapel'];
+    default: return SCREEN_TUTOS.has(name) ? [name] : [];
+  }
+}
+
+let served = ''; // dernier passage qui a eu sa carte
+
 function tutoKey(name, s) {
-  if (name === 'chapel' && s.ui?.chapel?.tab === 'codex') return 'codex';
-  return SCREEN_TUTOS.has(name) ? name : null;
+  const key = screenLessons(name, s).find((k) => k && !tuto.isSeen(k)) ?? null;
+  return key && served !== `${visit}:${key === 'codex' ? 'codex' : name}` ? key : null;
 }
 
 let tutoTimer = 0;
@@ -138,7 +163,7 @@ function queueTuto(core, key) {
     if (still()) await new Promise((r) => setTimeout(r, ENTRY_PAUSE));
     tutoTimer = 0;
     tutoFor = null;
-    if (still()) tuto.maybe(core, key);
+    if (still() && tuto.maybe(core, key)) served = `${visit}:${key === 'codex' ? 'codex' : current()[0]}`;
   }, 0);
 }
 

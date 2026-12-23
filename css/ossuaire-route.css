@@ -122,6 +122,7 @@
 
 .oss-route .oss-rt-forge-tabs > button { display: flex; flex-direction: column; justify-content: center; min-height: 52px; line-height: 1.1; white-space: normal; }
 .oss-route .oss-rt-forge-tabs small { font: 500 var(--fs-13) / 1.2 var(--font); opacity: 0.85; }
+.oss-route .oss-rt-forge-left { margin: 0; font: 600 var(--fs-17) / 1.35 var(--font); text-align: center; }
 .oss-route .oss-rt-forge-body { display: flex; flex-direction: column; gap: 14px; }
 .oss-route .oss-rt-fdice { display: grid; gap: 10px; }
 .oss-route .oss-rt-fdie { display: grid; gap: 8px; padding: 10px 12px 12px; }

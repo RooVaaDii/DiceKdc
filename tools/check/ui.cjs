@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Contrôle de mise en page, sans fenêtre (Chromium headless), aux cinq formats de MINIMAL.md.
 //
-//   NODE_PATH=…/node_modules node tools/check/ui.cjs http://127.0.0.1:8080 [--shots dossier]
+//   npm run check ui      ou      node tools/check/ui.cjs http://127.0.0.1:8080 [--vp=393x852] [--shots dossier]
 //
 // Pour chaque format et chaque écran (préparation, partie dés de l'app, partie vrais dés à 3 joueurs,
 // tirage des pouvoirs, fin, Table, Classement, Règles) :
@@ -12,7 +12,10 @@
 //   - les nœuds de l'écran de jeu survivent à une sélection (morph) ; temps touche -> DOM < 16 ms (médiane).
 // Sortie : une ligne par cas ; code 1 au premier écart.
 'use strict';
-const { chromium } = require('playwright');
+const { chromium } = require('playwright-core');
+const CHROME =
+  process.env.PW_CHROME ||
+  '/Users/vadillo_r/Library/Caches/ms-playwright/chromium_headless_shell-1208/chrome-headless-shell-mac-arm64/chrome-headless-shell';
 const fs = require('node:fs');
 const path = require('node:path');
 
@@ -26,6 +29,7 @@ const VIEWPORTS = [
   [1440, 900],
 ];
 const MIN_TAP = 44;
+const VP = (process.argv.find((a) => a.startsWith('--vp=')) ?? '').slice(5);
 
 /** Mesures dans la page : renvoie la liste des écarts. */
 function audit(MIN_TAP) {
@@ -52,7 +56,9 @@ function audit(MIN_TAP) {
   const sheetOpen = !document.getElementById('sheet')?.hidden;
   const root = sheetOpen ? document.getElementById('sheet') : document.getElementById('shell');
   const tabs = document.getElementById('tabs');
-  const tabsTop = tabs && visible(tabs) ? tabs.getBoundingClientRect().top : H;
+  // onglets : barre en bas, ou rail à gauche sur ordinateur (css/wide-shell.css)
+  const bar = tabs && visible(tabs) ? tabs.getBoundingClientRect() : null;
+  const under = (r) => !!bar && (bar.height > bar.width ? r.left < bar.right - 1 : r.bottom > bar.top + 1);
   const targets = [...root.querySelectorAll('button, a[href], input, select, [role="button"]')].filter(visible);
   const rects = [];
   for (const el of targets) {
@@ -62,7 +68,7 @@ function audit(MIN_TAP) {
     const inTabs = !!el.closest('#tabs');
     if (!sc) {
       if (r.left < -1 || r.right > W + 1 || r.top < -1 || r.bottom > H + 1) out.push(`${name(el)} hors de l'écran (${Math.round(r.left)},${Math.round(r.top)} ${Math.round(r.width)}×${Math.round(r.height)})`);
-      if (!inTabs && !sheetOpen && r.bottom > tabsTop + 1) out.push(`${name(el)} sous la barre d'onglets`);
+      if (!inTabs && !sheetOpen && under(r)) out.push(`${name(el)} sous les onglets`);
     }
     const small = el.matches('.die, .kept-pick') && el.closest('.pad, .real-tray, .kept-row') ? 40 : MIN_TAP; // pavé des vrais dés : 40 toléré
     if (el.tagName !== 'INPUT' && (r.width < small - 0.5 || r.height < small - 0.5)) out.push(`${name(el)} trop petit (${Math.round(r.width)}×${Math.round(r.height)})`);
@@ -98,14 +104,14 @@ function audit(MIN_TAP) {
 }
 
 async function main() {
-  const browser = await chromium.launch();
+  const browser = await chromium.launch({ executablePath: CHROME });
   let fails = 0;
   const report = (vp, what, errs) => {
     if (errs.length) fails++;
     console.log(`${errs.length ? 'FAIL' : 'PASS'}  ${vp.padEnd(9)} ${what}${errs.length ? `\n        - ${errs.slice(0, 8).join('\n        - ')}` : ''}`);
   };
   if (SHOTS) fs.mkdirSync(SHOTS, { recursive: true });
-  for (const [w, h] of VIEWPORTS) {
+  for (const [w, h] of VIEWPORTS.filter((v) => !VP || v.join('x') === VP)) {
     const vp = `${w}×${h}`;
     const ctx = await browser.newContext({ viewport: { width: w, height: h }, serviceWorkers: 'block', hasTouch: w < 900, reducedMotion: 'reduce' });
     const page = await ctx.newPage();
@@ -217,7 +223,6 @@ async function main() {
     // fin de partie : humain + bot, rythme rapide
     await fresh();
     await click('[data-act="setup-add-bot"]');
-    await click('[data-act="setup-remove"][data-i="1"]');
     await click('[data-act="setup-opt"][data-key="target"][data-v="1500"]');
     await page.evaluate(() => (window.__dk.fast = true));
     await click('[data-act="setup-start"]');

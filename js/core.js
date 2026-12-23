@@ -9,6 +9,8 @@ import * as CSTORE from './campaign/store.js';
 import * as CLOUD from './campaign/cloud.js';
 import { Live, newCode, normaliseCode, CODE_RE } from './live.js';
 import { Online } from './online.js';
+import { ERR } from './online/proto.js';
+import { deviceKey, myProfileId } from './profiles.js';
 import { icon } from './ui/icons.js';
 import * as H from './heads.js';
 import * as U from './unlocks.js';
@@ -31,8 +33,10 @@ export const DEFAULT_NAMES = ['Aldric', 'Bertille', 'Gauvain', 'Mahaut', 'Percev
 /* Petits utilitaires                                                  */
 /* ------------------------------------------------------------------ */
 
-export const fmt = (n) => n.toLocaleString('fr-FR').replace(/[\u202f\u00a0 ]/g, '\u00a0');
-export const plural = (n, word) => `${n} ${word}${n > 1 ? 's' : ''}`;
+/** Nombre venu de n'importe où : un vrai nombre, sinon 0 (rien d'autre ne doit finir dans du HTML). */
+export const num = (n) => Number(n) || 0;
+export const fmt = (n) => num(n).toLocaleString('fr-FR').replace(/[\u202f\u00a0 ]/g, '\u00a0');
+export const plural = (n, word) => `${num(n)} ${word}${num(n) > 1 ? 's' : ''}`;
 export const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 /** Écart de trophées signé : « +14 », « −9 », « ±0 ». */
 export const signed = (d) => (d > 0 ? `+${fmt(d)}` : d < 0 ? `−${fmt(-d)}` : '±0');
@@ -166,6 +170,7 @@ export function isLocalTurn() {
   if (online.active) return online.isMyTurn(); // duel : seulement quand game.current === seat (et connecté)
   if (!game || game.phase === 'over' || BOT.botToPlay(game)) return false;
   if (!live.active) return true;
+  if (tableWait()) return false;
   const seat = turnSeat(game);
   if (seat == null) return true; // campagne : choix de groupe (carte, taverne…), tout le monde peut le faire
   const me = mySeat();
@@ -191,6 +196,14 @@ export function restore(saved) {
   if (!saved || saved.game?.adventure) return; // ancienne Aventure (remplacée par la campagne)
   game = saved.game;
   history = saved.history;
+}
+
+/** La partie gardée ne s'affiche pas (démarrage) : mise de côté sur l'appareil, l'app repart de l'accueil. */
+export function shelveGame() {
+  if (live.active) live.leave(); // la table rendrait la même partie
+  S.setAside();
+  game = null;
+  history = [];
 }
 
 /* ------------------------------------------------------------------ */
@@ -236,6 +249,14 @@ export const profiles = {
   ensure: later('ensure'),
   patch: later('patch'),
   remove: later('remove'),
+  restore: later('restore'),
+  deletedProfiles: sync('deletedProfiles', []),
+  ownership: sync('ownership', { state: 'unknown', devices: null }), // profil de l'appareil : à nous, à un autre appareil
+  claimProfile: later('claimProfile'),
+  claimMine: later('claimMine'),
+  meChanged: later('meChanged'),
+  newRecoveryCode: later('newRecoveryCode'),
+  keepOnlyMe: later('keepOnlyMe'),
   stats: later('stats'),
   flush: later('flush'),
   migrateRoster: later('migrateRoster'),
@@ -246,7 +267,19 @@ export async function loadProfiles(onChange) {
   try {
     const m = await import('./profiles.js');
     PM = m.default && typeof m.default.list === 'function' ? m.default : m;
-    call('init', null, [{ onChange }]);
+    call('init', null, [
+      {
+        onChange: (kind) => {
+          // profil réclamé par cet appareil : ses campagnes refusées jusque-là repartent
+          if (kind === 'claim' && profiles.ownership().state === 'mine') {
+            CLOUD.release();
+            // la page En ligne était arrêtée sur « profil d'un autre appareil » : on peut de nouveau y chercher
+            if (online.phase === 'error' && online.error === ERR.key) online.leave();
+          }
+          onChange(kind);
+        },
+      },
+    ]);
     return true;
   } catch (e) {
     PM = null;
@@ -348,6 +381,7 @@ export function initCampaignSync() {
       render();
       if (pane?.name === 'moi') refreshPane('moi');
     },
+    onFull: () => toast('Campagne gardée sur cet appareil', { sub: 'Plus de place en ligne pour ses joueurs : elle partira dès qu’il y en aura.', ms: 4200 }),
     wake: () => {
       campSync.at = 0;
       syncCampaigns();
@@ -356,13 +390,13 @@ export function initCampaignSync() {
   return syncCampaigns();
 }
 
-/** Choix d'une tête pour un nom : gardé sur l'appareil, envoyé au profil partagé s'il existe. */
+/** Choix d'une tête pour un nom : gardé sur l'appareil, envoyé au profil partagé si c'est celui de l'appareil. */
 export async function pickHead(name, id) {
   if (!H.isHead(id)) return;
   H.setLocalHead(name, id);
   render();
   const p = profiles.byName(String(name ?? '').trim());
-  if (!p?.id) return;
+  if (!p?.id || p.id !== mePid()) return;
   const r = await profiles.patch(p.id, { head: id });
   if (r?.ok) H.clearLocalHead(name);
 }
@@ -371,11 +405,19 @@ export async function pickHead(name, id) {
 /* Coups, annulation, enregistrement                                   */
 /* ------------------------------------------------------------------ */
 
+let fullToasted = false;
+/** Stockage de l'appareil plein : dit une seule fois. */
+function storageFull() {
+  if (fullToasted) return;
+  fullToasted = true;
+  toast('Stockage plein', { tone: 'bad', sub: 'La partie continue, mais elle sera perdue si tu fermes l’app. Libère de la place sur l’appareil.', ms: 5000 });
+}
+
 /** Enregistre l'état (appareil, parties passées, résultat à envoyer) puis redessine. */
 function commit() {
-  S.saveGame(game, history);
+  let kept = S.saveGame(game, history);
   if (game?.campaign) {
-    CSTORE.save(game);
+    kept = CSTORE.save(game) && kept;
     CLOUD.queue(game);
     campaignFeats(game);
   }
@@ -393,6 +435,7 @@ function commit() {
     if (queued === game.id) queued = null;
   }
   render();
+  if (!kept) storageFull();
 }
 
 export function render() {
@@ -401,6 +444,7 @@ export function render() {
 
 export function act(fn, ...args) {
   if (online.active) return actOnline(fn, args); // duel : une intention part au serveur, le moteur n'est pas appliqué ici
+  if (tableWait()) return false; // table rejointe, état pas encore reçu : rien ne se joue
   let next = fn(game, ...args);
   if (next === game) return false;
   if (next?.campaign) next = CAMP.advance(next, game); // campagne : dégâts, contre-attaques, fin de manche
@@ -415,7 +459,7 @@ export function act(fn, ...args) {
 }
 
 export function canUndo() {
-  if (online.active) return false; // pas d'annulation en duel
+  if (online.active || tableWait()) return false; // pas d'annulation en duel, ni avant l'état de la table
   return history.length > 0 || (live.active && live.status === 'online' && live.canUndo);
 }
 
@@ -423,8 +467,9 @@ export function undo() {
   if (!canUndo()) return;
   // On remonte jusqu'au dernier geste d'un humain (sinon le bot rejouerait aussitôt).
   do {
-    if (history.length) game = history.pop();
-    live.send({ type: 'undo' });
+    const back = history.length ? history.pop() : undefined;
+    if (back) game = back;
+    live.send({ type: 'undo', ...(back ? { then: back } : {}) });
   } while (history.length && BOT.botToPlay(game));
   origin = 'local';
   hideToast();
@@ -433,8 +478,15 @@ export function undo() {
   toast('Action annulée', { now: true });
 }
 
-/** Remplace la partie pour toute la table (nouvelle partie, revanche, abandon). */
+/** Table rejointe dont l'état n'est pas encore arrivé : aucun geste (la partie d'ici n'est pas la sienne). */
+export const tableWait = () => live.active && !live.synced;
+
+/** Remplace la partie pour toute la table (nouvelle partie, revanche, abandon). Faux si la table n'a pas répondu. */
 export function resetGame(next) {
+  if (tableWait()) {
+    toast('Connexion à la table…', { sub: 'Quitte la table (onglet Table) pour jouer seul ici.', ms: 2400, now: true });
+    return false;
+  }
   if (next?.players.some((p) => p.bot)) next = { ...next, host: live.clientId };
   game = next;
   history = [];
@@ -442,6 +494,7 @@ export function resetGame(next) {
   // pas de table d'office : seulement celle qu'on a ouverte ou rejointe (onglet Table)
   if (live.active) live.send({ type: 'reset', game });
   commit();
+  return true;
 }
 
 export function startGame() {
@@ -464,10 +517,10 @@ export function startGame() {
     resetGame(CAMP.newCampaign({ names: keep.map((i) => names[i]), pids: keep.map((i) => pids[i]), guests: keep.map((i) => guests[i]), virtual: setup.roll === 'app', seals: campSeals(named.map((i) => names[i])), heroic: !!setup.heroic }));
     return;
   }
-  resetGame(
+  const ok = resetGame(
     G.newGame({ names, bots: setup.bots, pids, guests, heads: names.map((n) => headOf(n)), starter: setup.starter, target: setup.target, diceCount: setup.diceCount, mode: setup.mode, virtual: setup.roll === 'app' })
   );
-  hooks.onStart(game);
+  if (ok) hooks.onStart(game);
 }
 
 /** Reprend les joueurs et réglages d'une partie pour préparer la suivante. */
@@ -494,7 +547,7 @@ export function quitToSetup() {
 /** Reprend une campagne gardée sur cet appareil. */
 export function resumeCampaign(id) {
   const g = CSTORE.get(id);
-  if (!g) return;
+  if (!g) return toast('Campagne illisible ici', { sub: 'Elle est gardée : mets l’app à jour, puis réessaie.', tone: 'bad', ms: 2800, now: true });
   resetGame(g);
 }
 
@@ -502,15 +555,20 @@ export function rematch() {
   if (online.active) return online.rematch(); // duel : revanche demandée au serveur
   profiles.flush({ force: true });
   if (game?.campaign) return quitToSetup();
-  resetGame(G.rematch(game));
-  hooks.onStart(game);
+  if (resetGame(G.rematch(game))) hooks.onStart(game);
 }
 
 /* ------------------------------------------------------------------ */
 /* Table en direct                                                     */
 /* ------------------------------------------------------------------ */
 
-function onTableState(msg, { mine, dropped }) {
+const DROPPED = {
+  cut: ['Partie mise à jour', 'Un autre appareil a joué pendant la coupure.'],
+  race: ['Partie mise à jour', 'Un autre appareil a joué en même temps.'],
+  refused: ['Coup refusé par la table', 'La partie reprend où la table en est.'],
+};
+
+function onTableState(msg, { mine, dropped, why }) {
   const changed = JSON.stringify(game) !== JSON.stringify(msg.game ?? null);
   if (!changed) {
     if (joinToast) announceJoin();
@@ -523,11 +581,20 @@ function onTableState(msg, { mine, dropped }) {
   if (game?.current !== prev?.current || game?.phase !== prev?.phase) hooks.onAct();
   if (!game && prev) keepSetupFrom(prev);
   if (msg.op === 'undo') hooks.onUndo();
-  commit();
+  try {
+    commit();
+  } catch (e) {
+    // dernier filet : un état valide en apparence qui ne se dessine pas ne doit pas rester à l'écran ni sur l'appareil
+    console.error('[table]', e);
+    game = prev;
+    S.saveGame(game, history);
+    return onBadTable();
+  }
   if (joinToast) return announceJoin();
   if (dropped) {
     quietUntil = Date.now() + 2600;
-    toast('Partie mise à jour', { sub: 'Un autre appareil a joué pendant la coupure.', ms: 2800, now: true });
+    const [text, sub] = DROPPED[why] ?? DROPPED.race;
+    toast(text, { sub, ms: 2800, now: true });
   } else if (!mine && Date.now() > quietUntil) {
     if (msg.op === 'undo') toast('Action annulée', { now: true });
     else if (msg.op === 'act' && game?.last) hooks.announce(game.last);
@@ -537,23 +604,44 @@ function onTableState(msg, { mine, dropped }) {
 
 function announceJoin() {
   joinToast = false;
-  toast(`Table ${live.code}`, { sub: game ? 'Vous suivez la partie en direct.' : 'En attente du lancement de la partie.', ms: 2200, now: true });
+  toast(`Table ${live.code}`, { sub: game ? 'Tu suis la partie en direct.' : 'En attente du lancement de la partie.', ms: 2200, now: true });
 }
 
-export const live = new Live({ onState: onTableState, onChange: () => hooks.onLive(), onTaunt: () => hooks.onLiveTaunt() });
+/** La table porte une partie que l'app ne sait pas afficher : on la quitte, la partie d'ici reste. */
+function onBadTable() {
+  const code = live.code;
+  joinToast = false;
+  live.leave();
+  render();
+  toast(`Table ${code} illisible`, { sub: 'Sa partie ne peut pas s’afficher ici. Mets l’app à jour, ou ouvre une autre table.', tone: 'bad', ms: 3600, now: true });
+}
+
+/** Table ouverte sous un code déjà pris : elle a changé de code, celui déjà donné mène ailleurs. */
+function onTableMoved(from, to) {
+  toast(`Ta table est maintenant ${to}`, { sub: `Le code ${from} était déjà pris : donne le nouveau.`, ms: 5000, now: true });
+}
+
+/** Table effacée du serveur (30 jours sans visite) : la partie d'ici continue sans elle. */
+function onTableWiped(code) {
+  joinToast = false;
+  render();
+  toast(`Table ${code} fermée`, { sub: `Personne n’y est venu depuis 30 jours.${game ? ' La partie continue sur cet appareil.' : ''}`, ms: 4200, now: true });
+}
+
+export const live = new Live({ onState: onTableState, onChange: () => hooks.onLive(), onTaunt: () => hooks.onLiveTaunt(), onBad: onBadTable, onMoved: onTableMoved, onWiped: onTableWiped });
 
 export function liveLabel() {
   if (!live.active) return '';
   if (live.status === 'online') return plural(Math.max(1, live.peers), 'appareil') + ' connecté' + (live.peers > 1 ? 's' : '');
   if (live.status === 'connecting') return 'Connexion…';
+  if (!live.synced) return 'Hors ligne : la table n’a pas encore répondu';
   return 'Hors ligne : la partie continue ici';
 }
 
 /** Ouvre une table pour cette partie (code neuf) ; la partie en cours y est envoyée. */
 export function openTable() {
   if (live.active) return;
-  live.join(newCode());
-  if (game) live.send({ type: 'reset', game });
+  live.open(newCode(), game);
 }
 
 /** Rejoint une table par son code ; rend un message d'erreur, ou null. */
@@ -594,11 +682,7 @@ export function leaveTable() {
 /* ------------------------------------------------------------------ */
 
 /** Profil de l'appareil (« Qui es-tu ? ») : son id, ou celui du profil qui porte son nom ; null sinon. */
-export function mePid() {
-  const me = S.read('des-de-taverne.moi.v1');
-  if (!me) return null;
-  return me.id || (me.name ? profiles.byName(String(me.name).trim())?.id ?? null : null);
-}
+export const mePid = myProfileId;
 
 /** Gestes du moteur -> intentions du protocole. Tout autre geste est refusé en duel. */
 const INTENTS = new Map([
@@ -635,6 +719,8 @@ function rememberDuel() {
 /** Changement venu de js/online.js : animations et annonces comme pour un coup reçu de la table, puis redessin. */
 function onOnline(kind, info) {
   if (kind === 'over') rememberDuel();
+  // refusé alors qu'on se croyait relié : détaché depuis un autre appareil. Le serveur tranche, et Moi demande le code.
+  if (kind === 'error' && online.error === ERR.key && profiles.ownership().state === 'mine') profiles.claimProfile(mePid());
   const g = info?.next;
   if (info && g !== info.prev && g) {
     const p = info.prev;
@@ -651,7 +737,7 @@ function onOnlineResult(r) {
   profiles.applyOnline({ id: r.id, players: r.players, deltas: r.deltas, winner: r.winner });
 }
 
-export const online = new Online({ onChange: onOnline, getPid: mePid, onResult: onOnlineResult });
+export const online = new Online({ onChange: onOnline, getPid: mePid, getKey: deviceKey, claim: () => (profiles.ready && profiles.ownership().state !== 'mine' ? profiles.claimMine() : null), onResult: onOnlineResult });
 
 /** Vue publique du duel quand elle occupe l'écran de jeu (partie ou fin), sinon null. */
 function duelGame() {
@@ -962,6 +1048,7 @@ export const core = {
   mePid,
   profiles,
   act,
+  shelveGame,
   undo,
   canUndo,
   resetGame,
@@ -982,6 +1069,7 @@ export const core = {
   windowOpen,
   closeTop,
   fmt,
+  num,
   esc,
   plural,
   signed,

@@ -2,7 +2,8 @@
 // (et où l'on est tombé), héritage et cercle, cercle ouvert par la victoire, statistiques, bilan des cendres.
 // La fin est déjà enregistrée dans la méta (finishCombat / session.finish) : cet écran ne fait que lire.
 // Barre du bas : « Nouvelle descente » (principal, vers la préparation) et « Retour à l'accueil ».
-// Actions : oss-end-new, oss-end-home. Quitter l'écran oublie la run finie (session.go).
+// Les cendres disent ce qu'elles permettent (unlockGoal), avec un bouton vers la Chapelle.
+// Actions : oss-end-new, oss-end-home, oss-end-chapel. Quitter l'écran oublie la run finie (session.go).
 // En tête : l'issue (Mort ou Victoire) et sa phrase. Puis le chemin suivi en strates (DECISIONS-DECORS.md, variante A) :
 // chaque biome traversé est une bande de son décor, nommée dans son centre, « Traversé » ou « Tombé ici » ; le tueur,
 // en autocollant, se tient dans la dernière. La vignette peinte de fin n'est plus montrée ici : les strates en tiennent lieu.
@@ -11,6 +12,7 @@ import { BIOME_COUNT, cendreIcon } from './kit.js';
 import { kwText } from './glossary.js';
 import { BIOMES, CERCLES, ENEMIES, HERITAGES, MAX_CERCLE } from '../../ossuaire/content/index.js';
 import { currentNode } from '../../ossuaire/core/run.js';
+import { unlockGoal } from '../../ossuaire/core/meta.js';
 import * as ART from './art.js';
 
 /** Dessin de ./art.js protégé : un dessin en erreur donne '', jamais un écran cassé. */
@@ -61,6 +63,18 @@ function stats(core, run) {
   </dl>`;
 }
 
+/** « Vous pouvez débloquer X » ou « Encore N cendres pour X » ; rien quand tout est acquis. */
+function goal(core, meta) {
+  const { buyable, next } = unlockGoal(meta);
+  if (!buyable.length && !next) return '';
+  const more = buyable.length - 1;
+  const text = buyable.length
+    ? `Vous pouvez débloquer <b>${core.esc(buyable[0].name)}</b>${more > 0 ? `, ou ${more === 1 ? 'un autre déblocage' : `${more} autres`}` : ''}.`
+    : `Encore <b class="num">${core.fmt(next.missing)}</b> cendre${next.missing > 1 ? 's' : ''} pour <b>${core.esc(next.def.name)}</b>.`;
+  return `<p class="oss-end-goal">${text}</p>
+    <button class="btn btn-secondary btn-block" type="button" data-act="oss-end-chapel">Aller à la Chapelle</button>`;
+}
+
 function ashes(core, s, run, won) {
   const dep = run.stats.cendresDeposited ?? 0;
   const atEnd = run.stats.cendresAtEnd ?? 0;
@@ -73,6 +87,7 @@ function ashes(core, s, run, won) {
     <h2 id="oss-end-ash" class="oss-sec-title">${cendreIcon()}Cendres</h2>
     <ul>${lines.map((l) => `<li>${l}</li>`).join('')}</ul>
     <p class="oss-sec-hint">La Chapelle en garde <span class="num">${core.fmt(s.meta.cendresBank)}</span>.</p>
+    ${goal(core, s.meta)}
   </section>`;
 }
 
@@ -108,8 +123,8 @@ export function render({ core, s }) {
     </header>
     ${strata(core, run, won, killer ? ENEMIES[killerId] : null)}
     <ul class="oss-end-record">${record.map((r) => `<li>${kwText(r)}</li>`).join('')}</ul>
-    ${stats(core, run)}
     ${ashes(core, s, run, won)}
+    ${stats(core, run)}
     <div class="action-bar oss-foot">
       <button class="btn btn-secondary" type="button" data-act="oss-end-home">Retour à l’accueil</button>
       <button class="btn btn-primary btn-lg" type="button" data-act="oss-end-new">Nouvelle descente</button>
@@ -120,4 +135,9 @@ export function render({ core, s }) {
 export const actions = {
   'oss-end-new': (_el, core) => session.go(core, 'prerun'),
   'oss-end-home': (_el, core) => session.go(core, 'home'),
+  'oss-end-chapel': (_el, core) => {
+    const { ui } = session.state();
+    ui.chapel = { ...ui.chapel, tab: 'unlocks' };
+    session.go(core, 'chapel');
+  },
 };

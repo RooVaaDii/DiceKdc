@@ -12,9 +12,13 @@
 //   actions                      oss-tuto-next, oss-tuto-prev, oss-tuto-done, oss-tuto-off,
 //                                oss-tuto-show (data-k : ouvre ce tuto, pour un menu « Revoir »)
 //
+// Leçon : « série:i » est la carte i d'une série, montrée seule au moment où elle sert (une à la fois). maybe et isSeen
+// l'acceptent partout où ils prennent une clé ; une série déjà vue couvre toutes ses leçons, et « Revoir » rouvre la
+// série entière. Première descente : home:0 à l'accueil, map:0 sur la carte, puis combat:1, 2, 5, 4 et 3 en jouant.
+//
 // Clés d'écran (la façade js/ui/ossuaire.js les déclenche après l'entrée d'un écran) : home, prerun, map, reward,
 // shop, forge, event, treasure, cursed, sanctuary, gamble, passeur, chapel, codex, end.
-// Clés de combat (l'écran de combat les déclenche à un moment calme) : combat (série avant le premier « Lancer »),
+// Clés de combat (l'écran de combat les déclenche à un moment calme) : combat (par leçons),
 // farkle, hot, poison, elite, boss, phase2, rune, curse.
 //
 // Stockage : localStorage['des-de-taverne.ossuaire.tuto.v1'] = { off, seen: { [key]: true } }, repli en mémoire.
@@ -30,7 +34,7 @@
 import { frameHtml, drawFrames, lys } from '../art.js';
 import * as ART from './art.js';
 import {
-  FIOLE_HEAL_RATIO, FORGE_TRAIT_STEP, GAMBLE_TARGETS, INTEREST_MAX, INTEREST_STEP, MAP_ROWS, FINAL_MAP_ROWS,
+  FIOLE_HEAL_RATIO, FORGE_TRAIT_STEP, FORGE_USES, GAMBLE_TARGETS, INTEREST_MAX, INTEREST_STEP, MAP_ROWS, FINAL_MAP_ROWS,
   SANCTUARY_HEAL_RATIO, SHOP_REROLL_START, START_RELIC_SLOTS, START_RUNE_SLOTS, forgePrice,
 } from '../../ossuaire/core/run.js';
 import { POISON_PCT } from '../../ossuaire/core/combat.js';
@@ -103,7 +107,13 @@ export function setOff(off) {
 }
 
 export function isSeen(key) {
-  return load().seen[key] === true;
+  const { seen } = load();
+  if (seen[key] === true) return true;
+  const [name, i] = String(key).split(':');
+  if (i !== undefined) return seen[name] === true;
+  // une série dont chaque carte a été vue seule est vue
+  const n = cardCount(name);
+  return n > 0 && Array.from({ length: n }, (_, k) => k).every((k) => seen[`${name}:${k}`] === true);
 }
 
 function markSeen(key) {
@@ -202,7 +212,7 @@ const COMBAT_CARDS = [
   },
   {
     title: 'Le mult ne vaut qu’un tour',
-    text: `<p>Un tour, c’est un seul coup : il finit quand vous encaissez, ou sur un Farkle. Les points et le mult repartent alors de zéro, et le mult de 1 (plus 0,5 par parchemin de brutalité lu).</p>
+    text: `<p>Un tour, c’est un seul coup : il finit quand vous encaissez, ou sur un Farkle. Les points et le mult repartent alors de zéro, et le mult de 1. Les parchemins de Brutalité et de Tactique relèvent ce départ.</p>
       <p>Ce qui reste toute la descente : vos PV, votre or, vos reliques, les traits de vos dés, les niveaux de vos combinaisons et vos parchemins.</p>`,
     scene: () => formula([{ v: '1', k: 'Début du tour' }, { op: '→' }, { v: nb(1 + mult('triple')), k: 'Brelan gardé' }, { op: '→' }, { v: '1', k: 'Tour suivant', hot: true }]),
   },
@@ -421,7 +431,7 @@ const TUTOS = {
       {
         title: 'La forge',
         text: `<p><b>Regraver</b> : changez une face d’un dé, de 1 à 6. <b>Incruster</b> : posez un trait sur un dé ; il remplace l’ancien.</p>
-          <p>Le premier regravage coûte ${FIRST_FORGE} or. Chaque travail fait ici monte le prix du suivant de ${FORGE_TRAIT_STEP} or.</p>`,
+          <p>${FORGE_USES} gravures par visite, face ou trait. La première face coûte ${FIRST_FORGE} or ; la gravure suivante, ${FORGE_TRAIT_STEP} or de plus.</p>`,
         scene: () => icons([node('forge', 'Forge'), [safe(KIT?.ossDie, { defId: 'os', value: 5 }, { size: 'sm' }), 'Une face regravée']]),
       },
     ],
@@ -543,8 +553,15 @@ const ORDER = [
 
 export const KEYS = Object.freeze(ORDER.map((key) => Object.freeze({ key, title: TUTOS[key].title, group: TUTOS[key].group })));
 
+/** Cartes d'une clé : la série entière, ou la seule carte d'une leçon « série:i » ; [] si inconnue. */
+function cardsOf(key) {
+  const [name, i] = String(key).split(':');
+  const cards = Object.hasOwn(TUTOS, name) ? TUTOS[name].cards : [];
+  return i === undefined ? cards : cards.slice(Number(i), Number(i) + 1);
+}
+
 /** Nombre de cartes d'un tuto (0 si inconnu) : pour les tests et les menus. */
-export const cardCount = (key) => TUTOS[key]?.cards.length ?? 0;
+export const cardCount = (key) => cardsOf(key).length;
 
 /* ------------------------------------------------------------------ */
 /* Feuille                                                             */
@@ -555,10 +572,11 @@ let cur = null; // { key, page }
 const escText = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 
 function sheetHtml(core) {
-  const t = TUTOS[cur.key];
-  const n = t.cards.length;
+  const t = TUTOS[cur.key.split(':')[0]];
+  const cards = cardsOf(cur.key);
+  const n = cards.length;
   const page = Math.max(0, Math.min(n - 1, cur.page));
-  const card = t.cards[page];
+  const card = cards[page];
   const last = page === n - 1;
   let scene = '';
   try {
@@ -571,7 +589,7 @@ function sheetHtml(core) {
   const pager = n > 1
     ? `<div class="oss-tuto-pager">
         ${page > 0 ? `<button class="icon-btn oss-tuto-prev" type="button" data-act="oss-tuto-prev" aria-label="Carte précédente">${safe(core?.ico, 'back')}</button>` : ''}
-        <span class="oss-tuto-lys" aria-hidden="true">${t.cards.map((_, i) => lys(`oss-tuto-dot${i === page ? ' is-on' : i < page ? ' is-past' : ''}`)).join('')}</span>
+        <span class="oss-tuto-lys" aria-hidden="true">${cards.map((_, i) => lys(`oss-tuto-dot${i === page ? ' is-on' : i < page ? ' is-past' : ''}`)).join('')}</span>
       </div>`
     : '';
   const actions = last
@@ -605,7 +623,7 @@ const reducedMotion = () => {
 };
 
 function paint(core, update, dir = 1) {
-  if (!cur || !TUTOS[cur.key]) return;
+  if (!cur || !cardCount(cur.key)) return;
   if (!KIT && typeof window !== 'undefined') {
     const want = cur;
     kitReady.then(() => {
@@ -639,7 +657,7 @@ export function isShowing() {
 }
 
 export function maybe(core, key) {
-  if (!TUTOS[key] || isOff() || isSeen(key)) return false;
+  if (!cardCount(key) || isOff() || isSeen(key)) return false;
   try {
     if (core?.modalOpen?.()) return false;
   } catch {
@@ -651,7 +669,7 @@ export function maybe(core, key) {
 }
 
 export function show(core, key) {
-  if (!TUTOS[key]) return false;
+  if (!cardCount(key)) return false;
   markSeen(key);
   open(core, key);
   return true;

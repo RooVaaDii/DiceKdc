@@ -126,7 +126,7 @@ export const BIOMES = {
         rule: {
             id: 'glas_continu',
             name: 'Glas continu',
-            desc: 'Brelans, carrés, quintes et sextuples rapportent +2 mult. Les as isolés rapportent 50 points de moins.',
+            desc: 'Brelan, carré, cinq identiques et six identiques rapportent +2 mult. Les as isolés rapportent 50 points de moins.',
             onCombo: (combo) => {
                 if (SETS.includes(combo.kind))
                     return { mult: 2, text: '+2 mult (Glas continu)' };

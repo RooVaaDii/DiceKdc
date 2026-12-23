@@ -9,7 +9,7 @@
 //
 // Copié en worker/online.js par scripts/build.mjs : les imports sont ceux du dossier worker/.
 import { DurableObject } from 'cloudflare:workers';
-import { PROTO, T, PAIR, TARGET, MATCH, ERR, CLOSE_REPLACED } from './online/proto.js';
+import { PROTO, T, PAIR, TARGET, MATCH, ERR, CLOSE_REPLACED, KEY_RE } from './online/proto.js';
 import { pair, nextAlarm } from './online/pairing.js';
 import { nameAllowed } from './online/names.js';
 import * as R from './online/referee.js';
@@ -17,7 +17,6 @@ import { levelOf } from './unlocks.js';
 
 const MAX_MSG = 2048; // un message client tient en quelques dizaines d'octets
 const DUEL_TTL = 3 * 3600 * 1000; // un duel que le Lobby croit en cours depuis plus longtemps est oublié
-const RETRY = 5_000; // nouvel essai d'enregistrement de la note après un échec
 const MAX_SOCKETS = 8; // connexions ouvertes à un même duel (deux places, reprises comprises)
 
 const PING = new WebSocketRequestResponsePair('{"type":"ping"}', '{"type":"pong"}');
@@ -47,6 +46,19 @@ function pairFor(env) {
 }
 
 const hex = (bytes) => [...crypto.getRandomValues(new Uint8Array(bytes))].map((b) => b.toString(16).padStart(2, '0')).join('');
+
+/**
+ * Empreinte (SHA-256, hexadécimal) de la clé d'un appareil, seule trace que le serveur en garde ; null si la clé n'a
+ * pas la bonne forme. Asynchrone : à calculer avant d'ouvrir une transaction.
+ */
+export async function hashKey(key) {
+  return typeof key === 'string' && KEY_RE.test(key) ? sha256(key.toLowerCase()) : null;
+}
+export async function sha256(text) {
+  const d = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
+  return [...new Uint8Array(d)].map((b) => b.toString(16).padStart(2, '0')).join('');
+}
+
 const rnd = () => crypto.getRandomValues(new Uint32Array(1))[0];
 
 function parseMsg(raw) {
@@ -161,9 +173,12 @@ export class Lobby extends DurableObject {
     if (msg.proto !== PROTO) return refuse(ERR.update);
     const pid = typeof msg.pid === 'string' && msg.pid.length <= 64 ? msg.pid : null;
     if (!pid) return refuse(ERR.profile);
-    // Identité : nom, tête, trophées viennent de Profiles, jamais du client.
-    const prof = await this.profiles().profileFor(pid);
+    // Identité : nom, tête, trophées viennent de Profiles, jamais du client ; sa clé dit que ce profil est à lui
+    // (profil sans clé : elle lui est liée). La clé ne va pas plus loin que cette ligne : ni attachement, ni journal.
+    const hash = await hashKey(msg.key);
+    const prof = await this.profiles().enter(pid, hash);
     if (!prof) return refuse(ERR.profile);
+    if (prof.refused) return refuse(ERR.key);
     if (!nameAllowed(prof.name)) return refuse(ERR.name);
     const now = Date.now();
     // Déjà en duel : l'app y retourne.
@@ -463,10 +478,18 @@ export class Match extends DurableObject {
       send(ws, { t: 'error', code });
       close(ws, 1000, code);
     };
-    if (msg.proto !== PROTO) return refuse(ERR.update);
     const m = await this.load();
+    const seat = m ? R.seatOf(m, msg.ticket) : -1;
+    if (msg.proto !== PROTO) {
+      // mise en ligne pendant le duel : une app d'avant ne peut plus le finir, il est annulé plutôt que perdu par absence
+      if (seat >= 0 && R.outdated(m, msg.proto)) {
+        await this.save(R.cancel(m, Date.now(), this.t));
+        this.broadcastState();
+        await this.finish();
+      }
+      return refuse(ERR.update);
+    }
     if (!m) return refuse(ERR.gone);
-    const seat = R.seatOf(m, msg.ticket);
     if (seat < 0) return refuse(ERR.ticket);
     // délai des provocations : repris de la connexion remplacée si elle est encore ouverte (sinon, il repart de zéro)
     const prev = [ws, ...this.sockets(seat)].map((w) => attachment(w)).filter((x) => x?.seat === seat && Number.isFinite(x.taunt));
@@ -478,6 +501,7 @@ export class Match extends DurableObject {
     send(ws, R.stateMsg(this.m, seat, Date.now()));
     if (this.m.phase === MATCH.over || this.m.phase === MATCH.cancelled) send(ws, R.overMsg(this.m));
     if (x !== m) this.broadcastState(ws); // l'adversaire voit le retour
+    if (R.unsaved(this.m) && !this.m.retryAt) await this.finish(); // note jamais partie (duel d'avant retryAt)
   }
 
   /* --- échéances --- */
@@ -487,8 +511,9 @@ export class Match extends DurableObject {
       const m = await this.load();
       if (!m) return;
       const now = Date.now();
-      if (m.retryAt && now >= m.retryAt) return this.finish();
-      if ((m.phase === MATCH.over || m.phase === MATCH.cancelled) && m.sweepAt !== null && now >= m.sweepAt) return this.sweep();
+      if (R.unsaved(m) ? now >= (m.retryAt ?? 0) : m.retryAt && now >= m.retryAt) return this.finish();
+      const sweepAt = R.sweepDue(m, this.t);
+      if (sweepAt !== null && now >= sweepAt) return this.sweep();
       const r = R.tick(m, now, this.t);
       if (r.changed) {
         await this.save(r.m);
@@ -523,9 +548,11 @@ export class Match extends DurableObject {
   /**
    * Fin de manche : la note est enregistrée par Profiles (seul le serveur poste un résultat `online:`), puis `over`
    * part avec les écarts de trophées. Duel annulé : rien n'est compté, les joueurs prêts gardent leur ancienneté.
+   * Profiles en panne : le duel est gardé (R.sweepDue) et l'envoi réessayé, de plus en plus espacé (R.retryLater).
    */
   async finish() {
     let m = this.m;
+    const again = !!m.tries; // nouvel essai : le Lobby et les joueurs savent déjà la fin
     if (m.phase === MATCH.cancelled) {
       for (const s of m.seats) {
         if (!s.ready) continue;
@@ -539,18 +566,17 @@ export class Match extends DurableObject {
       try {
         const res = await this.profiles().postOnline(R.resultBody(m));
         m = R.noted(m, res?.deltas);
-        delete m.retryAt;
       } catch (e) {
         console.error('Match : note non enregistrée', e);
-        m = { ...m, retryAt: Date.now() + RETRY };
+        m = R.retryLater(m, Date.now(), this.t);
       }
     } else if (m.retryAt) {
       m = { ...m };
       delete m.retryAt;
     }
     await this.save(m);
-    await this.tellLobby(false);
-    this.broadcast(R.overMsg(m));
+    if (!again) await this.tellLobby(false);
+    if (!again || !m.tries) this.broadcast(R.overMsg(m));
   }
 }
 

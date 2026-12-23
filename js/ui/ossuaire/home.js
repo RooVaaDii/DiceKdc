@@ -9,7 +9,7 @@ import * as session from './session.js';
 import { BIOME_COUNT, cendreIcon, hpBar, ossDie, roman, whereText } from './kit.js';
 import { BIOMES, HERITAGES, UNLOCKS } from '../../ossuaire/content/index.js';
 import * as ART from './art.js';
-import { availableStartBiomes } from '../../ossuaire/core/meta.js';
+import { availableStartBiomes, firstDescent, unlockGoal } from '../../ossuaire/core/meta.js';
 
 /** Noms des biomes d'un palier (les entrées verrouillées du palier 1 sont tues). */
 function tierBiomes(meta, tier) {
@@ -77,6 +77,10 @@ export function render({ core, s }) {
   const stats = meta.runs > 0
     ? `${core.plural(meta.runs, 'descente')}, ${core.plural(meta.wins, 'victoire')}${meta.bestHit ? `, plus gros coup ${core.fmt(meta.bestHit)}` : ''}.`
     : 'Aucune descente pour l’instant.';
+  const { buyable } = unlockGoal(meta);
+  const buy = buyable.length
+    ? `<span class="oss-home-link-buy">${buyable.length > 1 ? `${buyable.length} déblocages à votre portée` : `À votre portée : ${core.esc(buyable[0].name)}`}</span>`
+    : '';
   const bar = live
     ? `<button class="btn btn-secondary" type="button" data-act="oss-home-new">Nouvelle descente</button>
        <button class="btn btn-primary btn-lg" type="button" data-act="oss-home-resume">Reprendre la descente</button>`
@@ -94,7 +98,7 @@ export function render({ core, s }) {
     ${live ? runCard(core, run) : ''}
     <button class="oss-home-link" type="button" data-act="oss-home-chapel">
       <span class="oss-home-link-ico" aria-hidden="true">${cendreIcon()}</span>
-      <span class="oss-home-link-txt"><b>La Chapelle</b><span><span class="num">${core.fmt(meta.cendresBank)}</span> cendres en banque, ${owned} déblocage${owned > 1 ? 's' : ''} sur ${unlocks}, le codex</span></span>
+      <span class="oss-home-link-txt"><b>La Chapelle</b><span><span class="num">${core.fmt(meta.cendresBank)}</span> cendres en banque, ${owned} déblocage${owned > 1 ? 's' : ''} sur ${unlocks}, le codex</span>${buy}</span>
       ${core.ico('chevron', 'oss-home-link-go')}
     </button>
     <p class="oss-home-stats">${core.esc(stats)}</p>
@@ -104,6 +108,11 @@ export function render({ core, s }) {
 
 export const actions = {
   'oss-home-resume': (_el, core) => session.go(core, null),
-  'oss-home-new': (_el, core) => session.go(core, 'prerun'),
+  'oss-home-new': (_el, core) => {
+    const { meta, run } = session.state();
+    // toute première descente : la préparation est sautée (Fossoyeur, sans cercle, première entrée)
+    if (!run && firstDescent(meta)) session.startRun(core);
+    else session.go(core, 'prerun');
+  },
   'oss-home-chapel': (_el, core) => session.go(core, 'chapel'),
 };

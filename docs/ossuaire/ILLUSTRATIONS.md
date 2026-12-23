@@ -186,7 +186,7 @@ Le décor sert à la fois de fond pour l’en-tête de la carte, le Passeur et l
 | `linceul` | Linceul propre | commune | Soigne 4 PV à chaque combat gagné. |
 | `gants` | Gants dépareillés | commune | +4 mult pour trois paires. |
 | `compas` | Compas de maçon | commune | +500 points si la combinaison est une suite. |
-| `clou` | Clou de cercueil | commune | +2 mult pour un brelan, carré, quinte ou sextuple de 5 ou de 6. |
+| `clou` | Clou de cercueil | commune | +2 mult pour un brelan, un carré, cinq identiques ou six identiques, de 5 ou de 6. |
 | `escarcelle` | Escarcelle | commune | +2 or par as isolé. |
 | `herbier` | Herbier noir | commune | +2 poison sur l’ennemi au début de chaque combat. |
 | `fiole_venin` | Fiole de venin | commune | +1 poison sur l’ennemi au premier encaissement, puis tous les quatre encaissements. Encaissements : {counter}. |
@@ -195,7 +195,7 @@ Le décor sert à la fois de fond pour l’en-tête de la carte, le Passeur et l
 | `rondache` | Rondache de chêne | commune | +1 Garde par dé de la combinaison mise de côté. |
 | `chapelet` | Chapelet de phalanges | peu commune | +1 mult par tranche de huit Farkles subis pendant la descente. Farkles comptés : {counter}. |
 | `braise_atre` | Braise de l’âtre | peu commune | +4 mult par dés brûlants obtenus ce tour. |
-| `clochette` | Clochette de lépreux | peu commune | +5 mult pour un carré, une quinte ou un sextuple. |
+| `clochette` | Clochette de lépreux | peu commune | +5 mult pour un carré, cinq identiques ou six identiques. |
 | `registre` | Registre des morts | peu commune | Gagne +10 points à chaque combat gagné. Actuellement : +{counter} points à chaque encaissement. |
 | `cotte` | Cotte trouée | peu commune | Un Farkle vous donne 10 Garde. |
 | `tambour` | Tambour de peau | peu commune | +0,5 mult par encaissement déjà fait dans ce combat (max +1). Encaissements : {counter}. |

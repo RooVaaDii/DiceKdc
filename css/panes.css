@@ -75,7 +75,7 @@ body[data-screen="game"] #pane .pane-title { margin-right: 48px; }
 .pw-rules b { color: var(--ink); font-family: var(--font-display); font-size: 19px; font-weight: 600; }
 .pw-tier small { font-family: var(--font); font-size: var(--fs-13); letter-spacing: 0; }
 .pw-tier.r-uncommon { color: var(--good); }
-.pw-tier.r-rare { color: #86b3e8; }
+.pw-tier.r-rare { color: var(--rare); }
 .pw-tier.r-legend { color: var(--accent); }
 @media (min-width: 900px) {
   .rules-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 32px; }
@@ -89,7 +89,7 @@ body[data-screen="game"] #pane .pane-title { margin-right: 48px; }
 .rank-tabs > button { padding: 0 6px; }
 .pw-rules .pw-badge { flex: none; }
 .pw-rarity-t { font-size: var(--fs-13); color: var(--muted); }
-.pw-rarity-t.r-rare { color: #86b3e8; }
+.pw-rarity-t.r-rare { color: var(--rare); }
 .pw-rarity-t.r-legend { color: var(--accent); }
 .pw-odds { font-size: var(--fs-13); margin: 8px 0 4px; }
 

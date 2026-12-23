@@ -194,7 +194,7 @@ Planche 11, 8 cases. Objets seuls, de trois quarts, comme posés devant le spect
 3. Linceul propre (objet modeste). Relique ; son pouvoir : « Soigne 4 PV à chaque combat gagné. » — l’objet doit l’évoquer, sans texte.
 4. Gants dépareillés (objet modeste). Relique ; son pouvoir : « +4 mult pour trois paires. » — l’objet doit l’évoquer, sans texte.
 5. Compas de maçon (objet modeste). Relique ; son pouvoir : « +500 points si la combinaison est une suite. » — l’objet doit l’évoquer, sans texte.
-6. Clou de cercueil (objet modeste). Relique ; son pouvoir : « +2 mult pour un brelan, carré, quinte ou sextuple de 5 ou de 6. » — l’objet doit l’évoquer, sans texte.
+6. Clou de cercueil (objet modeste). Relique ; son pouvoir : « +2 mult pour un brelan, un carré, cinq identiques ou six identiques, de 5 ou de 6. » — l’objet doit l’évoquer, sans texte.
 7. Escarcelle (objet modeste). Relique ; son pouvoir : « +2 or par as isolé. » — l’objet doit l’évoquer, sans texte.
 8. Herbier noir (objet modeste). Relique ; son pouvoir : « +2 poison sur l’ennemi au début de chaque combat. » — l’objet doit l’évoquer, sans texte.
 ```
@@ -211,7 +211,7 @@ Planche 12, 8 cases. Objets seuls, de trois quarts, comme posés devant le spect
 4. Rondache de chêne (objet modeste). Relique ; son pouvoir : « +1 Garde par dé de la combinaison mise de côté. » — l’objet doit l’évoquer, sans texte.
 5. Chapelet de phalanges (objet soigné). Relique ; son pouvoir : « +1 mult par tranche de huit Farkles subis pendant la descente. Farkles comptés : {counter}. » — l’objet doit l’évoquer, sans texte.
 6. Braise de l’âtre (objet soigné). Relique ; son pouvoir : « +4 mult par dés brûlants obtenus ce tour. » — l’objet doit l’évoquer, sans texte.
-7. Clochette de lépreux (objet soigné). Relique ; son pouvoir : « +5 mult pour un carré, une quinte ou un sextuple. » — l’objet doit l’évoquer, sans texte.
+7. Clochette de lépreux (objet soigné). Relique ; son pouvoir : « +5 mult pour un carré, cinq identiques ou six identiques. » — l’objet doit l’évoquer, sans texte.
 8. Registre des morts (objet soigné). Relique ; son pouvoir : « Gagne +10 points à chaque combat gagné. Actuellement : +{counter} points à chaque encaissement. » — l’objet doit l’évoquer, sans texte.
 ```
 

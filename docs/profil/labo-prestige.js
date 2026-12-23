@@ -11,7 +11,7 @@
 // Interdits tenus : aucune bordure d'accent sur un flanc ; rien ne suit le contour ; rien de rond qui tourne ;
 // ni animateMotion ni offset-path. Animations en CSS (opacité, transform) ; aucun dégradé animé (le reflet est un
 // calque qui se déplace). prefers-reduced-motion fige tout.
-import { plateHtml, liveShine } from '../../js/ui/plate.js';
+import { plateHtml } from '../../js/ui/plate.js';
 import { levelOf } from '../../js/unlocks.js';
 import { LYS } from '../../js/ui/art.js';
 import { icon } from '../../js/ui/icons.js';
@@ -416,7 +416,6 @@ async function mountScreen(el, mode) {
   document.documentElement.classList.add('lpr-scr-html');
   el.className = 'lpr-scr-root';
   el.innerHTML = DEFS + screenHtml(mode);
-  liveShine(false);
   window.lprReady = (async () => {
     await document.fonts?.ready;
     await Promise.all([...document.images].map((im) => (im.complete ? 0 : new Promise((ok) => { im.onload = ok; im.onerror = ok; }))));
@@ -680,9 +679,6 @@ export function mount(el) {
   if (mode && SCREENS[mode]) return mountScreen(el, mode);
   root = el;
   el.innerHTML = pageHtml();
-  const reduce = typeof matchMedia === 'function' ? matchMedia('(prefers-reduced-motion: reduce)') : null;
-  liveShine(!reduce?.matches);
-  reduce?.addEventListener?.('change', () => liveShine(!reduce.matches));
   fitPhones();
   if ('ResizeObserver' in window) new ResizeObserver(fitPhones).observe(el);
   for (const fr of el.querySelectorAll('iframe')) {

@@ -1,16 +1,130 @@
-# Équilibrage d’Ossuaire
+# Équilibrage des modes solo : l’Ossuaire et la Campagne
 
-Ce document vient de simulations uniquement : aucun navigateur, aucune partie jouée à la main. La zone
-« Mesures » est régénérée par `npm run balance`. Le reste est écrit à la main et doit être relu si les
-chiffres changent.
+Tout vient de simulations (bots) : aucune partie jouée à la main. À relire si une règle ou un chiffre change.
 
-Relancer :
+## Relancer les mesures
 
-- `npm run balance` : 300 runs par point, environ 3 min sur 7 processus. Réécrit la zone AUTO.
-- `npm run balance -- --runs=2000` : la mesure de ce document, environ 20 min.
-- `--only=difficulte,heritages,tours,des,traits,reliques,carriere` : une partie seulement.
-- `--no-write` : résumé console seulement.
-- `--baseline` : enregistre la mesure comme référence AVANT (`docs/balance-data/avant.json`).
+```
+node scripts/balance-ossuaire.mjs                                    malin, moyen, forges et naïf, cercle 0, 400 descentes
+node scripts/balance-ossuaire.mjs moyen n=2000 graine=990000         un joueur, plus de descentes
+node scripts/balance-ossuaire.mjs malin moyen n=1000 graine=990000 cercles=0-8
+node scripts/balance-ossuaire.mjs malin moyen n=1000 parchemin=survie (ou brutalite, tactique)
+node scripts/balance-ossuaire.mjs malin moyen n=600 heritage=forgeron
+node scripts/balance-ossuaire.mjs carriere bot=moyen n=20 max=40     rythme de la Chapelle
+node scripts/simulate-campaign.mjs runs=160 n=1 bot=debutant graine=5001   la Campagne (options en tête du script)
+```
+
+Compter 15 à 20 s pour 1000 descentes sur un processus. Mêmes graines, mêmes résultats. Marges à 95 %.
+
+## L’Ossuaire (décembre 2026)
+
+**Joueurs simulés** (`scripts/ossuaire-bots.mjs`) :
+
+- **malin** : calcule chaque relance, choisit ses achats et sa route ;
+- **moyen** : mêmes achats, mais joue ses dés comme un humain (seuil d’encaissement, pas de calcul exact) ; il
+  alterne les parchemins ;
+- **forges** : le moyen, qui vise les forges et n’y grave que des 1 ;
+- **naïf** : garde tout, encaisse au même seuil, achète au hasard.
+
+**Avant / après** (2000 descentes par case, cercle 0 ; avant : graines 950000 ; après : graines 990000, jamais vues
+pendant le réglage) :
+
+| Joueur | Avant | Après | Cible |
+|---|---|---|---|
+| malin | 40,4 ± 2,2 % | **47,9 ± 2,2 %** | 35 à 50 % |
+| moyen | 16,1 ± 1,6 % | **19,4 ± 1,7 %** | 20 à 28 % (au bord ; 21,6 % sur les graines de réglage) |
+| forges | 58,7 ± 2,2 % | **24,2 ± 1,9 %** | dix points au plus au-dessus du moyen (+4,8) |
+| moyen qui vise les forges sans n’y graver que des 1 | 44,4 ± 2,2 % | **30,6 ± 2,0 %** | idem (+11,2, un peu au-dessus) |
+
+**Cercles** (1000 descentes par case, 2000 au cercle 0, graines 990000) :
+
+| Cercle | 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 |
+|---|---|---|---|---|---|---|---|---|---|
+| malin | 47,9 | 38,3 | 28,3 | 24,5 | 20,6 | 18,6 | 14,3 | 12,9 | 4,8 |
+| moyen | 19,4 | 17,4 | 12,8 | 8,9 | 7,4 | 8,4 | 6,0 | 4,4 | 0,8 |
+
+Le malin baisse à chaque cercle. Pour le moyen, les cercles 4 et 5 ne se distinguent pas (marge ± 1,7).
+
+**Parchemins**, un seul type lu pendant toute la descente (1000 descentes, malin / moyen) :
+
+| Parchemin | Avant | Après |
+|---|---|---|
+| Survie | 37,9 / 14,4 | 34,1 / 14,3 |
+| Brutalité | 12,9 / 3,0 | 24,2 / 7,8 |
+| Tactique | 5,2 / 1,4 | 28,6 / 10,4 |
+
+Les mélanger reste le meilleur choix, Survie le plus sûr des trois.
+
+**Héritages** (600 descentes, malin / moyen, marges de 2 à 4 points) :
+
+| Héritage | Avant | Après |
+|---|---|---|
+| Fossoyeur | 39,2 / 17,8 | 47,9 / 19,4 |
+| Apothicaire | 34,3 / 15,3 | 36,7 / 16,3 |
+| Parieur | 46,2 / 20,2 | 52,5 / 23,0 |
+| Usurier | 46,8 / 22,7 | 51,5 / 21,2 |
+| Forgeron | 46,5 / 20,8 | 51,2 / 26,0 |
+| Flagellant | 29,3 / 9,8 | 25,0 / 6,7 |
+
+Le Flagellant était déjà le plus faible ; il n’a pas été retouché.
+
+**Chapelle** (20 carrières de 40 descentes, en descentes jouées, médiane) : premier déblocage après 1, première
+victoire après 2 (malin) ou 3 (moyen), la moitié des déblocages après 12 ou 16.
+
+### Réglages et pourquoi
+
+- **Forge : 2 gravures par visite**, face ou trait (`FORGE_USES`, core/run.js). Sans limite, un joueur moyen
+  regravait tous ses dés en 1. Écart au joueur moyen selon le budget : +9 points à 2, +17 à 3. Limiter les seules
+  faces à 2 donnait aussi un bon écart, mais deux compteurs à l’écran ; un seul budget se lit mieux.
+- **Brutalité : +1 mult** au lieu de +0,5 (`BRUTALITE_MULT`). **Tactique : +200 points de départ à chaque tour**, en
+  plus de sa Grâce (`TACTIQUE_POINTS`). Ces deux parchemins étaient des pièges.
+- **L’Abbé des eaux** : 66 250 → 46 000 PV, garde 3850 → 2700, attaque 17 → 14, rage 4 → 3. **L’Organiste** :
+  80 600 → 62 000 PV, bouclier 6100 → 4000, attaque 18 → 15, rage 3 → 2. C’étaient les deux murs du joueur moyen.
+- Autres boss, un peu moins de PV : tier 1 autour de 19 300, tier 2 de 52 000 à 59 000, tier 3 de 72 000 à 79 000.
+- Presque toutes les attaques des tiers 2 à 4 perdent 1 : sans les forges, tout le monde avait perdu de la marge.
+- **Celui-d’en-bas** : 86 000 → 89 000 PV, pour garder le malin sous 50 %.
+
+Une descente commencée avant ces réglages continue : ses ennemis à venir prennent les nouvelles valeurs, et une
+forge où l’on a déjà gravé garde son compte : après deux gravures ou plus, elle est épuisée.
+
+## La Campagne (décembre 2026)
+
+**Le défaut** : seul, l’héritier repartait au niveau 1 devant le même boss, et n’en sortait plus. **Les réglages** :
+
+- l’héritier reprend au niveau du mort moins 1 (au moins 1), et choisit les talents de ses niveaux ;
+- une défaite contre un boss rapporte 60 XP à chacun (`HALT.xp`, campaign/data.js) et ouvre une **halte** : la
+  taverne, où la première cicatrice est recousue sans payer.
+
+`simulate-campaign.mjs` ; « bloquée » : plus de 40 défaites. Avant : 160 campagnes, graine 2001. Après : graines 11001,
+22001 et 33001, jamais vues pendant le réglage, 400 campagnes chacune seul, 300 à deux (rusé : 160, graine 5001).
+
+| Compagnie | | Avant | Après |
+|---|---|---|---|
+| Seul, débutant | bloquées | 22 sur 160 (14 %) | **1 sur 1200** (0,1 %) |
+| | défaites par campagne | 8,9 | 2,5 |
+| | combats perdus | 48,6 % | 20,7 ± 0,7 % |
+| | morts par campagne | 2,56 | 0,07 |
+| Seul, rusé | bloquées / défaites | 0 / 0,59 | 0 / 0,7 |
+| À deux, débutants | bloquées / défaites | 5 sur 40 (graine 1) | 1 sur 900 / 0,8 |
+
+- Le mode n’est pas devenu trivial : seul, un débutant perd encore contre la sorcière 38 % de ses combats, contre le
+  dragon 35 %, contre le roi mort 40 %.
+- Un débutant qui ne va jamais à la taverne (`route=combat`) reste bloqué 3 à 4 fois sur 160.
+- **Contrepartie** : la mort définitive devient rare quand on joue seul.
+- **Accepté** : perdre exprès, encore et encore, contre un boss rapporte de l’expérience sans limite (seul, une vingtaine
+  de défaites mènent au niveau 7). C’est long, environ 200 tours sans rien marquer, et la campagne se finit déjà presque
+  toujours sans cela ; plafonner cette expérience renverrait dans l’impasse les campagnes enlisées qu’elle débloque.
+- Variantes écartées (80 campagnes, bloquées) : niveau moins 1 seul 8 ; 60 XP sans cicatrice offerte 1 ; cicatrice
+  offerte sans XP 1 ; 30 XP et cicatrice offerte 4. Le réglage retenu est aussi le seul qui sort les campagnes déjà
+  enlisées (héros de niveau 1 devant le Dragon : 75 à 83 % finies, 0 % avant ; `depart=3`).
+
+---
+
+# Historique : équilibrage du prototype (TypeScript)
+
+Ce qui suit décrit la mise au point du prototype, avant le portage dans DiceKdc. Les commandes `npm run balance`,
+`npm run simulate`, les fichiers `.ts` et `docs/balance-data` n’existent pas dans ce dépôt, et les chiffres ne sont
+plus ceux du jeu.
 
 ## Résumé : cibles et résultat
 

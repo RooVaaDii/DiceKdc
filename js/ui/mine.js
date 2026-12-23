@@ -9,7 +9,7 @@ export function render(game, core) {
   const name = meName(core);
   const p = name ? meProfile(core) : null;
   if (p) return profileView.render(game, core, { id: p.id, from: null });
-  return `<div class="pro moi-none">
+  return `<div class="pro moi-none">${profileView.deletedHtml(core)}
     <h2 class="pane-title">${name ? core.esc(name) : 'Qui es-tu ?'}</h2>
     <p class="hint">${
       name

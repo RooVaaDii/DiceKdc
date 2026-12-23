@@ -72,6 +72,7 @@
 .oss-home-link-ico .icon { width: 22px; height: 22px; }
 .oss-home-link-txt { display: grid; gap: 2px; flex: 1 1 auto; min-width: 0; font-size: var(--fs-13); line-height: 1.35; color: var(--muted); }
 .oss-home-link-txt b { font: 700 21px / 1.1 var(--font-display); color: var(--ink); }
+.oss-home-link-buy { color: var(--oss-accent-ink); font-weight: 700; }
 .oss-home-link-go { width: 18px; height: 18px; color: var(--oss-accent-ink); }
 .oss-home-stats { margin: 14px 0 0; text-align: center; font-size: var(--fs-13); color: var(--muted); }
 .oss-home .oss-foot { margin-top: auto; }
@@ -241,4 +242,5 @@
 .oss-end-ashes { padding: 14px; border-radius: var(--radius); background: var(--zone); }
 .oss-end-ashes ul { display: grid; gap: 4px; margin-top: 8px; font-size: var(--fs-15); line-height: 1.4; }
 .oss-end-ashes .is-lost { color: var(--oss-sang); }
+.oss-end-goal { margin: 10px 0 12px; font-size: var(--fs-17); line-height: 1.4; }
 body[data-oss-tier="3"] .oss-end-ashes .is-lost, body[data-oss-tier="4"] .oss-end-ashes .is-lost { color: #ff9b83; }

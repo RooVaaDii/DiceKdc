@@ -20,22 +20,21 @@ const TYPES = {
   '.txt': 'text/plain; charset=utf-8',
 };
 
-// Règles de cache : celles de dist/_headers (chemin -> Cache-Control), sinon revalidation à chaque fois.
+// En-têtes de dist/_headers (cache et sécurité), chemin par chemin ; sans règle de cache : revalidation à chaque fois.
 const rules = [];
-let pattern = null;
 for (const line of readFileSync('dist/_headers', 'utf8').split('\n')) {
   if (!line.trim() || line.startsWith('#')) continue;
-  if (!/^\s/.test(line)) pattern = line.trim();
-  else if (/^\s*cache-control:/i.test(line) && pattern) rules.push([pattern.replace(/\*$/, ''), line.split(':').slice(1).join(':').trim()]);
+  if (!/^\s/.test(line)) rules.push([line.trim().replace(/\*$/, ''), {}]);
+  else rules.at(-1)[1][line.slice(0, line.indexOf(':')).trim().toLowerCase()] = line.slice(line.indexOf(':') + 1).trim();
 }
-const cacheFor = (p) => rules.find(([pre]) => p.startsWith(pre))?.[1] ?? 'public, max-age=0, must-revalidate';
+const headersFor = (p) => Object.assign({ 'cache-control': 'public, max-age=0, must-revalidate' }, ...rules.filter(([pre]) => p.startsWith(pre)).map(([, h]) => h));
 
 const walk = (dir) => readdirSync(dir).flatMap((n) => (statSync(join(dir, n)).isDirectory() ? walk(join(dir, n)) : [join(dir, n)]));
 const files = {};
 for (const file of walk('dist')) {
   const path = `/${file.slice('dist/'.length).split('\\').join('/')}`;
   if (path === '/_headers') continue;
-  files[path] = { type: TYPES[extname(file)] ?? 'application/octet-stream', cache: cacheFor(path), b64: readFileSync(file).toString('base64') };
+  files[path] = { type: TYPES[extname(file)] ?? 'application/octet-stream', headers: headersFor(path), b64: readFileSync(file).toString('base64') };
 }
 
 writeFileSync(
@@ -58,7 +57,7 @@ const ASSETS = {
     if (!FILES[p]) p = '/index.html';
     const f = FILES[p];
     const etag = '"' + p.length + '-' + f.b64.length + '-' + f.b64.slice(-12) + '"';
-    const headers = { 'content-type': f.type, 'cache-control': f.cache, 'x-content-type-options': 'nosniff', etag };
+    const headers = { ...f.headers, 'content-type': f.type, etag };
     if (request.headers.get('if-none-match') === etag) return new Response(null, { status: 304, headers });
     return new Response(request.method === 'HEAD' ? null : body(p), { headers });
   },

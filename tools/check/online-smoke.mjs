@@ -8,6 +8,7 @@
 // Écrit des profils et des résultats de test (noms préfixés « zz ») : serveur local uniquement.
 // Sans dépendance : fetch et WebSocket de Node (≥ 22). Le moteur (js/game.js) et le bot (js/bot.js) décident des
 // coups à partir de l'état public reçu, comme le ferait l'app.
+import { randomBytes } from 'node:crypto';
 import * as G from '../../js/game.js';
 import { plan } from '../../js/bot.js';
 import { PROTO, T, ERR, END, MATCH, CLOSE_REPLACED, TAUNTS, resultId } from '../../js/online/proto.js';
@@ -123,20 +124,24 @@ class Client {
 }
 
 const run = Date.now().toString(36).slice(-5);
+const keys = new Map(); // pid -> clé de l'appareil qui le joue (PROTO 3)
+const newKey = () => randomBytes(32).toString('hex');
 async function profile(tag) {
   const r = await req('POST', '/api/profiles', { name: `zz${tag}${run}` });
-  return r.data.profiles[0];
+  const p = r.data.profiles[0];
+  keys.set(p.id, newKey());
+  return p;
 }
 async function trophiesOf(id) {
   const r = await req('GET', '/api/profiles');
   return r.data.profiles.find((p) => p.id === id)?.trophies;
 }
 
-/** Entre en file. */
-async function queue(name, pid) {
+/** Entre en file (key : la clé de l'appareil de ce profil, sauf demande contraire ; null : sans clé). */
+async function queue(name, pid, key = keys.get(pid) ?? newKey()) {
   const c = new Client(name, '/api/lobby');
   await c.opened;
-  c.send({ t: 'hello', proto: PROTO, pid });
+  c.send({ t: 'hello', proto: PROTO, pid, ...(key ? { key } : {}) });
   return c;
 }
 
@@ -187,6 +192,8 @@ async function playOut(d, hook, pick = move) {
     if (hook) await hook(st);
     st = a.lastState();
     const mv = pick(st.game);
+    // fenêtre du Fion : le lanceur choisit, mais ne garde, n'encaisse ni ne rend la main avant sa fermeture
+    if (st.fion && ['keep', 'bank', 'farkle'].includes(mv.a)) await sleep(st.fion.in + st.fion.for + 25);
     byseat[st.game.current].send({ t: 'do', rev: st.rev, ...mv });
     moves++;
     const rev = st.rev;
@@ -226,12 +233,27 @@ async function main() {
     const game = G.newGame({ names: ['zzA', 'zzB'] });
     t1.send({ type: 'reset', rev: s1.rev, by: 'zz1', game });
     const s2 = await t2.wait((m) => m.type === 'state' && m.op === 'reset', 4000, 'state reset');
-    t2.send({ type: 'act', rev: s2.rev, by: 'zz2', game: G.addDie(game, 1) });
+    ok(s2.ack === null, 'table : opération sans id (vieille app) → ack null', s2.ack);
+    const op = { type: 'act', id: `op-${run}`, rev: s2.rev, by: 'zz2', game: G.addDie(game, 1) };
+    t2.send(op);
     const s3 = await t1.wait((m) => m.type === 'state' && m.op === 'act', 4000, 'state act');
     ok(s3.rev === s2.rev + 1 && s3.game.turn.selection.length === 1 && s3.by === 'zz2', 'table : act → state diffusé (rev + 1, état reçu tel quel)');
+    ok(s3.ack?.by === 'zz2' && s3.ack.id === op.id, 'table : ack { by, id } de l\'opération acceptée', s3.ack);
+    await t2.wait((m) => m.type === 'state' && m.op === 'act', 4000, 'state act');
+    t2.send(op);
+    const twice = await t2.wait((m) => m.type === 'state', 4000, 'state renvoi');
+    ok(twice.rev === s3.rev && !twice.rejected && twice.ack.id === op.id, 'table : même opération renvoyée → état et ack, pas rejouée', twice);
     t1.send({ type: 'act', rev: s2.rev, by: 'zz1', game });
     const s4 = await t1.wait((m) => m.type === 'state' && m.rejected, 4000, 'state rejected');
     ok(s4.rev === s3.rev, 'table : rev périmé → rejected:true, comme avant');
+    t1.send({ type: 'act', rev: s3.rev, by: 'zz1', game: { ...game, players: [] } });
+    const s5 = await t1.wait((m) => m.type === 'state' && m.rejected, 4000, 'state injouable');
+    ok(s5.rev === s3.rev && s5.game.players.length === 2, 'table : état injouable → rejected:true, partie intacte');
+    t1.send({ type: 'reset', rev: s3.rev, by: 'zz1', game: null });
+    const s6 = await t1.wait((m) => m.type === 'state' && m.op === 'reset' && m.rev === s3.rev + 1, 4000, 'state reset null');
+    t1.send({ type: 'undo', rev: s6.rev, by: 'zz1' });
+    const s7 = await t1.wait((m) => m.type === 'state' && m.op === 'undo', 4000, 'state undo');
+    ok(s6.game === null && s6.canUndo && s7.game?.id === game.id, 'table : remise à zéro annulable, la partie revient');
     t1.send('{"type":"ping"}');
     const pong = await t1.wait((m) => m.type === 'pong', 4000, 'pong');
     ok(!!pong, 'table : ping → pong (réponse automatique)');
@@ -253,6 +275,11 @@ async function main() {
     const c4 = await queue('badname', bad.id);
     ok((await c4.wait((m) => m.t === 'error')).code === ERR.name, `hello d'un profil au nom refusé (« ${bad.name} ») → error name`);
     await c.wait((m) => m.t === 'queued');
+    const c5 = await queue('sanscle', pa.id, null);
+    ok((await c5.wait((m) => m.t === 'error')).code === ERR.key, 'hello sans clé → error key');
+    const c6 = await queue('autrecle', pa.id, newKey());
+    ok((await c6.wait((m) => m.t === 'error')).code === ERR.key, 'hello avec la clé d\'un autre appareil → error key');
+    ok((await req('GET', '/api/profiles')).data.profiles.find((p) => p.id === pa.id).claimed === true, 'entrer en file lie la clé au profil (claimed)');
     // doublon : le même profil en file sur une deuxième connexion remplace la première
     const again = await queue('again', pa.id);
     const q2 = await again.wait((m) => m.t === 'queued');
@@ -320,11 +347,18 @@ async function main() {
     ok(res.t === 'resume' && res.match === match, 'hello pendant un duel → resume { match }', res);
     let cheats = 0;
     let fions = 0;
-    // « Fion » (PROTO 2) : la première fois qu'il reste 3 dés lancés, les deux places le crient au même rev
+    // « Fion » (PROTO 3) : au premier lancer de 3 dés, les deux places le crient au même rev dans la fenêtre
     const race = async (st) => {
       fions++;
       const me = byseat[st.game.current];
       const other = byseat[1 - st.game.current];
+      ok(st.fion && st.fion.in > 0 && st.fion.in <= TT.fionIn && st.fion.for === TT.fionFor, `lancer de 3 dés : fion { in, for } dans state (${JSON.stringify(st.fion)})`);
+      const opens = Date.now() + st.fion.in;
+      other.send({ t: 'do', rev: st.rev, a: 'fion' });
+      ok((await other.wait((m) => m.t === 'no')).why === 'fion', 'Fion avant l\'ouverture → no (fion)');
+      me.send({ t: 'do', rev: st.rev, a: 'farkle' });
+      ok((await me.wait((m) => m.t === 'no')).why === 'fion-wait', 'le lanceur avant la fermeture → no (fion-wait)');
+      await sleep(Math.max(0, opens + 30 - Date.now()));
       const [n1, n2] = [me.log.length, other.log.length];
       me.send({ t: 'do', rev: st.rev, a: 'fion' });
       other.send({ t: 'do', rev: st.rev, a: 'fion' });
@@ -340,8 +374,8 @@ async function main() {
     };
     const hook = async (st) => {
       const g = st.game;
-      if (!fions && G.canCallFion(g) && !g.finalRound) return race(st);
-      if (cheats || !g.turn.roll || !G.rollScores(g) || g.turn.selection.length) return;
+      if (!fions && st.fion && G.canCallFion(g) && !g.finalRound) return race(st);
+      if (cheats || st.fion || !g.turn.roll || !G.rollScores(g) || g.turn.selection.length) return;
       cheats++;
       const me = byseat[g.current];
       const other = byseat[1 - g.current];
@@ -417,13 +451,13 @@ async function main() {
   /* ---------- Revanche ---------- */
   {
     const { a, b, byseat, match } = dA;
-    const prevStarter = a.lastState().game.starter;
+    const starter = G.rematchStarter(a.lastState().game);
     a.send({ t: 'rematch' });
     const rq = await b.wait((m) => m.t === 'rematch');
     ok(rq.by === dA.fa.seat, 'rematch d\'un joueur → l\'autre reçoit rematch { by }');
     b.send({ t: 'rematch' });
     const st = await a.wait((m) => m.t === 'state' && m.phase === MATCH.playing, 4000, 'state revanche');
-    ok(st.game.starter === 1 - prevStarter && st.game.players.every((p) => p.score === 0), `revanche : nouvelle partie, l'autre commence (${prevStarter} → ${st.game.starter})`);
+    ok(st.game.starter === starter && st.game.players.every((p) => p.score === 0), `revanche : nouvelle partie, place ${st.game.starter} commence (règle : ${starter})`);
     ok(st.players[0].trophies === (await trophiesOf(st.players[0].pid)), 'revanche : trophées affichés à jour');
     // une intention puis abandon de la place qui ne joue pas
     const loser = 1 - st.game.current;

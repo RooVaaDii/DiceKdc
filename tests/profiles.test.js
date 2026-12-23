@@ -274,7 +274,7 @@ test('les autres clés locales ne sont pas touchées', async () => {
   await P.migrateRoster(['B']);
   for (const k of keys) assert.deepEqual(st.dump(k), { k });
   const written = [...st.raw.keys()].filter((k) => !keys.includes(k)).sort();
-  assert.deepEqual(written, [P.OUTBOX_KEY, P.MIGRATED_KEY, P.CACHE_KEY].sort());
+  assert.deepEqual(written, [P.KEY_KEY, P.OUTBOX_KEY, P.MIGRATED_KEY, P.CACHE_KEY].sort());
 });
 
 /* ------------------------------------------------------------------ */
@@ -293,7 +293,7 @@ async function workerProfiles() {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'dicekdc-worker-'));
   // mêmes copies que scripts/build.mjs
   fs.cpSync(path.join(root, 'scripts/worker.js'), path.join(dir, 'index.js'));
-  for (const f of ['elo.js', 'stats.js', 'unlocks.js', 'game.js', 'rules.js', 'powers.js']) fs.cpSync(path.join(root, 'js', f), path.join(dir, f));
+  for (const f of ['elo.js', 'stats.js', 'unlocks.js', 'game.js', 'rules.js', 'powers.js', 'valid.js', 'campaign/data.js']) fs.cpSync(path.join(root, 'js', f), path.join(dir, f));
   fs.cpSync(path.join(root, 'scripts/online.js'), path.join(dir, 'online.js'));
   fs.cpSync(path.join(root, 'js/online'), path.join(dir, 'online'), { recursive: true });
   const stub = `data:text/javascript,${encodeURIComponent('export class DurableObject { constructor(ctx, env) { this.ctx = ctx; this.env = env; } }')}`;
@@ -328,15 +328,20 @@ async function workerProfiles() {
     },
   };
   const make = () => new W.Profiles({ storage }, {});
+  // un seul appareil : chaque profil créé est aussitôt lié à sa clé (sinon ses PATCH seraient refusés)
+  const headers = { 'x-dk-key': 'ab'.repeat(32) };
   const call = async (obj, method, url, body) => {
-    const res = await obj.fetch(new Request(`http://x${url}`, { method, ...(body === undefined ? {} : { body: JSON.stringify(body) }) }));
-    return { status: res.status, data: await res.json() };
+    const res = await obj.fetch(new Request(`http://x${url}`, { method, headers, ...(body === undefined ? {} : { body: JSON.stringify(body) }) }));
+    const data = await res.json();
+    if (method === 'POST' && url === '/api/profiles') for (const p of data.profiles) await call(obj, 'POST', `${url}/${p.id}/claim`, { v: 1 });
+    return { status: res.status, data };
   };
   const cleanup = () => fs.rmSync(dir, { recursive: true, force: true });
   return { W, db, make, call, cleanup };
 }
 
 test('Worker : un look v1 complet est migré en v2 par patchProfile (ni 400 ni 403) ; verrouillé 403 ; non-objet 400', async () => {
+  const U = await import('../js/unlocks.js');
   const { db, make, call, cleanup } = await workerProfiles();
   try {
     const DO = make();
@@ -370,7 +375,7 @@ test('Worker : un look v1 complet est migré en v2 par patchProfile (ni 400 ni 4
     // UNLOCK_RULES relevé : le constructeur recalcule les paliers et note la version
     db.prepare(`UPDATE meta SET v = '1' WHERE k = 'unlocks'`).run();
     make();
-    assert.equal(db.prepare(`SELECT v FROM meta WHERE k = 'unlocks'`).get().v, '2');
+    assert.equal(db.prepare(`SELECT v FROM meta WHERE k = 'unlocks'`).get().v, String(U.UNLOCK_RULES));
   } finally {
     cleanup();
   }
@@ -390,7 +395,7 @@ test('Worker : migration 1 -> 2, droits v1 figés une fois (legacy) ; nouveau pr
     db.prepare(`DELETE FROM meta WHERE k = 'legacy'`).run();
     const xpBefore = U.xpOf(DO.profileFor(old));
     DO = make();
-    assert.equal(db.prepare(`SELECT v FROM meta WHERE k = 'unlocks'`).get().v, '2');
+    assert.equal(db.prepare(`SELECT v FROM meta WHERE k = 'unlocks'`).get().v, String(U.UNLOCK_RULES));
     assert.equal(db.prepare(`SELECT v FROM meta WHERE k = 'legacy'`).get().v, '1');
     const a = DO.profileFor(old);
     assert.deepEqual(a.unlocks, ['x-clean', 'tr500', 'g5']); // paliers intacts

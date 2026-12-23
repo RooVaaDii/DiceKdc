@@ -57,7 +57,7 @@
 /* dernier tour à jouer : après les points, jamais aux dépens du nom ; cases serrées (plus bas) : le point seul,
    l'objectif en haut de l'écran dit déjà « Dernier tour » */
 .game .score.is-last .score-pts::after { content: " · dernier tour"; font: 600 var(--fs-13) / 1 var(--font); color: var(--accent); }
-/* drapeau « a commencé », bot et « vous » posés sur l'écusson (js/ui/game.js : scoreboard), le nom garde la
+/* drapeau « a commencé », bot et « toi » posés sur l'écusson (js/ui/game.js : scoreboard), le nom garde la
    largeur ; leur double dans le nom ne sert qu'aux cases sans écusson (7 joueurs et plus) */
 .game .score-name > :is(.score-start, .score-bot, .score-me) { display: none; }
 .game .score-crest > :is(.score-start, .score-bot) {
@@ -96,11 +96,11 @@
 .game.mode-powers .duel-vs { margin-bottom: 0; }
 .game.mode-powers .duel-vs::after { flex: none; height: 18px; }
 
-/* 7 joueurs et plus, partout : pas d'écusson, le drapeau, le bot et « vous » reviennent dans le nom */
+/* 7 joueurs et plus, partout : pas d'écusson, le drapeau, le bot et « toi » reviennent dans le nom */
 .game:is(.n7, .n8, .n9, .n10) .score-name > .score-start { display: inline-flex; }
 .game:is(.n7, .n8, .n9, .n10) .score-name > .score-bot { display: inline-block; flex: none; margin-right: 0; }
 .game:is(.n7, .n8, .n9, .n10) .score-name > .score-me { display: block; }
-/* téléphone et tablette : « vous » en onglet sur le coin de la case, le nom garde sa place (l'ordinateur, en
+/* téléphone et tablette : « toi » en onglet sur le coin de la case, le nom garde sa place (l'ordinateur, en
    rangées larges, le garde à côté du nom : css/wide-game.css) */
 .game:is(.n7, .n8, .n9, .n10) .score { position: relative; }
 .game:is(.n7, .n8, .n9, .n10) .score-name > .score-me { position: absolute; z-index: 1; top: -10px; right: 3px; box-shadow: 0 0 0 1.5px var(--bg); }
@@ -192,6 +192,9 @@
 @keyframes tdb-pulse { 50% { box-shadow: 0 0 0 6px color-mix(in srgb, var(--accent) 28%, transparent); } }
 @media (prefers-reduced-motion: reduce) { .tdb-btn.is-on { animation: none; } }
 .sel-clear:disabled { visibility: hidden; }
+/* vrais dés, rien n'est joué : passer aux dés de l'app (la ligne d'aide est vide, le lien la prend) */
+.app-dice.btn { flex: 1 1 auto; min-height: 44px; padding: 4px 8px; font: 500 var(--fs-15) / 1.2 var(--font); color: var(--muted); text-decoration: underline dotted; text-underline-offset: 3px; }
+.sel-line:has(.app-dice) :is(.sel-text, .sel-clear) { display: none; }
 
 /* ---------- Pouvoirs ---------- */
 

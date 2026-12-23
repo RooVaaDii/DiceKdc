@@ -6,7 +6,6 @@
 // Interdits tenus : rien ne suit le contour, aucune boule, rien de rond qui tourne hors des anneaux de runes,
 // pas d'animateMotion ni d'offset-path. Animations en CSS (opacité, transform) ; seuls les anneaux de runes
 // gardent leur startOffset SMIL.
-import { liveShine } from '../../js/ui/plate.js';
 import { RULE } from '../../js/unlocks.js';
 import {
   EFFECTS, banner, defsHtml, setSize, A, T, rng, between, f1, esc, rim, glint, ember, embers, sparks, coals, cracks,
@@ -439,7 +438,6 @@ export function mount(el) {
   root = el;
   rowsEl = el.querySelector('#le2-rows');
   el.insertAdjacentHTML('afterbegin', defsHtml() + DEFS2);
-  liveShine(false);
   render();
   el.querySelector('#le2-motion').addEventListener('click', (e) => {
     state.motion = !state.motion;

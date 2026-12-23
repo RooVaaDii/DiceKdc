@@ -41,16 +41,16 @@ let poll = 0;
 const MODES = { classic: 'Classique', powers: 'Pouvoirs', adventure: 'Campagne' };
 
 function tableRow(t, core) {
-  const players = Array.isArray(t.players) ? t.players : [];
+  const players = (Array.isArray(t.players) ? t.players : []).filter((p) => p && typeof p === 'object');
   const heads = players
     .slice(0, 6)
     .map((p) => headHtml(isHead(p.head) ? p.head : defaultHead(p.name), 'ot-head'))
     .join('');
   const names = players.length ? players.map((p) => core.esc(p.name)).join(', ') : 'En attente de joueurs';
-  const state = t.phase === 'waiting' || !players.length ? 'Partie pas encore lancée' : `${MODES[t.mode] ?? 'Partie'} · manche ${t.round ?? 1}`;
+  const state = t.phase === 'waiting' || !players.length ? 'Partie pas encore lancée' : `${MODES[t.mode] ?? 'Partie'} · manche ${core.num(t.round) || 1}`;
   return `<li class="ot-row">
       <span class="ot-heads">${heads}</span>
-      <span class="ot-main"><b class="ot-names">${names}</b><span class="ot-sub">${state} · ${t.peers} appareil${t.peers > 1 ? 's' : ''}</span></span>
+      <span class="ot-main"><b class="ot-names">${names}</b><span class="ot-sub">${state} · ${core.plural(t.peers, 'appareil')}</span></span>
       <button class="btn btn-primary ot-join" type="button" data-act="table-join-open" data-code="${core.esc(t.code)}" aria-label="Rejoindre la table ${core.esc(t.code)}">Rejoindre</button>
     </li>`;
 }
@@ -58,7 +58,7 @@ function tableRow(t, core) {
 function openListHtml(core) {
   let body;
   if (openTables === null) body = `<p class="pane-text muted">Recherche des tables…</p>`;
-  else if (openTables === 'off') body = `<p class="pane-text muted">Liste indisponible hors ligne. Entrez le code de la table.</p>`;
+  else if (openTables === 'off') body = `<p class="pane-text muted">Liste indisponible hors ligne. Entre le code de la table.</p>`;
   else if (!openTables.length) body = `<p class="pane-text muted">Aucune table ouverte pour l’instant.</p>`;
   else body = `<ul class="list ot-list">${openTables.map((t) => tableRow(t, core)).join('')}</ul>`;
   return `<section id="open-tables" class="open-tables"><h3 class="ot-title">Tables en cours</h3>${body}</section>`;
@@ -69,7 +69,7 @@ async function loadTables(core) {
     const r = await fetch('/api/tables', { cache: 'no-store' });
     if (!r.ok) throw new Error(String(r.status));
     const data = await r.json();
-    openTables = Array.isArray(data?.tables) ? data.tables.filter((t) => t.code !== core.live.code) : [];
+    openTables = Array.isArray(data?.tables) ? data.tables.filter((t) => t && t.code !== core.live.code) : [];
   } catch {
     openTables = 'off';
   }
@@ -100,12 +100,12 @@ export function render(_game, core) {
   if (!live.active && inDuel(core)) return `<h2 class="pane-title">Table</h2><p class="pane-text">Un duel en ligne est en cours : la table attendra la fin du duel.</p>`;
   if (!live.active) {
     return `<h2 class="pane-title">Table</h2>
-    <p class="pane-text">Jouez la même partie sur plusieurs appareils : chacun voit les coups en direct et peut jouer.</p>
+    <p class="pane-text">Joue la même partie sur plusieurs appareils : chacun voit les coups en direct et peut jouer.</p>
     ${core.getGame() ? '<p class="pane-text muted ol-refer-txt">Pour affronter un joueur que tu ne connais pas : Jouer, puis En ligne.</p>' : `<button class="row card ol-refer" type="button" data-act="online-open"><span class="row-main">Pour affronter un joueur que tu ne connais pas : Jouer, puis En ligne</span>${core.ico('chevron', 'ol-refer-go')}</button>`}
     ${openListHtml(core)}
     ${joinForm()}
     <div class="table-open-wrap">
-      <p class="pane-text">Ou lancez une table depuis cet appareil :</p>
+      <p class="pane-text">Ou ouvre une table depuis cet appareil :</p>
       <button class="btn btn-secondary btn-block table-open" type="button" data-act="table-open">Ouvrir une table</button>
     </div>`;
   }
@@ -126,17 +126,17 @@ export function render(_game, core) {
     </div>`;
 }
 
-let shownActive = null;
+let shownCode = null;
 export function after(_root, core) {
-  shownActive = core.live.active;
+  shownCode = core.live.code;
   if (!core.live.active) startPolling(core);
   else stopPolling();
 }
 
-/** La table a changé : on redessine si elle s'est ouverte ou fermée, sinon on met le statut à jour. */
+/** La table a changé : on redessine si elle s'est ouverte ou fermée (ou a changé de code), sinon on met le statut à jour. */
 export function sync(core) {
   if (core.paneName() !== 'table') return;
-  if (shownActive !== core.live.active) return core.refreshPane('table');
+  if (shownCode !== core.live.code) return core.refreshPane('table');
   const st = document.querySelector('#invite-status');
   if (st) st.outerHTML = statusHtml(core);
 }

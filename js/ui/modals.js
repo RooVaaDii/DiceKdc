@@ -9,6 +9,10 @@ import { dieLook, dieWord } from '../dice-styles.js';
 import { rulesHtml as campRulesHtml } from './camp/start.js';
 import { actions as setupActions } from './setup.js';
 
+const gameOf = (core) => G.tidy(core.getGame()); // état reçu d'une table : sûr à écrire dans du HTML
+/** L'app tutoie ; la Campagne garde le « vous ». */
+const say = (g, tu, vous) => (g?.campaign ? vous : tu);
+
 const rarityOf = (id) => POWERS[id].rarity;
 const rarityTag = (id) => `<span class="pill pw-rarity r-${rarityOf(id)}">${RARITIES[rarityOf(id)].label}</span>`;
 
@@ -18,7 +22,7 @@ export const powerDie = (id, c, cls = '', size = '32px') => powerBadge(id, c, si
 /* ---------- Menu (F27) ---------- */
 
 export function openMenu(core) {
-  const game = core.getGame();
+  const game = gameOf(core);
   if (game?.online) return openDuelMenu(core, game);
   const { live } = core;
   const canFull = document.fullscreenEnabled && !document.fullscreenElement;
@@ -29,7 +33,7 @@ export function openMenu(core) {
     `<h2 class="sheet-title">Menu</h2>
     <div class="sheet-actions menu-list">
       <button class="btn btn-primary btn-block" type="button" data-act="menu-resume">${camp ? 'Retour à la campagne' : 'Reprendre la partie'}</button>
-      ${item('menu-table', 'table', live.active ? `Table ${live.code}` : 'Inviter des joueurs')}
+      ${item('menu-table', 'table', live.active ? `Table ${core.esc(live.code)}` : 'Inviter des joueurs')}
       ${live.active && game && game.players.filter((p) => !p.bot).length > 1 ? item('menu-seat', 'user', `Mon joueur : ${core.esc(core.mySeat() != null ? game.players[core.mySeat()].name : live.seat === '*' ? 'plusieurs ici' : 'à choisir')}`) : ''}
       ${item('menu-history', 'crown', 'Classement et historique')}
       ${game && G.isPowers(game) && game.phase === 'playing' ? item('menu-powers', 'dice', 'Pouvoirs de la table') : ''}
@@ -79,7 +83,7 @@ function openDuelMenu(core, game) {
 }
 
 export function askResign(core) {
-  const g = core.getGame();
+  const g = gameOf(core);
   const seat = g?.online?.seat ?? core.online?.seat ?? 0;
   const foe = core.esc(g?.players?.[1 - seat]?.name ?? 'Ton adversaire');
   core.openModal(
@@ -95,13 +99,13 @@ export function askResign(core) {
 
 /* ---------- Pouvoirs (F15–F18) ---------- */
 
-function powerKindNote(kind) {
+function powerKindNote(kind, g) {
   return {
     auto: 'Automatique : appliqué au score.',
-    turn: 'Une fois par tour : touchez « Utiliser » pour vous en souvenir.',
-    game: 'Une fois par partie : touchez « Utiliser » quand vous le jouez.',
+    turn: say(g, 'Une fois par tour : touche « Utiliser » pour t’en souvenir.', 'Une fois par tour : touchez « Utiliser » pour vous en souvenir.'),
+    game: say(g, 'Une fois par partie : touche « Utiliser » quand tu le joues.', 'Une fois par partie : touchez « Utiliser » quand vous le jouez.'),
     rescue: 'Proposé automatiquement quand rien ne marque.',
-    steal: 'Une fois par partie, pendant votre tour : touchez « Voler ».',
+    steal: say(g, 'Une fois par partie, pendant ton tour : touche « Voler ».', 'Une fois par partie, pendant votre tour : touchez « Voler ».'),
   }[kind];
 }
 
@@ -126,7 +130,7 @@ export function hasPlayablePower(g) {
 
 /** Détail d'un pouvoir du joueur courant : Utiliser / Rendre disponible, ou jouer sur le lancer (dés de l'app). */
 export function openPower(core, id, seat) {
-  const g = core.getGame();
+  const g = gameOf(core);
   const who = Number.isInteger(seat) ? seat : g?.current;
   if (g && (who !== g.current || !core.isLocalTurn())) return openPowerInfo(core, g, id, who);
   const pw = g?.players[g.current].powers?.find((p) => p.id === id);
@@ -143,9 +147,9 @@ export function openPower(core, id, seat) {
     // dés de l'app : le pouvoir agit pour de vrai sur le lancer
     const die = G.rolledDieOf(g, id);
     const ready = playable && g.turn.roll && (id === 'fortune' || die);
-    const why = spent ? '' : !g.turn.roll ? 'Lancez d’abord les dés.' : !ready ? `Le dé ${dieWord(g, pw.c)} doit être dans le lancer (pas gardé).` : '';
+    const why = spent ? '' : !g.turn.roll ? say(g, 'Lance d’abord les dés.', 'Lancez d’abord les dés.') : !ready ? `Le dé ${dieWord(g, pw.c)} doit être dans le lancer (pas gardé).` : '';
     if (id === 'plombe' && ready) {
-      faces = `<p class="pw-note hint">Posez le dé ${dieWord(g, pw.c)} sur :</p><div class="cluster pw-faces">${[1, 2, 3, 4, 5, 6]
+      faces = `<p class="pw-note hint">${say(g, 'Pose', 'Posez')} le dé ${dieWord(g, pw.c)} sur :</p><div class="cluster pw-faces">${[1, 2, 3, 4, 5, 6]
         .map((v) => dieHtml(v, { color: dieLook(g, pw.c), mark: id, size: '44px', tag: 'button', attrs: `data-act="menu-power-play" data-id="${id}" data-v="${v}" aria-label="Face ${v}"` }))
         .join('')}</div>`;
       useBtn = '';
@@ -159,7 +163,7 @@ export function openPower(core, id, seat) {
       <h2 class="sheet-title pw-title">${core.esc(P.name)}</h2>
       <p class="cluster pw-of">${powerDie(id, dieLook(g, pw.c), 'pw-big', '44px')}${rarityTag(id)}<span class="muted">Dé ${dieWord(g, pw.c)} de ${core.esc(g.players[g.current].name)}</span></p>
       <p>${core.esc(P.desc)}</p>
-      <p class="pw-note hint">${g.virtual && manual ? '' : powerKindNote(P.kind)}${spent ? ' <b>Déjà utilisé.</b>' : ''}</p>
+      <p class="pw-note hint">${g.virtual && manual ? '' : powerKindNote(P.kind, g)}${spent ? ' <b>Déjà utilisé.</b>' : ''}</p>
       ${faces}
     </div>
     <div class="sheet-actions row-2">
@@ -183,7 +187,7 @@ function openPowerInfo(core, g, id, seat) {
       <h2 class="sheet-title pw-title">${core.esc(P.name)}</h2>
       <p class="cluster pw-of">${powerDie(id, dieLook(g, pw.c, seat), 'pw-big', '44px')}${rarityTag(id)}<span class="muted">Dé ${dieWord(g, pw.c, seat)} de ${core.esc(g.players[seat].name)}</span></p>
       <p>${core.esc(P.desc)}</p>
-      <p class="pw-note hint">${powerKindNote(P.kind)}${spent ? ' <b>Déjà utilisé.</b>' : mine ? ' À jouer pendant votre tour.' : ''}</p>
+      <p class="pw-note hint">${powerKindNote(P.kind, g)}${spent ? ' <b>Déjà utilisé.</b>' : mine ? say(g, ' À jouer pendant ton tour.', ' À jouer pendant votre tour.') : ''}</p>
     </div>
     <div class="sheet-actions">
       <button class="btn btn-secondary btn-block" type="button" data-act="close">Fermer</button>
@@ -194,13 +198,13 @@ function openPowerInfo(core, g, id, seat) {
 
 /** Rien ne marque, mais un pouvoir peut sauver le tour. */
 export function openRescue(core, only = null) {
-  const g = core.getGame();
+  const g = gameOf(core);
   const list = G.rescues(g).filter((r) => !only || r.id === only);
   if (!list.length) return;
   const t = g.turn;
   core.openModal(
     `<h2 class="sheet-title">Rien ne marque</h2>
-    <p class="sheet-text">${t.points ? `${core.fmt(t.points)} points sont en jeu.` : 'Le tour est perdu.'} Un pouvoir peut vous sauver :</p>
+    <p class="sheet-text">${t.points ? `${core.fmt(t.points)} points sont en jeu.` : 'Le tour est perdu.'} Un pouvoir peut ${say(g, 'te', 'vous')} sauver :</p>
     <div class="sheet-actions">
       ${list
         .map(
@@ -215,7 +219,7 @@ export function openRescue(core, only = null) {
 
 /** « Trou de bite » (2-2, 4-4, 6-6 au premier lancer) : qui l'a dit en premier ? */
 export function openTdb(core) {
-  const g = core.getGame();
+  const g = gameOf(core);
   if (!g || !G.canTdb(g)) return;
   const me = core.mySeat();
   if (me != null && g.virtual) return core.act(G.tdb, me); // table partagée : le premier qui appuie l'a dit
@@ -242,7 +246,7 @@ export function openTdb(core) {
 
 /** Règles orales : celle qui joue maintenant (les deux avec les vrais dés : on choisit). */
 export function openOral(core) {
-  const g = core.getGame();
+  const g = gameOf(core);
   if (!g) return;
   // vrais dés : des dés déjà saisis n'empêchent pas la règle (on les retire, Annuler les rend)
   const bare = !g.virtual && g.turn?.selection?.length ? G.clearSelection(g) : g;
@@ -278,7 +282,7 @@ export function openOral(core) {
 
 /** « Fion » (une paire sur les 3 derniers dés) : qui l'a dit en premier ? */
 export function openFion(core) {
-  const g = core.getGame();
+  const g = gameOf(core);
   if (!g || !(G.canFion(g) || G.canCallFion(g))) return;
   const me = core.mySeat();
   if (me != null && g.virtual) return core.act(G.fion, me); // table partagée : le premier qui appuie l'a dit
@@ -290,10 +294,12 @@ export function openFion(core) {
   const what = (i) =>
     wrong ? (i === roller ? 'à tort : rien ne marque' : `à tort : −${G.FION_WRONG}`)
     : i === roller ? `brelan${face ? ` de ${face}` : ''}, main chaude` : `tout est perdu pour ${rName}`;
+  // les bots crient d'eux-mêmes (js/ui/game.js : watchCry) ; un seul humain à table : c'est lui, sans rien demander
   const who = g.players
     .map((p, i) => ({ p, i }))
-    .filter(({ p, i }) => i === roller || !p.bot)
+    .filter(({ p }) => !p.bot)
     .sort((a, b) => (a.i === roller ? -1 : b.i === roller ? 1 : 0));
+  if (g.virtual && who.length === 1) return core.act(G.fion, who[0].i);
   core.openModal(
     `<h2 class="sheet-title">Fion !</h2>
     <p class="sheet-text">${face ? `Une paire de ${face} sur les 3 derniers dés. ` : wrong ? 'Pas de paire sur les 3 derniers dés ! ' : ''}Qui l'a dit en premier ?</p>
@@ -312,7 +318,7 @@ export function openFion(core) {
 
 /** Vrais dés : l'app ne voit pas le lancer, y avait-il une paire ? */
 function openFionCheck(core, i) {
-  const g = core.getGame();
+  const g = gameOf(core);
   const roller = g.current;
   const name = core.esc(g.players[i].name);
   core.openModal(
@@ -329,7 +335,7 @@ function openFionCheck(core, i) {
 
 /** Vrais dés : le lanceur a dit « Fion », quelle est la paire ? */
 function openFionFace(core) {
-  const g = core.getGame();
+  const g = gameOf(core);
   core.openModal(
     `<h2 class="sheet-title">Fion !</h2>
     <p class="sheet-text">${core.esc(g.players[g.current].name)} complète sa paire : laquelle ?</p>
@@ -344,12 +350,12 @@ function openFionFace(core) {
  * `{ update: true }` (app.js, onLive) : feuille déjà ouverte mise à jour sur place (places prises, pairs arrivés).
  */
 export function openSeat(core, opts) {
-  const g = core.getGame();
+  const g = gameOf(core);
   if (!g) return;
   const taken = core.live.takenByOthers();
   const me = core.mySeat();
   core.openModal(
-    `<h2 class="sheet-title">Qui êtes-vous ?</h2>
+    `<h2 class="sheet-title">${say(g, 'Qui es-tu ?', 'Qui êtes-vous ?')}</h2>
     <p class="sheet-text">Plusieurs appareils à la table : chacun joue ses tours et suit ceux des autres en direct.</p>
     <div class="sheet-actions seat-list">
       ${g.players
@@ -357,7 +363,7 @@ export function openSeat(core, opts) {
         .filter(({ p }) => !p.bot)
         .map(({ p, i }) => {
           const busy = taken.has(p.name) && i !== me;
-          return `<button class="btn ${i === me ? 'btn-primary' : 'btn-secondary'} btn-block" type="button" data-act="seat-pick" data-name="${core.esc(p.name)}" ${busy ? 'disabled' : ''}>${core.esc(p.name)}<small>${busy ? 'sur un autre appareil' : i === me ? 'vous' : `${core.fmt(p.score)} points`}</small></button>`;
+          return `<button class="btn ${i === me ? 'btn-primary' : 'btn-secondary'} btn-block" type="button" data-act="seat-pick" data-name="${core.esc(p.name)}" ${busy ? 'disabled' : ''}>${core.esc(p.name)}<small>${busy ? 'sur un autre appareil' : i === me ? say(g, 'toi', 'vous') : `${core.fmt(p.score)} points`}</small></button>`;
         })
         .join('')}
       <button class="btn btn-ghost btn-block" type="button" data-act="seat-pick" data-name="*">Plusieurs joueurs sur cet appareil</button>
@@ -369,7 +375,7 @@ export function openSeat(core, opts) {
 
 /** « Rien ne marque » : propose les sauvetages s'il y en a, sinon le tour est perdu. */
 export function farkleOrRescue(core) {
-  const g = core.getGame();
+  const g = gameOf(core);
   if (!g) return;
   // dés de l'app : « Rien ne marque » touché alors qu'un dé pouvait sauver, le joueur a choisi ; seul le Mendiant
   // (sans dé) est encore proposé. Vrais dés : la fenêtre des sauvetages.
@@ -379,7 +385,7 @@ export function farkleOrRescue(core) {
 
 /** Pouvoirs de tous les joueurs. */
 export function openAllPowers(core) {
-  const g = core.getGame();
+  const g = gameOf(core);
   if (!g) return;
   core.openModal(
     `<h2 class="sheet-title">Pouvoirs de la table</h2>
@@ -404,9 +410,9 @@ export const actions = {
   'seat-pick': (el, core) => {
     core.closeModal();
     core.pickSeat(el.dataset.name);
-    const g = core.getGame();
+    const g = gameOf(core);
     const me = core.mySeat();
-    core.toast(me != null ? `Vous jouez ${g.players[me].name}` : 'Plusieurs joueurs sur cet appareil', { sub: me != null ? 'Vos tours se jouent ici ; ceux des autres s’affichent en direct.' : 'Les joueurs pris par d’autres appareils jouent chez eux.', ms: 2200, now: true });
+    core.toast(me != null ? `${say(g, 'Tu joues', 'Vous jouez')} ${g.players[me].name}` : 'Plusieurs joueurs sur cet appareil', { sub: me != null ? `${say(g, 'Tes', 'Vos')} tours se jouent ici ; ceux des autres s’affichent en direct.` : 'Les joueurs pris par d’autres appareils jouent chez eux.', ms: 2200, now: true });
   },
   'menu-table': (_el, core) => {
     core.closeModal();
@@ -429,7 +435,7 @@ export const actions = {
   },
   'menu-quit': (_el, core) => askQuit(core),
   'menu-pause': (_el, core) => {
-    const won = core.getGame()?.campaign?.result === 'won';
+    const won = gameOf(core)?.campaign?.result === 'won';
     core.quitToSetup();
     // page Campagne, onglet Reprendre (même après un rechargement, où l'accueil montrerait les bannières)
     if (!won) setupActions['setup-opt']({ dataset: { key: 'mode', v: 'adventure', tab: 'resume' } }, core);
@@ -459,7 +465,7 @@ export const actions = {
   },
   'menu-oral': (el, core) => (el.dataset.r === 'tdb' ? openTdb(core) : openFion(core)),
   'menu-fion': (el, core) => {
-    const g = core.getGame();
+    const g = gameOf(core);
     const i = Number(el.dataset.i);
     if (g && !g.virtual && !g.campaign) return openFionCheck(core, i);
     if (g && !g.virtual && i === g.current) return openFionFace(core);
@@ -467,7 +473,7 @@ export const actions = {
     core.act(G.fion, i);
   },
   'menu-fion-yes': (el, core) => {
-    const g = core.getGame();
+    const g = gameOf(core);
     const i = Number(el.dataset.i);
     if (g && i === g.current) return openFionFace(core);
     core.closeModal();
@@ -478,7 +484,7 @@ export const actions = {
     core.act(G.fionWrong, Number(el.dataset.i));
   },
   'menu-fion-face': (el, core) => {
-    const g = core.getGame();
+    const g = gameOf(core);
     core.closeModal();
     if (g) core.act(G.fion, g.current, Number(el.dataset.v));
   },

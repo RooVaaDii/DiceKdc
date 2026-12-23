@@ -12,6 +12,10 @@ import { enemyArt, classArt } from '../camp-art.js';
 import { icon } from '../icons.js';
 import { morphHtml } from '../morph.js';
 import { hearts, intentIcon, scarsText, sectionH } from './kit.js';
+import { safe } from './safe.js';
+
+/** La partie, prête à afficher (feuilles du combat). */
+const shown = (core) => safe(core.getGame());
 
 const nCoeurs = (n) => `${n} cœur${n > 1 ? 's' : ''}`;
 
@@ -91,7 +95,8 @@ function foeTags(f, e) {
 const TIER = { boss: 'Boss', elite: 'Élite' };
 
 /** Haut de l'écran de combat : la barre (menu, potions, manche, barème, annuler), l'ennemi, son intention, la compagnie. */
-export function fightTop(g, core) {
+export function fightTop(raw, core) {
+  const g = safe(raw);
   const c = g.campaign;
   const f = c.fight;
   if (!f) return '';
@@ -149,7 +154,8 @@ function protectable(g) {
 }
 
 /** Bouton « Frapper » de l'écran de combat (js/ui/game.js) : seconde ligne selon les points en jeu. */
-export function strikeLabel(g, core, valid) {
+export function strikeLabel(raw, core, valid) {
+  const g = safe(raw);
   if (!valid || !C.inFight(g)) return { label: 'Frapper', sub: 'rien à frapper' };
   if (protectable(g)) return { label: 'Frapper', sub: 'frapper ou protéger' };
   const dmg = C.bankPreview(g, g.current, G.pendingPoints(g), {}).dmg;
@@ -179,7 +185,7 @@ function incoming(g, j) {
 }
 
 function drawBank(core, again = false) {
-  const g = core.getGame();
+  const g = shown(core);
   if (!g || !C.inFight(g)) return core.closeModal();
   const c = g.campaign;
   const i = g.current;
@@ -258,7 +264,7 @@ function drawBank(core, again = false) {
 
 /** Cri de guerre : qui l'a dit en premier ? Tout le monde y gagne ; personne n'est puni. */
 export function openCry(core, rule) {
-  const g = core.getGame();
+  const g = shown(core);
   if (!g || !C.inFight(g)) return;
   if (!rule) {
     return core.openModal(
@@ -291,7 +297,7 @@ export function openCry(core, rule) {
 const canCry = (g, i, roller) => !g.campaign.heroes[i].down || i === roller;
 
 function openCryFace(core, by) {
-  const g = core.getGame();
+  const g = shown(core);
   core.openModal(
     `<h2 class="sheet-title">Fion !</h2>
     <p class="sheet-text">${by == null ? 'Qui l’a crié, et quelle est la paire ?' : 'Quelle est la paire ?'}</p>
@@ -324,7 +330,7 @@ function xpLine(h) {
 }
 
 function openHero(core, i) {
-  const g = core.getGame();
+  const g = shown(core);
   const c = g.campaign;
   const h = c.heroes[i];
   const K = D.CLASSES[h.cls];
@@ -349,7 +355,7 @@ function openHero(core, i) {
 
 /** Potion depuis la barre : pour qui ? */
 function openPotion(core) {
-  const g = core.getGame();
+  const g = shown(core);
   if (!g || !C.inFight(g)) return;
   const c = g.campaign;
   const rows = g.players
@@ -377,7 +383,7 @@ function openPotion(core) {
 /* ------------------------------------------------------------------ */
 
 function openFoe(core) {
-  const g = core.getGame();
+  const g = shown(core);
   const f = g.campaign.fight;
   if (!f) return;
   const e = D.ENEMIES[f.enemy];

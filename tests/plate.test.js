@@ -99,7 +99,7 @@ test('vignettes : cadre et effet en petite bannière, meuble seul, cartes de pre
   assert.match(prestigeCard('baron', 'locked', '3 niveaux'), /verrouillé, encore 3 niveaux/);
 });
 
-test('effet du classement posé par le contrôleur (data-fxh) ; ailleurs dans la chaîne (morph) ; liveShine sans effet', async () => {
+test('effet du classement posé par le contrôleur (data-fxh) ; ailleurs dans la chaîne (morph)', () => {
   const lazy = plateHtml(veteran, look({ fx: 'lueur-3' }), { h: 68, rankN: 4 });
   assert.match(lazy, /data-fx="lueur-3" data-fxh="68"/);
   assert.ok(!lazy.includes('bfx-lay'));
@@ -111,9 +111,6 @@ test('effet du classement posé par le contrôleur (data-fxh) ; ailleurs dans la
   assert.ok(!plateHtml(veteran, look({ fx: 'lueur-3' }), { fx: false, rankN: 1 }).includes('data-fxh'));
   const mini = partPreview('fx', 'givre-1', look());
   assert.ok(mini.includes('bfx-lay') && !mini.includes('data-fxh'));
-  const { liveShine } = await import('../js/ui/plate.js');
-  assert.equal(liveShine(true), undefined);
-  assert.equal(liveShine.length, 0);
 });
 
 test('gemmes : éclats en quatre groupes de deux calques (8 animations), même nombre d’éclats ; rangées de pierres partagées', () => {

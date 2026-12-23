@@ -19,8 +19,8 @@ describe('findCombos : combinaisons de base', () => {
     it('brelan d’as = 1000', () => expect(score([1, 1, 1])).toEqual({ points: 1000, mult: 1, kinds: ['triple'] }));
     it('carré d’as (2000) et non brelan + as', () => expect(score([1, 1, 1, 1])).toEqual({ points: 2000, mult: 2, kinds: ['quad'] }));
     it('carré de 5 plutôt que brelan + cinq', () => expect(score([5, 5, 5, 5])).toEqual({ points: 1000, mult: 2, kinds: ['quad'] }));
-    it('quinte de 3 = brelan × 4', () => expect(score([3, 3, 3, 3, 3])).toEqual({ points: 1200, mult: 3, kinds: ['quint'] }));
-    it('sextuple de 6 = brelan × 8', () => expect(score([6, 6, 6, 6, 6, 6])).toEqual({ points: 4800, mult: 5, kinds: ['sext'] }));
+    it('cinq identiques, 3 :  brelan × 4', () => expect(score([3, 3, 3, 3, 3])).toEqual({ points: 1200, mult: 3, kinds: ['quint'] }));
+    it('six identiques, 6 :  brelan × 8', () => expect(score([6, 6, 6, 6, 6, 6])).toEqual({ points: 4800, mult: 5, kinds: ['sext'] }));
     it('deux brelans sur six dés : la combinaison v2 (2500) bat brelan + brelan (1200)', () => expect(score([1, 1, 1, 2, 2, 2])).toEqual({ points: 2500, mult: 5, kinds: ['twoTriples'] }));
     it('brelan + as sur quatre dés : pas de combinaison à six dés', () => expect(score([2, 2, 2, 1])).toEqual({ points: 300, mult: 1, kinds: ['one', 'triple'] }));
     it('brelan + cinq', () => expect(score([1, 1, 1, 5])).toEqual({ points: 1050, mult: 1, kinds: ['five', 'triple'] }));
@@ -34,7 +34,7 @@ describe('findCombos : trois paires et deux brelans (v2)', () => {
     it('paires d’as et de cinq : trois paires (750) bat 2 as + 2 cinq (300) et rend le 3 jouable', () => expect(score([1, 1, 5, 5, 3, 3])).toEqual({ points: 750, mult: 3, kinds: ['threePairs'] }));
     it('deux paires seulement (5 dés) : invalide', () => expect(findCombos([2, 2, 3, 3, 4], L)).toBeNull());
     it('deux paires + deux dés seuls : invalide', () => expect(findCombos([2, 2, 3, 3, 4, 6], L)).toBeNull());
-    it('six dés identiques : sextuple, jamais trois paires ni deux brelans', () => expect(score([2, 2, 2, 2, 2, 2])).toEqual({ points: 1600, mult: 5, kinds: ['sext'] }));
+    it('six dés identiques : une seule combinaison, jamais trois paires ni deux brelans', () => expect(score([2, 2, 2, 2, 2, 2])).toEqual({ points: 1600, mult: 5, kinds: ['sext'] }));
     it('deux brelans de 3 et 4', () => expect(score([3, 4, 3, 4, 3, 4])).toEqual({ points: 2500, mult: 5, kinds: ['twoTriples'] }));
     it('deux brelans d’as et de cinq : 2500 bat 1000 + 500', () => expect(score([1, 5, 1, 5, 1, 5])).toEqual({ points: 2500, mult: 5, kinds: ['twoTriples'] }));
     it('brelan + paire + dé seul : pas de combinaison à six dés', () => expect(score([2, 2, 2, 3, 3, 1])).toBeNull());
@@ -59,7 +59,7 @@ describe('findCombos : jokers et combinaisons v2', () => {
         const combos = findCombos([3, 0, 3, 2, 2, 4], L);
         expect(combos[0]).toMatchObject({ kind: 'threePairs', dice: [0, 1, 2, 3, 4, 5] });
     });
-    it('six jokers : sextuple d’as (8000)', () => expect(score([0, 0, 0, 0, 0, 0])).toEqual({ points: 8000, mult: 5, kinds: ['sext'] }));
+    it('six jokers : six as (8000)', () => expect(score([0, 0, 0, 0, 0, 0])).toEqual({ points: 8000, mult: 5, kinds: ['sext'] }));
 });
 describe('findCombos : suites', () => {
     it('petite suite 1-5', () => expect(score([3, 1, 4, 5, 2])).toEqual({ points: 500, mult: 2, kinds: ['lowStraight'] }));
@@ -163,7 +163,8 @@ describe('comboLabel', () => {
         [{ kind: 'triple', face: 4 }, 'Brelan de 4'],
         [{ kind: 'triple', face: 1 }, 'Brelan d’as'],
         [{ kind: 'quad', face: 6 }, 'Carré de 6'],
-        [{ kind: 'sext', face: 2 }, 'Sextuple de 2'],
+        [{ kind: 'quint', face: 1 }, 'Cinq identiques (as)'],
+        [{ kind: 'sext', face: 2 }, 'Six identiques (2)'],
         [{ kind: 'lowStraight' }, 'Petite suite'],
         [{ kind: 'highStraight' }, 'Grande suite'],
         [{ kind: 'fullStraight' }, 'Suite royale'],

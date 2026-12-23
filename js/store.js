@@ -1,8 +1,12 @@
 // Sauvegarde locale de la partie et de l'historique d'annulation.
+import { isPlayable } from './valid.js';
 
 const GAME_KEY = 'des-de-taverne.partie.v1';
+/** Partie illisible mise de côté au démarrage, telle quelle (gardée, jamais relue par l'app). */
+const ASIDE_KEY = 'des-de-taverne.partie-ecartee.v1';
 const SETUP_KEY = 'des-de-taverne.reglages.v1';
-const MAX_HISTORY = 300;
+const MAX_HISTORY = 50; // annulations gardées sur l'appareil
+const SHORT_HISTORY = 5; // stockage plein : la partie passe avant son historique
 
 export function read(key) {
   try {
@@ -13,23 +17,51 @@ export function read(key) {
   }
 }
 
+/** Rend faux si rien n'a été écrit (stockage plein ou indisponible) : la partie continue en mémoire. */
 export function write(key, value) {
   try {
     if (value == null) localStorage.removeItem(key);
     else localStorage.setItem(key, JSON.stringify(value));
+    return true;
   } catch {
-    /* stockage plein ou indisponible : la partie continue en mémoire */
+    return false;
   }
 }
 
+/** Partie gardée, ou null. Un état que l'app ne saurait pas afficher est mis de côté (setAside), pas effacé. */
 export function loadGame() {
   const saved = read(GAME_KEY);
-  if (!saved || !saved.game || saved.game.v !== 1) return null;
-  return { game: saved.game, history: Array.isArray(saved.history) ? saved.history : [] };
+  if (!saved?.game) return null;
+  if (!isPlayable(saved.game)) {
+    setAside();
+    return null;
+  }
+  // annulation : seulement les états sains qui précèdent la partie, sans trou
+  const list = Array.isArray(saved.history) ? saved.history : [];
+  let from = list.length;
+  while (from > 0 && isPlayable(list[from - 1])) from--;
+  return { game: saved.game, history: list.slice(from) };
 }
 
+/** Une partie a été mise de côté depuis l'ouverture de l'app. */
+export let aside = false;
+
+/** Met de côté la partie gardée (sous une autre clé) : l'app s'ouvre sur l'accueil. */
+export function setAside() {
+  aside = true;
+  try {
+    const raw = localStorage.getItem(GAME_KEY);
+    localStorage.removeItem(GAME_KEY); // d'abord : le stockage est peut-être plein
+    if (raw) localStorage.setItem(ASIDE_KEY, raw);
+  } catch {
+    /* stockage indisponible */
+  }
+}
+
+/** Garde la partie ; stockage plein : avec un historique court, puis sans. Faux si la partie n'est pas gardée. */
 export function saveGame(game, history) {
-  write(GAME_KEY, game ? { game, history: history.slice(-MAX_HISTORY) } : null);
+  if (!game) return write(GAME_KEY, null);
+  return [MAX_HISTORY, SHORT_HISTORY, 0].some((n) => write(GAME_KEY, { game, history: n ? history.slice(-n) : [] }));
 }
 
 export function loadSetup() {

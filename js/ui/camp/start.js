@@ -13,6 +13,7 @@ import { headHtml } from '../../heads.js';
 import { CONFIRM_TWICE, ckScreen, topBar, playerBand, choiceList, choiceButton, heroRow, picked, unpick, actions as KIT_ACTIONS } from './kit.js';
 import { leave, enter, chosen } from './motion.js';
 import { suiteOf } from './rewards.js';
+import { guarded } from './safe.js';
 
 const ROMAN = ['I', 'II', 'III', 'IV', 'V'];
 const n1 = (n, one, many = `${one}s`) => `${n} ${n > 1 ? many : one}`;
@@ -181,17 +182,17 @@ function heirScreen(g, core) {
     ${playerBand(g, i, core, { sub: away ? `${name} choisit son héritier` : 'Choisissez votre héritier' })}
     <header class="cs-heir-head">
       <h1 class="cs-title">Le ${core.esc(String(h.heirOf ?? 'héros').toLowerCase())} de ${name} est mort</h1>
-      <p class="cs-lead">Son héritier garde ses dés pipés et repart du niveau 1.</p>
+      <p class="cs-lead">Son héritier garde ses dés pipés et reprend au niveau ${h.level}${h.level > 1 ? `, avec ${n1(h.level - 1, 'talent')} à choisir` : ''}.</p>
     </header>
     ${choiceList(key, items, core, { act: 'camp-heir' })}
     ${button ? `<div class="action-bar cs-bar">${button}</div>` : ''}`
   );
 }
 
-export const screens = {
+export const screens = guarded({
   heroes: heroesScreen,
   heir: heirScreen,
-};
+});
 
 /* ------------------------------------------------------------------ */
 /* Règles : courtes au premier combat, complètes depuis le menu         */
@@ -225,7 +226,8 @@ export function rulesHtml() {
     </ul>
     <h3 class="setup-h cs-rules-h">D’une soirée à l’autre</h3>
     <ul class="cs-rules-list">
-      <li><b>Cicatrices</b> : tomber au combat laisse une cicatrice (un cœur de moins au maximum). À ${D.SCARS_TO_DIE}, le héros meurt ; son héritier garde ses dés pipés.</li>
+      <li><b>Cicatrices</b> : tomber au combat laisse une cicatrice (un cœur de moins au maximum). À ${D.SCARS_TO_DIE}, le héros meurt ; son héritier garde ses dés pipés et reprend un niveau plus bas.</li>
+      <li><b>Halte</b> : battus par un boss, vous en apprenez quelque chose (+${D.HALT.xp} XP) et une auberge vous accueille avant d’y retourner. Le barbier y recoud une cicatrice pour rien.</li>
       <li><b>Sceaux</b> : battre certains boss débloque des classes, des reliques, un mode héroïque, un acte secret, pour toutes vos campagnes.</li>
       <li>La <b>chronique</b> raconte votre histoire.</li>
     </ul>

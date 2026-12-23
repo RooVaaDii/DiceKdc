@@ -10,11 +10,12 @@
 //    fixLook(look, unlocked) : bannière affichable (ne rend jamais null) ; unlocked y est rightsOf(profil) : paliers
 //    atteints et droits acquis figés à la migration v1 -> v2 (profil.legacy, legacyOf).
 
-export const UNLOCK_RULES = 2; // version : un changement fait recalculer les paliers de tous les profils
+export const UNLOCK_RULES = 3; // version : un changement fait recalculer les paliers de tous les profils
 
 /** Paliers et exploits. metric : clé de factsOf ; goal : seuil (>=). group : rubrique d'affichage. */
 export const RULES = [
-  // trophées (record atteint : un palier ne se reperd pas)
+  // trophées (record atteint : un palier ne se reperd pas). Les ids gardent leur nom d'origine : tr800 est à 750 et
+  // tr1000 à 850 depuis les règles 3, x-tdb5 à 1 et x-tdb20 à 3 (droits déjà acquis et bannières gardés tels quels).
   { id: 'tr350', group: 'trophees', metric: 'peak', goal: 350, label: '350 trophées' },
   { id: 'tr400', group: 'trophees', metric: 'peak', goal: 400, label: '400 trophées' },
   { id: 'tr450', group: 'trophees', metric: 'peak', goal: 450, label: '450 trophées' },
@@ -22,8 +23,8 @@ export const RULES = [
   { id: 'tr550', group: 'trophees', metric: 'peak', goal: 550, label: '550 trophées' },
   { id: 'tr600', group: 'trophees', metric: 'peak', goal: 600, label: '600 trophées' },
   { id: 'tr700', group: 'trophees', metric: 'peak', goal: 700, label: '700 trophées' },
-  { id: 'tr800', group: 'trophees', metric: 'peak', goal: 800, label: '800 trophées' },
-  { id: 'tr1000', group: 'trophees', metric: 'peak', goal: 1000, label: '1 000 trophées' },
+  { id: 'tr800', group: 'trophees', metric: 'peak', goal: 750, label: '750 trophées' },
+  { id: 'tr1000', group: 'trophees', metric: 'peak', goal: 850, label: '850 trophées' },
   // parties et victoires
   { id: 'g5', group: 'parties', metric: 'games', goal: 5, label: '5 parties', desc: 'Terminer 5 parties.' },
   { id: 'g10', group: 'parties', metric: 'games', goal: 10, label: '10 parties', desc: 'Terminer 10 parties.' },
@@ -64,8 +65,8 @@ export const RULES = [
   { id: 'x-crush', group: 'exploits', metric: 'crushWins', goal: 1, label: 'Écrasant', desc: 'Gagner avec au moins le double de chaque adversaire.' },
   { id: 'x-powers1', group: 'exploits', metric: 'powersWins', goal: 1, label: 'Premier sortilège', desc: 'Gagner une partie avec pouvoirs.' },
   { id: 'x-powers5', group: 'exploits', metric: 'powersWins', goal: 5, label: 'Maître des pouvoirs', desc: 'Gagner 5 parties avec pouvoirs.' },
-  { id: 'x-tdb5', group: 'exploits', metric: 'tdb', goal: 5, label: 'Bonne oreille', desc: 'Dire « Trou de bite » le premier 5 fois.' },
-  { id: 'x-tdb20', group: 'exploits', metric: 'tdb', goal: 20, label: 'Oreille absolue', desc: 'Dire « Trou de bite » le premier 20 fois.' },
+  { id: 'x-tdb5', group: 'exploits', metric: 'tdb', goal: 1, label: 'Bonne oreille', desc: 'Dire « Trou de bite » le premier une fois.' },
+  { id: 'x-tdb20', group: 'exploits', metric: 'tdb', goal: 3, label: 'Oreille absolue', desc: 'Dire « Trou de bite » le premier 3 fois.' },
   { id: 'x-fion5', group: 'exploits', metric: 'fion', goal: 5, label: 'Crieur de fion', desc: 'Dire « Fion » le premier 5 fois.' },
   { id: 'x-fion20', group: 'exploits', metric: 'fion', goal: 20, label: 'Héraut du fion', desc: 'Dire « Fion » le premier 20 fois.' },
 ];

@@ -15,7 +15,7 @@
  *   (un autel ne tue pas, il n'y a pas d'accès à la méta ici pour enregistrer une défaite).
  */
 import { AFFIXES, BASIC_DIE_ID, CERCLES, COMBOS, DEFAULT_HERITAGE, DICE, EVENTS, FIRST_BIOME, HERITAGES, MAX_CERCLE, RELICS, RUNES, RUN_CURSES, TRAITS, UNLOCKS, getBiome, getDie, getEnemy, getEvent, getRelic, getRune, startingComboLevels, } from '../content/index.js';
-import { startCombat, startWager } from './combat.js';
+import { BRUTALITE_MULT, TACTIQUE_GRACES, TACTIQUE_POINTS, startCombat, startWager } from './combat.js';
 import { availableHeritages, availableStartBiomes, recordRunEnd, recordSeen, saveMeta, unlockedPool } from './meta.js';
 import { computeMods, runCurseValue } from './mods.js';
 import { newUid, runRng } from './rng.js';
@@ -49,6 +49,8 @@ export const GAMBLE_TARGETS = { 1: 600, 2: 1500, 3: 3500, 4: 7000 };
 const TRAIT_PRICE_FALLBACK = 10;
 /** v2 : hausse du prix d'incrustation à chaque usage de la forge. */
 export const FORGE_TRAIT_STEP = 3;
+/** Gravures par visite de la forge, une face ou un trait : au-delà, viser les forges écrase toute autre façon de jouer (BALANCE.md). */
+export const FORGE_USES = 2;
 export const FIOLE_PRICE = 8;
 export const SHOP_REROLL_START = 3;
 /** Part des PV max rendue par une fiole. */
@@ -64,8 +66,8 @@ const CURSED_RARITY_WEIGHTS = { common: 5, uncommon: 30, rare: 65 };
 export const SCROLL_KINDS = ['brutalite', 'tactique', 'survie'];
 /** Textes des parchemins, pour l'UI. */
 export const SCROLL_INFO = {
-    brutalite: { name: 'Parchemin de brutalité', desc: '+0,5 mult de départ à chaque tour.' },
-    tactique: { name: 'Parchemin de tactique', desc: '+1 Grâce par combat : relance automatique au premier Farkle d’un tour.' },
+    brutalite: { name: 'Parchemin de brutalité', desc: `+${BRUTALITE_MULT} mult de départ à chaque tour.` },
+    tactique: { name: 'Parchemin de tactique', desc: `+${TACTIQUE_POINTS} points de départ à chaque tour, et +${TACTIQUE_GRACES} Grâce par combat.` },
     survie: { name: 'Parchemin de survie', desc: `+${SURVIE_HP} PV max et soigne ${SURVIE_HP} PV.` },
 };
 // ───────────────────────────── Utilitaires ─────────────────────────────
@@ -1046,9 +1048,13 @@ export function discardRelic(run, uid) {
 export function forgePrice(run) {
     return adjustPrice(5 + 3 * (run.forge?.uses ?? 0), 1, runMods(run).forgeDiscount);
 }
-/** Forge : remplace une face d'un dé. Valeur 0 (Joker) interdite à la forge. */
+/** Gravures encore possibles pendant cette visite. */
+export function forgeUsesLeft(run) {
+    return Math.max(0, FORGE_USES - (run.forge?.uses ?? 0));
+}
+/** Forge : remplace une face d'un dé (compte dans FORGE_USES). Valeur 0 (Joker) interdite à la forge. */
 export function forgeSetFace(run, slot, faceIndex, value) {
-    if (run.phase !== 'forge' || !run.forge)
+    if (run.phase !== 'forge' || !run.forge || forgeUsesLeft(run) <= 0)
         return false;
     const die = run.dice[slot];
     if (!die || !Number.isInteger(faceIndex) || faceIndex < 0 || faceIndex >= die.faces.length)
@@ -1185,10 +1191,10 @@ export function forgeTraitPrice(run, trait) {
     const base = TRAITS[trait]?.forgePrice ?? TRAIT_PRICE_FALLBACK;
     return adjustPrice(base + FORGE_TRAIT_STEP * (run.forge?.uses ?? 0), 1, runMods(run).forgeDiscount);
 }
-/** Forge : incruste un trait proposé (forge.traitOffers) sur le dé du slot (remplace un trait existant). */
+/** Forge : incruste un trait proposé (forge.traitOffers) sur le dé du slot (remplace un trait existant ; compte dans FORGE_USES). */
 export function forgeApplyTrait(run, slot, trait) {
     const forge = run.forge;
-    if (run.phase !== 'forge' || !forge)
+    if (run.phase !== 'forge' || !forge || forgeUsesLeft(run) <= 0)
         return false;
     if (!(forge.traitOffers ?? []).includes(trait))
         return false;

@@ -24,9 +24,9 @@
 import { icon } from '../icons.js';
 import * as ART from './art.js';
 import { AFFIXES, COMBOS, CURSES, RELICS, RUNES, RUN_CURSES, TRAITS } from '../../ossuaire/content/index.js';
-import { POISON_PCT } from '../../ossuaire/core/combat.js';
+import { BRUTALITE_MULT, POISON_PCT, TACTIQUE_GRACES, TACTIQUE_POINTS } from '../../ossuaire/core/combat.js';
 import {
-  FIOLE_HEAL_RATIO, INTEREST_MAX, INTEREST_STEP, START_FIOLES, START_RELIC_SLOTS, START_RUNE_SLOTS, SURVIE_HP,
+  FIOLE_HEAL_RATIO, FORGE_USES, INTEREST_MAX, INTEREST_STEP, START_FIOLES, START_RELIC_SLOTS, START_RUNE_SLOTS, SURVIE_HP,
 } from '../../ossuaire/core/run.js';
 
 /* ------------------------------------------------------------------ */
@@ -43,8 +43,6 @@ const num = (n) => {
 };
 const pct = (x) => `${num(Math.round(x * 1000) / 10)} %`;
 
-/** Mult de départ gagné par parchemin de Brutalité (moteur : BRUTALITE_MULT, non exporté). */
-const BRUTALITE = 0.5;
 /** Poison : PV perdus par charge pour un ennemi de `maxHp` PV (moteur : runEnemyTurn). */
 export const poisonPerCharge = (maxHp) => Math.max(1, Math.round(maxHp * POISON_PCT));
 
@@ -99,12 +97,12 @@ const base = {
   points: {
     cat: 'calc', icon: 'plus', name: 'Points du tour', scope: S.turn,
     short: 'Ce que rapportent vos combinaisons pendant le tour.',
-    long: 'Les points partent de 0 au début de chaque tour. Chaque combinaison mise de côté en ajoute, comme certains traits et reliques. À l’encaissement, les dégâts valent points × mult. Un Farkle efface les points du tour.',
+    long: `Les points partent de 0 au début de chaque tour (plus ${TACTIQUE_POINTS} par parchemin de Tactique). Chaque combinaison mise de côté en ajoute, comme certains traits et reliques. À l’encaissement, les dégâts valent points × mult. Un Farkle efface les points du tour.`,
   },
   mult: {
     cat: 'calc', icon: 'star', name: 'Mult du tour', scope: S.turn,
     short: 'Le nombre par lequel vos points sont multipliés à l’encaissement.',
-    long: `Le mult vaut 1 au début de chaque tour (plus ${num(BRUTALITE)} par parchemin de Brutalité). Brelans, carrés, suites, trois paires et deux brelans l’augmentent quand vous les mettez de côté ; certains traits et reliques aussi. Il ne vaut que pour le tour en cours : après l’encaissement ou un Farkle, il repart de 1. Ce qui dure toute la descente, ce sont les niveaux des combinaisons, les reliques, les traits et les parchemins.`,
+    long: `Le mult vaut 1 au début de chaque tour (plus ${num(BRUTALITE_MULT)} par parchemin de Brutalité). Brelans, carrés, suites, trois paires et deux brelans l’augmentent quand vous les mettez de côté ; certains traits et reliques aussi. Il ne vaut que pour le tour en cours : après l’encaissement ou un Farkle, il repart de 1. Ce qui dure toute la descente, ce sont les niveaux des combinaisons, les reliques, les traits et les parchemins.`,
   },
   xmult: {
     cat: 'calc', icon: 'star', name: 'Multiplicateur ×', scope: S.bank,
@@ -287,7 +285,7 @@ const base = {
   parchemin: {
     cat: 'objet', icon: 'book', name: 'Parchemin', scope: S.run,
     short: 'Un gain permanent, à choisir après chaque élite.',
-    long: `Brutalité : +${num(BRUTALITE)} mult de départ à chaque tour. Tactique : +1 Grâce par combat. Survie : +${SURVIE_HP} PV max et ${SURVIE_HP} PV soignés. Ils durent toute la descente et se cumulent.`,
+    long: `Brutalité : +${num(BRUTALITE_MULT)} mult de départ à chaque tour. Tactique : +${TACTIQUE_POINTS} points de départ à chaque tour et +${TACTIQUE_GRACES} Grâce par combat. Survie : +${SURVIE_HP} PV max et ${SURVIE_HP} PV soignés. Ils durent toute la descente et se cumulent.`,
   },
   grimoire: {
     cat: 'objet', icon: 'book', name: 'Page de grimoire', scope: S.run,
@@ -298,6 +296,11 @@ const base = {
     cat: 'objet', icon: 'star', name: 'Trait de dé', scope: S.run,
     short: 'Une marque gravée sur un dé, qui agit quand ce dé marque.',
     long: 'Dix traits existent : ardent, vitrail, doré, sanglant, pierre, écho, lunaire, givre, venin et écorché. Certains dés en portent un ; la forge peut en incruster. Un trait reste gravé toute la descente.',
+  },
+  forge: {
+    cat: 'flow', icon: 'gear', name: 'La forge', scope: 'Le dé garde sa gravure toute la descente.',
+    short: 'Regrave une face d’un dé, ou y incruste un trait.',
+    long: `${FORGE_USES} gravures au plus par visite : une face regravée ou un trait incrusté compte pour une. La seconde coûte plus cher que la première. La prochaine forge de la carte vous en rend ${FORGE_USES}.`,
   },
   heritage: {
     cat: 'objet', icon: 'user', name: 'Héritage', scope: S.run,
@@ -385,8 +388,8 @@ function contentTerms() {
       long: `${comboPoints(kind)} points, ${c.baseMult ? `+${num(c.baseMult)} mult` : 'pas de mult'}. Chaque niveau au-delà du premier ajoute ${lv}.`,
     };
   }
-  out['scroll-brutalite'] = { cat: 'scroll', icon: 'book', name: 'Brutalité', scope: S.run, short: `+${num(BRUTALITE)} mult de départ à chaque tour.`, long: `Chaque parchemin de Brutalité fait commencer vos tours avec ${num(BRUTALITE)} mult de plus. Il agit à chaque tour, toute la descente.` };
-  out['scroll-tactique'] = { cat: 'scroll', icon: 'book', name: 'Tactique', scope: S.run, short: '+1 Grâce par combat.', long: 'Chaque parchemin de Tactique vous donne une Grâce de plus au début de chaque combat.' };
+  out['scroll-brutalite'] = { cat: 'scroll', icon: 'book', name: 'Brutalité', scope: S.run, short: `+${num(BRUTALITE_MULT)} mult de départ à chaque tour.`, long: `Chaque parchemin de Brutalité fait commencer vos tours avec ${num(BRUTALITE_MULT)} mult de plus. Il agit à chaque tour, toute la descente.` };
+  out['scroll-tactique'] = { cat: 'scroll', icon: 'book', name: 'Tactique', scope: S.run, short: `+${TACTIQUE_POINTS} points de départ à chaque tour, +${TACTIQUE_GRACES} Grâce par combat.`, long: `Chaque parchemin de Tactique fait commencer vos tours avec ${TACTIQUE_POINTS} points de plus, et vous donne une Grâce de plus au début de chaque combat. Un Farkle emporte ces points comme les autres.` };
   out['scroll-survie'] = { cat: 'scroll', icon: 'book', name: 'Survie', scope: S.run, short: `+${SURVIE_HP} PV max et soigne ${SURVIE_HP} PV.`, long: 'Les PV max gagnés durent toute la descente.' };
   return out;
 }
@@ -442,8 +445,8 @@ const RAW = [
   [`(?:5|cinq)${SP}isolés?`, 'combo-five'],
   ['brelans?', 'combo-triple'],
   ['carrés?', 'combo-quad'],
-  ['quintes?', 'combo-quint'],
-  ['sextuples?', 'combo-sext'],
+  [`cinq${SP}identiques`, 'combo-quint'],
+  [`six${SP}identiques`, 'combo-sext'],
   [`petites?${SP}suites?`, 'combo-lowStraight'],
   [`grandes?${SP}suites?`, 'combo-highStraight'],
   [`suites?${SP}royales?`, 'combo-fullStraight'],
@@ -498,6 +501,7 @@ const RAW = [
   ['héritages?', 'heritage'],
   ['cercles?', 'cercle'],
   ['passeur', 'passeur'],
+  ['forges?', 'forge'],
   // traits nommés (adjectifs accordés)
   ['ardents?', 'trait-ardent'],
   ['vitra(?:il|ux)', 'trait-vitrail'],

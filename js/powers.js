@@ -43,7 +43,7 @@ export const POWERS = {
     short: 'Mendiant',
     rarity: 'commun',
     kind: 'rescue',
-    desc: '1× par partie, si rien ne marque : encaissez 300 de consolation.',
+    desc: '1× par partie, si rien ne marque : encaisser 300 de consolation.',
   },
   prieur: {
     name: 'Le Prieur',
@@ -64,14 +64,14 @@ export const POWERS = {
     short: 'Fortune',
     rarity: 'commun',
     kind: 'game',
-    desc: '1× par partie : relancez tous les dés du lancer que vous venez de faire.',
+    desc: '1× par partie : relancer tous les dés du lancer qui vient d’être fait.',
   },
   ange: {
     name: "L'Ange gardien",
     short: 'Ange',
     rarity: 'commun',
     kind: 'rescue',
-    desc: "1× par partie, si rien ne marque et qu'il est en main : encaissez quand même le tour.",
+    desc: "1× par partie, si rien ne marque et qu'il est en main : encaisser quand même le tour.",
   },
   // --- peu communs ---
   alchimiste: {
@@ -93,7 +93,7 @@ export const POWERS = {
     short: 'Tricheur',
     rarity: 'peu',
     kind: 'turn',
-    desc: '1× par tour : relancez-le seul.',
+    desc: '1× par tour : le relancer seul.',
   },
   usurier: {
     name: "L'Usurier",
@@ -114,7 +114,7 @@ export const POWERS = {
     short: 'Voleur',
     rarity: 'peu',
     kind: 'steal',
-    desc: '1× par partie, pendant votre tour : volez 300 points au meneur.',
+    desc: '1× par partie, pendant son tour : voler 300 points au meneur.',
   },
   // --- rares ---
   heraut: {
@@ -122,14 +122,14 @@ export const POWERS = {
     short: 'Héraut',
     rarity: 'rare',
     kind: 'turn',
-    desc: '1× par tour : retournez-le sur la face opposée (1↔6, 2↔5, 3↔4).',
+    desc: '1× par tour : le retourner sur la face opposée (1↔6, 2↔5, 3↔4).',
   },
   plombe: {
     name: 'Le Plombé',
     short: 'Plombé',
     rarity: 'rare',
     kind: 'game',
-    desc: '1× par partie : posez-le sur la face de votre choix.',
+    desc: '1× par partie : le poser sur la face de son choix.',
   },
   fou: {
     name: 'Le Fou',
@@ -144,7 +144,7 @@ export const POWERS = {
     rarity: 'rare',
     kind: 'rescue',
     perTurn: true,
-    desc: "1× par tour, si rien ne marque et qu'elle est en main : relancez tous les dés, points gardés.",
+    desc: "1× par tour, si rien ne marque et qu'elle est en main : relancer tous les dés, points gardés.",
   },
   // --- légendaires ---
   jumeau: {

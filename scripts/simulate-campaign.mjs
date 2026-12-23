@@ -1,21 +1,46 @@
 // Équilibrage de la campagne : des compagnies de bots jouent la campagne entière.
-// node scripts/simulate-campaign.mjs [campagnes=200] [joueurs=2]
+//
+//   node scripts/simulate-campaign.mjs [clé=valeur…]
+//     runs=200        campagnes
+//     n=2             joueurs (1 = solo)
+//     bot=ruse        joueur : ruse, prudent… (js/bot.js), ou debutant (prudent qui encaisse dès 300 points)
+//     route=soin      soin (taverne si blessé, sinon trésor) | combat | esquive | hasard
+//     alloc=oui       non : jamais de bouclier ni de relève
+//     halte=oui       non : la halte d'après boss est quittée sans rien y prendre
+//     graine=1        même graine, mêmes campagnes
+//     max=40          défaites au-delà desquelles la campagne est comptée comme bloquée
+//     depart=N        campagnes déjà enlisées : héros de niveau 1 devant le boss de l'acte N (3 = Pic du Dragon)
+//     detail=1        une ligne par ennemi
 import * as G from '../js/game.js';
 import * as C from '../js/campaign/engine.js';
 import * as D from '../js/campaign/data.js';
 import * as BOT from '../js/bot.js';
 
-const RUNS = Number(process.argv[2] ?? 200);
-const N = Number(process.argv[3] ?? 2);
+const o = Object.fromEntries(process.argv.slice(2).map((a) => a.split('=')));
+const RUNS = Number(o.runs ?? 200);
+const N = Number(o.n ?? 2);
+const MAX = Number(o.max ?? 40);
+const kind = o.bot ?? 'ruse';
+const route = o.route ?? 'soin';
 const CLASSES = ['chevalier', 'mage', 'pretre', 'voleur'];
 
-const act = (g, fn, ...a) => C.advance(fn(g, ...a), g, Math.random);
+let seed = Number(o.graine ?? 1);
+const rng = () => {
+  seed = (seed + 0x6d2b79f5) >>> 0;
+  let t = seed;
+  t = Math.imul(t ^ (t >>> 15), t | 1);
+  t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+  return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+};
+Math.random = rng; // les dés du moteur et des bots suivent la graine
+
+const act = (g, fn, ...a) => C.advance(fn(g, ...a), g, rng);
 
 /** Répartition d'un bot : relever un allié à terre si possible, un bouclier si le coup annoncé le vise. */
 function allocFor(g) {
+  if (o.alloc === 'non') return {};
   const c = g.campaign;
-  const i = g.current;
-  const h = c.heroes[i];
+  const h = c.heroes[g.current];
   const pts = G.pendingPoints(g);
   const down = c.heroes.findIndex((t) => t.down);
   if (down >= 0 && pts >= C.reviveCost(c, h)) return { revive: down };
@@ -27,108 +52,119 @@ function allocFor(g) {
   return {};
 }
 
-function fight(g, st) {
-  let guard = 0;
-  const startRound = g.round;
-  const hearts = (x) => x.campaign.heroes.reduce((a, h) => a + h.hearts, 0);
-  const h0 = hearts(g);
-  let downs = 0;
-  let minH = h0;
-  while (C.inFight(g) && guard++ < 4000) {
-    const m = BOT.nextMove(g);
+const move = (g) => (kind === 'debutant' && G.canBank(g) && G.pendingPoints(g) >= 300 ? { fn: 'bank' } : BOT.nextMove(g));
+
+function fight(g) {
+  for (let guard = 0; C.inFight(g) && guard < 4000; guard++) {
+    const m = move(g);
     if (!m) break;
-    let next;
-    if (m.fn === 'bank') next = act(g, C.campBank, allocFor(g));
-    else next = act(g, G[m.fn], ...m.args);
+    let next = m.fn === 'bank' ? act(g, C.campBank, allocFor(g)) : act(g, G[m.fn], ...m.args);
     if (next === g) next = act(g, G.farkle);
-    const d = (x) => x.campaign.heroes.filter((h) => h.down).length;
-    if (next.campaign.fight && d(next) > d(g)) downs++;
     g = next;
-    if (g.campaign.fight) minH = Math.min(minH, hearts(g));
   }
-  st.lostH = (h0 - minH) / h0;
-  st.downs = downs;
-  st.rounds.push(g.round - startRound + 1);
   return g;
 }
 
-function camp(g, st) {
+function place(g) {
   const c = g.campaign;
-  const sc = c.screen;
-  switch (sc) {
-    case 'map': {
-      const opts = C.choicesOf(c);
-      const hurt = c.heroes.some((h) => h.hearts < C.maxHearts(c, h) - 1 || h.scars);
-      let k = opts.indexOf(hurt && c.gold >= 20 ? 'tavern' : 'treasure');
-      if (k < 0) k = opts.indexOf('event');
-      if (k < 0) k = 0;
-      return C.choosePlace(g, k, Math.random);
-    }
+  const opts = C.choicesOf(c);
+  const first = (order) => opts.indexOf(order.find((x) => opts.includes(x)) ?? opts[0]);
+  if (route === 'hasard') return Math.floor(rng() * opts.length);
+  if (route === 'combat') return first(['fight', 'elite', 'treasure', 'event', 'tavern']);
+  if (route === 'esquive') return first(['treasure', 'event', 'tavern', 'fight', 'elite']);
+  const hurt = c.heroes.some((h) => h.hearts < C.maxHearts(c, h) - 1 || h.scars);
+  return first([hurt && c.gold >= D.PRICES.rest ? 'tavern' : 'treasure', 'event']);
+}
+
+/** Un geste hors combat. */
+function camp(g) {
+  const c = g.campaign;
+  switch (c.screen) {
+    case 'map': return C.choosePlace(g, place(g), rng);
     case 'act': return C.toMap(g);
-    case 'victory': st.won++; return C.proceed(g, Math.random);
-    case 'defeat': st.lost++; return C.proceed(g, Math.random);
-    case 'heir': return c.heroes[c.actor].cls ? C.proceed(g, Math.random) : C.heirClass(g, CLASSES[c.actor % 4]);
-    case 'talent': return C.chooseTalent(g, c.pending.opts[0], Math.random);
+    case 'victory':
+    case 'defeat': return C.proceed(g, rng);
+    case 'heir': return c.heroes[c.actor].cls ? C.proceed(g, rng) : C.heirClass(g, CLASSES[c.actor % 4]);
+    case 'talent': return C.chooseTalent(g, c.pending.opts[0], rng);
     case 'dice': {
-      const pd = c.pending;
-      if (!pd.pick) return C.dicePick(g, pd.offers[0]);
-      const w = C.placesFor(g, c.actor, pd.pick);
-      if (w.needDrop) return C.diceSkip(g, Math.random);
-      return C.dicePlace(g, w.dice[0], Math.random);
+      if (!c.pending.pick) return C.dicePick(g, c.pending.offers[0]);
+      const w = C.placesFor(g, c.actor, c.pending.pick);
+      if (w.needDrop) return C.diceSkip(g, rng);
+      const free = w.dice.find((x) => !g.players[c.actor].powers.some((p) => p.c === x));
+      return C.dicePlace(g, free ?? w.dice[0], rng);
     }
-    case 'relic': return C.chooseRelic(g, c.pending.offers[0], Math.random);
-    case 'treasure': return C.chooseRelic(g, c.node.relics[0], Math.random);
+    case 'relic': return C.chooseRelic(g, c.pending.offers[0], rng);
+    case 'treasure': {
+      const next = C.chooseRelic(g, c.node.relics[0], rng);
+      return next === g ? C.treasureGold(g) : next;
+    }
     case 'tavern': {
-      const n = c.node;
-      if (!n.rested && c.gold >= D.PRICES.rest && c.heroes.some((h) => h.hearts < C.maxHearts(c, h))) return C.tavernRest(g);
-      const s = c.heroes.findIndex((h) => h.scars);
-      if (s >= 0 && c.gold >= D.PRICES.scar) return C.tavernScar(g, s);
+      if (c.node.halt && o.halte === 'non') return C.leave(g);
+      const worst = c.heroes.reduce((b, h, i) => (h.scars > c.heroes[b].scars ? i : b), 0);
+      if (c.node.halt && c.heroes[worst].scars && C.scarPrice(g) === 0) return C.tavernScar(g, worst);
+      if (!c.node.rested && c.gold >= D.PRICES.rest && c.heroes.some((h) => h.hearts < C.maxHearts(c, h))) return C.tavernRest(g);
+      if (c.heroes[worst].scars && c.gold >= D.PRICES.scar) return C.tavernScar(g, worst);
       return C.leave(g);
     }
     case 'event': {
-      if (c.node.result) return C.eventDone(g, Math.random);
+      if (c.node.result) return C.eventDone(g, rng);
       const k = D.EVENTS[c.node.event].choices.findIndex((ch) => !ch.need?.gold || c.gold >= ch.need.gold);
-      return C.eventChoose(g, k, null, Math.random);
+      return C.eventChoose(g, k, null, rng);
     }
     default: return g;
   }
 }
 
-const total = { won: 0, lost: 0, done: 0, acts: [0, 0, 0, 0, 0], deaths: 0, rounds: [], byEnemy: {} };
+const T = { done: 0, stuck: 0, frozen: 0, fights: 0, lost: 0, deaths: 0, defeats: [], levels: [], rounds: 0, by: {} };
 for (let r = 0; r < RUNS; r++) {
-  let g = C.newCampaign({ names: Array.from({ length: N }, (_, i) => `J${i}`), rng: Math.random });
+  let g = C.newCampaign({ names: Array.from({ length: N }, (_, i) => `J${i}`), rng, seals: o.depart > 3 ? ['crypte'] : [] });
   for (let i = 0; i < N; i++) g = C.chooseClass(g, i, CLASSES[(r + i) % 4]);
   g = C.toMap(C.depart(g));
-  g.players.forEach((p) => (p.bot = 'ruse'));
-  const st = { won: 0, lost: 0, rounds: [] };
-  let steps = 0;
-  while (g.campaign.screen !== 'end' && steps++ < 3000 && st.lost < 25) {
-    if (C.inFight(g)) {
-      const e = g.campaign.fight.enemy;
-      const before = st.won;
-      g = fight(g, st);
-      const be = (total.byEnemy[e] ??= { w: 0, l: 0, rounds: 0 });
-      // l'écran suivant dit l'issue
-      if (g.campaign.screen === 'victory') be.w++;
-      else if (g.campaign.screen === 'defeat') be.l++;
-      be.rounds += st.rounds.at(-1);
-      be.lostH = (be.lostH ?? 0) + st.lostH;
-      be.down = (be.down ?? 0) + (st.downs ? 1 : 0);
-      void before;
-    } else {
-      const next = camp(g, st);
-      if (next === g) { if (process.env.DEBUG) console.log("bloqué", g.campaign.screen, g.phase, JSON.stringify(g.campaign.pending ?? null), g.campaign.after, g.campaign.queue); break; }
+  g.players.forEach((p) => (p.bot = kind === 'debutant' ? 'prudent' : kind));
+  if (o.depart) {
+    g.campaign.act = Number(o.depart) - 1;
+    g.campaign.step = C.actOf(g.campaign).route.length - 1;
+  }
+  let lost = 0;
+  for (let steps = 0; g.campaign.screen !== 'end' && steps < 6000 && lost < MAX; steps++) {
+    if (!C.inFight(g)) {
+      const next = camp(g);
+      if (next === g) {
+        T.frozen++;
+        console.log(`figée sur ${g.campaign.screen}`, JSON.stringify(g.campaign.pending ?? null));
+        break;
+      }
       g = next;
+      continue;
+    }
+    const e = g.campaign.fight.enemy;
+    g = fight(g);
+    const b = (T.by[e] ??= { n: 0, lost: 0, rounds: 0 });
+    b.n++;
+    T.fights++;
+    b.rounds += g.campaign.spoils.rounds;
+    T.rounds += g.campaign.spoils.rounds;
+    if (g.campaign.screen === 'defeat') {
+      lost++;
+      b.lost++;
+      T.lost++;
     }
   }
-  total.won += st.won;
-  total.lost += st.lost;
-  total.rounds.push(...st.rounds);
-  total.acts[g.campaign.act]++;
-  if (g.campaign.screen === 'end') total.done++;
-  total.deaths += g.campaign.stats.deaths;
+  if (g.campaign.screen === 'end') T.done++;
+  if (lost >= MAX) T.stuck++;
+  T.defeats.push(lost);
+  T.deaths += g.campaign.stats.deaths;
+  T.levels.push(...g.campaign.heroes.map((h) => h.level));
 }
+
 const avg = (a) => (a.reduce((x, y) => x + y, 0) / a.length).toFixed(1);
-console.log(`${RUNS} campagnes à ${N} : terminées ${((total.done / RUNS) * 100).toFixed(0)} %, combats gagnés ${total.won}, perdus ${total.lost} (${((total.lost / (total.won + total.lost)) * 100).toFixed(0)} %), morts ${(total.deaths / RUNS).toFixed(2)}/campagne, manches/combat ${avg(total.rounds)}`);
-console.log('acte atteint :', total.acts.join(' / '));
-for (const [e, v] of Object.entries(total.byEnemy)) console.log(`  ${e.padEnd(18)} perdu ${String(Math.round((v.l / (v.w + v.l)) * 100)).padStart(3)} %   manches ${(v.rounds / (v.w + v.l)).toFixed(1)}   cœurs perdus ${Math.round((v.lostH / (v.w + v.l)) * 100)} %   un héros à terre ${Math.round((v.down / (v.w + v.l)) * 100)} %   (${v.w + v.l})`);
+const at = (a, p) => [...a].sort((x, y) => x - y)[Math.floor(p * (a.length - 1))];
+const pct = (k, n) => {
+  const p = k / n;
+  return `${(100 * p).toFixed(1)} ± ${(196 * Math.sqrt((p * (1 - p)) / n)).toFixed(1)} %`;
+};
+console.log(`${RUNS} campagnes, ${N} joueur${N > 1 ? 's' : ''}, ${kind}, route ${route}${o.depart ? `, départ au boss de l'acte ${o.depart}` : ''}`);
+console.log(`  finies ${pct(T.done, RUNS)}   bloquées (${MAX} défaites) ${T.stuck}   figées ${T.frozen}`);
+console.log(`  défaites par campagne : moyenne ${avg(T.defeats)}, médiane ${at(T.defeats, 0.5)}, 90 % sous ${at(T.defeats, 0.9)}, maximum ${at(T.defeats, 1)}`);
+console.log(`  combats perdus ${pct(T.lost, T.fights)}   morts par campagne ${(T.deaths / RUNS).toFixed(2)}   niveau final ${avg(T.levels)}   manches par combat ${(T.rounds / T.fights).toFixed(1)}`);
+if (o.detail) for (const [e, b] of Object.entries(T.by)) console.log(`    ${e.padEnd(18)} perdu ${String(Math.round((100 * b.lost) / b.n)).padStart(3)} %   manches ${(b.rounds / b.n).toFixed(1)}   (${b.n})`);

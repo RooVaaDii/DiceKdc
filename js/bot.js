@@ -4,12 +4,20 @@ import * as G from './game.js';
 import { scoreDice } from './rules.js';
 import { POWERS, KEEP, RARITY_ORDER, STEAL, scorePowered } from './powers.js';
 
-/** Tempéraments : « risk » multiplie les seuils où le bot encaisse. */
+/**
+ * Tempéraments, du plus facile au plus joueur.
+ *   risk    multiplie les seuils où le bot encaisse ; first : il encaisse dès ce total, sans calculer (Novice)
+ *   fion    cri « Fion » (dés de l'app) : réaction entre `from` et `to` ms après l'arrêt des dés, part des paires
+ *           qu'il laisse passer (`miss`) et des lancers sans paire où il crie quand même (`wrong`)
+ * Un état enregistré peut porter un tempérament inconnu ici (autre version) : il joue alors comme le Rusé.
+ */
 export const BOT_LEVELS = {
-  prudent: { label: 'Prudent', risk: 0.6 },
-  ruse: { label: 'Rusé', risk: 1 },
-  hardi: { label: 'Téméraire', risk: 1.7 },
+  novice: { label: 'Novice', risk: 1, first: 200, fion: { from: 1900, to: 2500, miss: 0.7, wrong: 0 } },
+  prudent: { label: 'Prudent', risk: 0.6, fion: { from: 1200, to: 2300, miss: 0.08, wrong: 0 } },
+  ruse: { label: 'Rusé', risk: 1, fion: { from: 1150, to: 2200, miss: 0.06, wrong: 0 } },
+  hardi: { label: 'Téméraire', risk: 1.7, fion: { from: 1150, to: 2200, miss: 0.14, wrong: 0.03 } },
 };
+const levelOf = (p) => BOT_LEVELS[p?.bot] ?? BOT_LEVELS.ruse;
 export const BOT_LEVEL_IDS = Object.keys(BOT_LEVELS);
 export const BOT_NAMES = ['Gaspard', 'Anselme', 'Hermeline', 'Guillaume', 'Mathurin', 'Perrine', 'Jehan'];
 
@@ -35,6 +43,12 @@ function scoreOf(state, dice) {
 
 // Seuils où l'on encaisse plutôt que de relancer n dés (jeu « raisonnable » au Farkle).
 const BANK_AT = { 1: 300, 2: 300, 3: 400, 4: 1000, 5: 2500, 6: Infinity };
+/**
+ * Seuil pour n dés. À 3 dés de l'app, « Fion » se joue : 5 lancers sur 12 font une paire, qui rapporte un brelan au
+ * lanceur s'il la crie le premier et lui coûte le tour sinon. Plus il y a d'autres joueurs, plus on encaisse tôt.
+ */
+const bankAt = (state, n) => (n === 3 && state.virtual && !state.campaign ? FION_BANK_AT[state.players.length > 2 ? 1 : 0] : BANK_AT[n]);
+const FION_BANK_AT = [450, 350]; // à deux, à plusieurs (400 sans Fion)
 // Valeur espérée de garder des dés pour relancer : plus il en reste, mieux c'est.
 const REROLL_WORTH = { 1: 60, 2: 75, 3: 120, 4: 190, 5: 300, 6: 520 };
 
@@ -58,7 +72,7 @@ export function plan(state) {
   if (!bestKeep) return null;
 
   const me = state.players[state.current];
-  const level = BOT_LEVELS[me.bot] ?? BOT_LEVELS.ruse;
+  const level = levelOf(me);
   const others = state.players.filter((_, i) => i !== state.current).map((p) => p.score);
   const top = Math.max(0, ...others);
   const bankTotal = t.points + bestBank.pts;
@@ -69,11 +83,13 @@ export function plan(state) {
     bank = me.score + bankTotal > top;
   } else if (me.score + bankTotal >= state.target) {
     bank = true; // atteindre l'objectif
+  } else if (level.first) {
+    bank = bankTotal >= level.first;
   } else {
     // en retard sur un meneur proche du but : on prend plus de risques
     const behind = Math.max(0, top - me.score) / state.target;
     const urgency = top >= state.target * 0.7 ? 1 + Math.min(0.8, behind * 1.5) : 1;
-    bank = keepTotal >= BANK_AT[bestKeep.next] * level.risk * urgency;
+    bank = keepTotal >= bankAt(state, bestKeep.next) * level.risk * urgency;
   }
   const choice = bank ? bestBank : bestKeep;
   return { colors: choice.dice.map((d) => d.c).sort((a, b) => a - b), bank };
@@ -135,4 +151,56 @@ function draftMove(state) {
     return { fn: 'draftToggle', args: [best] };
   }
   return { fn: 'draftConfirm', args: [] };
+}
+
+/* ------------------------------------------------------------------ */
+/* « Fion » : le cri des bots                                          */
+/* ------------------------------------------------------------------ */
+
+/** Dés arrêtés, il en reste 3 : temps laissé à toute la table pour crier avant qu'un bot ne joue. Le même avec ou
+ *  sans paire : l'attente ne dit rien du lancer. */
+export const FION_WAIT = 2600;
+
+/** Temps à ajouter après l'arrêt des dés avant le geste du bot qui joue : FION_WAIT quand on peut crier, sinon 0. */
+export function fionWait(state) {
+  return state?.virtual && G.canCallFion(state) ? FION_WAIT : 0;
+}
+
+/** Hasard (0 … 1) d'un joueur pour un lancer, tiré de la graine de la partie : le même à chaque redessin. */
+function drawOf(state, i, salt) {
+  let h = Math.imul((state.seed ^ 0x9e3779b9) + i * 0x5bd1e995 + salt * 0x27d4eb2f, 0x85ebca6b);
+  h = Math.imul(h ^ (h >>> 15), 0xc2b2ae35);
+  h = Math.imul(h ^ (h >>> 13), 0x2545f491);
+  return ((h ^ (h >>> 16)) >>> 0) / 2 ** 32;
+}
+
+/** Joueurs déjà punis d'un cri à tort pendant ce tour : ils se taisent. */
+function hushed(state) {
+  const out = new Set();
+  for (let k = (state.log?.length ?? 0) - 1; k >= 0; k--) {
+    const e = state.log[k];
+    if (e.t === 'fion-wrong') out.add(e.p);
+    else if (e.t === 'bank' || e.t === 'farkle' || e.t === 'tdb') break;
+  }
+  return out;
+}
+
+/**
+ * Le premier bot qui criera « Fion » sur ce lancer : { by, ms } (ms après l'arrêt des dés), ou null si aucun ne crie.
+ * À jouer par G.fion(state, by) si le lancer est toujours là, rien de choisi, une fois ce temps passé.
+ */
+export function fionCry(state) {
+  if (!state?.virtual || !G.canCallFion(state)) return null;
+  const pair = G.fionFace(state) != null;
+  const quiet = hushed(state);
+  let first = null;
+  state.players.forEach((p, i) => {
+    if (!p.bot || quiet.has(i)) return;
+    const f = levelOf(p).fion;
+    // sans paire : seul un autre joueur se trompe (−500), jamais le lanceur sur son propre tour
+    if (pair ? drawOf(state, i, 1) < f.miss : i === state.current || drawOf(state, i, 1) >= f.wrong) return;
+    const ms = Math.round(f.from + drawOf(state, i, 2) * (f.to - f.from));
+    if (!first || ms < first.ms) first = { by: i, ms };
+  });
+  return first;
 }

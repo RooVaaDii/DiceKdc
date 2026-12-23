@@ -23,16 +23,6 @@
   body[data-pane="col"] #pane .troph-list { margin-inline: -6px -10px; }
 }
 
-/* Souris : la poubelle, révélée par un glissé sur écran tactile, loge dans la marge droite de la rangée (elle ne
-   recouvre jamais la bannière) et paraît au survol et au focus de la rangée. Elle est dans l'ordre de tabulation
-   (js/ui/ranking.js). Le glissé reste possible. */
-@media (hover: hover) and (pointer: fine) {
-  #pane .troph-row.is-plate { padding-right: max(52px, calc((100% - 28px) * var(--fxb, 9) / (100 + var(--fxb, 9)) - 16px)); }
-  .troph-row.is-plate .tr-del { right: 4px; color: var(--muted); }
-  .troph-row.is-plate:is(:hover, :focus-within) .tr-del { --so: 1; pointer-events: auto; }
-  .troph-row.is-plate .tr-del:is(:hover, :focus-visible) { color: var(--bad); }
-}
-
 /* ============================================================================= */
 /* Règles et Table : la place vient du panneau, pas de la fenêtre                 */
 /* ============================================================================= */

@@ -247,7 +247,7 @@ On sert d'abord le joueur qui attend depuis le plus longtemps, avec le candidat 
 | Abandon | intention `resign` (menu de la partie, avec confirmation) : défaite immédiate |
 | Déconnexion | voir 2.5 |
 | Fin | `phase: 'over'` par le moteur (`game.js:412-416`), ou abandon, ou forfait. Le `Match` appelle `Profiles.postOnline`, reçoit les écarts de trophées, diffuse `over` |
-| Revanche | chaque joueur peut envoyer `rematch` ; si les deux l'ont fait dans les 30 s, nouvelle partie dans le même objet, l'autre joueur commence (`G.rematch`, `game.js:451-465`), nouveau résultat |
+| Revanche | chaque joueur peut envoyer `rematch` ; si les deux l'ont fait dans les 30 s, nouvelle partie dans le même objet, le gagnant commence (l'autre joueur en cas d'égalité ; `G.rematch`, `js/game.js`), nouveau résultat |
 | Ménage | 10 min après la dernière fin de partie sans revanche, le `Match` efface son stockage |
 
 Égalité de scores à la fin : le moteur rend deux vainqueurs (`game.js:424-427`), `rate()` compte un demi-point chacun (`elo.js:69`). Rien à ajouter.

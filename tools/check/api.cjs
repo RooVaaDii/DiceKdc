@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 // Vérifications de l'API et du service des fichiers, contre un serveur local (wrangler dev).
 //   node tools/check/api.cjs http://127.0.0.1:8799
+// Avec ADMIN_KEY dans l'environnement (la même que `wrangler dev --var ADMIN_KEY:…`), contrôle aussi l'administration.
 // Écrit des profils et des résultats de test (noms préfixés « zz ») : ne pas lancer contre la production.
 // Sans dépendance : fetch et WebSocket de Node (≥ 22).
 'use strict';
@@ -36,6 +37,11 @@ async function req(method, path, body, headers = {}) {
   return { status: res.status, headers: res.headers, text, data };
 }
 
+// Clés d'appareil de test (js/core.js en crée une par appareil, envoyée dans x-dk-key).
+const newKey = () => require('node:crypto').randomBytes(32).toString('hex');
+const K1 = newKey(), K2 = newKey(), K3 = newKey();
+const as = (key) => ({ 'x-dk-key': key });
+
 const run = Date.now().toString(36);
 const nm = (s) => `zz${s}${run}`.slice(0, 18);
 
@@ -63,6 +69,8 @@ async function main() {
   let r = await req('GET', '/api/health');
   ok(r.status === 200 && r.data?.ok === true && r.data?.v === 2, 'GET /api/health → {ok:true, v:2}', r.text);
   ok(/application\/json/.test(r.headers.get('content-type') || ''), 'health : content-type JSON');
+  r = await req('GET', '/api/health?deep=1');
+  ok(r.status === 200 && r.data?.ok === true && r.data.profiles?.ok && r.data.lobby?.ok, 'GET /api/health?deep=1 → Profiles et Lobby répondent', r.text);
   r = await req('GET', '/api/nope');
   ok(r.status === 404 && r.data?.error, '/api/nope → 404 JSON', r.status);
 
@@ -97,19 +105,47 @@ async function main() {
   r = await req('DELETE', '/api/profiles');
   ok(r.status === 405, 'DELETE /api/profiles → 405', r.status);
 
-  // --- PATCH
+  // --- clés d'appareil : réclamer, code, appareils
+  const claim = (id, key, code) => req('POST', `/api/profiles/${id}/claim`, { v: 1, ...(code ? { code } : {}) }, key ? as(key) : {});
+  ok(pA.claimed === false, 'profil neuf : claimed false', pA);
   r = await req('PATCH', `/api/profiles/${pA.id}`, { crest: 5 });
+  ok(r.status === 401 && r.data.error === 'key', 'PATCH sans clé → 401 key', r.text);
+  r = await req('PATCH', `/api/profiles/${pA.id}`, { crest: 5 }, as(K1));
+  ok(r.status === 403 && r.data.error === 'key', 'PATCH, clé pas encore liée → 403 key', r.text);
+  r = await claim(pA.id);
+  ok(r.status === 401 && r.data.error === 'key', 'claim sans clé → 401 key', r.text);
+  r = await claim(pA.id, K1);
+  ok(r.status === 200 && r.data.ok === true && r.data.devices === 1, 'claim → 200 {ok, devices:1}', r.text);
+  r = await claim(pA.id, K2);
+  ok(r.status === 403 && r.data.error === 'claimed', 'claim d’un autre appareil sans code → 403 claimed', r.text);
+  r = await req('POST', `/api/profiles/${pA.id}/code`, {}, as(K1));
+  const code = r.data?.code;
+  ok(r.status === 200 && /^[A-HJ-NP-Z2-9]{5}-[A-HJ-NP-Z2-9]{5}$/.test(code), 'code de rattachement XXXXX-XXXXX', r.text);
+  r = await claim(pA.id, K2, 'AAAAA-AAAAA');
+  ok(r.status === 403 && r.data.error === 'code', 'claim avec un mauvais code → 403 code', r.text);
+  r = await claim(pA.id, K2, code);
+  ok(r.status === 200 && r.data.devices === 2, 'claim avec le code → 2 appareils', r.text);
+  r = await req('POST', `/api/profiles/${pA.id}/devices`, { v: 1, keep: 'me' }, as(K1));
+  ok(r.status === 200 && r.data.devices === 1, 'devices keep:me → 1 appareil', r.text);
+  r = await req('PATCH', `/api/profiles/${pA.id}`, { crest: 5 }, as(K2));
+  ok(r.status === 403, 'appareil détaché : PATCH → 403', r.status);
+  await claim(pC.id, K1);
+  r = await req('GET', '/api/profiles');
+  ok(r.data.profiles.find((p) => p.id === pA.id).claimed === true && !r.text.includes(K1), 'liste : claimed true, aucune clé', '');
+
+  // --- PATCH
+  r = await req('PATCH', `/api/profiles/${pA.id}`, { crest: 5 }, as(K1));
   ok(r.status === 200 && r.data.profile.crest === 5 && Number.isInteger(r.data.rev), 'PATCH écu → 200', r.text);
-  r = await req('PATCH', `/api/profiles/${pA.id}`, { head: 'pirate' });
+  r = await req('PATCH', `/api/profiles/${pA.id}`, { head: 'pirate' }, as(K1));
   ok(r.status === 200 && r.data.profile.head === 'pirate' && r.data.profile.crest === 5, 'PATCH tête → 200', r.text);
-  r = await req('PATCH', `/api/profiles/${pA.id}`, { head: '../x' });
+  r = await req('PATCH', `/api/profiles/${pA.id}`, { head: '../x' }, as(K1));
   ok(r.status === 400, 'PATCH tête invalide → 400', r.status);
-  r = await req('PATCH', `/api/profiles/${pA.id}`, { name: B.toLowerCase() });
+  r = await req('PATCH', `/api/profiles/${pA.id}`, { name: B.toLowerCase() }, as(K1));
   ok(r.status === 409 && r.data.error === 'name_taken' && r.data.profile?.id === pB.id, 'PATCH nom pris → 409 name_taken + profil', r.text);
   const A2 = nm('Anaïs');
-  r = await req('PATCH', `/api/profiles/${pA.id}`, { name: A2 });
+  r = await req('PATCH', `/api/profiles/${pA.id}`, { name: A2 }, as(K1));
   ok(r.status === 200 && r.data.profile.name === A2, 'PATCH renommage → 200', r.text);
-  r = await req('PATCH', '/api/profiles/inconnu', { crest: 1 });
+  r = await req('PATCH', '/api/profiles/inconnu', { crest: 1 }, as(K1));
   ok(r.status === 404, 'PATCH id inconnu → 404', r.status);
 
   // --- tables ouvertes
@@ -181,12 +217,15 @@ async function main() {
   // --- armoiries et paliers
   const prof = (await req('GET', '/api/profiles')).data.profiles.find((p) => p.id === pC.id);
   ok(Array.isArray(prof.unlocks) && prof.unlocks.includes('w1'), 'profil : paliers calculés (w1)', prof.unlocks);
-  const look = { v: 1, shape: 'classique', field: 'cercle', t1: 'azur', t2: 'or', charge: 'lys', ct: 'or', frame: 'parchemin', decor: 'chateau', crown: 'aucun', fx: 'aucun', medals: ['w1'] };
-  r = await req('PATCH', `/api/profiles/${pC.id}`, { look });
-  ok(r.status === 200 && r.data.profile.look?.field === 'cercle', 'PATCH look débloqué → 200', r.text);
-  r = await req('PATCH', `/api/profiles/${pC.id}`, { look: { ...look, frame: 'royal' } });
+  const { DEFAULT_LOOK, PARTS } = await import('../../js/unlocks.js');
+  const look = { ...DEFAULT_LOOK, medals: ['w1'] };
+  r = await req('PATCH', `/api/profiles/${pC.id}`, { look }, as(K1));
+  ok(r.status === 200 && r.data.profile.look?.field === look.field && r.data.profile.look?.v === 2, 'PATCH look débloqué → 200', r.text);
+  r = await req('PATCH', `/api/profiles/${pC.id}`, { look: { ...look, frame: PARTS.frame.findLast((x) => x.need).id } }, as(K1));
   ok(r.status === 403 && r.data.error === 'locked', 'PATCH look verrouillé → 403 locked', r.text);
-  r = await req('PATCH', `/api/profiles/${pC.id}`, { look: { ...look, frame: 'diamant' } });
+  r = await req('PATCH', `/api/profiles/${pC.id}`, { look: { ...look, frame: 'pas-un-cadre' } }, as(K1));
+  ok(r.status === 200 && r.data.profile.look?.frame === DEFAULT_LOOK.frame, 'PATCH look, pièce inconnue → celle par défaut', r.text);
+  r = await req('PATCH', `/api/profiles/${pC.id}`, { look: 'x' }, as(K1));
   ok(r.status === 400, 'PATCH look invalide → 400', r.status);
   r = await req('POST', '/api/feats', { v: 1, feat: 'c-fight', players: [{ pid: pC.id, name: C }] });
   const fp = r.data?.profiles?.find((p) => p.id === pC.id);
@@ -194,7 +233,69 @@ async function main() {
   r = await req('POST', '/api/feats', { v: 1, feat: 'triche', players: [{ pid: pC.id, name: C }] });
   ok(r.status === 400, 'POST /api/feats inconnu → 400', r.status);
 
-  // --- table en direct (inchangée)
+  // --- Ossuaire : progression gardée par profil
+  const oss = `/api/ossuaire/${pA.id}`;
+  r = await req('GET', oss);
+  ok(r.status === 401 && r.data.error === 'key', 'GET ossuaire sans clé → 401 key', r.text);
+  r = await req('GET', oss, undefined, as(K1));
+  ok(r.status === 404, 'GET ossuaire, rien de gardé → 404', r.status);
+  const saved = { v: 1, savedAt: Date.now(), meta: { cendres: 7, reliques: ['a'] } };
+  r = await req('PUT', oss, saved, as(K2));
+  ok(r.status === 403 && r.data.error === 'key', 'PUT ossuaire avec une autre clé → 403 key', r.text);
+  r = await req('PUT', oss, saved, as(K1));
+  ok(r.status === 200 && r.data.ok === true, 'PUT ossuaire → 200', r.text);
+  r = await req('GET', oss, undefined, as(K1));
+  ok(JSON.stringify(r.data) === JSON.stringify(saved), 'GET ossuaire → ce qui a été envoyé', r.text);
+  r = await req('PUT', oss, { ...saved, meta: { x: 'x'.repeat(65 * 1024) } }, as(K1));
+  ok(r.status === 413, 'PUT ossuaire > 64 Ko → 413', r.status);
+
+  // --- campagnes : état vérifié, droits
+  const Camp = await import('../../js/campaign/engine.js');
+  const camp = Camp.newCampaign({ names: [A2], pids: [pA.id] });
+  const cpath = `/api/campaigns/${camp.campaign.id}`;
+  const cbody = { v: 1, savedAt: Date.now(), players: [{ pid: pA.id, name: A2 }], sum: Camp.summary(camp), game: camp };
+  r = await req('PUT', cpath, cbody, as(K2));
+  ok(r.status === 403 && r.data.error === 'key', 'PUT campagne d’un profil réclamé, autre clé → 403 key', r.text);
+  r = await req('PUT', cpath, { ...cbody, game: { ...camp, players: [] } }, as(K1));
+  ok(r.status === 400 && r.data.error === 'game', 'PUT campagne injouable → 400 game', r.text);
+  r = await req('PUT', cpath, cbody, as(K1));
+  ok(r.status === 200, 'PUT campagne → 200', r.text);
+  r = await req('GET', `/api/campaigns?pids=${pA.id}`);
+  ok(r.data?.campaigns?.some((c) => c.id === camp.campaign.id), 'GET /api/campaigns?pids → la campagne', r.text);
+  r = await req('DELETE', cpath, undefined, as(K2));
+  ok(r.status === 403, 'DELETE campagne, autre clé → 403', r.status);
+  r = await req('DELETE', cpath, undefined, as(K1));
+  ok(r.status === 200, 'DELETE campagne → 200', r.text);
+
+  // --- suppression réversible
+  r = await req('DELETE', `/api/profiles/${pC.id}`, undefined, as(K2));
+  ok(r.status === 403, 'DELETE profil, autre clé → 403', r.status);
+  r = await req('DELETE', `/api/profiles/${pC.id}`, undefined, as(K1));
+  ok(r.status === 200 && r.data.deleted === pC.id, 'DELETE profil → 200', r.text);
+  r = await req('GET', '/api/profiles');
+  ok(!r.data.profiles.some((p) => p.id === pC.id), 'profil supprimé : hors de la liste');
+  r = await req('POST', `/api/profiles/${pC.id}/restore`, {}, as(K1));
+  ok(r.status === 200 && r.data.profile.name === C && r.data.profile.games === cAfter.games, 'restore → le profil revient avec ses parties', r.text);
+
+  // --- administration
+  const ADMIN = process.env.ADMIN_KEY;
+  r = await req('GET', '/api/admin/export', undefined, { 'x-admin-key': 'mauvaise' });
+  ok(r.status === 404, '/api/admin/export sans la bonne clé → 404', r.status);
+  if (ADMIN) {
+    const adm = { 'x-admin-key': ADMIN };
+    r = await req('GET', '/api/admin/export', undefined, adm);
+    ok(r.status === 200 && r.data.profiles.some((p) => p.id === pA.id && p.devices === 1) && !/"(hash|code|author)"/.test(r.text), 'admin export : tout, sans empreintes', r.status);
+    r = await req('POST', '/api/admin/cancel-result', { gameId: gid }, adm);
+    ok(r.status === 200 && r.data.cancelled === gid, 'admin cancel-result → partie retirée', r.text);
+    r = await req('GET', '/api/profiles');
+    ok(r.data.profiles.find((p) => p.id === pA.id).games === 0, 'cancel-result : trophées et parties rejoués');
+    r = await req('POST', '/api/admin/release', { pid: pA.id }, adm);
+    ok(r.status === 200 && r.data.released === 1, 'admin release → appareils détachés', r.text);
+    r = await req('POST', '/api/admin/bookmark', {}, adm);
+    ok((r.status === 200 && typeof r.data.bookmark === 'string') || (r.status === 501 && r.data.error === 'bookmark'), `admin bookmark → signet, ou 501 sous wrangler dev (${r.status})`, r.text);
+  } else console.log('     (ADMIN_KEY absente : administration non contrôlée)');
+
+  // --- table en direct
   r = await req('GET', '/api/table/ABCDE');
   ok(r.status === 426, '/api/table/ABCDE sans upgrade → 426', r.status);
   r = await req('GET', '/api/table/x');
@@ -207,12 +308,16 @@ async function main() {
   }
 
   // --- fichiers statiques
+  // scripts et styles : regroupés, nommés d'après leur contenu (scripts/build.mjs), donc lus dans la page
+  const page = (await req('GET', '/')).text;
+  const script = `/${/src="(js\/[^"]+\.js)"/.exec(page)?.[1]}`;
+  const style = `/${/href="(css\/[^"]+\.css)"/.exec(page)?.[1]}`;
   const types = [
     ['/', /^text\/html/],
     ['/sw.js', /javascript/],
-    ['/js/elo.js', /javascript/],
+    [script, /javascript/],
     ['/manifest.webmanifest', /manifest\+json|application\/json/],
-    ['/css/app.css', /text\/css/],
+    [style, /text\/css/],
     ['/icons/icon-192-v6.png', /image\/png/],
   ];
   for (const [p, re] of types) {
@@ -233,7 +338,7 @@ async function main() {
 
   // --- en-têtes de cache
   const long = /max-age=2592000/;
-  for (const p of ['/icons/icon-192-v6.png', '/js/vendor/qrcode.mjs']) {
+  for (const p of ['/icons/icon-192-v6.png']) {
     r = await req('GET', p);
     ok(long.test(r.headers.get('cache-control') || ''), `${p} : cache long`, r.headers.get('cache-control'));
   }
@@ -242,7 +347,7 @@ async function main() {
     r = await req('GET', img);
     ok(r.status === 200 && long.test(r.headers.get('cache-control') || ''), `${img} : cache long`, `${r.status} ${r.headers.get('cache-control')}`);
   }
-  for (const p of ['/', '/sw.js', '/js/elo.js']) {
+  for (const p of ['/', '/sw.js', script]) {
     r = await req('GET', p);
     ok(!long.test(r.headers.get('cache-control') || ''), `${p} : pas de cache long (${r.headers.get('cache-control')})`);
   }
@@ -250,6 +355,11 @@ async function main() {
   ok(r.headers.get('x-content-type-options') === 'nosniff', 'nosniff sur les fichiers', r.headers.get('x-content-type-options'));
   r = await req('GET', '/api/health');
   ok(/no-store/.test(r.headers.get('cache-control') || ''), 'API : cache-control no-store', r.headers.get('cache-control'));
+
+  // --- freins, en dernier : cet appareil (et cette adresse) est ensuite refusé jusqu'à une minute
+  const burst = await Promise.all(Array.from({ length: 130 }, () => req('POST', '/api/profiles', { name: A2 }, as(K3))));
+  ok(burst.some((x) => x.status === 429 && x.data.error === 'slow'), 'plus de 120 écritures par minute → 429 slow', burst.map((x) => x.status).join());
+  ok((await req('GET', '/api/profiles')).status === 200, 'les lectures passent toujours');
 
   console.log(`\n${pass} ok, ${fail} échec(s)`);
   process.exit(fail ? 1 : 0);

@@ -15,7 +15,7 @@
 //   - le meuble est le dessin exact du jeu, repris de armsSvg (js/ui/arms.js), à sa couleur ct.
 // Interdits tenus : aucune bordure de flanc ; rien ne suit le contour ; rien de rond qui tourne ; ni animateMotion
 // ni offset-path ; prefers-reduced-motion fige tout ; la page défile normalement (body en overflow visible).
-import { plateHtml, liveShine } from '../../js/ui/plate.js';
+import { plateHtml } from '../../js/ui/plate.js';
 import { armsSvg, medalSlotSvg, partSwatch, sharedSvg, TINCTURES } from '../../js/ui/arms.js';
 import { RICH } from '../../js/ui/fields.js';
 import { LYS } from '../../js/ui/art.js';
@@ -711,7 +711,6 @@ async function mountScreen(el, mode) {
   el.className = 'lb-scr-root';
   primeFrames();
   el.innerHTML = LPR_DEFS + LB_DEFS + screenHtml(mode);
-  liveShine(false);
   window.lbMeasure = measure;
   window.lbReady = (async () => {
     await document.fonts?.ready;
@@ -1098,7 +1097,6 @@ export async function mount(el) {
   const reduce = typeof matchMedia === 'function' ? matchMedia('(prefers-reduced-motion: reduce)') : null;
   const motion = () => {
     const on = !reduce?.matches;
-    liveShine(on);
     if (EFX.mod?.setMotion) EFX.mod.setMotion(el, on);
   };
   motion();

@@ -1,6 +1,9 @@
 /* Préparation (onglet Jouer sans partie), tirage des pouvoirs, écran de fin.
    Jetons et composants communs : css/app.css (lire son en-tête avant d'ajouter une classe). */
 
+/* pouvoirs rares : tirage, Règles (css/panes.css), feuilles */
+:root { --rare: #2f5a93; }
+
 /* ---------- Préparation ---------- */
 
 /* en-tête : le nom de l'app entre deux fleurs de lys, filets d'encre de part et d'autre */
@@ -116,6 +119,13 @@
 .sm-art { width: 84px; height: 84px; object-fit: contain; }
 .sm-title { font: 700 38px / 1 var(--font-display); color: var(--ink); }
 .sm-tag { margin-top: 4px; color: var(--muted); font-size: var(--fs-15); line-height: 1.3; }
+/* page Classique : « Comment jouer » en face de « Les modes » ; Classique et Pouvoirs : le choix des dés sous l'en-tête */
+.sm-top:has(.sm-how) { justify-content: space-between; gap: 8px; margin-right: -6px; }
+.sm-how { gap: 6px; min-height: 44px; padding: 4px 6px 4px 12px; font-size: 17px; }
+.sm-how .icon { width: 20px; height: 20px; }
+.sm-dice { margin-bottom: 10px; }
+.sm-bot { width: 100%; }
+.sm-dice ~ .sm-details { margin-top: 16px; }
 .sm-details { display: grid; gap: 6px; margin: 0 0 22px; padding: 0; list-style: none; }
 .sm-details li { position: relative; padding-left: 22px; font-size: var(--fs-15); line-height: 1.35; }
 .sm-details li::before { content: ""; position: absolute; left: 2px; top: 0.3em; width: 12px; height: 12px; background: var(--lys-rust) center / contain no-repeat; }
@@ -152,7 +162,7 @@
 /* raretés : une pastille, une couleur sobre */
 .pw-rarity { font-size: var(--fs-13); min-height: 22px; padding: 0 8px; }
 .r-uncommon.pw-rarity, .pw-item.r-uncommon { color: var(--good); }
-.r-rare.pw-rarity, .pw-item.r-rare { color: #2f5a93; }
+.r-rare.pw-rarity, .pw-item.r-rare { color: var(--rare); }
 .r-legend.pw-rarity, .pw-item.r-legend { color: var(--on-accent); background: var(--accent); }
 
 /* révélation : chaque carte se retourne à son tour (--delay, --dur : js/ui/draft.js) */
@@ -216,3 +226,11 @@
 .head-lock .icon { width: 15px; height: 15px; }
 .head-pick .head-need { max-width: 84px; font: 500 var(--fs-13) / 1.15 var(--font); color: var(--muted, #7a6a5c); text-align: center; }
 .rv-rewards .rv-head, .pro-reward .pro-reward-head { width: 56px; }
+
+/* Tuto du premier lancer (js/ui/tuto.js) : vignette, texte et suite des cartes viennent de css/ossuaire-tuto.css */
+.tuto-sheet .oss-tuto-dice .die { --die: clamp(28px, 10.5cqw, 44px); }
+.tuto-sheet .die.is-selected { outline: 3px solid var(--sel); outline-offset: 2px; transform: translateY(-5px); }
+.tuto-sheet .die.is-away { opacity: 0.45; transform: translateY(8px) scale(0.86); }
+@media (max-height: 700px) {
+  .tuto-sheet .oss-tuto-dice .die { --die: clamp(26px, 9.5cqw, 38px); }
+}

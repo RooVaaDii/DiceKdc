@@ -12,7 +12,7 @@
  * - v2 (DESIGN §9.3) : Trois paires et Deux brelans consomment exactement 6 dés (tout le reste
  *   du multiset). Trois paires = toutes les faces présentes en nombre pair, au moins deux faces
  *   distinctes (2+2+2 ou carré + paire). Deux brelans = exactement deux faces distinctes à 3 dés.
- *   Six dés identiques restent un Sextuple (jamais « trois paires » ni « deux brelans »).
+ *   Six dés identiques restent « Six identiques » (jamais « trois paires » ni « deux brelans »).
  * - Tout est mémoïsé par (niveaux, règles, multiset trié) : bestSelection (63 sous-ensembles)
  *   reste rapide même avec plusieurs Jokers.
  */
@@ -130,7 +130,7 @@ function partition(counts, ctx) {
         if (present.length === 2 && present.every((x) => counts[x] === 3))
             attempt('twoTriples', undefined, all);
     }
-    // Brelan, carré, quinte, sextuple.
+    // Brelan, carré, cinq et six identiques.
     for (let n = 3; n <= Math.min(6, counts[f]); n++) {
         attempt(OF_A_KIND[n - 3], f, Array(n).fill(f));
     }
@@ -316,10 +316,10 @@ export function bestSelection(values, levels, rules = DEFAULT_RULES) {
 const KIND_NAMES = {
     triple: 'Brelan',
     quad: 'Carré',
-    quint: 'Quinte',
-    sext: 'Sextuple',
+    quint: 'Cinq identiques',
+    sext: 'Six identiques',
 };
-/** Libellé français d'une combinaison : « As », « Cinq », « Brelan de 4 », « Carré d’as », « Petite suite », « Trois paires »… */
+/** Libellé français d'une combinaison : « As », « Cinq », « Brelan de 4 », « Carré d’as », « Cinq identiques (4) », « Petite suite »… */
 export function comboLabel(combo) {
     switch (combo.kind) {
         case 'one': return 'As';
@@ -333,6 +333,8 @@ export function comboLabel(combo) {
             const name = KIND_NAMES[combo.kind];
             if (combo.face === undefined)
                 return name;
+            if (combo.kind === 'quint' || combo.kind === 'sext')
+                return `${name} (${combo.face === 1 ? 'as' : combo.face})`;
             return combo.face === 1 ? `${name} d’as` : `${name} de ${combo.face}`;
         }
     }

@@ -10,7 +10,7 @@ import { AFFIXES, BIOMES, DICE, ENEMIES, EVENTS, HERITAGES, RELICS, RUNES, RUN_C
 import { CERCLES } from '../js/ossuaire/content/cercles.js';
 import { defaultMeta } from '../js/ossuaire/core/meta.js';
 import { computeMods } from '../js/ossuaire/core/mods.js';
-import { FINAL_MAP_ROWS, FIOLE_PRICE, FORGE_TRAIT_STEP, GAMBLE_TARGETS, MAP_ROWS, START_GOLD, START_HP, SHOP_REROLL_START, SURVIE_HP, buyOffer, chooseDieReplacement, chooseNextBiome, depositCendres, enterNode, finishCombat, fioleHeal, forgeApplyTrait, forgePrice, forgeTraitPrice, gambleStakes, generateMap, leaveNode, leaveReward, newRun, offerInfo, pickReward, pickScroll, reachableNodes, rerollShop, resolveCursed, sanctuaryChoose, skipReward, startGamble, useFiole, } from '../js/ossuaire/core/run.js';
+import { FINAL_MAP_ROWS, FIOLE_PRICE, FORGE_TRAIT_STEP, GAMBLE_TARGETS, MAP_ROWS, START_GOLD, START_HP, SHOP_REROLL_START, SURVIE_HP, buyOffer, chooseDieReplacement, chooseNextBiome, depositCendres, enterNode, finishCombat, fioleHeal, FORGE_USES, forgeApplyTrait, forgePrice, forgeSetFace, forgeTraitPrice, forgeUsesLeft, gambleStakes, generateMap, leaveNode, leaveReward, newRun, offerInfo, pickReward, pickScroll, reachableNodes, rerollShop, resolveCursed, sanctuaryChoose, skipReward, startGamble, useFiole, } from '../js/ossuaire/core/run.js';
 let meta;
 beforeEach(() => {
     meta = defaultMeta();
@@ -1162,6 +1162,32 @@ describe('forge : incrustation de traits', () => {
         expect(forgeApplyTrait(run, 0, u)).toBe(true);
         expect(run.dice[0].trait).toBe(u);
         expect(run.forge.uses).toBe(2);
+    });
+    it('FORGE_USES gravures par visite, faces et traits confondus', () => {
+        const run = openForge();
+        const [t, u] = run.forge.traitOffers;
+        run.gold = 500;
+        expect(forgeUsesLeft(run)).toBe(FORGE_USES);
+        expect(forgeSetFace(run, 0, 1, 1)).toBe(true);
+        expect(forgeUsesLeft(run)).toBe(FORGE_USES - 1);
+        expect(forgeApplyTrait(run, 0, t)).toBe(true);
+        for (let i = 2; i < FORGE_USES; i++)
+            expect(forgeSetFace(run, 0, i, 1)).toBe(true);
+        expect(forgeUsesLeft(run)).toBe(0);
+        const before = JSON.stringify(run);
+        expect(forgeSetFace(run, 1, 1, 1)).toBe(false);
+        expect(forgeApplyTrait(run, 1, u)).toBe(false);
+        expect(JSON.stringify(run)).toBe(before);
+    });
+    it('descente ouverte dans une forge d’avant la limite : plus de gravure, et la sortie marche', () => {
+        const run = openForge();
+        run.gold = 500;
+        run.forge.uses = 5;
+        const old = JSON.parse(JSON.stringify(run));
+        expect(forgeUsesLeft(old) <= 0).toBe(true);
+        expect(forgeSetFace(old, 0, 1, 1)).toBe(false);
+        leaveNode(old);
+        expect(old.phase).toBe('map');
     });
     it('remise de forge (mods.forgeDiscount) sur la retaille et l’incrustation', () => {
         const run = openForge();

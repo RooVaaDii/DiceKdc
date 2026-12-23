@@ -5,16 +5,26 @@
   "description": "Compteur de points pour le Farkle, joué avec de vrais dés ou dans l’app.",
   "type": "module",
   "scripts": {
-    "test": "node --test tests/*.test.js",
-    "simulate": "node scripts/simulate-powers.mjs 20000 all",
     "start": "python3 -m http.server 8080",
+    "test": "node --test tests/*.test.js",
     "build": "node scripts/build.mjs",
-    "deploy": "npm run build && npx --yes wrangler@4 deploy --env=\"\"",
-    "deploy:preprod": "npm run build && npx --yes wrangler@4 deploy --env preprod",
-    "deploy:embed": "npm run build && node scripts/embed.mjs && npx --yes wrangler@4 deploy -c wrangler.embed.jsonc"
+    "preview": "npm run build && wrangler dev --env=\"\" --port 8799",
+    "check": "node tools/check/run.mjs",
+    "check:dist": "node tools/check/dist.mjs",
+    "verify": "npm test && npm run build && npm run check:dist",
+    "predeploy": "npm run verify",
+    "deploy": "wrangler deploy --env=\"\"",
+    "predeploy:preprod": "npm run verify",
+    "deploy:preprod": "wrangler deploy --env preprod",
+    "predeploy:embed": "npm run verify && node scripts/embed.mjs",
+    "deploy:embed": "wrangler deploy -c wrangler.embed.jsonc",
+    "simulate": "node scripts/simulate-powers.mjs 20000 all",
+    "balance": "node scripts/balance-ossuaire.mjs",
+    "balance:campagne": "node scripts/simulate-campaign.mjs"
   },
   "license": "MIT",
   "devDependencies": {
-    "esbuild": "^0.25.12"
+    "esbuild": "^0.25.12",
+    "wrangler": "4.174.0"
   }
 }

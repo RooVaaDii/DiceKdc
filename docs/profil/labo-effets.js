@@ -11,7 +11,7 @@
 // d'animateMotion ni d'offset-path, rien de rond qui tourne sur soi. Seuls les anneaux de runes tournent
 // (startOffset SMIL le long du cadre, ou rotation CSS d'un cercle de glyphes). Tout le reste : opacité et
 // transform en CSS. Aucun dégradé animé, aucun filtre animé.
-import { plateHtml, liveShine } from '../../js/ui/plate.js';
+import { plateHtml } from '../../js/ui/plate.js';
 import { RULE } from '../../js/unlocks.js';
 
 const W = 300;
@@ -1084,7 +1084,6 @@ export function mount(el) {
   root = el;
   rowsEl = el.querySelector('#le-rows');
   el.insertAdjacentHTML('afterbegin', defsHtml());
-  liveShine(false); // le reflet animé du jeu ne sert pas au cadre Parchemin
   render();
   el.querySelector('#le-motion').addEventListener('click', (e) => {
     state.motion = !state.motion;

@@ -337,21 +337,17 @@
 .pro-top-r { display: flex; align-items: center; gap: 2px; }
 .pro-me-tag { font-size: var(--fs-13); color: var(--muted); padding: 0 6px; }
 
-/* classement : rang posé sur le cadre (css/plate.css, .plate-rkn), bannière entière (bouton vers la fiche), suppression.
+/* classement : rang posé sur le cadre (css/plate.css, .plate-rkn), bannière entière (bouton vers la fiche).
    La liste va chercher les bords de l'écran : 32 px à gauche (place du numéro, à cheval sur le cadre), 8 px à droite ;
    le débord des effets qui passerait le bord est rogné par la liste (jamais de défilement de côté). */
 @media (max-width: 1099px) { .troph-list.rk-plates { margin-inline: -12px; overflow-x: clip; } }
-.troph-row.is-plate { position: relative; display: block; min-height: 0; padding: 2px 4px 0 0; background: none; box-shadow: none; clip-path: none; touch-action: pan-y; }
+.troph-row.is-plate { position: relative; display: block; min-height: 0; padding: 2px 4px 0 0; background: none; box-shadow: none; clip-path: none; }
 .troph-row.is-plate + .troph-row.is-plate { margin-top: 0; }
-.troph-row.is-plate .tr-slide { display: flex; align-items: center; gap: 4px; transform: translateX(var(--sx, 0px)); transition: transform 0.28s cubic-bezier(0.16, 1, 0.3, 1); }
-.troph-row.is-plate.is-open .tr-slide { transform: translateX(var(--sx, -64px)); }
-.troph-row.is-plate.is-drag .tr-slide, .troph-row.is-plate.is-drag .tr-del { transition: none; }
+.troph-row.is-plate .tr-slide { display: flex; align-items: center; gap: 4px; }
 .troph-row.is-plate .tr-pos { flex: none; width: 24px; }
 .tr-plate { all: unset; flex: 1 1 auto; min-width: 0; display: block; cursor: pointer; border-radius: 6px; }
 .tr-plate:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
 .tr-plate .plate { pointer-events: none; }
-.troph-row.is-plate .tr-del { position: absolute; right: 6px; top: calc(50% + 4px); translate: 0 -50%; opacity: var(--so, 0); scale: calc(0.6 + 0.4 * var(--so, 0)); pointer-events: none; transition: opacity 0.2s, scale 0.28s cubic-bezier(0.16, 1, 0.3, 1); }
-.troph-row.is-plate.is-open .tr-del { --so: 1; pointer-events: auto; }
 /* rangée hors de l'écran : ni rendu ni animation ; garde sa dernière taille */
 .troph-row.is-plate { contain-intrinsic-size: auto 82px; }
 .troph-row.is-plate.is-off { content-visibility: hidden; }
@@ -369,3 +365,18 @@
 .pro-camp-note { text-align: center; font-size: var(--fs-13); }
 .moi-none { display: grid; gap: 12px; padding: 24px 4px; text-align: center; max-width: 420px; margin: 0 auto; }
 .moi-none .pane-title { margin: 0; }
+
+/* Mon profil sur mes appareils (js/ui/profile.js) : code de récupération, verrou d'un autre appareil, suppression */
+.pro-lock, .pro-undel { display: grid; gap: 10px; text-align: left; }
+.pro-lock p, .pro-undel p { margin: 0; }
+.pro-lock .pf-h { font-size: 20px; margin: 0; }
+.pro-code-form { display: flex; gap: 8px; }
+.pro-code-form .input { flex: 1 1 0; min-width: 0; letter-spacing: 0.08em; }
+.pro-code-form .input:focus-visible { outline: 2px solid var(--accent); }
+.pro-code-form .btn { flex: none; }
+.pro-lock .join-err:empty { display: none; }
+.pro-dev { display: grid; gap: 8px; margin-top: 10px; }
+.pro-dev .pf-h, .pro-dev .hint { margin: 0; }
+.pro-del { justify-self: center; min-height: 44px; font-size: 15px; color: var(--bad); }
+/* les 11 signes tiennent sur une ligne à 320 px de large */
+.pro-code-big { margin: 16px 0; font: 700 clamp(24px, 8vw, 40px) / 1.1 var(--font-display); letter-spacing: 0.04em; text-align: center; white-space: nowrap; user-select: all; -webkit-user-select: all; }

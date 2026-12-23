@@ -217,6 +217,7 @@ const ERRORS = {
   [ERR.update]: ['Mise à jour nécessaire', 'Ton app est trop ancienne pour jouer en ligne. Recharge-la pour prendre la dernière version.'],
   [ERR.profile]: ['Profil inconnu du serveur', 'Ton profil n’est pas encore enregistré. Réessaie dans un instant.'],
   [ERR.name]: ['Nom refusé en ligne', 'Ce nom ne peut pas jouer en ligne. Change-le dans Moi.'],
+  [ERR.key]: ['Ce profil est à un autre appareil', 'Saisis son code de récupération dans Moi pour jouer en ligne avec lui ici.'],
   [ERR.busy]: ['Profil déjà en recherche', 'Ce profil cherche déjà un adversaire sur un autre appareil.'],
   [ERR.ticket]: ['Duel introuvable', 'Ce duel n’est plus disponible.'],
   [ERR.gone]: ['Duel terminé', 'Ce duel n’existe plus sur le serveur.'],
@@ -228,7 +229,8 @@ const errorOf = (core) => (phaseOf(core) === CLIENT.error ? ERRORS[O(core)?.erro
 function goButton(core) {
   const err = O(core)?.error;
   if (phaseOf(core) === CLIENT.error && err === ERR.update) return `<button class="btn btn-primary btn-lg ol-go" type="button" data-act="online-reload">Recharger l’app</button>`;
-  if (phaseOf(core) === CLIENT.error && err === ERR.name) return `<button class="btn btn-primary btn-lg ol-go" type="button" data-act="online-me-tab">Ouvrir Moi</button>`;
+  if (phaseOf(core) === CLIENT.error && (err === ERR.name || err === ERR.key))
+    return `<button class="btn btn-secondary btn-lg" type="button" data-act="online-search">Réessayer</button><button class="btn btn-primary btn-lg ol-go" type="button" data-act="online-me-tab">Ouvrir Moi</button>`;
   const retry = phaseOf(core) === CLIENT.error;
   return `<button class="btn btn-primary btn-lg ol-go" type="button" data-act="online-search">${core.ico(retry ? 'reroll' : 'dice')}${retry ? 'Réessayer' : 'Chercher un adversaire'}</button>`;
 }
@@ -431,6 +433,7 @@ function rematchButton(core, o, seat, foe) {
   const off = (why) => `<button class="btn btn-primary ol-rematch" type="button" disabled>Revanche<small>${why}</small></button>`;
   if (o.over?.reason == null) return off('un instant…'); // l'état « over » arrive avant le message over du serveur
   if (until == null) return off('plus possible'); // duel effacé côté serveur
+  if (!Array.isArray(o.over.deltas)) return off('un instant…'); // note pas encore enregistrée : un second over suivra
   if (left <= 0) return off('délai passé');
   if (o.connected === false && !by.has(seat)) return off('reconnexion…');
   if (by.has(seat)) return `<button class="btn btn-primary ol-rematch is-waiting" type="button" aria-disabled="true" data-ol-until-render="${until}">En attente de ${foe}…<small>encore ${tick}</small></button>`;

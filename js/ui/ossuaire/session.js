@@ -16,10 +16,14 @@
 // meta.runs au moment où la run devient la run courante (runsMark) : si le compteur a bougé, la fin est enregistrée.
 // La run finie reste dans state().run (écran de fin) mais n'est plus sauvegardée ; quitter l'écran de fin l'oublie.
 //
+// Progression gardée avec le profil (js/ossuaire/cloud.js) : lue à l'ouverture, envoyée au retour à l'accueil, à la fin
+// d'une descente et à l'achat, jamais pendant un combat. Ce qui revient du serveur complète la méta en place.
+//
 // act n'appelle PAS finishCombat : l'écran de combat garde la main pour animer, puis appelle
 // act(core, finishCombat, meta) lui-même. ui : état d'interface libre, non sauvegardé, rangé par écran (ui.map…).
 import { loadMeta, saveMeta, loadRun, saveRun, recordRunEnd } from '../../ossuaire/core/meta.js';
 import { newRun } from '../../ossuaire/core/run.js';
+import * as CLOUD from '../../ossuaire/cloud.js';
 
 const VIEWS = ['home', 'prerun', 'chapel', 'end'];
 const ENDED = ['victory', 'defeat'];
@@ -46,6 +50,17 @@ function persist() {
   saveRun(S.run && !ended(S.run) ? S.run : null);
 }
 
+/** Ce que le profil sait de plus : fusionné dans la méta vivante, sauvegardé, redessiné hors descente seulement. */
+function receive(core, merged) {
+  const extra = merged.runs - (S.meta.runs ?? 0);
+  Object.assign(S.meta, merged);
+  runsMark += extra; // des descentes jouées ailleurs ne comptent pas pour la fin de celle-ci
+  saveMeta(S.meta);
+  if (on && S.view !== null) core.render();
+}
+
+const syncCloud = (core, force = false) => void CLOUD.sync(() => S.meta, { force, apply: (m) => receive(core, m) });
+
 function adopt(run) {
   S.run = run;
   runsMark = S.meta?.runs ?? 0;
@@ -59,6 +74,7 @@ export function open(core) {
   on = true;
   core.closeModal?.();
   core.render();
+  syncCloud(core, true);
 }
 
 export function close(core) {
@@ -95,9 +111,10 @@ export function act(core, fn, ...args) {
   } catch (e) {
     console.error('[ossuaire]', e);
   }
-  settle();
+  const over = settle();
   persist();
   core.render();
+  if (over) syncCloud(core);
   return out;
 }
 
@@ -110,6 +127,7 @@ export function actMeta(core, fn, ...args) {
   }
   persist();
   core.render();
+  syncCloud(core);
   return out;
 }
 
@@ -120,6 +138,7 @@ export function go(core, view) {
   S.view = next === null && !S.run ? 'home' : next;
   core.closeModal?.();
   core.render();
+  if (S.view === 'home') syncCloud(core);
 }
 
 export function startRun(core, opts = {}) {
@@ -141,10 +160,12 @@ export function abandon(core) {
   persist();
   core.closeModal?.();
   core.render();
+  syncCloud(core);
 }
 
 export function finish(core) {
   if (!settle()) return;
   persist();
   core.render();
+  syncCloud(core);
 }

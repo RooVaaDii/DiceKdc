@@ -73,6 +73,35 @@ export function cleanName(name, i) {
   return n || `Joueur ${i + 1}`;
 }
 
+/* État reçu d'une table : il peut contenir n'importe quoi. Les écrans l'affichent à travers tidy : hors des noms (échappés
+   à l'affichage), plus aucune chaîne ne porte de quoi sortir d'un texte ou d'un attribut HTML. */
+const RISKY = /[<>&"'`]/;
+const RISKY_ALL = /[<>&"'`]/g;
+const tidied = new WeakMap(); // état -> version sûre (les états ne sont jamais modifiés sur place)
+
+function tidyValue(v, key) {
+  if (typeof v === 'string') return key === 'name' || !RISKY.test(v) ? v : v.replace(RISKY_ALL, '');
+  if (!v || typeof v !== 'object') return v;
+  let out = null;
+  for (const k of Object.keys(v)) {
+    const safeKey = RISKY.test(k) ? k.replace(RISKY_ALL, '') : k;
+    const next = tidyValue(v[k], Array.isArray(v) ? key : k);
+    if (next === v[k] && safeKey === k) continue;
+    out ??= Array.isArray(v) ? v.slice() : { ...v };
+    if (safeKey !== k) delete out[k];
+    out[safeKey] = next;
+  }
+  return out ?? v;
+}
+
+/** État sûr à écrire dans du HTML ; le même objet s'il l'est déjà. */
+export function tidy(state) {
+  if (!state || typeof state !== 'object') return state;
+  let t = tidied.get(state);
+  if (!t) tidied.set(state, (t = tidyValue(state, '')));
+  return t;
+}
+
 export const isPowers = (state) => state.mode === 'powers';
 
 /** Valeurs des dés de la sélection (quel que soit le mode). */
@@ -447,11 +476,21 @@ export function ranking(players) {
   return order;
 }
 
-/** Revanche : mêmes joueurs et réglages, le joueur suivant commence. */
+/**
+ * Qui commence la revanche : le gagnant (commencer est un handicap, les autres jouent leur dernier tour en sachant
+ * le score à battre). Égalité, ou partie arrêtée sans gagnant : le joueur suivant, comme avant.
+ */
+export function rematchStarter(state) {
+  const w = state.winners ?? [];
+  const n = state.players.length;
+  return w.length === 1 && Number.isInteger(w[0]) && w[0] >= 0 && w[0] < n ? w[0] : (state.starter + 1) % n;
+}
+
+/** Revanche : mêmes joueurs et réglages (Classique, Pouvoirs et duel) ; rematchStarter dit qui commence. */
 export function rematch(state, rng = Math.random) {
   return newGame({
     names: state.players.map((p) => p.name),
-    starter: (state.starter + 1) % state.players.length,
+    starter: rematchStarter(state),
     target: state.target,
     diceCount: state.diceCount,
     mode: state.mode ?? 'classic',
@@ -707,6 +746,23 @@ export function rollDice(state) {
   const s = clone(state);
   throwDice(s);
   s.last = { type: 'roll', player: s.current };
+  return s;
+}
+
+/** Vrais dés, rien n'est encore joué (ni dé saisi, ni tour) : la partie peut passer aux dés de l'app. */
+export function canUseAppDice(state) {
+  if (state?.phase !== 'playing' || state.virtual || state.campaign) return false;
+  const t = state.turn;
+  return !(state.log ?? []).length && !t.rolls && !t.points && !t.hotDice && !t.selection.length && !(t.aside ?? []).length && state.players.every((p) => !p.turns && !p.score);
+}
+
+/** Passe la partie aux dés de l'app : joueurs, réglages et pouvoirs gardés. */
+export function useAppDice(state, rng = Math.random) {
+  if (!canUseAppDice(state)) return state;
+  const s = clone(state);
+  s.virtual = true;
+  s.seed = Math.floor(rng() * 2 ** 32) >>> 0;
+  s.last = null;
   return s;
 }
 

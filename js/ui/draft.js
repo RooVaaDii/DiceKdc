@@ -52,7 +52,8 @@ function vibrate(p) {
   }
 }
 
-export function render(g, core) {
+export function render(state, core) {
+  const g = G.tidy(state); // état reçu d'une table : sûr à écrire dans du HTML
   const d = g.draft;
   const p = g.players[d.player];
   const k = (d.player - g.starter + g.players.length) % g.players.length;
@@ -92,7 +93,7 @@ export function render(g, core) {
         : clash
           ? `<span class="pw-state hint">Dé ${STYLE_WORD[POWER_DIE[id]]} déjà pris : un pouvoir par dé</span>`
           : full
-            ? `<span class="pw-state hint">Rendez-en une pour prendre celle-ci</span>`
+            ? `<span class="pw-state hint">Rends-en une pour prendre celle-ci</span>`
             : `<span class="pw-state hint pw-die-of">Dé ${STYLE_WORD[POWER_DIE[id]] ?? ''}</span>`;
       return `<div class="card row pw-card r-${P.rarity} ${on ? 'on' : ''} ${full ? 'full' : ''} ${anim ? 'flip' : ''}" ${flip} data-key="${id}" data-act="draft-mark" data-id="${id}" role="button" tabindex="0" aria-pressed="${on}"${full ? ' aria-disabled="true"' : ''}>
         <span class="pw-art">${cardArt(g, id, on ? c : null)}</span>
@@ -117,7 +118,7 @@ export function render(g, core) {
       ? `Encore ${core.plural(left, 'pouvoir')} à garder.${
           rl ? ` Avec 1 ou 2 gardés, Relancer change les autres (${rl > 1 ? `${rl} relances` : 'dernière relance'}).` : ''
         }`
-      : 'Vos 3 dés pipés sont prêts.';
+      : 'Tes 3 dés pipés sont prêts.';
   const rerollSub = !rl ? 'plus de relance' : canReroll ? `${core.plural(5 - d.marks.length, 'carte')}, reste ${rl}` : `reste ${rl}`;
   return `
   <main class="screen draft ${bot ? 'bot-turn' : ''}">

@@ -4,71 +4,12 @@ import { headHtml } from '../heads.js';
 import * as S from '../store.js';
 import { POWERS } from '../powers.js';
 import { lookOf, levelOf } from '../unlocks.js';
-import { plateHtml, liveShine } from './plate.js';
+import { plateHtml } from './plate.js';
 import { pruneShared } from './arms.js';
 import { ensureFx, mountBanners, FX_BLEED } from './fx.js';
-import { isDesk, isWide, finePointer } from './wide.js';
+import { isDesk } from './wide.js';
 
 export const title = 'Classement';
-
-/* Glisser une bannière vers la gauche découvre la poubelle ; un appui ailleurs la referme. */
-const OPEN = 64;
-let drag = null;
-const closeAll = (except) => document.querySelectorAll('.troph-row.is-open').forEach((r) => r !== except && r.classList.remove('is-open'));
-const setX = (row, x) => {
-  row.style.setProperty('--sx', `${x}px`);
-  row.style.setProperty('--so', `${Math.min(1, -x / OPEN)}`);
-};
-document.addEventListener('pointerdown', (e) => {
-  const row = e.target.closest?.('.troph-row.is-plate');
-  if (!row || e.target.closest('.tr-del')) {
-    if (!e.target.closest?.('.tr-del')) closeAll();
-    return;
-  }
-  closeAll(row);
-  drag = { row, id: e.pointerId, x0: e.clientX, y0: e.clientY, base: row.classList.contains('is-open') ? -OPEN : 0, moved: false, lock: null };
-});
-document.addEventListener('pointermove', (e) => {
-  if (!drag || e.pointerId !== drag.id) return;
-  const dx = e.clientX - drag.x0;
-  const dy = e.clientY - drag.y0;
-  if (!drag.lock && Math.hypot(dx, dy) > 8) drag.lock = Math.abs(dx) > Math.abs(dy) ? 'x' : 'y';
-  if (drag.lock !== 'x') return;
-  drag.moved = true;
-  drag.row.classList.add('is-drag');
-  setX(drag.row, Math.max(-OPEN - 24, Math.min(0, drag.base + dx)));
-});
-const endDrag = (e) => {
-  if (!drag || e.pointerId !== drag.id) return;
-  const { row, moved, base } = drag;
-  if (moved) {
-    const x = parseFloat(row.style.getPropertyValue('--sx')) || 0;
-    row.classList.toggle('is-open', x < -OPEN / 2);
-    row.dataset.swiped = '1';
-  } else if (base) {
-    row.classList.remove('is-open');
-    row.dataset.swiped = '1';
-  }
-  row.classList.remove('is-drag');
-  row.style.removeProperty('--sx');
-  row.style.removeProperty('--so');
-  drag = null;
-};
-document.addEventListener('pointerup', endDrag);
-document.addEventListener('pointercancel', endDrag);
-// un glissé (ou la fermeture d'une rangée ouverte) n'ouvre pas la fiche
-document.addEventListener(
-  'click',
-  (e) => {
-    const row = e.target.closest?.('.troph-row.is-plate');
-    if (row?.dataset.swiped && !e.target.closest('.tr-del')) {
-      e.preventDefault();
-      e.stopImmediatePropagation();
-    }
-    if (row) delete row.dataset.swiped;
-  },
-  true,
-);
 
 let tab = null; // onglet choisi (null : selon le contexte)
 const STEP = 25; // bannières montrées d'un coup (puis « Afficher la suite »)
@@ -127,7 +68,7 @@ function trophies(core) {
   const synced = core.profiles.syncInfo()?.at || null;
   const foot = `<p class="rank-sync">${synced ? `Mis à jour ${ago(synced)}` : ''}${pending ? `${synced ? ' · ' : ''}${plural(pending, 'envoi')} en attente` : ''}
       <button class="btn btn-ghost" type="button" data-act="rank-refresh">Actualiser</button></p>`;
-  if (!list.length) return `<p class="empty">Aucun profil pour l'instant : terminez une partie à deux joueurs nommés pour entrer au classement.</p>${foot}`;
+  if (!list.length) return `<p class="empty">Aucun profil pour l'instant : termine une partie à deux joueurs nommés pour entrer au classement.</p>${foot}`;
   let rank = 0;
   let prev = null;
   const ranks = list.map((p, k) => {
@@ -136,9 +77,6 @@ function trophies(core) {
     return rank;
   });
   const more = list.length - shown;
-  // poubelle : révélée par un glissé sur écran tactile (hors tabulation) ; à la souris, au survol et au focus de la
-  // rangée, dans la marge droite (css/wide-panes.css), donc atteignable au clavier
-  const delTab = isWide() && finePointer() ? 0 : -1;
   // --fxb : débord des effets (js/ui/fx.js, FX_BLEED), pour les marges de la liste en grand écran (css/wide-panes.css)
   return `<ol class="rk-list troph-list rk-plates" style="--fxb:${FX_BLEED}">${list
     .slice(0, shown)
@@ -147,7 +85,6 @@ function trophies(core) {
       return `<li class="troph-row is-plate" data-key="rk-${esc(p.id)}">
         <div class="tr-slide"><span class="tr-pos" aria-hidden="true"></span>
         <button class="tr-plate" type="button" data-act="rank-profile" data-id="${esc(p.id)}" aria-label="${rank}${rank === 1 ? 'er' : 'e'} : fiche de ${esc(p.name)}, ${fmt(p.trophies ?? 0)} trophées, ${plural(p.wins ?? 0, 'victoire')}">${rankPlate(p, core, rank)}</button></div>
-        <button class="icon-btn tr-del" tabindex="${delTab}" type="button" data-act="rank-del" data-id="${esc(p.id)}" aria-label="Supprimer ${esc(p.name)}">${core.ico('trash')}</button>
       </li>`;
     })
     .join('')}</ol>${more > 0 ? `<button class="btn btn-ghost rank-more" type="button" data-act="rank-more">Afficher la suite (${more})</button>` : ''}${foot}`;
@@ -176,7 +113,7 @@ function parties(core) {
       const date = new Date(g.endedAt || g.at).toLocaleDateString('fr-FR', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
       const ranked = g.players.map((p, i) => ({ ...p, win: g.winners?.includes(i) })).sort((a, b) => b.score - a.score);
       return `<li class="past-game">
-        <p class="pg-head"><span>${date}</span><span>${onlineTags(g)}${g.mode === 'powers' ? 'pouvoirs · ' : ''}objectif ${fmt(g.target)} · ${g.diceCount} dés</span></p>
+        <p class="pg-head"><span>${date}</span><span>${onlineTags(g)}${g.mode === 'powers' ? 'pouvoirs · ' : ''}objectif ${fmt(g.target)} · ${core.num(g.diceCount)} dés</span></p>
         <p class="pg-players">${ranked
           .map((p) => {
             const d = deltaFor(g, p);
@@ -218,7 +155,7 @@ export function logHtml(core, game, { limit = Infinity } = {}) {
   for (const e of last.slice().reverse()) {
     if (e.r !== round) {
       round = e.r;
-      body += `<li class="log-round">Manche ${round}</li>`;
+      body += `<li class="log-round">Manche ${core.num(round)}</li>`;
     }
     const name = esc(game.players[e.p]?.name ?? '?');
     if (e.t === 'tdb') {
@@ -228,7 +165,7 @@ export function logHtml(core, game, { limit = Infinity } = {}) {
       continue;
     }
     if (e.t === 'fion') {
-      body += `<li class="log-row"><span class="lg-name">${name}</span><span class="lg-what">fion : brelan de ${e.face}</span><span class="lg-pts">0</span><span class="lg-total">${fmt(e.total)}</span></li>`;
+      body += `<li class="log-row"><span class="lg-name">${name}</span><span class="lg-what">fion : brelan de ${core.num(e.face)}</span><span class="lg-pts">0</span><span class="lg-total">${fmt(e.total)}</span></li>`;
       continue;
     }
     if (e.t === 'fion-wrong') {
@@ -275,7 +212,7 @@ function habitues(core) {
   const { esc, fmt, plural } = core;
   const past = S.loadPast();
   const roster = S.loadRoster();
-  if (!roster.length) return `<p class="empty">Les joueurs de vos parties seront retenus ici.</p>`;
+  if (!roster.length) return `<p class="empty">Les joueurs de tes parties seront retenus ici.</p>`;
   if (asTable(core)) return habituesTable(core, roster, past);
   return `<ol class="roster-list">${roster
     .map((name) => {
@@ -322,7 +259,7 @@ function partiesTable(core, past) {
         `<span class="rt-p${p.win ? ' win' : ''}">${headHtml(core.headOf(p.name), 'rt-head-ico')}<span class="rt-name">${esc(p.name)}</span> <b class="num">${fmt(p.score)}</b>${delta(p)}</span>`;
       return `<div class="row rt-row" role="row">
         ${cell('rt-date', `<b>${esc(day)}</b><small>${esc(hour)}</small>`)}
-        ${cell('rt-mode', `<b>${isOnlinePast(g) ? 'En ligne' : MODE[g.mode] ?? 'Classique'}</b>${isOnlinePast(g) ? onlineTags(g).replace(/^<span class="pill pg-online">En ligne<\/span>/, '') : ''}<small>objectif ${fmt(g.target)} · ${g.diceCount} dés</small>`)}
+        ${cell('rt-mode', `<b>${isOnlinePast(g) ? 'En ligne' : MODE[g.mode] ?? 'Classique'}</b>${isOnlinePast(g) ? onlineTags(g).replace(/^<span class="pill pg-online">En ligne<\/span>/, '') : ''}<small>objectif ${fmt(g.target)} · ${core.num(g.diceCount)} dés</small>`)}
         ${cell('rt-win', wins.length ? wins.map((p) => `<span class="rt-p win">${core.ico('star', 'win-ico')}<span class="rt-name">${esc(p.name)}</span></span>`).join('') : '–')}
         ${cell('rt-who', ranked.map(who).join(''))}
       </div>`;
@@ -367,13 +304,14 @@ function habituesTable(core, roster, past) {
 
 /* ---------- Fiche d'un profil (GET /api/profiles/:id/stats) ---------- */
 
-const pct = (x) => `${Math.round(x * 100)} %`;
-const one = (x) => x.toLocaleString('fr-FR', { maximumFractionDigits: 1 });
+// (chiffres venus du serveur : toujours forcés en nombres avant d'entrer dans la page)
+const pct = (x) => `${Math.round((Number(x) || 0) * 100)} %`;
+const one = (x) => (Number(x) || 0).toLocaleString('fr-FR', { maximumFractionDigits: 1 });
 
 /** Courbe des trophées : polyligne sur les valeurs après chaque partie notée. */
 function curve(history, core) {
   if (history.length < 2) return '';
-  const v = history.map((h) => h.after);
+  const v = history.map((h) => core.num(h.after));
   const lo = Math.min(...v);
   const hi = Math.max(...v);
   const span = Math.max(1, hi - lo);
@@ -391,21 +329,21 @@ function curve(history, core) {
 
 /** Sections de statistiques d'une fiche (GET /api/profiles/:id/stats), pour la page profil. */
 export function statsHtml(core, d) {
-  const { esc, fmt, plural } = core;
+  const { esc, fmt, plural, num } = core;
   const st = d.style;
   const tile = (v, label) => `<li class="pf-tile"><b class="num">${v}</b><span>${label}</span></li>`;
-  const streak = d.streak && d.streak.n >= 2 ? `${d.streak.n} ${d.streak.win ? 'victoires' : 'défaites'} d’affilée` : '';
-  const form = d.form.length
+  const streak = d.streak && d.streak.n >= 2 ? `${num(d.streak.n)} ${d.streak.win ? 'victoires' : 'défaites'} d’affilée` : '';
+  const form = d.form?.length
     ? `<section class="pf-sec"><h3 class="pf-h">Forme</h3><ol class="pf-form" aria-label="Dix dernières parties, de la plus ancienne à la plus récente">${d.form
-        .map((r) => `<li class="${r === 'V' ? 'win' : 'loss'}" title="${r === 'V' ? 'Victoire' : 'Défaite'}">${r}</li>`)
+        .map((r) => `<li class="${r === 'V' ? 'win' : 'loss'}" title="${r === 'V' ? 'Victoire' : 'Défaite'}">${r === 'V' ? 'V' : 'D'}</li>`)
         .join('')}</ol>${streak ? `<p class="hint">${streak}</p>` : ''}</section>`
     : '';
   // jauge Prudent ↔ Téméraire : dés encore en main au moment d'encaisser (4 → prudent, 1 → téméraire)
-  const risk = st ? Math.max(0, Math.min(1, (4 - st.leftAtBank) / 3)) : 0;
+  const risk = st ? Math.max(0, Math.min(1, (4 - num(st.leftAtBank)) / 3)) : 0;
   const style = st
     ? `<section class="pf-sec pf-style"><h3 class="pf-h">Manière de jouer</h3>
         ${st.style ? `<p class="pf-style-name">${esc(st.style.label)}</p><p class="pf-style-line">${esc(st.style.line)}</p>` : ''}
-        ${st.style?.tags.length ? `<p class="pf-tags">${st.style.tags.map((t) => `<span class="chip">${esc(t)}</span>`).join('')}</p>` : ''}
+        ${st.style?.tags?.length ? `<p class="pf-tags">${st.style.tags.map((t) => `<span class="chip">${esc(t)}</span>`).join('')}</p>` : ''}
         <div class="pf-gauge" role="img" aria-label="Prise de risque : ${Math.round(risk * 100)} sur 100"><span>Prudent</span><i style="--at:${risk}"></i><span>Téméraire</span></div>
         <ul class="pf-tiles">
           ${tile(fmt(st.perTurn), 'points par tour')}
@@ -423,17 +361,17 @@ export function statsHtml(core, d) {
   const oral =
     o && o.tdb + o.tdbHit + o.fion + o.fionHit + o.fionWrong > 0
       ? `<section class="pf-sec pf-oral"><h3 class="pf-h">Règles orales</h3><ul class="list pf-orals">
-        <li class="row"><span class="row-main"><b>Trou de bite</b><small>dit le premier · subi sur son lancer</small></span><span class="row-end num pf-o"><b class="up">${o.tdb}</b> · <b class="down">${o.tdbHit}</b></span></li>
-        <li class="row"><span class="row-main"><b>Fion</b><small>dit le premier · subi · crié à tort</small></span><span class="row-end num pf-o"><b class="up">${o.fion}</b> · <b class="down">${o.fionHit}</b> · <b class="down">${o.fionWrong}</b></span></li>
+        <li class="row"><span class="row-main"><b>Trou de bite</b><small>dit le premier · subi sur son lancer</small></span><span class="row-end num pf-o"><b class="up">${num(o.tdb)}</b> · <b class="down">${num(o.tdbHit)}</b></span></li>
+        <li class="row"><span class="row-main"><b>Fion</b><small>dit le premier · subi · crié à tort</small></span><span class="row-end num pf-o"><b class="up">${num(o.fion)}</b> · <b class="down">${num(o.fionHit)}</b> · <b class="down">${num(o.fionWrong)}</b></span></li>
       </ul>${o.tdb + o.fion >= 3 ? `<p class="hint">${o.tdb + o.fion >= o.tdbHit + o.fionHit ? 'Bonne oreille : souvent le premier à crier.' : 'Se fait souvent prendre de vitesse.'}</p>` : ''}</section>`
       : st
         ? `<section class="pf-sec pf-oral"><h3 class="pf-h">Règles orales</h3><p class="hint">Aucun « Trou de bite » ni « Fion » encore compté (depuis cette version).</p></section>`
         : '';
-  const rivals = d.rivals.length
+  const rivals = d.rivals?.length
     ? `<section class="pf-sec"><h3 class="pf-h">Adversaires</h3><ul class="list pf-rivals">${d.rivals
         .map(
           (o) => `<li class="row"><span class="row-main">${o.bot ? core.ico('bot', 'pf-bot') : headHtml(core.headOf(o.name), 'pf-rhead')}${esc(o.name)}<small>${plural(o.games, 'partie')}</small></span>
-          <span class="row-end pf-h2h num"><b class="${o.won > o.lost ? 'up' : o.won < o.lost ? 'down' : ''}">${o.won} – ${o.lost}</b></span></li>`
+          <span class="row-end pf-h2h num"><b class="${o.won > o.lost ? 'up' : o.won < o.lost ? 'down' : ''}">${num(o.won)} – ${num(o.lost)}</b></span></li>`
         )
         .join('')}</ul><p class="hint">Devant / derrière l’adversaire, partie par partie.</p></section>`
     : '';
@@ -445,7 +383,7 @@ export function statsHtml(core, d) {
       ${tile(fmt(d.bestScore), 'meilleur score')}
     </ul>
     ${form}${style}${oral}${rivals}
-    ${d.modes.powers ? `<p class="hint pf-modes">${plural(d.modes.classic, 'partie')} classique${d.modes.classic > 1 ? 's' : ''} · ${d.modes.powers} avec pouvoirs</p>` : ''}`;
+    ${d.modes?.powers ? `<p class="hint pf-modes">${plural(d.modes.classic, 'partie')} classique${d.modes.classic > 1 ? 's' : ''} · ${num(d.modes.powers)} avec pouvoirs</p>` : ''}`;
 }
 
 export function render(_game, core, arg) {
@@ -515,7 +453,6 @@ function restoreBack(el) {
    passait masquée dès qu'elle sortait du panneau, puis revenait vide un moment. */
 let offIO = null;
 export function after(el, _core, arg) {
-  liveShine(true);
   pruneShared();
   if (arg?.back) {
     arg.back = false;
@@ -559,31 +496,6 @@ export const actions = {
   'rank-clear-past': (_el, core) => {
     S.clearPast();
     core.refreshPane('classement');
-  },
-  'rank-del': (el, core) => {
-    const p = core.profiles.get(el.dataset.id);
-    if (!p) return;
-    core.openModal(
-      `<h2 class="sheet-title">Supprimer ${core.esc(p.name)} ?</h2>
-      <p class="sheet-text">Ses ${core.fmt(p.trophies ?? 0)} trophées et ses statistiques quittent le classement, pour tous les appareils. Les parties déjà jouées restent dans l'historique.</p>
-      <div class="sheet-actions row-2">
-        <button class="btn btn-secondary" type="button" data-act="rank-back">Garder</button>
-        <button class="btn btn-danger" type="button" data-act="rank-del-yes" data-id="${core.esc(p.id)}">Supprimer</button>
-      </div>`,
-      'confirm'
-    );
-  },
-  'rank-back': (_el, core) => {
-    core.closeModal();
-    core.openPane?.('classement');
-  },
-  'rank-del-yes': async (el, core) => {
-    const name = core.profiles.get(el.dataset.id)?.name ?? '';
-    const r = await core.profiles.remove(el.dataset.id);
-    if (name) S.forgetPlayer(name);
-    core.closeModal();
-    core.openPane?.('classement');
-    core.toast(r?.ok ? `${name} supprimé du classement` : 'Suppression impossible hors ligne', { tone: r?.ok ? '' : 'bad', now: true });
   },
   'rank-forget': (el, core) => {
     S.forgetPlayer(el.dataset.name);

@@ -143,12 +143,62 @@ test('les fonctions ne modifient pas l’état reçu', () => {
   assert.equal(JSON.stringify(s), before);
 });
 
-test('revanche : mêmes joueurs, premier joueur suivant', () => {
+test('revanche : mêmes joueurs ; sans gagnant, le joueur suivant commence', () => {
   let s = G.newGame({ names: ['A', 'B'], target: 1500, starter: 1 });
   const r = G.rematch(s);
   assert.equal(r.starter, 0);
   assert.deepEqual(r.players.map((p) => p.name), ['A', 'B']);
   assert.equal(r.players[0].score, 0);
+});
+
+test('revanche : le gagnant commence, quel que soit le nombre de joueurs ; égalité : rotation', () => {
+  const end = (scores, starter, winners = G.computeWinners(scores.map((score) => ({ score })))) => {
+    const g = G.newGame({ names: scores.map((_, i) => `J${i}`), starter });
+    return { ...g, phase: 'over', winners };
+  };
+  assert.equal(G.rematch(end([2100, 900], 0)).starter, 0, 'le gagnant recommence s’il commençait déjà');
+  assert.equal(G.rematch(end([900, 2100], 0)).starter, 1);
+  assert.equal(G.rematch(end([900, 1200, 2100, 300], 0)).starter, 2);
+  assert.equal(G.rematch(end([2100, 2100], 0)).starter, 1, 'égalité : le suivant');
+  assert.equal(G.rematch(end([2100, 2100, 100], 2)).starter, 0, 'égalité : le suivant, en boucle');
+  assert.equal(G.rematch(end([100, 200], 1, null)).starter, 0, 'partie arrêtée : le suivant');
+  assert.equal(G.rematch(end([100, 200], 1, [7])).starter, 0, 'gagnant hors table : ignoré');
+  const p = G.rematch({ ...G.newGame({ names: ['A', 'B', 'C'], mode: 'powers', virtual: true }), phase: 'over', winners: [2] });
+  assert.equal(p.starter, 2);
+  assert.equal(p.draft.player, 2, 'Pouvoirs : le gagnant tire aussi le premier');
+});
+
+test('passer aux dés de l’app : seulement tant que rien n’est joué, joueurs et réglages gardés', () => {
+  const s = G.newGame({ names: ['Ana', 'Bert', 'Cid'], starter: 1, target: 3000, diceCount: 5, pids: ['p1'], heads: ['pirate'] });
+  assert.equal(G.canUseAppDice(s), true);
+  const g = G.useAppDice(s, () => 0.5);
+  assert.equal(g.virtual, true);
+  assert.equal(g.seed, 2 ** 31);
+  assert.deepEqual([g.id, g.players, g.target, g.diceCount, g.current], [s.id, s.players, 3000, 5, 1]);
+  assert.equal(G.rollDice(g).turn.roll.length, 5);
+  assert.equal(s.virtual, undefined, 'l’état d’avant ne bouge pas : Annuler le rend');
+  for (const played of [G.addDie(s, 1), G.farkle(s), G.bank(G.addDie(s, 1)), G.keepAndReroll(G.addDie(s, 1)), g, { ...s, campaign: {} }, { ...s, phase: 'over' }]) {
+    assert.equal(G.canUseAppDice(played), false);
+    assert.equal(G.useAppDice(played), played);
+  }
+});
+
+test('état reçu : plus rien qui puisse sortir d’un texte ou d’un attribut, hors des noms ; sain : rendu tel quel', () => {
+  const s = G.bank(G.addDie(G.newGame({ names: ['<b>Ana</b>', 'Bert'], mode: 'classic' }), 1));
+  assert.equal(G.tidy(s), s);
+  assert.equal(G.tidy(null), null);
+  const bad = '"><img src=x onerror=alert(1)>';
+  const evil = { ...s, target: bad, round: bad, turn: { ...s.turn, points: bad, roll: [{ c: bad, v: bad }], [bad]: 1 }, players: s.players.map((p) => ({ ...p, score: bad, bot: bad, powers: [{ id: bad, c: bad }] })), log: [{ t: bad }] };
+  const clean = G.tidy(evil);
+  const { players } = clean;
+  const walk = (v, key) => {
+    if (typeof v === 'string') return key === 'name' || assert.doesNotMatch(v, /[<>&"'`]/);
+    if (v && typeof v === 'object') for (const k of Object.keys(v)) (assert.doesNotMatch(k, /[<>&"'`]/), walk(v[k], Array.isArray(v) ? key : k));
+  };
+  walk(clean);
+  assert.equal(players[0].name, '<b>Ana</b>', 'les noms restent, échappés à l’affichage');
+  assert.equal(evil.target, bad, 'l’état reçu n’est pas modifié');
+  assert.equal(G.tidy(evil), clean, 'calculé une fois');
 });
 
 test('journal des tours', () => {

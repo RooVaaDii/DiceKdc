@@ -149,7 +149,7 @@ async function main() {
   // rien n'a touché la partie : rev toujours 1 (un nouvel appareil le voit, un coup en rev 1 passe)
   const D = device('zz-appareil-D');
   const sD = await D.next((m) => m.type === 'state', 5000);
-  ok(sD?.rev === 1 && sD.game?.id === game.id && sD.canUndo === true, 'rev inchangé après les provocations (snapshot rev 1)', { rev: sD?.rev, canUndo: sD?.canUndo });
+  ok(sD?.rev === 1 && sD.game?.id === game.id && sD.canUndo === false, 'rev inchangé après les provocations (snapshot rev 1)', { rev: sD?.rev, canUndo: sD?.canUndo });
   const over = { ...game, phase: 'over', winners: [0] };
   const s2 = B.next((m) => m.type === 'state' && m.op === 'act');
   A.send({ type: 'act', rev: 1, game: over, by: A.by });
@@ -168,8 +168,9 @@ async function main() {
   r = await taunt(A, all, 'tremble', QUIET);
   ok(r.every((m) => m === null), 'plus de partie (reset) : ignorée');
   const s4 = B.next((m) => m.type === 'state' && m.op === 'act');
-  A.send({ type: 'act', rev: 3, game: { ...game, phase: 'draft' }, by: A.by });
-  await s4;
+  A.send({ type: 'act', rev: 3, game: G.newGame({ names: ['Romain', 'Mathurin'], mode: 'powers', target: 3000 }), by: A.by });
+  const s4m = await s4;
+  ok(s4m?.game?.phase === 'draft' && !s4m.rejected, 'partie Pouvoirs posée (phase draft)', s4m && { phase: s4m.game?.phase, rejected: s4m.rejected });
   r = await taunt(A, all, 'tremble', QUIET);
   ok(r.every((m) => m === null), 'phase draft : ignorée');
 

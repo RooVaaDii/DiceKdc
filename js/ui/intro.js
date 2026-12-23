@@ -7,6 +7,7 @@
 //   introBusyUntil()   fin de l'annonce (ms) : les bots attendent
 
 import { headHtml, defaultHead } from '../heads.js';
+import { tidy } from '../game.js';
 import { LYS } from './art.js';
 
 const MS = 2400;
@@ -119,7 +120,8 @@ function close() {
 const fighter = (p, i, n) =>
   `<div class="in-p${n === 2 ? (i ? ' r' : ' l') : ''}" style="--i:${i}">${headHtml(p.head || defaultHead(p.name), 'in-head')}</div>`;
 
-export function playIntro(game) {
+export function playIntro(state) {
+  const game = tidy(state);
   if (!game || game.campaign || (game.players?.length ?? 0) < 2 || reduced()) return;
   close();
   const ps = game.players;

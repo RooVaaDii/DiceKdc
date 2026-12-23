@@ -197,11 +197,22 @@ export function choosePlace(state, k, rng = Math.random) {
     while (offers.length < 2 && pool.length) offers.push(pool.splice(Math.floor(rng() * pool.length), 1)[0]);
     kc.node = { place, relics: offers, gold: 25 };
     kc.screen = 'treasure';
-  } else if (place === 'tavern') {
-    const owned = s.players.flatMap((p) => (p.powers ?? []).map((x) => x.id));
-    kc.node = { place, shop: drawPowers(3, [...POWER_IDS.filter((id) => POWERS[id].kind === 'steal'), ...owned], rng), bought: [] };
-    kc.screen = 'tavern';
-  }
+  } else if (place === 'tavern') openTavern(s, rng);
+  return s;
+}
+
+function openTavern(s, rng) {
+  const c = s.campaign;
+  const owned = s.players.flatMap((p) => (p.powers ?? []).map((x) => x.id));
+  c.node = { place: 'tavern', shop: drawPowers(3, [...POWER_IDS.filter((id) => POWERS[id].kind === 'steal'), ...owned], rng), bought: [] };
+  c.screen = 'tavern';
+}
+
+/** Halte après une défaite contre un boss : une taverne hors de la route, où le barbier offre une cicatrice. */
+function openHalt(s, rng) {
+  openTavern(s, rng);
+  Object.assign(s.campaign.node, { halt: true, rested: true }); // la retraite a déjà rendu tous les cœurs
+  s.last = { type: 'halt' };
   return s;
 }
 
@@ -612,7 +623,7 @@ function checkEnd(s, rng) {
     return true;
   }
   if (!alive(c).length) {
-    loseFight(s);
+    loseFight(s, rng);
     return true;
   }
   return false;
@@ -717,18 +728,7 @@ function winFight(s, rng) {
     h.xp += xp;
   });
   const deaths = bury(s);
-  const queue = [];
-  c.heroes.forEach((h, i) => {
-    if (deaths.includes(i)) return;
-    while (levelOf(h.xp) > h.level) {
-      h.level++;
-      h.hearts = Math.min(maxHearts(c, h), h.hearts + 1);
-      const opts = D.CLASSES[h.cls].talents.filter((t) => !h.talents.includes(t));
-      const two = [];
-      while (two.length < 2 && opts.length) two.push(opts.splice(Math.floor(rng() * opts.length), 1)[0]);
-      if (two.length) queue.push({ k: 'talent', hero: i, opts: two, level: h.level });
-    }
-  });
+  const queue = levelUps(s, deaths, rng);
   if (sp.dice) c.heroes.forEach((_, i) => !deaths.includes(i) && queue.push({ k: 'dice', hero: i }));
   if (sp.relic) {
     const pool = relicPool(c);
@@ -736,7 +736,7 @@ function winFight(s, rng) {
     while (offers.length < 3 && pool.length) offers.push(pool.splice(Math.floor(rng() * pool.length), 1)[0]);
     if (offers.length) queue.push({ k: 'relic', offers });
   }
-  deaths.forEach((i) => queue.unshift({ k: 'heir', hero: i }));
+  queue.unshift(...heirs(s, deaths));
   const e = D.ENEMIES[f.enemy];
   const broken = tier === 'boss' ? (D.SEAL_OF_BOSS[f.enemy] ?? []).filter((x) => !c.broken.includes(x)) : [];
   c.broken.push(...broken);
@@ -755,7 +755,37 @@ function winFight(s, rng) {
   s.last = { type: 'victory', enemy: f.enemy, tier };
 }
 
-/** Héros à 3 cicatrices : ils meurent ; un héritier (niveau 1) reprendra leurs dés pipés. */
+/** Niveaux gagnés (sauf les morts du combat) : un choix de talent par niveau, tiré au moment de l'écran. */
+function levelUps(s, deaths, rng) {
+  const c = s.campaign;
+  const queue = [];
+  c.heroes.forEach((h, i) => {
+    if (deaths.includes(i)) return;
+    let left = D.CLASSES[h.cls].talents.length - h.talents.length;
+    while (levelOf(h.xp) > h.level) {
+      h.level++;
+      h.hearts = Math.min(maxHearts(c, h), h.hearts + 1);
+      if (left-- > 0) queue.push({ k: 'talent', hero: i, opts: talentOffers(h, rng), level: h.level }); // opts : lu tel quel par les anciennes versions à la même table
+    }
+  });
+  return queue;
+}
+
+/** Héritiers à choisir (tous d'abord : un héros sans classe n'a pas d'autre écran), puis les talents de leurs niveaux. */
+const heirs = (s, deaths) => [
+  ...deaths.map((i) => ({ k: 'heir', hero: i })),
+  ...deaths.flatMap((i) => Array.from({ length: s.campaign.heroes[i].level - 1 }, (_, l) => ({ k: 'talent', hero: i, level: l + 2, heir: true }))),
+];
+
+/** Deux talents au hasard parmi ceux que le héros n'a pas. */
+function talentOffers(h, rng) {
+  const opts = D.CLASSES[h.cls].talents.filter((t) => !h.talents.includes(t));
+  const two = [];
+  while (two.length < 2 && opts.length) two.push(opts.splice(Math.floor(rng() * opts.length), 1)[0]);
+  return two;
+}
+
+/** Héros à 3 cicatrices : ils meurent ; un héritier, un niveau plus bas, reprendra leurs dés pipés. */
 function bury(s) {
   const c = s.campaign;
   const out = [];
@@ -764,12 +794,13 @@ function bury(s) {
     out.push(i);
     c.stats.deaths++;
     chron(c, `${s.players[i].name}, ${D.CLASSES[h.cls].name.toLowerCase()} de niveau ${h.level}, meurt de ses blessures. Ses dés pipés passent à son héritier.`);
-    c.heroes[i] = { cls: null, level: 1, xp: 0, hearts: 0, shields: 0, down: false, scars: 0, talents: [], gen: (h.gen ?? 1) + 1, fell: false, heirOf: D.CLASSES[h.cls].name };
+    const level = Math.max(1, h.level - 1);
+    c.heroes[i] = { cls: null, level, xp: D.LEVELS[level], hearts: 0, shields: 0, down: false, scars: 0, talents: [], gen: (h.gen ?? 1) + 1, fell: false, heirOf: D.CLASSES[h.cls].name };
   });
   return out;
 }
 
-function loseFight(s) {
+function loseFight(s, rng) {
   const c = s.campaign;
   const f = c.fight;
   c.stats.retreats++;
@@ -781,15 +812,20 @@ function loseFight(s) {
     h.shields = 0;
   });
   chron(c, `Défaite face ${D.toName(D.ENEMIES[f.enemy].name)}. La compagnie bat en retraite (−${lost} or, une cicatrice chacun).`);
+  // battus par un boss : ce qu'on en a appris, puis une halte avant d'y retourner
+  const halt = f.tier === 'boss';
+  const before = c.heroes.map((h) => ({ level: h.level, xp: h.xp, hearts: h.hearts }));
+  if (halt) c.heroes.forEach((h) => (h.xp += D.HALT.xp));
   const deaths = bury(s);
+  const ups = levelUps(s, deaths, rng);
   c.heroes.forEach((h) => h.cls && (h.hearts = maxHearts(c, h)));
   // retour sur la carte : le même lieu est à refaire
   c.path.pop();
   // fall : le dernier coup reçu par chaque héros, dans l'ordre où ils sont tombés (le dernier a fini le combat)
-  c.spoils = { enemy: f.enemy, tier: f.tier, lost, deaths, rounds: s.round, fall: f.falls ?? [] };
+  c.spoils = { enemy: f.enemy, tier: f.tier, lost, xp: halt ? D.HALT.xp : 0, before, deaths, rounds: s.round, fall: f.falls ?? [] };
   c.fight = null;
-  c.queue = deaths.map((i) => ({ k: 'heir', hero: i }));
-  c.after = 'map';
+  c.queue = [...heirs(s, deaths), ...ups];
+  c.after = halt ? 'halt' : 'map';
   c.screen = 'defeat';
   c.actor = null;
   s.phase = 'camp';
@@ -815,6 +851,7 @@ function nextQueued(s, rng) {
     const after = c.after ?? 'step';
     c.after = null;
     if (after === 'act') return endAct(s);
+    if (after === 'halt') return openHalt(s, rng);
     if (after === 'map') {
       c.node = null;
       c.screen = 'map';
@@ -825,7 +862,11 @@ function nextQueued(s, rng) {
   }
   c.actor = q.hero ?? null;
   if (q.k === 'talent') {
-    c.pending = { k: 'talent', opts: q.opts, level: q.level };
+    // tirés à la victoire ; retirés si l'un d'eux a été appris depuis (deux niveaux d'un coup), ou pour un héritier
+    const h = c.heroes[q.hero];
+    const opts = q.opts?.length && !q.opts.some((t) => h.talents.includes(t)) ? q.opts : talentOffers(h, rng);
+    if (!opts.length) return nextQueued(s, rng);
+    c.pending = { k: 'talent', opts, level: q.level, ...(q.heir ? { heir: true } : {}) };
     c.screen = 'talent';
   } else if (q.k === 'dice') {
     const owned = s.players[q.hero].powers.map((p) => p.id);
@@ -877,7 +918,8 @@ export function chooseTalent(state, id, rng = Math.random) {
   const h = s.campaign.heroes[s.campaign.actor];
   h.talents.push(id);
   if (D.TALENTS[id].fx.hearts) h.hearts = Math.min(maxHearts(s.campaign, h), h.hearts + D.TALENTS[id].fx.hearts);
-  chron(s.campaign, `${s.players[s.campaign.actor].name} atteint le niveau ${h.level} : ${D.TALENTS[id].name}.`);
+  const who = s.players[s.campaign.actor].name;
+  chron(s.campaign, c.pending.heir ? `L’héritier de ${who} a appris ${D.TALENTS[id].name}.` : `${who} atteint le niveau ${c.pending.level ?? h.level} : ${D.TALENTS[id].name}.`);
   return nextQueued(s, rng);
 }
 
@@ -1024,13 +1066,17 @@ export function tavernPotion(state) {
   return s;
 }
 
+/** Prix du barbier : la première cicatrice d'une halte est offerte. */
+export const scarPrice = (state) => (D.HALT.scar && state.campaign.node?.halt && !state.campaign.node.sewn ? 0 : D.PRICES.scar);
+
 /** Taverne : un barbier-chirurgien efface une cicatrice. */
 export function tavernScar(state, i) {
   const c = state.campaign;
-  if (!isTavern(state) || c.gold < D.PRICES.scar || !(c.heroes[i]?.scars > 0)) return state;
+  if (!isTavern(state) || c.gold < scarPrice(state) || !(c.heroes[i]?.scars > 0)) return state;
   const s = clone(state);
   const h = s.campaign.heroes[i];
-  s.campaign.gold -= D.PRICES.scar;
+  s.campaign.gold -= scarPrice(state);
+  if (s.campaign.node.halt) s.campaign.node.sewn = true;
   h.scars--;
   h.hearts = Math.min(maxHearts(s.campaign, h), h.hearts + 1);
   chron(s.campaign, `Le barbier recoud ${s.players[i].name} : une cicatrice de moins.`);
@@ -1057,7 +1103,11 @@ export function leave(state) {
   if (state.phase !== 'camp' || !['tavern', 'event'].includes(c?.screen)) return state;
   if (c.screen === 'event' && !c.node.result) return state;
   const s = clone(state);
-  nextStep(s);
+  // la halte n'est pas une étape : on retourne devant le même boss
+  if (s.campaign.node?.halt) {
+    s.campaign.node = null;
+    s.campaign.screen = 'map';
+  } else nextStep(s);
   s.last = { type: 'leave' };
   return s;
 }

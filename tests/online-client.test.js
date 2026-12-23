@@ -82,13 +82,15 @@ function memStore(seed = null) {
 }
 
 /** Une app : client branché sur les faux. */
-function makeClient({ clock = fakeClock(), sockets = fakeSockets(), store = memStore(), pid = 'p1', fetch, offline = () => false } = {}) {
+function makeClient({ clock = fakeClock(), sockets = fakeSockets(), store = memStore(), pid = 'p1', key = null, claim, fetch, offline = () => false } = {}) {
   const changes = [];
   const results = [];
   let updates = 0;
   const o = new Online({
     onChange: (kind) => changes.push(kind),
     getPid: () => pid,
+    getKey: () => key,
+    ...(claim ? { claim } : {}),
     onResult: (r) => results.push(r),
     WebSocket: sockets.FakeWS,
     fetch: fetch ?? (async () => ({ ok: false })),
@@ -126,9 +128,9 @@ const PLAYERS = [
   { pid: 'p2', name: 'Mathurin', head: 'moine', look: null, trophies: 455 },
 ];
 
-function state(clock, { rev, phase = MATCH.playing, game = null, you = 0, deadline = 30_000, gone = [null, null], strikes = [0, 0] }) {
+function state(clock, { rev, phase = MATCH.playing, game = null, you = 0, deadline = 30_000, gone = [null, null], strikes = [0, 0], fion }) {
   const now = clock.now() + SERVER_AHEAD;
-  return { t: 'state', rev, phase, game, you, players: PLAYERS, deadline: deadline == null ? null : now + deadline, now, gone, strikes };
+  return { t: 'state', rev, phase, game, you, players: PLAYERS, deadline: deadline == null ? null : now + deadline, now, gone, strikes, ...(fion ? { fion } : {}) };
 }
 
 /** Jusqu'à « adversaire trouvé » : file, puis found, connexion au duel ouverte. */
@@ -720,7 +722,7 @@ test('niveau de l’adversaire : celui de found reste après state (sans level),
   assert.equal(o.foe.level, 30);
 });
 
-/* ---------- PROTO 2 : Fion en ligne, provocations ---------- */
+/* ---------- PROTO 2 et 3 : Fion en ligne (fenêtre du serveur), provocations ---------- */
 
 /** Trois dés relancés (une paire de 2 : Fion possible), au tour de `current`. */
 function threeLeft(g, values = [2, 2, 6]) {
@@ -734,6 +736,67 @@ function threeLeft(g, values = [2, 2, 6]) {
   return s;
 }
 
+/** Fenêtre annoncée après un lancer de 3 dés : ouverte 2 500 ms après, pendant 2 000 ms. */
+const WINDOW = { in: 2500, for: 2000 };
+
+test('Fion : fenêtre { in, for } en heures locales, redessin à l’ouverture et à la fermeture, lanceur retenu', () => {
+  const c = makeClient();
+  const { m, game } = toPlaying(c, publicGame(0)); // mon tour
+  const at = c.clock.now();
+  m.push(state(c.clock, { rev: 3, game: threeLeft(game, [2, 5, 6]), fion: WINDOW }));
+  assert.deepEqual(c.o.game.online, { match: MATCH_ID, seat: 0, fion: { openAt: at + 2500, closeAt: at + 4500 } });
+  assert.equal(c.o.canFion(), false, 'pas encore ouverte');
+  assert.equal(c.o.fionWait(), true);
+  assert.equal(c.o.intent('fion'), false);
+  // avant la fermeture : choisir un dé, oui ; garder, relancer, encaisser, non
+  assert.equal(c.o.intent('toggle', 4), true);
+  assert.ok(c.o.game.online.fion, 'le dé choisi garde la fenêtre');
+  for (const a of ['keep', 'bank', 'farkle']) assert.equal(c.o.intent(a), false, a);
+
+  c.clock.tick(2499);
+  assert.equal(c.changes.includes('fion-open'), false);
+  c.clock.tick(1);
+  assert.equal(c.changes.at(-1), 'fion-open');
+  assert.equal(c.o.canFion(), true, 'ouverte, même avec un dé choisi');
+  // le même lancer redit par le serveur (dé choisi) : mêmes heures, pas de second redessin
+  const picked = threeLeft(game, [2, 5, 6]);
+  picked.turn.selection = [{ c: 4, v: 5 }];
+  m.push(state(c.clock, { rev: 4, game: picked, fion: { in: 30, for: 1990 } }));
+  assert.equal(c.o.game.online.fion.closeAt, at + 4500);
+  c.clock.tick(1999);
+  assert.equal(c.o.canFion(), true);
+  c.clock.tick(1);
+  assert.equal(c.changes.at(-1), 'fion-close');
+  assert.equal(c.changes.filter((k) => k === 'fion-open').length, 1);
+  assert.equal(c.o.canFion(), false);
+  assert.equal(c.o.intent('bank'), true, 'fenêtre refermée : le jeu reprend');
+});
+
+test('Fion à tort : plus de cri sur ce lancer, de nouveau possible au suivant', () => {
+  const c = makeClient();
+  const { m, game } = toPlaying(c, publicGame(1));
+  const roll = threeLeft(game, [2, 4, 6]);
+  m.push(state(c.clock, { rev: 3, game: roll, fion: { in: 0, for: 2000 } }));
+  assert.equal(c.o.intent('fion'), true);
+  m.push(state(c.clock, { rev: 4, game: G.fionWrong(roll, 0), fion: { in: 0, for: 1900 } }));
+  assert.equal(c.o.game.last.wrong, true);
+  assert.equal(c.o.canFion(), false);
+  const next = threeLeft(game, [3, 3, 6]);
+  next.turn.rolls = 4;
+  m.push(state(c.clock, { rev: 6, game: next, fion: { in: 0, for: 2000 } }));
+  assert.equal(c.o.canFion(), true);
+});
+
+test('la clé d’appareil part dans `hello`, nulle part ailleurs', () => {
+  const key = 'ab'.repeat(32);
+  const c = makeClient({ key });
+  const { lobby, m } = toPlaying(c);
+  assert.deepEqual(lobby.sent[0], { t: 'hello', proto: PROTO, pid: 'p1', key });
+  assert.ok(!lobby.url.includes(key) && !m.url.includes(key));
+  assert.ok(!JSON.stringify(m.sent).includes(key));
+  assert.ok(!JSON.stringify(c.store.box.value).includes(key));
+});
+
 test('Fion : parti hors de son tour (les deux places), une seule fois, sans rien appliquer sur place', () => {
   const c = makeClient();
   const { m, game } = toPlaying(c, publicGame(1)); // l'adversaire joue
@@ -742,8 +805,9 @@ test('Fion : parti hors de son tour (les deux places), une seule fois, sans rien
   assert.equal(c.o.intent('fion'), false);
 
   const open = threeLeft(game);
-  assert.equal(G.canCallFion(open), true);
   m.push(state(c.clock, { rev: 3, game: open }));
+  assert.equal(c.o.canFion(), false, 'sans fenêtre du serveur, pas de Fion');
+  m.push(state(c.clock, { rev: 3, game: open, fion: { in: 0, for: 2000 } }));
   assert.equal(c.o.canFion(), true);
   const sent0 = m.sent.length;
   assert.equal(c.o.intent('fion'), true);
@@ -761,21 +825,11 @@ test('Fion : parti hors de son tour (les deux places), une seule fois, sans rien
   assert.equal(c.o.late, null);
 });
 
-test('Fion : refusé ici quand G.canCallFion est faux (dé choisi) ou la connexion coupée', () => {
-  const c = makeClient();
-  const { m, game } = toPlaying(c, publicGame(0)); // mon tour
-  const open = threeLeft(game);
-  m.push(state(c.clock, { rev: 3, game: open }));
-  assert.equal(c.o.canFion(), true, 'le lanceur aussi');
-  assert.equal(c.o.intent('toggle', 5), true, 'un dé choisi (le 6) : la fenêtre se ferme');
-  assert.equal(G.canCallFion(c.o.game), false);
-  const sent = m.sent.length;
-  assert.equal(c.o.intent('fion'), false);
-  assert.equal(m.sent.length, sent);
-
+test('Fion : refusé ici quand la connexion est coupée', () => {
   const c2 = makeClient();
   const t2 = toPlaying(c2, publicGame(1));
-  t2.m.push(state(c2.clock, { rev: 3, game: threeLeft(t2.game) }));
+  t2.m.push(state(c2.clock, { rev: 3, game: threeLeft(t2.game), fion: { in: 0, for: 2000 } }));
+  assert.equal(c2.o.canFion(), true);
   t2.m.drop();
   assert.equal(c2.o.canFion(), false, 'connexion coupée');
   assert.equal(c2.o.intent('fion'), false);
@@ -785,7 +839,7 @@ test('Fion : course perdue (state de l’autre puis `no`) : « trop tard », san
   const c = makeClient();
   const { m, game } = toPlaying(c, publicGame(1));
   const open = threeLeft(game);
-  m.push(state(c.clock, { rev: 3, game: open }));
+  m.push(state(c.clock, { rev: 3, game: open, fion: { in: 0, for: 2000 } }));
   assert.equal(c.o.intent('fion'), true);
   // l'autre (le lanceur) a touché le premier : son brelan arrive, puis mon refus
   m.push(state(c.clock, { rev: 4, game: G.fion(open, 1) }));
@@ -806,6 +860,83 @@ test('Fion : course perdue (state de l’autre puis `no`) : « trop tard », san
   assert.equal(c.o.busy, false);
   m.push(state(c.clock, { rev: 4, game: G.fion(open, 1) }));
   assert.equal(c.o.game.last.type, 'fion');
+});
+
+test('Fion crié sur une connexion muette, remplacée après 40 s : de nouveau possible aux lancers suivants', () => {
+  const c = makeClient();
+  const { m, game } = toPlaying(c, publicGame(1));
+  m.push(state(c.clock, { rev: 3, game: threeLeft(game), fion: { in: 0, for: 2000 } }));
+  assert.equal(c.o.intent('fion'), true);
+  c.clock.tick(41_000); // rien ne revient, et la connexion ne se ferme pas
+  c.o.reconnectNow();
+  const m2 = c.sockets.last();
+  assert.notEqual(m2, m);
+  assert.equal(c.o.fionOut, false);
+  assert.equal(c.o.busy, false);
+  m2.open();
+  const next = threeLeft(game, [3, 3, 6]);
+  next.turn.rolls = 4;
+  m2.push(state(c.clock, { rev: 7, game: next, fion: { in: 0, for: 2000 } }));
+  assert.equal(c.o.canFion(), true);
+  assert.equal(m2.sent.some((x) => x.t === 'do'), false, 'le cri perdu ne repart pas');
+});
+
+test('connexion muette remplacée : un dé choisi mais pas confirmé revient à l’état du serveur', () => {
+  const c = makeClient();
+  const { game } = toPlaying(c, publicGame(0));
+  c.sockets.last().push(state(c.clock, { rev: 3, game: threeLeft(game) }));
+  assert.equal(c.o.intent('toggle', 5), true);
+  c.clock.tick(41_000);
+  c.o.reconnectNow();
+  assert.equal(c.o.game, c.o.base);
+  assert.equal(c.o.game.turn.selection.length, 0);
+});
+
+test('revanche : pas avant que la note soit enregistrée (second `over`), puis elle part', () => {
+  const c = makeClient();
+  const { m, game } = toPlaying(c);
+  const over = (deltas) => ({ t: 'over', game: { ...game, phase: 'over', winners: [0] }, reason: END.score, winner: 0, deltas, rematchUntil: c.clock.now() + SERVER_AHEAD + T.rematch });
+  m.push(over(null));
+  const n = m.sent.length;
+  assert.equal(c.o.rematch(), false);
+  assert.equal(m.sent.length, n, 'rien n’est envoyé');
+  assert.equal(c.o.rematchBy.size, 0, 'et rien n’est affiché comme demandé');
+  m.push(over([14, -14]));
+  assert.equal(c.o.rematch(), true);
+  assert.deepEqual(m.sent.at(-1), { t: 'rematch' });
+});
+
+const settled = async () => {
+  for (let i = 0; i < 4; i++) await Promise.resolve();
+};
+test('recherche pendant la réclamation du profil : `hello` attend sa fin, ou 2,5 s au plus', async () => {
+  let done;
+  const c = makeClient({ claim: () => new Promise((r) => (done = r)) });
+  assert.equal(c.o.search(), true);
+  assert.equal(c.o.phase, CLIENT.searching, 'l’écran de recherche est déjà là');
+  assert.equal(c.sockets.all.length, 0);
+  done();
+  await settled();
+  assert.equal(c.sockets.all.length, 1);
+  c.clock.tick(3000);
+  assert.equal(c.sockets.all.length, 1, 'une seule connexion');
+  c.o.cancel();
+
+  // réseau lent : on n'attend pas plus
+  c.o.search();
+  c.clock.tick(2499);
+  assert.equal(c.sockets.all.length, 1);
+  c.clock.tick(1);
+  assert.equal(c.sockets.all.length, 2);
+  c.o.cancel();
+
+  // annulée pendant l'attente : rien ne part
+  c.o.search();
+  c.o.cancel();
+  done();
+  await settled();
+  c.clock.tick(5000);
+  assert.equal(c.sockets.all.length, 2);
 });
 
 test('provocations : envoyée, délai T.taunt côté client, reçue (les deux places), messages faux ignorés', () => {

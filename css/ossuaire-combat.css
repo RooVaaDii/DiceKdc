@@ -455,7 +455,9 @@ body[data-screen="ossuaire"][data-oss="combat"] #dice-layer { display: block; }
 }
 .oss-cb-actions > .oss-cb-best.btn { flex-direction: column; }
 .oss-cb-actions > .oss-cb-best .icon { width: 18px; height: 18px; }
-.oss-cb-actions > .oss-cb-bank { flex: 1.45 1 0; font-size: clamp(15px, 4.6vw, 19px); white-space: nowrap; overflow: hidden; }
+/* --n : longueur du libellé ; à cinq chiffres et plus, il rapetisse pour tenir dans le bouton */
+.oss-combat .oss-cb-actions { container-type: inline-size; }
+.oss-cb-actions > .oss-cb-bank { flex: 1.45 1 0; padding-inline: 4px; font-size: clamp(15px, 4.6vw, 19px); font-size: min(clamp(15px, 4.6vw, 19px), calc(80cqi / var(--n, 16))); white-space: nowrap; overflow: hidden; }
 .oss-cb-actions > .oss-cb-reroll { flex: 1 1 0; }
 .oss-cb-actions > .oss-cb-reroll.is-hot:not(:disabled) { --fill: color-mix(in srgb, var(--gold) 30%, transparent); }
 .oss-cb-actions .btn small { max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

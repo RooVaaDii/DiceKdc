@@ -458,7 +458,7 @@ export const EVENTS = {
             },
             {
                 label: 'Faire sonner la cloche',
-                hint: 'Perdez 8 PV max. Gagnez un parchemin de Brutalité (+0,5 mult à chaque tour).',
+                hint: 'Perdez 8 PV max. Gagnez un parchemin de Brutalité (+1 mult de départ à chaque tour).',
                 available: (run) => run.maxHp > 18,
                 apply: (run) => {
                     run.maxHp -= 8;

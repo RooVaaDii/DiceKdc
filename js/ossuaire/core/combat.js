@@ -29,7 +29,10 @@ import { bestSelection, comboLabel, findCombos, scoringPossible, sumCombos } fro
 /** Longueur maximale conservée du journal de combat. */
 const LOG_MAX = 80;
 /** Bonus de mult par point de Brutalité. */
-const BRUTALITE_MULT = 0.5;
+export const BRUTALITE_MULT = 1;
+/** Points de départ par parchemin de Tactique, et Grâces par combat. */
+export const TACTIQUE_POINTS = 200;
+export const TACTIQUE_GRACES = 1;
 /** Multiplicateur d'un dé vitrail ayant marqué, à l'encaissement. */
 const VITRAIL_XMULT = 1.5;
 /** PV perdus sur un Farkle sous la malédiction « Os friables ». */
@@ -171,7 +174,7 @@ function runRelicHooks(run, call) {
 // ───────────────────────────── Dés ─────────────────────────────
 function freshTurn(run) {
     return {
-        points: 0,
+        points: TACTIQUE_POINTS * (run.scrolls?.tactique ?? 0),
         mult: 1 + BRUTALITE_MULT * (run.scrolls?.brutalite ?? 0) + modsOf(run).baseMult,
         xmult: 1,
         combos: [],
@@ -797,7 +800,7 @@ function beginCombat(run, enemy, wager) {
         turn: freshTurn(run),
         turnNumber: 0,
         playerGuard: 0,
-        grace: (run.scrolls?.tactique ?? 0) + Math.max(0, modsOf(run).graceBonus),
+        grace: TACTIQUE_GRACES * (run.scrolls?.tactique ?? 0) + Math.max(0, modsOf(run).graceBonus),
         activeCurses: [],
         pendingCurses: [],
         lastEvents: [],

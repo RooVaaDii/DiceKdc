@@ -9,7 +9,7 @@
 // Chaque fonction rend un nouveau duel, sans toucher à celui reçu.
 import * as G from '../game.js';
 import { gameStats } from '../stats.js';
-import { PLAYERS, TARGET, T, ACTIONS, ANYONE, TAUNTS, MATCH, END, resultId } from './proto.js';
+import { PROTO, PLAYERS, TARGET, T, ACTIONS, ANYONE, TAUNTS, MATCH, END, resultId } from './proto.js';
 
 /** Dés d'un duel (D2). */
 export const DICE = 6;
@@ -26,6 +26,7 @@ export function createMatch({ id, now, seats }, t = T) {
   if (!Array.isArray(seats) || seats.length !== PLAYERS) throw new RangeError('Il faut deux places.');
   return {
     v: 1,
+    proto: PROTO, // protocole du duel (absent : créé avant PROTO 3), voir outdated
     id,
     created: now,
     phase: MATCH.ready,
@@ -44,6 +45,7 @@ export function createMatch({ id, now, seats }, t = T) {
     })),
     game: null,
     deadline: null,
+    fion: null, // fenêtre du « Fion » : { openAt, closeAt, rev, wrong: [false, false] } (voir openFion)
     strikes: both(() => 0),
     gone: both(() => null),
     readyBy: now + t.ready,
@@ -70,8 +72,16 @@ export function publicGame(game) {
 /** Fiche publique d'une place (jamais le jeton). */
 const pubSeat = (s) => ({ pid: s.pid, name: s.name, head: s.head ?? null, look: s.look ?? null, trophies: s.trophies, level: s.level ?? null });
 
+/** Fenêtre du « Fion » vue d'un client : { in, for } en ms à partir de `now`, ou null (aucune, ou refermée). */
+export function fionMsg(m, now) {
+  const f = m.phase === MATCH.playing ? m.fion : null;
+  if (!f || now >= f.closeAt) return null;
+  return { in: Math.max(0, f.openAt - now), for: f.closeAt - Math.max(now, f.openAt) };
+}
+
 /** Message `state` pour la place `seat` (null : spectateur, inutilisé en V1). */
 export function stateMsg(m, seat, now) {
+  const fion = fionMsg(m, now);
   return {
     t: 'state',
     rev: m.rev,
@@ -83,6 +93,7 @@ export function stateMsg(m, seat, now) {
     now,
     gone: [...m.gone],
     strikes: [...m.strikes],
+    ...(fion ? { fion } : {}),
   };
 }
 
@@ -125,6 +136,7 @@ function start(m, now, rnd, t) {
 function play(m, now, t) {
   m.phase = MATCH.playing;
   m.deadline = now + t.decide;
+  m.fion = null;
   m.strikes = both(() => 0);
   m.over = null;
   m.rematch = both(() => false);
@@ -137,6 +149,7 @@ function end(m, reason, winner, now, t, loser = null) {
   const cancel = reason === END.cancel;
   m.phase = cancel ? MATCH.cancelled : MATCH.over;
   m.deadline = null;
+  m.fion = null;
   m.over = {
     reason,
     winner,
@@ -147,7 +160,23 @@ function end(m, reason, winner, now, t, loser = null) {
   m.rematch = both(() => false);
   m.endedAt = now;
   m.sweepAt = now + (cancel ? 0 : t.rematch) + t.sweep;
+  // la note part aussitôt ; si l'objet s'arrête avant la réponse, l'alarme la renvoie (noted efface cette heure)
+  if (!cancel) m.retryAt = now + t.retry;
   m.rev++;
+}
+
+/**
+ * Une app de protocole `proto` revient dans ce duel, commencé avec elle avant une mise à jour du serveur : elle ne peut
+ * plus y jouer (« update »). Seulement si le duel est lui-même de ce protocole : sinon, se dire vieux suffirait à
+ * annuler un duel mal engagé.
+ */
+export const outdated = (m, proto) => (m.phase === MATCH.ready || m.phase === MATCH.playing) && proto < PROTO && proto === (m.proto ?? 2);
+
+/** Duel annulé par une mise à jour (outdated) : personne ne perd, rien n'est noté. */
+export function cancel(m, now, t = T) {
+  const x = clone(m);
+  end(x, END.cancel, null, now, t);
+  return x;
 }
 
 // Fin par le score (le moteur a fini la partie) : un seul gagnant, ou égalité (null).
@@ -179,20 +208,36 @@ export function ready(m, seat, now, rnd, t = T) {
 const no = (m, why) => ({ ok: false, m, why });
 
 /**
+ * Fenêtre du « Fion » après un lancer de 3 dés, paire ou non (sinon null). `rev` : celui des clients qui ont vu ce
+ * lancer ; un cri envoyé avec un rev de là jusqu'à l'actuel est recevable (le lanceur a pu choisir un dé entre-temps).
+ */
+function openFion(m, now, t) {
+  const turn = m.game.turn;
+  if (turn.diceLeft !== 3 || turn.roll?.length !== 3) return null;
+  return { openAt: now + t.fionIn, closeAt: now + t.fionIn + t.fionFor, rev: m.rev, wrong: both(() => false) };
+}
+
+/** La partie sans les dés choisis : le moteur juge un « Fion » comme si rien n'avait été touché. */
+const untouched = (g) => (g.turn.selection.length ? { ...g, turn: { ...g.turn, selection: [] } } : g);
+
+/**
  * `do` : une intention du joueur. Refusée si ce n'est pas sa partie, son tour (sauf ANYONE : « Fion », permis aux deux
  * places), le bon `rev`, une action connue, ou si le moteur ne bouge pas (coup illégal). `ended` : la partie vient de
  * finir au score.
  *
- * « Fion » (PROTO 2) : recevable seulement quand G.canCallFion (3 dés lancés, rien de choisi), sinon why 'fion'. Le
- * moteur tranche (G.fion). Les deux places peuvent l'envoyer au même `rev` : la première arrivée passe, l'autre est
- * refusée ('rev'), puisque toute intention acceptée fait monter `rev`.
+ * « Fion » (PROTO 3) : recevable seulement pendant la fenêtre ouverte par un lancer de 3 dés (openFion, ANYONE dans
+ * js/online/proto.js) ; le moteur tranche (G.fion). Le premier cri reçu passe : juste, il ferme la fenêtre ; à tort,
+ * son auteur ne peut plus crier, et un cri de l'autre parti avant d'en voir le résultat est refusé ('rev').
  */
 export function act(m, seat, msg, now, rnd, t = T) {
   if (m.phase !== MATCH.playing || !m.game) return no(m, 'phase');
   const a = msg?.a;
   if (seat !== m.game.current && !ANYONE.includes(a)) return no(m, 'turn');
-  if (!msg || msg.rev !== m.rev) return no(m, 'rev');
+  const f = m.fion ?? null; // (duel créé avant PROTO 3 : pas de champ)
+  const late = a === 'fion' && f && Number.isInteger(msg.rev) && msg.rev >= f.rev && msg.rev < m.rev;
+  if (!msg || (msg.rev !== m.rev && !late)) return no(m, 'rev');
   if (!ACTIONS.includes(a)) return no(m, 'action');
+  if (f && now < f.closeAt && (a === 'keep' || a === 'bank' || a === 'farkle')) return no(m, 'fion-wait');
   const g = m.game;
   let from = g;
   let next;
@@ -200,9 +245,9 @@ export function act(m, seat, msg, now, rnd, t = T) {
     from = { ...g, seed: rnd() >>> 0 }; // graine fraîche : le lancer ne dépend d'aucune valeur connue du client
     next = a === 'roll' ? G.rollDice(from) : G.keepAndReroll(from);
   } else if (a === 'fion') {
-    if (!G.canCallFion(g)) return no(m, 'fion');
+    if (!f || now < f.openAt || now >= f.closeAt || f.wrong[seat] || !G.canCallFion(untouched(g))) return no(m, 'fion');
     // graine fraîche dans tous les cas : le lanceur qui a raison relance tous les dés (main chaude)
-    from = { ...g, seed: rnd() >>> 0 };
+    from = { ...untouched(g), seed: rnd() >>> 0 };
     next = G.fion(from, seat);
   } else if (a === 'toggle') {
     if (!Number.isInteger(msg.c)) return no(m, 'die');
@@ -224,7 +269,16 @@ export function act(m, seat, msg, now, rnd, t = T) {
   // L'horloge repart quand des dés sont lancés (lancer, relance, « Fion » juste du lanceur : main chaude) ou que le
   // tour change. « Fion » à tort de l'adversaire (−500, le lanceur continue) : l'échéance du lanceur ne bouge pas.
   const threw = a === 'roll' || a === 'keep' || (a === 'fion' && next.turn.rolls !== g.turn.rolls);
-  if (threw || next.current !== g.current) x.deadline = now + t.decide;
+  if (threw || next.current !== g.current) {
+    x.fion = threw ? openFion(x, now, t) : null;
+    // l'attente du « Fion » ne prend rien sur le temps de décision : il commence à la fermeture de la fenêtre
+    x.deadline = (x.fion?.closeAt ?? now) + t.decide;
+  } else if (a === 'fion') {
+    // crié à tort par l'adversaire : le lanceur garde ses dés choisis, la fenêtre reste ouverte pour lui
+    x.game.turn.selection = clone(g.turn.selection);
+    x.fion.wrong[seat] = true;
+    x.fion.rev = x.rev;
+  }
   if (next.phase === 'over') {
     endByScore(x, now, t);
     return { ok: true, m: x, ended: true };
@@ -264,7 +318,7 @@ export function resign(m, seat, now, t = T) {
 
 /**
  * `rematch` : la place demande la revanche (dans le délai, après une manche jouée). Les deux l'ont demandée :
- * nouvelle partie, l'autre joueur commence (G.rematch), trophées affichés à jour.
+ * nouvelle partie, le gagnant commence (égalité : l'autre joueur, G.rematchStarter), trophées affichés à jour.
  */
 export function askRematch(m, seat, now, rnd, t = T) {
   const o = m.over;
@@ -274,7 +328,8 @@ export function askRematch(m, seat, now, rnd, t = T) {
   x.rematch[seat] = true;
   if (!x.rematch.every(Boolean)) return { m: x, asked: true, started: false };
   x.n++;
-  x.game = G.rematch(x.game, rngOf(rnd));
+  // le gagnant du duel commence, forfait et délai dépassé compris (le moteur, lui, n'y voit pas de gagnant)
+  x.game = G.rematch({ ...x.game, winners: Number.isInteger(o.winner) ? [o.winner] : [] }, rngOf(rnd));
   play(x, now, t);
   x.rev++;
   return { m: x, asked: true, started: true };
@@ -314,6 +369,7 @@ function timeout(m, now, t) {
   g.last = { ...g.last, type: 'timeout' };
   m.game = g;
   m.rev++;
+  m.fion = null;
   m.deadline = now + t.decide;
   if (g.phase === 'over') {
     endByScore(m, now, t);
@@ -352,6 +408,21 @@ export function tick(m, now, t = T) {
   return { m, changed: false, ended: false };
 }
 
+/** La manche est finie, mais Profiles n'a pas encore enregistré son résultat. */
+export const unsaved = (m) => m?.phase === MATCH.over && !!m.over && !m.over.deltas;
+
+/** Heure du ménage (null : pas de fin) : un résultat pas encore enregistré garde le duel T.keep après la fin. */
+export function sweepDue(m, t = T) {
+  if (!m || (m.phase !== MATCH.over && m.phase !== MATCH.cancelled) || m.sweepAt === null) return null;
+  return unsaved(m) ? Math.max(m.sweepAt, m.endedAt + t.keep) : m.sweepAt;
+}
+
+/** Enregistrement raté à `now` : heure du prochain essai, de plus en plus espacé. */
+export function retryLater(m, now, t = T) {
+  const tries = (m.tries ?? 0) + 1;
+  return { ...m, tries, retryAt: now + Math.min(t.retryMax, t.retry * 2 ** Math.min(20, tries - 1)) };
+}
+
 /** Prochaine échéance du duel (ms), pour l'unique alarme de l'objet ; null : aucune. */
 export function nextDue(m, t = T) {
   if (!m) return null;
@@ -361,7 +432,8 @@ export function nextDue(m, t = T) {
     if (m.deadline !== null) at.push(m.deadline);
     for (const g of m.gone) if (g !== null) at.push(g + t.gone);
   }
-  if ((m.phase === MATCH.over || m.phase === MATCH.cancelled) && m.sweepAt !== null) at.push(m.sweepAt);
+  const sweep = sweepDue(m, t);
+  if (sweep !== null) at.push(sweep);
   return at.length ? Math.min(...at) : null;
 }
 
@@ -411,9 +483,11 @@ export function deltasBySeat(m, deltas) {
   return m.seats.map((s) => (Array.isArray(deltas) ? deltas.find((d) => d.pid === s.pid)?.delta ?? 0 : 0));
 }
 
-/** Note reçue : écarts rangés dans `over`, trophées des places mis à jour (revanche). */
+/** Note reçue : écarts rangés dans `over`, trophées des places mis à jour (revanche) ; plus d'essai à refaire. */
 export function noted(m, deltas) {
   const x = clone(m);
+  delete x.retryAt;
+  delete x.tries;
   if (x.over) x.over.deltas = deltasBySeat(m, deltas);
   for (const s of x.seats) {
     const d = Array.isArray(deltas) ? deltas.find((y) => y.pid === s.pid) : null;

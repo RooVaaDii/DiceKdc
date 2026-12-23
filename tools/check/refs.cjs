@@ -1,6 +1,5 @@
 #!/usr/bin/env node
-// Références cassées : chaque fichier cité par la page, les feuilles de style, le code, le manifeste et la
-// liste de précache du service worker doit répondre 200 avec le bon type de contenu.
+// Références cassées : chaque fichier cité par la page, les feuilles de style, le code et le manifeste doit répondre 200 avec le bon type de contenu.
 //
 //   NODE_PATH=…/node_modules PW_CHROME=…/chrome-headless-shell node tools/check/refs.cjs http://127.0.0.1:8799
 //
@@ -8,7 +7,7 @@
 // seule page). Une image ou un script absent ne donne donc ni 404 ni erreur console : seul le type trahit.
 //  1. statique : index.html (src, href), css/*.css (url(), relatifs à la feuille), js/**/*.js hors
 //     js/vendor (imports statiques et dynamiques, new URL(…, import.meta.url), chaînes « img/… »,
-//     « fonts/… », « icons/… »), js/sprites.js (SPRITES), manifest.webmanifest (icônes), sw.js (ASSETS) ;
+//     « fonts/… », « icons/… »), js/sprites.js (SPRITES), manifest.webmanifest (icônes) ; la liste de sw.js est contrôlée sur dist/ (tools/check/dist.mjs) ;
 //  2. à l'exécution (Chromium headless, sans fenêtre) : préparation, panneaux, partie dans l'app avec un
 //     lancer, vrais dés, tirage des pouvoirs, dans les trois dispositions ; chaque réponse image, feuille,
 //     script, police ou manifeste est contrôlée (noms construits à l'exécution compris).
@@ -84,10 +83,6 @@ async function collectStatic() {
   const man = JSON.parse(fs.readFileSync(path.join(ROOT, 'manifest.webmanifest'), 'utf8'));
   for (const i of man.icons ?? []) add(i.src.replace(/^\.?\//, ''), 'manifest.webmanifest');
   if (man.start_url) add(man.start_url.replace(/^\.?\//, '') || 'index.html', 'manifest.webmanifest');
-  // précache
-  const sw = fs.readFileSync(path.join(ROOT, 'sw.js'), 'utf8');
-  const list = JSON.parse(sw.match(/const ASSETS = (\[[\s\S]*?\]);/)[1].replace(/'/g, '"').replace(/,\s*\]/, ']'));
-  for (const p of list) add(p === './' ? '' : p, 'sw.js');
 }
 
 function expectType(p, type) {
@@ -160,8 +155,7 @@ async function checkRuntime() {
         await step(400);
         if (scenario === 'app') {
           await page.evaluate(async () => {
-            const G = await import('/js/game.js');
-            window.__dk.act(G.rollDice);
+            window.__dk.act(window.__dk.G.rollDice);
           });
           await step(3200);
           await page.evaluate(() => document.querySelector('[data-act="game-bareme"]')?.click());

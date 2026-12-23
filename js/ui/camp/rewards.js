@@ -15,6 +15,7 @@ import { enemyCard, classArt, classIcon, relicIcon, sealIcon } from '../camp-art
 import { chestSvg } from '../camp-orn.js';
 import { CONFIRM_TWICE, ckScreen, topBar, playerBand, choiceList, choiceButton, unpick, heroRow, sectionH, chronicle, price, rarityTag } from './kit.js';
 import { chosen, leave, enter, reduced } from './motion.js';
+import { guarded } from './safe.js';
 
 /* ------------------------------------------------------------------ */
 /* Mots                                                               */
@@ -47,15 +48,16 @@ function suiteGuess(g) {
   const c = g.campaign;
   const sp = c.spoils;
   const dead = sp.deaths ?? [];
-  if (!sp.before) return dead.length; // retraite : les héritiers seulement
-  const R = D.SPOILS[sp.tier] ?? {};
+  const heirs = dead.reduce((t, i) => t + c.heroes[i].level, 0); // l'héritier, puis un talent par niveau au-delà du premier
+  if (!sp.before) return heirs;
+  const R = sp.lost == null ? D.SPOILS[sp.tier] ?? {} : {}; // retraite : ni dé pipé ni relique
   const alive = c.heroes.map((_, i) => i).filter((i) => !dead.includes(i));
   const talents = alive.reduce((t, i) => {
     const h = c.heroes[i];
     const pool = D.CLASSES[h.cls]?.talents.length ?? 0;
     return t + (sp.before[i].level - 1 < pool ? Math.max(0, h.level - sp.before[i].level) : 0);
   }, 0);
-  return dead.length + talents + (R.dice ? alive.length : 0) + (R.relic ? 1 : 0);
+  return heirs + talents + (R.dice ? alive.length : 0) + (R.relic ? 1 : 0);
 }
 
 /**
@@ -245,7 +247,7 @@ function powerChoice(id, core, { on = false, act = null, end = '', disabled = fa
 const talentKey = (c) => `talent-${c.id}-${c.actor}-${c.pending?.level}-${c.queue.length}`;
 const relicKey = (c) => `relic-${c.id}-${c.stats.fights}`;
 
-export const screens = {
+export const screens = guarded({
   /** S5 : bilan de victoire. */
   victory(g, core) {
     const c = g.campaign;
@@ -277,7 +279,7 @@ export const screens = {
     );
   },
 
-  /** S6 : bilan de retraite. */
+  /** S6 : bilan de retraite (contre un boss : une halte suit). */
   defeat(g, core) {
     const c = g.campaign;
     const sp = c.spoils;
@@ -303,6 +305,8 @@ export const screens = {
       })
       .join('');
     const goldBefore = c.gold + sp.lost;
+    const halt = c.after === 'halt';
+    const sewable = c.heroes.some((h, i) => h.scars && !(sp.deaths ?? []).includes(i));
     return ckScreen(
       'defeat ck-rw',
       `${topBar(g, core, { k: 'Retraite' })}
@@ -318,8 +322,8 @@ export const screens = {
           ${heroes}
         </div>
       </section>
-      <p class="hint ck-rw-note">À ${D.SCARS_TO_DIE} cicatrices, un héros meurt. La taverne peut en recoudre. Le même combat vous attend sur la carte.</p>
-      <div class="action-bar"><button class="btn btn-primary btn-lg" type="button" data-act="camp-proceed">${c.queue.length ? 'Continuer' : 'Retourner à la carte'}</button></div>`
+      <p class="hint ck-rw-note">À ${D.SCARS_TO_DIE} cicatrices, un héros meurt. ${halt ? `La leçon vaut ${sp.xp} XP à chacun. Une halte s’ouvre avant d’y retourner${sewable ? ' : le barbier y recoud une cicatrice pour rien' : ''}.` : 'La taverne peut en recoudre. Le même combat vous attend sur la carte.'}</p>
+      <div class="action-bar"><button class="btn btn-primary btn-lg" type="button" data-act="camp-proceed">${c.queue.length ? 'Continuer' : halt ? 'Faire halte' : 'Retourner à la carte'}</button></div>`
     );
   },
 
@@ -337,7 +341,7 @@ export const screens = {
     return ckScreen(
       'talent ck-rw',
       `${suiteBar(g, core)}
-      ${playerBand(g, i, core, { sub: `+1 cœur maximum${slotUp ? ', une place de plus pour un dé pipé' : ''}`, end: `niveau ${pd.level}` })}
+      ${playerBand(g, i, core, { sub: pd.heir ? 'Ce que son héritier sait déjà' : `+1 cœur maximum${slotUp ? ', une place de plus pour un dé pipé' : ''}`, end: `niveau ${pd.level}` })}
       <h1 class="ck-rw-ask">${away ? `${name} choisit son talent sur son appareil.` : `Choisissez un talent de ${core.esc(D.CLASSES[h.cls].name.toLowerCase())}`}</h1>
       ${choiceList(key, items, core, { act: 'camp-talent' })}
       <div class="action-bar">${away ? `<button class="btn btn-primary btn-lg" type="button" disabled>En attente de ${name}</button>` : choiceButton(key, items, core, { act: 'camp-talent', idle: 'Choisissez un talent' })}</div>`
@@ -441,7 +445,7 @@ export const screens = {
       <div class="action-bar"><button class="btn btn-primary btn-lg" type="button" data-act="over-new">Fermer</button></div>`
     );
   },
-};
+});
 
 /* ------------------------------------------------------------------ */
 /* Mouvement                                                          */

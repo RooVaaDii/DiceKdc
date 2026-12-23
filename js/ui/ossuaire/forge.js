@@ -2,7 +2,7 @@
 //   - Regraver : toucher une face d'un dé, puis la valeur à graver (1 à 6), puis « Graver » (forgeSetFace).
 //   - Incruster : choisir l'un des traits proposés (forge.traitOffers), puis le dé qui le reçoit, puis
 //     « Incruster » (forgeApplyTrait ; un trait déjà présent est remplacé).
-// Chaque travail coûte plus cher que le précédent (forgePrice, forgeTraitPrice). Rien ne se paie d'un seul
+// Deux gravures par visite, face ou trait (forgeUsesLeft) ; la seconde coûte plus cher (forgePrice, forgeTraitPrice). Rien ne se paie d'un seul
 // toucher : la barre du bas porte l'action prête, ou « Quitter la forge ».
 //
 //   render(ctx)   ctx = { core, s }
@@ -20,6 +20,11 @@ const VALUES = [1, 2, 3, 4, 5, 6];
 const faceWord = (v) => (v === 0 ? 'Joker' : `un ${v}`);
 /** Une face nue (dé d'os du kit : Joker dessiné par le kit), sans trait ni liseré : le bouton porte le libellé. */
 const plainFace = (v) => ossDie({ defId: 'os', value: v }, { size: 'sm' });
+
+/** Gravures qu'il reste ici, dites avant les ateliers. */
+function leftLine(core, left) {
+  return `<p class="oss-rt-forge-left" data-key="left" role="status">${core.esc(left > 0 ? `Encore ${left} gravure${left > 1 ? 's' : ''} dans cette forge, face ou trait.` : 'Plus de gravure ici. La prochaine forge vous en rendra.')}</p>`;
+}
 
 function tabs(ctx, ui) {
   const { core, s } = ctx;
@@ -57,7 +62,7 @@ function faceShop(ctx, ui) {
       </li>`;
     })
     .join('');
-  return `<p class="oss-rt-sec-hint">${core.esc(`Touchez une face, puis la valeur à graver. Prochaine gravure : ${price} or.`)}</p>
+  return `<p class="oss-rt-sec-hint">${core.esc(`Touchez une face, puis la valeur à graver, pour ${price} or.`)}</p>
     <ul class="oss-rt-fdice">${dice}</ul>`;
 }
 
@@ -117,6 +122,20 @@ function traitShop(ctx, ui) {
   return `<ul class="oss-rt-choices">${cards}</ul>${targets}`;
 }
 
+/** Plus de gravure : les six dés tels qu'ils repartent. */
+function diceList(ctx) {
+  const { core, s } = ctx;
+  return `<ul class="oss-rt-fdice">${s.run.dice
+    .map((die) => `<li class="card oss-rt-fdie" data-key="fd-${core.esc(die.uid)}">
+        <div class="oss-rt-fdie-head">
+          <button type="button" class="oss-rt-fdie-name" ${infoAttrs('die', die.uid)}>${core.esc(dieName(die))}</button>
+          ${die.trait ? `<button type="button" class="chip oss-rt-trait-pill" ${infoAttrs('trait', die.trait)}>${art('traitMark', die.trait, { size: 14 })}${core.esc(traitName(die.trait))}</button>` : ''}
+        </div>
+        <div class="oss-rt-pick-die">${dieFaces(die)}</div>
+      </li>`)
+    .join('')}</ul>`;
+}
+
 /** Action prête dans la barre du bas, ou null. */
 function ready(run, ui) {
   if (ui.tab === 'trait') {
@@ -138,10 +157,12 @@ export function render(ctx) {
   ui.tab ??= 'face';
   if (ui.trait && !(run.forge?.traitOffers ?? []).includes(ui.trait)) ui.trait = null;
   const leave = (cls, label = 'Quitter la forge') => `<button type="button" class="btn ${cls} btn-lg" data-act="oss-forge-leave">${label}</button>`;
-  const head = screenHead('La Forge', 'Le forgeron regrave une face ou incruste un trait dans l’os. Chaque travail coûte plus cher que le précédent.');
+  const head = screenHead('La Forge', `Le forgeron regrave une face ou incruste un trait dans l’os : ${R.FORGE_USES} gravures par visite, la seconde plus chère.`);
   if (!run.forge) return routeScreen(ctx, 'forge', head, leave('btn-primary'));
-  const body = `${head}${tabs(ctx, ui)}<div class="oss-rt-forge-body">${ui.tab === 'trait' ? traitShop(ctx, ui) : faceShop(ctx, ui)}</div>`;
-  const job = ready(run, ui);
+  const left = R.forgeUsesLeft(run);
+  const shop = left <= 0 ? diceList(ctx) : `${tabs(ctx, ui)}<div class="oss-rt-forge-body">${ui.tab === 'trait' ? traitShop(ctx, ui) : faceShop(ctx, ui)}</div>`;
+  const body = `${head}${leftLine(core, left)}${shop}`;
+  const job = left > 0 ? ready(run, ui) : null;
   let bar = leave('btn-primary');
   if (job) {
     const poor = run.gold < job.price;

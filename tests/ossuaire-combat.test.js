@@ -1,5 +1,5 @@
 import { beforeAll, describe, expect, it } from './ossuaire-expect.js';
-import { acknowledgeBust, bank, canCommit, checkFarkle, currentIntent, currentRules, holdBest, intentLabel, previewHeld, rollAgain, runEnemyTurn, startCombat, startWager, toggleHold, useRune, } from '../js/ossuaire/core/combat.js';
+import { BRUTALITE_MULT, TACTIQUE_POINTS, acknowledgeBust, bank, canCommit, checkFarkle, currentIntent, currentRules, holdBest, intentLabel, previewHeld, rollAgain, runEnemyTurn, startCombat, startWager, toggleHold, useRune, } from '../js/ossuaire/core/combat.js';
 import { defaultRunMods } from '../js/ossuaire/core/mods.js';
 import { FX_AFFIX, FX_BRITTLE_BIOME, FX_NO_STRAIGHTS_BIOME, affixMap, constDice, die, hold, installFixtures, makeRun } from './ossuaire-fixtures.js';
 beforeAll(installFixtures);
@@ -46,7 +46,7 @@ describe('startCombat', () => {
         expect(c).toMatchObject({ wager: null, banks: 0, phaseShift: null });
         expect(c.phase).toBe('selecting');
         expect(c.turnNumber).toBe(1);
-        expect(c.turn).toMatchObject({ points: 0, mult: 2, xmult: 1, rolls: 1, hotDice: 0, graceUsed: false });
+        expect(c.turn).toMatchObject({ points: 3 * TACTIQUE_POINTS, mult: 1 + 2 * BRUTALITE_MULT, xmult: 1, rolls: 1, hotDice: 0, graceUsed: false });
         expect(c.grace).toBe(3);
     });
     it('les valeurs lancées viennent des faces du dé et sont reproductibles', () => {
@@ -255,12 +255,12 @@ describe('encaissement', () => {
         const plain = fight(AS_CINQ, 'fx_cible', { scrolls: { brutalite: 2, tactique: 0, survie: 0 } });
         hold(plain.run, [0]);
         bank(plain.run);
-        expect(plain.c.lastDamage).toBe(200);
+        expect(plain.c.lastDamage).toBe(100 * (1 + 2 * BRUTALITE_MULT));
         const cursed = fight(AS_CINQ, 'fx_cible', { scrolls: { brutalite: 2, tactique: 0, survie: 0 } });
         cursed.c.activeCurses = ['halfMult'];
         hold(cursed.run, [0]);
         bank(cursed.run);
-        expect(cursed.c.lastDamage).toBe(100);
+        expect(cursed.c.lastDamage).toBe(50 * (1 + 2 * BRUTALITE_MULT));
         expect(cursed.c.lastEvents.some((e) => e.kind === 'curse')).toBe(true);
     });
     it('victoire', () => {

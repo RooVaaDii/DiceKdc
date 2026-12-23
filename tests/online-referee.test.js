@@ -54,7 +54,7 @@ test('intention hors tour, rev périmé, action inconnue, phase : refusées', ()
   assert.equal(doIt(m, 1, 'roll').why, 'turn');
   assert.equal(R.act(m, 0, { t: 'do', rev: m.rev - 1, a: 'roll' }, 2000, rnd).why, 'rev');
   for (const a of ['tdb', 'undo', 'reset', 'rescue', 'playPower', undefined]) assert.equal(doIt(m, 0, a).why, 'action', String(a));
-  // « Fion » est une intention connue (PROTO 2) : ici refusée parce qu'il n'y a pas 3 dés lancés
+  // « Fion » est une intention connue : ici refusée parce qu'il n'y a pas 3 dés lancés
   assert.equal(doIt(m, 0, 'fion').why, 'fion');
   assert.equal(doIt(m, 1, 'fion').why, 'fion', 'hors tour : pas refusé pour le tour, mais pour la règle');
   const before = R.createMatch({ id: 'x', now: 0, seats: seats() });
@@ -127,15 +127,18 @@ test('keep et bank : il faut une sélection qui marque', () => {
 // Intentions aléatoires légales : un sous-ensemble qui marque, puis encaisser ou relancer.
 function randomPlay(m, rand) {
   let guard = 0;
+  let now = 2000;
+  const play = (seat, a, extra) => doIt(m, seat, a, extra, now);
   while (m.phase === MATCH.playing && guard++ < 5000) {
     const g = m.game;
+    if (m.fion) now = Math.max(now, m.fion.closeAt); // la fenêtre du « Fion » passe avant de garder ou d'encaisser
     const seat = g.current;
     if (!g.turn.roll) {
-      m = doIt(m, seat, 'roll').m;
+      m = play(seat, 'roll').m;
       continue;
     }
     if (!G.rollScores(g)) {
-      const r = doIt(m, seat, 'farkle');
+      const r = play(seat, 'farkle');
       assert.equal(r.ok, true, r.why);
       m = r.m;
       continue;
@@ -149,13 +152,13 @@ function randomPlay(m, rand) {
       }
       const pick = subsets[Math.floor(rand() * subsets.length)];
       for (const d of pick) {
-        const r = doIt(m, seat, 'toggle', { c: d.c });
+        const r = play(seat, 'toggle', { c: d.c });
         assert.equal(r.ok, true, r.why);
         m = r.m;
       }
       continue;
     }
-    const r = doIt(m, seat, rand() < 0.45 ? 'bank' : 'keep');
+    const r = play(seat, rand() < 0.45 ? 'bank' : 'keep');
     assert.equal(r.ok, true, r.why);
     m = r.m;
   }
@@ -261,7 +264,7 @@ test('absence : 60 s d\'affilée = forfait ; retour avant : reprise ; les deux a
   assert.equal(r.m.over.loser, 1, 'le premier délai d\'absence échu perd');
 });
 
-test('revanche : les deux dans le délai, après la note, l\'autre commence', () => {
+test('revanche : les deux dans le délai, après la note, le gagnant commence', () => {
   const m = started(1000, 0);
   let over = R.resign(m, 1, 1500).m;
   assert.equal(R.askRematch(over, 0, 1600, rnd).asked, false, 'pas avant la note');
@@ -280,8 +283,8 @@ test('revanche : les deux dans le délai, après la note, l\'autre commence', ()
   assert.equal(two.started, true);
   assert.equal(two.m.phase, MATCH.playing);
   assert.equal(two.m.n, 2);
-  assert.equal(two.m.game.starter, 1);
-  assert.equal(two.m.game.current, 1);
+  assert.equal(two.m.game.starter, 0);
+  assert.equal(two.m.game.current, 0);
   assert.deepEqual(two.m.game.players.map((p) => p.score), [0, 0]);
   assert.equal(two.m.over, null);
   assert.equal(R.resultBody({ ...R.resign(two.m, 0, 1800).m }).gameId, resultId(m.id, 2));
@@ -290,7 +293,7 @@ test('revanche : les deux dans le délai, après la note, l\'autre commence', ()
 test('ménage : échéance après la fin, aucune pendant l\'attente « prêt » hors readyBy', () => {
   const m0 = R.createMatch({ id: 'x', now: 0, seats: seats() });
   assert.equal(R.nextDue(m0), T.ready);
-  const over = R.resign(started(1000, 0), 0, 2000).m;
+  const over = R.noted(R.resign(started(1000, 0), 0, 2000).m, []);
   assert.equal(R.nextDue(over), 2000 + T.rematch + T.sweep);
   assert.equal(R.nextDue(null), null);
   assert.equal(R.seatOf(m0, 'tb'), 1);
@@ -309,7 +312,7 @@ test('niveau des places : gardé par le duel et transmis dans state (inconnu : n
 });
 
 /* ------------------------------------------------------------------ */
-/* « Fion » en ligne (PROTO 2)                                         */
+/* « Fion » en ligne (depuis PROTO 2)                                  */
 /* ------------------------------------------------------------------ */
 
 /**
@@ -394,7 +397,7 @@ test('Fion à tort de l\'adversaire : −500 sur son score (pas sous 0), le lanc
   const m = threeLeft([3, 4, 5]);
   m.game.players[1].score = 1200;
   m.strikes = [1, 0];
-  const r = fion(m, 1, 9000);
+  const r = fion(m, 1, 6000);
   assert.equal(r.ok, true, r.why);
   const g = r.m.game;
   assert.equal(g.current, 0, 'le lanceur continue');
@@ -404,7 +407,7 @@ test('Fion à tort de l\'adversaire : −500 sur son score (pas sous 0), le lanc
   assert.equal(g.last.penalty, 500);
   assert.equal(r.m.rev, m.rev + 1);
   assert.equal(r.m.deadline, m.deadline, 'l\'échéance du lanceur ne bouge pas');
-  assert.equal(r.m.deadline, 2000 + T.decide);
+  assert.equal(r.m.deadline, 2000 + T.fionIn + T.fionFor + T.decide);
   assert.deepEqual(r.m.strikes, [1, 0], 'la série du lanceur reste');
   // pas sous 0
   const z = fion(threeLeft([3, 4, 5]), 1);
@@ -415,7 +418,7 @@ test('Fion à tort de l\'adversaire : −500 sur son score (pas sous 0), le lanc
   assert.equal(doIt(r.m, 0, 'toggle', { c }).ok, true);
 });
 
-test('Fion refusé quand il n\'est pas recevable : début de tour, 4 dés restants, dé déjà choisi, partie finie', () => {
+test('Fion refusé quand il n\'est pas recevable : début de tour, 4 dés restants, partie finie', () => {
   let m = started(1000, 0);
   assert.equal(fion(m, 0).why, 'fion', 'rien de lancé');
   m = doIt(m, 0, 'roll').m;
@@ -430,13 +433,9 @@ test('Fion refusé quand il n\'est pas recevable : début de tour, 4 dés restan
   four.game.turn.roll = four.game.turn.roll.map((d, i) => ({ ...d, v: [3, 3, 4, 6][i] }));
   assert.equal(fion(four, 0).why, 'fion');
   assert.equal(fion(four, 1).why, 'fion');
-  // un dé déjà choisi
-  const three = threeLeft([5, 5, 2]);
-  const picked = doIt(three, 0, 'toggle', { c: three.game.turn.roll[0].c }).m;
-  assert.equal(fion(picked, 0).why, 'fion');
-  assert.equal(fion(picked, 1).why, 'fion');
   // le duel refusé est rendu tel quel
-  assert.equal(fion(picked, 1).m, picked);
+  assert.equal(fion(four, 1).m, four);
+  const three = threeLeft([5, 5, 2]);
   // partie finie
   const over = R.resign(three, 1, 3000).m;
   assert.equal(fion(over, 0).why, 'phase');
@@ -485,6 +484,167 @@ test('hors de son tour, seul « Fion » est recevable', () => {
   const m = threeLeft([4, 4, 1]);
   for (const a of ACTIONS.filter((x) => x !== 'fion')) assert.equal(doIt(m, 1, a, { c: 3 }).why, 'turn', a);
   assert.equal(fion(m, 1).ok, true);
+});
+
+test('revanche : le gagnant du duel commence (score, abandon, délais) ; égalité : l’autre joueur', () => {
+  const next = (m) => R.askRematch(R.askRematch(R.noted(m, []), 0, m.endedAt + 1, rnd).m, 1, m.endedAt + 2, rnd).m.game.starter;
+  // le dernier joueur rate son dernier tour : fin au score, a contre b
+  const score = (a, b, starter) => {
+    const m = started(1000, starter);
+    m.game.current = 1 - starter;
+    m.game.finalRound = { by: starter };
+    m.game.players.forEach((p, k) => (p.score = [a, b][k]));
+    const x = rollUntil(m, false);
+    const r = doIt(x, 1 - starter, 'farkle');
+    assert.equal(r.ended && r.m.over.reason, END.score, r.why);
+    return r.m;
+  };
+  for (const s of [0, 1]) {
+    assert.equal(next(score(3000, 100, s)), 0, 'score : place 0');
+    assert.equal(next(score(100, 3000, s)), 1, 'score : place 1');
+    assert.equal(next(score(3000, 3000, s)), 1 - s, 'égalité : rotation');
+    for (const loser of [0, 1]) assert.equal(next(R.resign(started(1000, s), loser, 2000).m), 1 - loser, `abandon de la place ${loser}`);
+    // deux délais dépassés de suite par la même place
+    let m = started(1000, s);
+    while (m.phase === MATCH.playing) m = R.tick(m, m.deadline).m;
+    assert.equal(m.over.reason, END.timeout);
+    assert.equal(next(m), m.over.winner, 'délais');
+  }
+});
+
+/* ------------------------------------------------------------------ */
+/* Fenêtre du « Fion » (PROTO 3)                                       */
+/* ------------------------------------------------------------------ */
+
+const OPEN = 2000 + T.fionIn; // threeLeft relance à 2000
+const CLOSE = OPEN + T.fionFor;
+
+test('fenêtre : ouverte 2,5 s après tout lancer de 3 dés, paire ou non, pendant 2 s ; annoncée aux deux places', () => {
+  assert.equal(T.fionIn, 2500);
+  assert.equal(T.fionFor, 2000);
+  for (const faces of [[4, 4, 2], [2, 3, 4], [5, 5, 5]]) {
+    const m = threeLeft(faces);
+    for (const seat of [0, 1]) {
+      assert.deepEqual(R.stateMsg(m, seat, 2000).fion, { in: 2500, for: 2000 });
+      assert.deepEqual(R.stateMsg(m, seat, 3000).fion, { in: 1500, for: 2000 });
+      assert.deepEqual(R.stateMsg(m, seat, OPEN + 500).fion, { in: 0, for: 1500 });
+      assert.equal('fion' in R.stateMsg(m, seat, CLOSE), false);
+    }
+    // avant, juste avant, à la fermeture, après : refusé aux deux
+    for (const seat of [0, 1]) {
+      for (const at of [2000, OPEN - 1, CLOSE, CLOSE + 5000]) assert.equal(fion(m, seat, at).why, 'fion', `${faces} place ${seat} à ${at}`);
+      for (const at of [OPEN, CLOSE - 1]) assert.equal(fion(m, seat, at).ok, true, `${faces} place ${seat} à ${at}`);
+    }
+  }
+  // pas de fenêtre sur un autre lancer
+  assert.equal('fion' in R.stateMsg(doIt(started(1000, 0), 0, 'roll').m, 0, 2000), false);
+});
+
+test('fenêtre : choisir puis rendre un dé ne ferme rien, ni pour l’un ni pour l’autre', () => {
+  const m = threeLeft([5, 5, 2]);
+  const c = m.game.turn.roll[0].c;
+  const picked = doIt(m, 0, 'toggle', { c }, OPEN + 100).m;
+  const back = doIt(picked, 0, 'toggle', { c }, OPEN + 200).m;
+  for (const x of [picked, back])
+    for (const seat of [0, 1]) {
+      const r = fion(x, seat, OPEN + 300);
+      assert.equal(r.ok, true, r.why);
+      assert.equal(r.m.game.last.wrong, undefined, 'juste');
+      assert.equal(r.m.fion, null, 'cri juste : fenêtre fermée');
+    }
+  // l'adversaire crie avec le rev d'avant ces gestes : recevable, pour l'état d'aujourd'hui
+  const r = R.act(back, 1, { t: 'do', rev: m.rev, a: 'fion' }, OPEN + 300, rnd);
+  assert.equal(r.ok, true, r.why);
+  assert.equal(r.m.rev, back.rev + 1);
+  assert.equal(r.m.game.current, 1);
+  // mais pas avec un rev d'avant le lancer, ni un autre geste avec un vieux rev
+  assert.equal(R.act(back, 1, { t: 'do', rev: m.rev - 1, a: 'fion' }, OPEN + 300, rnd).why, 'rev');
+  assert.equal(R.act(back, 0, { t: 'do', rev: m.rev, a: 'toggle', c }, OPEN + 300, rnd).why, 'rev');
+});
+
+test('fenêtre : cri à tort de l’adversaire, une seule fois ; le lanceur garde ses dés choisis et peut encore crier', () => {
+  const m = threeLeft([5, 3, 2]);
+  m.game.players[1].score = 1200;
+  const c = m.game.turn.roll.find((d) => d.v === 5).c;
+  const picked = doIt(m, 0, 'toggle', { c }, 2500).m;
+  const one = fion(picked, 1, OPEN + 10).m;
+  assert.equal(one.game.players[1].score, 700);
+  assert.deepEqual(one.game.turn.selection, [{ c, v: 5 }], 'le dé choisi reste choisi');
+  assert.equal(one.deadline, m.deadline);
+  const twice = fion(one, 1, OPEN + 20);
+  assert.equal(twice.why, 'fion', 'double cri : refusé');
+  assert.equal(twice.m.game.players[1].score, 700);
+  // le cri du lanceur parti en même temps (rev d'avant) est refusé ; un cri fait en connaissance passe
+  assert.equal(R.act(one, 0, { t: 'do', rev: picked.rev, a: 'fion' }, OPEN + 20, rnd).why, 'rev');
+  const own = fion(one, 0, OPEN + 30);
+  assert.equal(own.ok, true);
+  assert.equal(own.m.game.last.wrong, true);
+  assert.equal(own.m.game.current, 1);
+  // le lancer suivant rouvre une fenêtre neuve
+  const next = threeLeft([5, 3, 2]);
+  assert.deepEqual(next.fion.wrong, [false, false]);
+});
+
+test('fenêtre : le lanceur choisit, mais ne garde, ne relance ni n’encaisse avant la fermeture ; ensuite plus aucun cri', () => {
+  const m = threeLeft([5, 3, 2]);
+  const c = m.game.turn.roll.find((d) => d.v === 5).c;
+  const picked = doIt(m, 0, 'toggle', { c }, 2100);
+  assert.equal(picked.ok, true, 'choisir est permis tout de suite');
+  for (const at of [2100, OPEN, CLOSE - 1]) for (const a of ['keep', 'bank', 'farkle']) assert.equal(doIt(picked.m, 0, a, {}, at).why, 'fion-wait', `${a} à ${at}`);
+  assert.equal(doIt(picked.m, 0, 'bank', {}, CLOSE).ok, true);
+  assert.equal(doIt(picked.m, 0, 'keep', {}, CLOSE).ok, true);
+  assert.equal(fion(picked.m, 1, CLOSE).why, 'fion');
+  // rien ne marque : même attente (elle ne dit rien du lancer), puis le tour passe
+  const dead = threeLeft([2, 3, 4]);
+  assert.equal(doIt(dead, 0, 'farkle', {}, OPEN).why, 'fion-wait');
+  const r = doIt(dead, 0, 'farkle', {}, CLOSE);
+  assert.equal(r.ok, true, r.why);
+  assert.equal(r.m.fion, null);
+  // abandonner reste possible pendant l'attente
+  assert.equal(R.resign(dead, 0, OPEN).m.fion, null);
+});
+
+test('fenêtre : l’échéance du lanceur commence à la fermeture', () => {
+  const m = threeLeft([5, 3, 2]);
+  assert.equal(m.deadline, CLOSE + T.decide);
+  assert.equal(R.nextDue(m), CLOSE + T.decide);
+  assert.equal(R.tick(m, 2000 + T.decide).changed, false);
+  const t = R.tick(m, CLOSE + T.decide);
+  assert.equal(t.m.game.last.type, 'timeout');
+  assert.equal(t.m.fion, null);
+  // « Fion » juste du lanceur : six dés relancés, pas de nouvelle fenêtre, horloge normale
+  const hot = fion(threeLeft([4, 4, 2]), 0, OPEN);
+  assert.equal(hot.m.fion, null);
+  assert.equal(hot.m.deadline, OPEN + T.decide);
+});
+
+test('fenêtre : duel d’avant PROTO 3 (sans champ fion) : il se joue, sans cri', () => {
+  const m = threeLeft([5, 5, 2]);
+  delete m.fion;
+  assert.equal(fion(m, 1).why, 'fion');
+  assert.equal('fion' in R.stateMsg(m, 0, 5000), false);
+  assert.equal(doIt(m, 0, 'toggle', { c: m.game.turn.roll[0].c }).ok, true);
+});
+
+test('résultat pas encore enregistré : duel gardé 24 h, essais espacés ; enregistré : ménage normal', () => {
+  const over = R.resign(started(1000, 0), 0, 2000).m;
+  assert.equal(R.unsaved(over), true);
+  assert.equal(R.sweepDue(over), 2000 + T.keep);
+  assert.equal(T.keep, 24 * 3600_000);
+  let m = over;
+  const waits = [];
+  for (let k = 0; k < 12; k++) {
+    m = R.retryLater(m, 10_000);
+    waits.push(m.retryAt - 10_000);
+  }
+  assert.deepEqual(waits.slice(0, 4), [5000, 10_000, 20_000, 40_000]);
+  assert.equal(waits.at(-1), T.retryMax);
+  const done = R.noted(m, []);
+  assert.equal('retryAt' in done || 'tries' in done, false);
+  assert.equal(R.unsaved(done), false);
+  assert.equal(R.sweepDue(done), done.sweepAt);
+  const cancelled = R.resign(R.createMatch({ id: 'x', now: 0, seats: seats() }), 0, 10).m;
+  assert.equal(R.sweepDue(cancelled), 10 + T.sweep, 'duel annulé : rien à enregistrer');
 });
 
 /* ------------------------------------------------------------------ */

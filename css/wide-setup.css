@@ -29,6 +29,11 @@
   #app .setup-mode:not(.mode-adventure) > .sm-top { grid-column: 1; grid-row: 1 / 3; align-self: center; margin: 0 16px 0 -6px; }
   #app .setup-mode:not(.mode-adventure) > .sm-head { grid-column: 2; grid-row: 1 / 3; align-self: center; margin-bottom: 0; }
   #app .setup-mode:not(.mode-adventure) > .sm-details { grid-column: 3; grid-row: 1 / 3; align-self: center; margin: 0; padding-left: 48px; }
+  /* « Comment jouer » sous « Les modes » ; le choix des dés sur la moitié gauche, « Contre un bot » sur la droite */
+  #app .setup-mode:not(.mode-adventure) > .sm-top:has(.sm-how) { flex-direction: column; align-items: flex-start; gap: 0; }
+  #app .setup-mode:not(.mode-adventure) .sm-how { padding: 4px 12px 4px 6px; }
+  #app .setup-mode:not(.mode-adventure) > .sm-dice { grid-column: 1 / 3; margin: 22px 0 0; }
+  #app .setup-mode:not(.mode-adventure) > .sm-bot { grid-column: 3; width: auto; margin-left: 48px; align-self: end; }
   /* Pouvoirs : « Les 21 pouvoirs » sous « Les modes », dans la même marge */
   #app .setup-mode:not(.mode-adventure) > .sm-more { grid-column: 1; grid-row: 2; justify-self: start; align-self: start; margin: 0 16px 0 -6px; }
   #app .setup-mode:not(.mode-adventure):has(> .sm-more) > .sm-top { grid-row: 1; align-self: end; }

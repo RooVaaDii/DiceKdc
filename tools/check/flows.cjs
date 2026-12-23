@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Parcours de bout en bout, sans fenêtre (Chromium headless), section 8 du plan.
 //
-//   NODE_PATH=…/node_modules PW_CHROME=…/chrome-headless-shell node tools/check/flows.cjs http://127.0.0.1:8799 [n…]
+//   npm run check flows [n…]      ou      node tools/check/flows.cjs http://127.0.0.1:8799 [n…]   (dist/ servi, ou les sources)
 //
 // Chaque scénario vérifie ses prérequis à l'exécution (API /api/health, coquille V2 #shell, Dice3D,
 // #power-note) : absent, la partie concernée est notée PENDING avec sa raison, sans échouer.
@@ -92,16 +92,14 @@ async function until(page, fn, arg, ms = 15000, what = 'condition') {
 const act = (page, fn, ...args) =>
   page.evaluate(
     async ([fn, args]) => {
-      const G = await import('/js/game.js');
-      return window.__dk.act(G[fn], ...args);
+      return window.__dk.act(window.__dk.G[fn], ...args);
     },
     [fn, args]
   );
 /** Coup « raisonnable » pour le joueur humain courant (la logique du bot Téméraire). */
 const humanMove = (page) =>
   page.evaluate(async () => {
-    const G = await import('/js/game.js');
-    const BOT = await import('/js/bot.js');
+    const { G, BOT } = window.__dk;
     const g = window.__dk.game;
     if (!g || g.phase === 'over') return 'over';
     if (BOT.botToPlay(g)) return 'bot';
@@ -150,30 +148,17 @@ async function setName(page, i, name) {
 const ROLL = '#btn-roll, [data-act="roll"], [data-act="reroll"]';
 const BANK = '#btn-bank, [data-act="bank"]';
 const shell = (page) => has(page, '#shell');
-/** Faces affichées == faces de l'état (Dice3D si présent, sinon les dés 2D de l'écran actuel). */
+/** Faces affichées == faces de l'état, une fois les dés posés (en vol, les faces défilent). */
 async function facesMatch(page) {
-  // Dice3D : faces lues sur les maillages affichés -> attendre la fin du lancer (sinon faces en vol)
-  await page
-    .waitForFunction(() => {
-      let rolling = false;
-      try { rolling = !!window.Dice3D?._test?.state?.().rolling; } catch { /* Dice3D pas encore monté */ }
-      return !rolling && !document.querySelector('[data-dice-zone].is-rolling, [data-dice-zone].is-3d');
-    }, null, { timeout: 6000, polling: 50 })
-    .catch(() => {});
-  return page.evaluate(() => {
-    const roll = window.__dk.game.turn.roll ?? [];
-    const want = roll.map((d) => d.v).sort().join(',');
-    let on3d = false; // Dice3D chargé ET des cubes posés (sinon le lancer a été montré en 2D)
-    try { on3d = window.Dice3D?._test?.state?.().count > 0; } catch { /* pas encore monté */ }
-    if (on3d) {
-      const f = window.Dice3D._test.faces();
-      const got = (Array.isArray(f) ? f : []).map((x) => (typeof x === 'number' ? x : x.v ?? x.value)).sort().join(',');
-      return { ok: got === want, got, want, via: 'Dice3D' };
-    }
-    const els = [...document.querySelectorAll('[data-act="game-toggle"][data-v]')];
-    const got = els.map((e) => +e.dataset.v).sort().join(',');
-    return { ok: got === want, got, want, via: '2D' };
-  });
+  const read = () => {
+    const sort = (a) => a.sort().join(',');
+    const want = sort((window.__dk.game.turn.roll ?? []).map((d) => d.v));
+    const got = sort([...document.querySelectorAll('[data-act="game-toggle"][data-v]')].map((e) => +e.dataset.v));
+    return { ok: got === want, got, want };
+  };
+  await page.waitForFunction(() => !document.querySelector('[data-dice-zone].is-rolling, [data-dice-zone].is-3d'), null, { timeout: 6000, polling: 50 }).catch(() => {});
+  await page.waitForFunction(`(${read})().ok`, null, { timeout: 4000, polling: 50 }).catch(() => {});
+  return page.evaluate(read);
 }
 async function clean(ctx, errors, label) {
   await ctx.close();
@@ -187,14 +172,14 @@ async function clean(ctx, errors, label) {
 const S = [];
 const def = (n, title, covers, fn) => S.push({ n, title, covers, fn });
 
-def(1, 'Chargement à froid ; quatre onglets ; ouvrir et fermer chaque panneau', ['F21', 'F23', 'F26', 'F28'], async () => {
+def(1, 'Chargement à froid ; cinq onglets ; ouvrir et fermer chaque panneau', ['F21', 'F23', 'F26', 'F28'], async () => {
   const { ctx, page, errors } = await open();
   const notes = [];
   assert((await page.evaluate(() => document.body.dataset.screen)) === 'setup', 'écran de préparation attendu');
   if (await shell(page)) {
     const tabs = await page.evaluate(() => [...document.querySelectorAll('#tabs [data-tab]')].map((t) => t.dataset.tab));
-    assert(JSON.stringify(tabs) === JSON.stringify(['jouer', 'table', 'classement', 'regles']), `onglets : ${tabs}`);
-    for (const name of ['table', 'classement', 'regles']) {
+    assert(JSON.stringify(tabs) === JSON.stringify(['jouer', 'table', 'classement', 'regles', 'moi']), `onglets : ${tabs}`);
+    for (const name of ['table', 'classement', 'regles', 'moi']) {
       await tap(page, `#tabs [data-tab="${name}"]`);
       await until(page, (n) => !document.getElementById('pane').hidden && document.querySelector(`#pane .pane-${n}`), name, 3000, `panneau ${name}`);
       assert((await page.evaluate(() => document.body.dataset.tab)) === name, 'data-tab');
@@ -251,8 +236,8 @@ def(2, 'Partie classique, dés de l’app, 2 joueurs : lancer, faces = état, ga
     await until(page, () => !!window.__dk.game.turn.roll, null, 3000, 'lancer');
     await sleep(120);
     const f = await facesMatch(page);
-    assert(f.ok, `faces affichées ${f.got} ≠ état ${f.want} (${f.via})`);
-    if (!notes.length) notes.push(`faces vérifiées via ${f.via}`);
+    assert(f.ok, `faces affichées ${f.got} ≠ état ${f.want}`);
+    if (!notes.length) notes.push('faces affichées = état');
     g = await game(page);
     const one = g.turn.roll.find((d) => d.v === 1 || d.v === 5);
     if (!one) {
@@ -289,8 +274,7 @@ def(3, 'Humain + bot (rythme rapide) jusqu’à la fin ; écran de fin ; annuler
   const { ctx, page, errors } = await open();
   await setName(page, 0, 'Ysolde');
   await tap(page, '[data-act="setup-add-bot"]');
-  await tap(page, '[data-act="setup-bot-level"][data-i="2"]'); // Rusé -> Téméraire
-  await tap(page, '[data-act="setup-remove"][data-i="1"]');
+  await tap(page, '[data-act="setup-bot-level"][data-i="1"]'); // Rusé -> Téméraire
   await setOpt(page, 'target', 1500);
   assert(await has(page, '[data-act="setup-opt"][data-key="roll"][data-v="real"][disabled]'), 'dés de l’app imposés avec un bot');
   await tap(page, '[data-act="setup-start"]');
@@ -321,7 +305,7 @@ def(3, 'Humain + bot (rythme rapide) jusqu’à la fin ; écran de fin ; annuler
   const first = await game(page);
   await tap(page, '[data-act="over-rematch"]');
   g = await game(page);
-  assert(g.id !== first.id && g.starter === (first.starter + 1) % 2 && g.players.every((p) => p.score === 0), 'revanche : le suivant commence');
+  assert(g.id !== first.id && first.winners.includes(g.starter) && g.players.every((p) => p.score === 0), 'revanche : le gagnant commence');
   await page.evaluate(() => (window.__dk.fast = true));
   await playToEnd(page);
   await until(page, () => document.querySelector('#app .screen.over'), null, 5000, 'écran de fin (3)');
@@ -340,7 +324,6 @@ def(4, 'Pouvoirs avec un bot : tirage complet ; note de pouvoir', ['F12', 'F13',
   const { ctx, page, errors } = await open();
   await setOpt(page, 'mode', 'powers');
   await tap(page, '[data-act="setup-add-bot"]');
-  await tap(page, '[data-act="setup-remove"][data-i="1"]');
   await tap(page, '[data-act="setup-start"]');
   assert((await page.evaluate(() => document.body.dataset.screen)) === 'draft', 'écran de tirage');
   assert((await count(page, '.pw-card')) === 5, '5 cartes');
@@ -601,7 +584,7 @@ def(7, 'Profils : résultat envoyé une fois depuis deux pages ; écarts affich�
   await until(B.page, () => window.__dk.game?.phase === 'over', null, 10000, 'B voit la fin');
   const flush = (p) =>
     p.evaluate(async () => {
-      const P = await import('/js/profiles.js');
+      const P = window.__dk.core.profiles;
       await P.flush({ force: true });
       return P.resultFor(window.__dk.game.id);
     });
@@ -612,7 +595,7 @@ def(7, 'Profils : résultat envoyé une fois depuis deux pages ; écarts affich�
   await until(A.page, () => document.querySelectorAll('.rk-delta').length === 2, null, 5000, 'écarts sur l’écran de fin');
   await clean(B.ctx, B.errors, 'S7 B');
   // humain + bot : trophées inchangés
-  const before = await A.page.evaluate(async (n) => (await import('/js/profiles.js')).byName(n)?.trophies, `Ana${tag}`);
+  const before = await A.page.evaluate(async (n) => window.__dk.core.profiles.byName(n)?.trophies, `Ana${tag}`);
   await tap(A.page, '[data-act="over-new"]');
   await A.page.evaluate(() => {
     const s = JSON.parse(localStorage.getItem('des-de-taverne.reglages.v1'));
@@ -626,7 +609,7 @@ def(7, 'Profils : résultat envoyé une fois depuis deux pages ; écarts affich�
   const r2 = await flush(A.page);
   assert(r2 && r2.rated === false, 'humain + bot : non classé');
   const after = await A.page.evaluate(async (n) => {
-    const P = await import('/js/profiles.js');
+    const P = window.__dk.core.profiles;
     await P.refresh();
     return P.byName(n)?.trophies;
   }, `Ana${tag}`);
@@ -673,14 +656,14 @@ def(8, 'Hors ligne : après installation du service worker, recharger et jouer ;
   const notes = [];
   // fin de partie hors ligne : un résultat en file (deux humains nommés)
   await playToEnd(page);
-  const pend = await page.evaluate(async () => (await import('/js/profiles.js')).pending());
+  const pend = await page.evaluate(async () => window.__dk.core.profiles.pending());
   assert(pend >= 1, `file d’envoi hors ligne : ${pend}`);
   if (!API) notes.push('retour en ligne puis file vide : PENDING API (wrangler dev)');
   else {
     await ctx.setOffline(false);
     page.__offline = false;
     const left = await page.evaluate(async () => {
-      const P = await import('/js/profiles.js');
+      const P = window.__dk.core.profiles;
       await P.flush({ force: true });
       return P.pending();
     });

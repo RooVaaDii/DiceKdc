@@ -5,9 +5,11 @@
 //
 // Il entre en file, joue comme le bot de l'app (js/bot.js) à un rythme humain, crie « Fion » (souvent à raison,
 // parfois à tort), envoie des provocations, demande la revanche, puis retourne en file. Ctrl-C pour l'arrêter.
-// Écrit un profil de test sur le serveur : serveur local uniquement.
+// Écrit un profil de test sur le serveur : serveur local uniquement. Sa clé d'appareil est neuve à chaque lancement :
+// si le profil est déjà lié à celle d'un lancement précédent, il en crée un autre (« Mathurin 2 »…).
 import * as G from '../../js/game.js';
 import { plan } from '../../js/bot.js';
+import { randomBytes } from 'node:crypto';
 import { PROTO, MATCH, TAUNTS, T } from '../../js/online/proto.js';
 
 const args = process.argv.slice(2);
@@ -24,14 +26,18 @@ const chance = (p) => Math.random() < p;
 const pick = (xs) => xs[Math.floor(Math.random() * xs.length)];
 const say = (...x) => console.log(new Date().toLocaleTimeString('fr-FR'), ...x);
 
+const KEY = randomBytes(32).toString('hex'); // clé d'appareil (PROTO 3) : le Lobby la lie au profil
+
 async function me() {
   const all = await (await fetch(`${BASE}/api/profiles`)).json();
-  const found = all.profiles.find((p) => p.name === NAME);
+  let name = NAME;
+  for (let k = 2; all.profiles.some((p) => p.name === name && p.claimed); k++) name = `${NAME} ${k}`;
+  const found = all.profiles.find((p) => p.name === name);
   if (found) return found;
-  const r = await fetch(`${BASE}/api/profiles`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ name: NAME }) });
+  const r = await fetch(`${BASE}/api/profiles`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ name }) });
   const d = await r.json();
-  const p = d.profiles?.find((x) => x.name === NAME) ?? d.profiles?.[0];
-  if (!p) throw new Error(`profil « ${NAME} » refusé : ${JSON.stringify(d).slice(0, 200)}`);
+  const p = d.profiles?.find((x) => x.name === name) ?? d.profiles?.[0];
+  if (!p) throw new Error(`profil « ${name} » refusé : ${JSON.stringify(d).slice(0, 200)}`);
   return p;
 }
 
@@ -77,7 +83,7 @@ async function duel(pid) {
     else if (m.t === 'error') say('erreur file :', m.code);
   });
   await lobby.opened;
-  lobby.send({ t: 'hello', proto: PROTO, pid });
+  lobby.send({ t: 'hello', proto: PROTO, pid, key: KEY });
   await lobby.closed;
   if (!found) {
     await sleep(3000);
@@ -124,32 +130,30 @@ async function duel(pid) {
       else if (last.type === 'bank' && foeTurn && (last.points ?? 0) >= 1000) taunt(['veine', 'salut'], 0.5);
       else if (last.type === 'bank' && !foeTurn && (last.points ?? 0) >= 500) taunt(['tremble', 'sante'], 0.35);
     }
-    // Fion : il reste 3 dés lancés, rien de choisi
-    if (G.canCallFion(g)) {
+    // Fion : 3 dés lancés ; le serveur dit quand crier (s.fion), et rien d'autre que choisir ne passe avant la fin
+    const fionEnd = s.fion ? s.fion.in + s.fion.for : 0;
+    if (s.fion && G.canCallFion(g)) {
       const key = rollKey(g);
       if (!decided.has(key)) {
         decided.add(key);
         const pair = G.fionFace(g) != null;
         const go = mine ? pair && chance(0.85) : pair ? chance(0.6) : chance(0.08);
         if (go) {
-          // laisser les dés se poser chez l'adversaire (~1,7 s), puis le temps de réagir
-          const wait = mine ? between(2000, 3200) : between(2300, 4200);
+          // dans la fenêtre, après un temps de réaction
           setTimeout(() => {
-            if (st?.rev === s.rev && G.canCallFion(st.game)) {
+            if (st?.fion && rollKey(st.game) === key) {
               say(`je crie Fion${pair ? '' : ' (sans paire)'}`);
               m.send({ t: 'do', rev: st.rev, a: 'fion' });
             }
-          }, wait);
-          if (mine) return; // le coup suivant attend le verdict
+          }, s.fion.in + between(0.3, 0.85) * s.fion.for);
         }
       }
     }
     if (!mine) return;
     const mv = move(g);
-    // rythme humain : laisser rouler les dés, puis choisir dé par dé ; en Fion possible, laisser le temps de crier
+    // rythme humain : laisser rouler les dés, puis choisir dé par dé ; après la fenêtre du Fion s'il y en a une
     const base = mv.a === 'roll' ? between(900, 1600) : mv.a === 'toggle' ? (g.turn.selection.length ? between(350, 700) : between(2000, 2800)) : between(700, 1300);
-    const extra = G.canCallFion(g) ? 2500 : 0;
-    schedule(base + extra, () => {
+    schedule(base + fionEnd, () => {
       if (st?.rev !== s.rev) return; // l'état a bougé entre-temps
       m.send({ t: 'do', rev: s.rev, ...mv });
     });

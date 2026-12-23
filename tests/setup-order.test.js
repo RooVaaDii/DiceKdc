@@ -18,6 +18,7 @@ globalThis.document ??= {
   documentElement: { classList: { toggle() {}, add() {}, remove() {} }, dataset: {} },
   body: { dataset: {}, classList: { toggle() {}, add() {}, remove() {} } },
 };
+globalThis.window ??= globalThis; // écrans importés plus bas (js/ui/setup.js)
 globalThis.fetch = async () => {
   throw new TypeError('hors ligne');
 };
@@ -85,4 +86,66 @@ test('rien ne bouge : même place, hors liste ou index non entier', () => {
 
 test('passé aux vues par l’objet core', () => {
   assert.equal(core.moveSetupPlayer, moveSetupPlayer);
+});
+
+const { botSeat, actions, render: setupPage } = await import('../js/ui/setup.js');
+const add = () => actions['setup-add-bot'](null, { ...core, render() {} });
+const ME = 'des-de-taverne.moi.v1';
+
+test('ajouter un bot : il prend la première place sans nom, jamais celle du joueur de l’appareil', () => {
+  assert.equal(botSeat({ names: ['', ''], bots: [null, null] }), 1, 'on ne sait pas qui joue : la première est la sienne');
+  assert.equal(botSeat({ names: ['Ana', '', ''], bots: [null, null, null] }, 'Ana'), 1);
+  assert.equal(botSeat({ names: ['', 'Ana', ''], bots: [null, null, null] }, 'ana'), 0, 'il est ailleurs : la première est libre');
+  assert.equal(botSeat({ names: ['Ana', ''], bots: [null, 'ruse'] }, 'Ana'), -1, 'la place d’un bot n’est pas libre');
+  localStorage.setItem(ME, JSON.stringify({ id: null, name: 'Ana' }));
+  setSetup({ mode: 'classic', names: ['Ana', ''], bots: [null, null] });
+  add();
+  assert.deepEqual([getSetup().names, getSetup().bots], [['Ana', ''], [null, 'ruse']], 'pas de joueur fantôme');
+  add();
+  assert.deepEqual(getSetup().bots, [null, 'ruse', 'ruse'], 'plus de place sans nom : une de plus');
+  localStorage.removeItem(ME);
+  setSetup({ mode: 'classic', names: ['', ''], bots: [null, null] });
+  add();
+  assert.deepEqual(getSetup().bots, [null, 'ruse']);
+});
+
+test('table pleine : un bot prend encore une place sans nom, puis plus rien', () => {
+  setSetup({ mode: 'classic', names: [...'ABCDEFGHI', ''], bots: Array(10).fill(null) });
+  add();
+  assert.equal(getSetup().bots[9], 'ruse');
+  const full = JSON.stringify(getSetup());
+  add();
+  assert.equal(JSON.stringify(getSetup()), full);
+});
+
+test('« Contre un bot » : le joueur de l’appareil face à un bot, dés de l’app, rien de lancé', () => {
+  localStorage.setItem(ME, JSON.stringify({ id: null, name: 'Ana' }));
+  setSetup({ mode: 'classic', names: ['', 'Ana', ''], bots: [null, null, null], starter: 2, target: 3000 });
+  actions['setup-vs-bot'](null, { ...core, render() {}, toast() {} });
+  const s = getSetup();
+  assert.deepEqual([s.names, s.bots, s.starter, s.roll, s.target], [['Ana', ''], [null, 'ruse'], 0, 'app', 3000]);
+  assert.equal(core.getGame(), null);
+  localStorage.removeItem(ME);
+});
+
+test('réglages : le Novice est gardé, un tempérament inconnu ne l’est pas', () => {
+  assert.deepEqual(setSetup({ names: ['A', '', ''], bots: [null, 'novice', 'ogre'] }).bots, [null, 'novice', null]);
+});
+
+test('« Contre un bot » : proposé seulement s’il n’efface personne', () => {
+  const page = (names, bots = names.map(() => null)) => {
+    setSetup({ mode: 'classic', names, bots });
+    return /data-act="setup-vs-bot"/.test(setupPage(null, core));
+  };
+  actions['setup-opt']({ dataset: { key: 'mode', v: 'classic' } }, { ...core, render() {} });
+  assert.equal(page(['', '']), true);
+  assert.equal(page(['Ana', '']), true);
+  assert.equal(page(['Zoé', 'Ana', 'Bert', 'Luc', 'Mia']), false);
+  assert.equal(page(['Ana', 'Bert']), false);
+  assert.equal(page(['Ana', '', ''], [null, 'ruse', 'hardi']), false, 'deux bots préparés');
+  assert.equal(page(['Ana', ''], [null, 'ruse']), false, 'déjà face à un bot');
+  localStorage.setItem(ME, JSON.stringify({ id: null, name: 'Ana' }));
+  assert.equal(page(['ana', '']), true);
+  assert.equal(page(['Zoé', '']), false, 'Zoé serait remplacée par Ana');
+  localStorage.removeItem(ME);
 });

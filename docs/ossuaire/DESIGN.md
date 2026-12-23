@@ -31,8 +31,8 @@ Si les 6 dés ont été mis de côté → **Dés brûlants** : on relance les 6.
 | `five`                    | Cinq              | 50                        | +0           |
 | `triple`                  | Brelan            | face×100 (brelan d'1 = 1000) | +1        |
 | `quad`                    | Carré             | brelan ×2                 | +2           |
-| `quint`                   | Quinte            | brelan ×4                 | +3           |
-| `sext`                    | Sextuple          | brelan ×8                 | +5           |
+| `quint`                   | Cinq identiques   | brelan ×4                 | +3           |
+| `sext`                    | Six identiques    | brelan ×8                 | +5           |
 | `lowStraight`             | Petite suite 1-5  | 500                       | +2           |
 | `highStraight`            | Grande suite 2-6  | 750                       | +2           |
 | `fullStraight`            | Suite royale 1-6  | 1500                      | +4           |
@@ -45,7 +45,7 @@ Si les 6 dés ont été mis de côté → **Dés brûlants** : on relance les 6.
 ## 2. Couche combo (Balatro)
 
 Pendant un tour, on accumule `turn.points` et `turn.mult`.
-- Au début du tour : `turn.mult = 1 + 0.5 × brutalité` (parchemins), `turn.points = 0`.
+- Au début du tour : `turn.mult = 1 + brutalité` et `turn.points = 200 × tactique` (parchemins).
 - Chaque combinaison mise de côté : `+points`, `+mult` (base + niveaux), puis traits des dés
   qui la composent, puis hooks `onCombo` des reliques (dans l'ordre des emplacements).
 - À l'encaissement : hooks `onBank` des reliques, puis multiplicateurs `xmult` (multiplicatifs).
@@ -99,7 +99,7 @@ Récompenses :
 - Boss : relique rare + cendres + soin complet.
 - Coffre : une relique. Autel : un événement à choix.
 
-Parchemins : Brutalité (+0.5 mult de base par tour), Tactique (+1 Grâce par combat),
+Parchemins : Brutalité (+1 mult de base par tour), Tactique (+200 points de départ par tour et +1 Grâce par combat),
 Survie (+15 PV max et soigne 15).
 
 ## 5. Méta-progression (rogue-lite)
@@ -156,7 +156,7 @@ d'office (dont `fossoyeur`, l'héritage par défaut = l'ancien départ : 6 Dés 
 et les cendres gagnées montent (+15 % par cercle).
 
 ### 9.3 Nouvelles combinaisons
-- `threePairs` (Trois paires) : 3 paires sur 6 dés, 750 points, +3 mult. Un carré + une paire compte comme trois paires ; six dés identiques restent un Sextuple, jamais trois paires ni deux brelans.
+- `threePairs` (Trois paires) : 3 paires sur 6 dés, 750 points, +3 mult. Un carré + une paire compte comme trois paires ; six dés identiques restent « Six identiques », jamais trois paires ni deux brelans.
 - `twoTriples` (Deux brelans) : 2 brelans sur 6 dés, 2500 points, +5 mult.
 findCombos garde la partition qui maximise les points : quatre 2 + deux 5 = carré de 2 (400) + 2 cinq
 (100) = 500 < trois paires (750) → trois paires. Les deux brelans battent brelan + brelan séparés.
@@ -170,7 +170,8 @@ pierre (+3 garde). Nouveaux :
 - `venin` : +1 poison sur l'ennemi, une fois par tour et par dé.
 - `ecorche` : sa combinaison rapporte ×1,5 points (cumulatif), mais vous perdez 3 PV (jamais sous 1 PV).
 Registre `TRAITS` (nom, desc exacte, prix d'incrustation). Forge v2 : en plus de retailler une
-face, on peut **incruster** l'un des 3 traits proposés (`forge.traitOffers`) sur un dé.
+face, on peut **incruster** l'un des 3 traits proposés (`forge.traitOffers`) sur un dé. Deux gravures par visite, face ou
+trait (`FORGE_USES`).
 
 ### 9.5 Combat v2
 - **Poison** : au début du tour de l'ennemi, il perd 1,5 % de ses PV max par poison (min 1 PV par

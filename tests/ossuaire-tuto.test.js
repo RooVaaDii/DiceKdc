@@ -240,3 +240,36 @@ test('textes : aucune valeur brute, chiffres du moteur', async () => {
   assert.match(plain('reward'), /tranche de 5 or gardés \(5 au plus\)/);
   assert.match(plain('forge'), /coûte 5 or/);
 });
+
+test('leçons : une carte seule, sans la série ; une série vue les couvre, toutes vues elles font la série', async () => {
+  store.clear();
+  let T = await fresh();
+  const core = fakeCore();
+  assert.equal(T.cardCount('combat:2'), 1);
+  assert.equal(T.cardCount('combat:99'), 0);
+  assert.equal(T.maybe(core, 'combat:2'), true);
+  assert.match(core.html, /Points × mult/);
+  assert.match(core.html, /data-act="oss-tuto-done"[^>]*>Compris</);
+  assert.doesNotMatch(core.html, /carte \d+ sur|oss-tuto-next/, 'ni pagination, ni « Suivant »');
+  assert.equal(T.isSeen('combat:2'), true);
+  assert.equal(T.isSeen('combat:1'), false);
+  assert.equal(T.isSeen('combat'), false);
+  for (let i = 0; i < T.cardCount('combat'); i++) T.maybe(fakeCore(), `combat:${i}`);
+  assert.equal(T.isSeen('combat'), true);
+
+  // un joueur d'avant les leçons : la série « combat » déjà vue ne revient pas carte par carte
+  store.setItem(KEY, JSON.stringify({ off: false, seen: { combat: true, map: true } }));
+  T = await fresh();
+  assert.equal(T.isSeen('combat:4'), true);
+  assert.equal(T.maybe(fakeCore(), 'map:2'), false);
+  assert.equal(T.maybe(fakeCore(), 'home:0'), true);
+});
+
+test('première descente : la préparation est sautée, avec les deux héritages de base ; plus après', async () => {
+  const { availableHeritages, defaultMeta, firstDescent } = await import('../js/ossuaire/core/meta.js');
+  const meta = defaultMeta();
+  assert.equal(availableHeritages(meta).length, 2);
+  assert.ok(firstDescent(meta));
+  assert.ok(!firstDescent({ ...meta, runs: 1 }));
+  assert.ok(!firstDescent({ ...meta, cercleMax: 1 }));
+});

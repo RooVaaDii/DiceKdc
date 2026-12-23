@@ -459,12 +459,13 @@ function actionsHtml(core, run, c, preview, gate, calm) {
   const cold = info.hot && c.activeCurses.includes('noHotDice');
   const est = preview ? bankEstimate(run, c, preview) : 0;
   const any = free && c.dice.some((d) => d.state === 'table') && bestChanges(run, c);
-  const rerollSub = cold ? 'dés froids' : info.hot ? `les ${info.count}, dés brûlants` : `${info.count} ${info.count > 1 ? 'dés' : 'dé'}`;
-  const bankSub = c.wager ? `sur ${core.fmt(c.wager.target)}` : valid ? 'dégâts estimés' : 'gardez un dé qui marque';
+  const rerollSub = cold ? 'dés froids' : info.hot ? 'dés brûlants' : `${info.count} ${info.count > 1 ? 'dés' : 'dé'}`;
+  const bankSub = c.wager ? `sur ${core.fmt(c.wager.target)}` : valid ? 'dégâts estimés' : c.dice.some((d) => d.state === 'held') ? 'dé sans points' : 'gardez un dé';
+  const bankT = `Encaisser · ${core.fmt(est)}`;
   // ordre de lecture : [Garder le meilleur] [Encaisser] [Relancer] ; Encaisser reste le seul principal
   return `<div class="action-bar oss-cb-actions">
     <button class="btn btn-ghost oss-cb-best" type="button" data-act="oss-cb-best"${any ? '' : ' disabled'}>${core.ico('check')}<span>Garder le meilleur</span></button>
-    <button class="btn btn-primary oss-cb-bank" type="button" data-act="oss-cb-bank"${valid ? '' : ' disabled'}>Encaisser · ${core.fmt(est)}<small>${bankSub}</small></button>
+    <button class="btn btn-primary oss-cb-bank" type="button" data-act="oss-cb-bank" style="--n:${bankT.length}"${valid ? '' : ' disabled'}>${bankT}<small>${bankSub}</small></button>
     <button class="btn btn-secondary oss-cb-reroll${info.hot ? ' is-hot' : ''}" type="button" data-act="oss-cb-reroll"${valid && !cold ? '' : ' disabled'}>Relancer<small>${rerollSub}</small></button>
   </div>`;
 }
@@ -788,6 +789,21 @@ function queueTuto(...keys) {
   for (const k of keys) if (k && !tutoQ.includes(k)) tutoQ.push(k);
 }
 
+/** Combat → moments déjà servis (« 2:avant ») : une leçon au plus par moment. */
+const taught = new WeakMap();
+
+/** Première leçon du combat pas encore vue parmi `keys`, une seule par moment (avant « Lancer », dés posés). */
+function lesson(c, moment, ...keys) {
+  if (!TUTO?.isSeen) return;
+  const done = taught.get(c) ?? new Set();
+  const k = `${c.turnNumber}:${moment}`;
+  const next = done.has(k) ? null : keys.find((x) => !TUTO.isSeen(x));
+  if (!next) return;
+  done.add(k);
+  taught.set(c, done);
+  queueTuto(next);
+}
+
 const sheetOpen = () => !!document.querySelector('#sheet:not([hidden])');
 const calmNow = () => !busy && dice.landed() && !FX?.fxBusy?.() && !sheetOpen();
 
@@ -1007,7 +1023,9 @@ function idle(my) {
     // moment calme avant « Lancer » : les tutos du combat passent ici
     const tier = safeEnemy(c)?.tier;
     queueTuto(...tutoHold.splice(0));
-    queueTuto('combat', tier === 'elite' ? 'elite' : tier === 'boss' ? 'boss' : '', run.runes.length ? 'rune' : '', c.activeCurses.length || c.pendingCurses.length ? 'curse' : '', c.enemy.poison > 0 ? 'poison' : '');
+    queueTuto(tier === 'elite' ? 'elite' : tier === 'boss' ? 'boss' : '', run.runes.length ? 'rune' : '', c.activeCurses.length || c.pendingCurses.length ? 'curse' : '', c.enemy.poison > 0 ? 'poison' : '');
+    // le premier tour se joue sans carte avant « Lancer » ; l'ennemi a frappé, son intention parle ensuite
+    if (c.turnNumber > 1) lesson(c, 'avant', 'combat:5', 'combat:3');
     tutoSoon(my);
     return;
   }
@@ -1041,6 +1059,7 @@ function idle(my) {
   }
   // au milieu d'un enchaînement de relances, aucun tuto ne s'ouvre : il attend le prochain début de tour
   if (c.phase === 'selecting' && c.turn.rolls > 1) return;
+  if (c.phase === 'selecting') lesson(c, 'dés', 'combat:1', 'combat:4');
   tutoSoon(my);
 }
 
@@ -1070,6 +1089,12 @@ async function enemySoon(my, k) {
   await pause(ENEMY_DELAY_MS);
   if (!alive(my)) return;
   busy = false;
+  // premier encaissement : les dégâts sont tombés, l'ennemi attend que la carte soit lue
+  if (st().run.combat.lastDamage > 0) queueTuto('combat:2');
+  if (flushTuto()) {
+    await sheetClosed(my);
+    if (!alive(my)) return;
+  }
   const run = st().run;
   const c = run.combat;
   if (c.phase !== 'enemyTurn' || armed.has(`${k}:done`)) return;

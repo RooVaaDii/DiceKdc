@@ -13,8 +13,8 @@ import { PSEUDO_MAX } from '../elo.js';
 import * as S from '../store.js';
 import * as BOT from '../bot.js';
 import * as ONLINE from './online.js';
-import * as OSS from './ossuaire.js';
-import { BANNER_URL } from './ossuaire/art.js';
+import { meName } from './me.js';
+import * as OSS from './ossuaire-porte.js';
 
 /** Trophées d'un nom saisi (profil partagé du même nom), ou null. */
 function trophiesOf(core, name) {
@@ -24,7 +24,7 @@ function trophiesOf(core, name) {
   return p && Number.isFinite(p.trophies) ? p : null;
 }
 
-const trophyHtml = (core, p) => (p ? `${core.ico('trophy', 'troph-ico')}<b>${core.fmt(p.trophies)}</b>` : '');
+const trophyHtml = (core, p) => (p ? `${core.ico('trophy', 'troph-ico')}<b>${core.fmt(Number(p.trophies) || 0)}</b>` : '');
 
 const crownIcon = (core, cls = '') => core.ico('star', `crown-ico ${cls}`);
 
@@ -129,7 +129,7 @@ export function bannerHtml(core) {
   const { live } = core;
   if (!live.active || core.getGame()) return '<div class="table-banner" hidden></div>';
   return `<div class="row card table-banner">
-    <p class="row-main"><b>Table ${live.code}</b> <span class="row-sub">${live.status === 'online' ? 'En attente du lancement' : core.liveLabel()}</span></p>
+    <p class="row-main"><b>Table ${core.esc(live.code)}</b> <span class="row-sub">${live.status === 'online' ? 'En attente du lancement' : core.esc(core.liveLabel())}</span></p>
     <button class="btn btn-secondary tb-leave" type="button" data-act="table-leave">Quitter</button>
   </div>`;
 }
@@ -141,7 +141,7 @@ const ART = {
   classic: new URL('../../img/modes/classic.webp', import.meta.url).href,
   powers: new URL('../../img/modes/powers.webp', import.meta.url).href,
   adventure: new URL('../../img/modes/adventure.webp', import.meta.url).href,
-  ossuaire: BANNER_URL,
+  ossuaire: new URL('../../img/modes/ossuaire.webp', import.meta.url).href,
   // PROVISOIRE (décision D15 du plan matchmaking) : l'art de Classique, en attendant une illustration propre à En ligne
   online: ONLINE.ART,
 };
@@ -151,7 +151,7 @@ const MODES = {
     short: 'Le Farkle de toujours, bots compris.',
     tag: 'Le Farkle de toujours, entre amis ou contre des bots.',
     meta: '2 à 10 joueurs',
-    details: ['Lancez, mettez de côté ce qui marque, puis relancez… ou encaissez.', 'Rien ne marque : les points du tour sont perdus.', 'Premier à l’objectif ; les autres ont un dernier tour.'],
+    details: ['Lance, mets de côté ce qui marque, puis relance… ou encaisse.', 'Rien ne marque : les points du tour sont perdus.', 'Premier à l’objectif ; les autres ont un dernier tour.'],
   },
   powers: {
     title: 'Pouvoirs',
@@ -226,6 +226,19 @@ export function render(_game, core) {
   const hasBots = setup.bots.some(Boolean);
   const rows = setup.names.map((value, i) => row(core, setup, i, value, ph[i])).join('');
   const roll = `<div class="stack opt" style="--gap:6px"><h3 class="hint">Dés</h3>${seg(core, setup, 'roll', ['real', 'app'], 'Qui lance les dés', ['Mes vrais dés', "Dans l'app"])}</div>`;
+  // Classique et Pouvoirs : le choix des dés tout en haut (sans dés sous la main, une partie aux vrais dés semble
+  // bloquée) ; la campagne le garde dans ses réglages
+  const camp = m === 'adventure';
+  // raccourci « Contre un bot » : seulement s'il n'efface personne (ni un autre joueur nommé, ni plusieurs bots),
+  // et pas quand la table est déjà un joueur face à un bot
+  const nBots = setup.bots.filter(Boolean).length;
+  const me = meName(core).trim().toLowerCase();
+  const named = setup.names.filter((v, i) => !setup.bots[i] && v.trim()).map((v) => v.trim().toLowerCase());
+  const vsBot = m === 'classic' && nBots < 2 && !(n === 2 && nBots) && (me ? named.every((v) => v === me) : named.length < 2);
+  const topDice = camp
+    ? ''
+    : `<section class="stack sm-dice" style="--gap:8px" aria-label="Dés">${roll}${hasBots ? `<p class="hint setup-note">Avec un bot, toute la table joue avec les dés de l'app.</p>` : ''}</section>
+    ${vsBot ? `<button class="btn btn-secondary sm-bot" type="button" data-act="setup-vs-bot">${core.ico('bot')}Contre un bot</button>` : ''}`;
   // campagne : « Reprendre » (campagnes gardées) ou « Nouvelle » (joueurs, réglages) ; sans campagne en cours, Nouvelle
   const campTab = m === 'adventure' ? START.pageTab() : null;
   if (campTab === 'resume') {
@@ -248,12 +261,14 @@ export function render(_game, core) {
   <main class="screen setup setup-mode mode-${m}${campTab ? ' cs-page cs-page-new' : ''}">
     <div class="sm-top">
       <button class="btn btn-ghost sm-back" type="button" data-act="setup-back">${core.ico('back')}Les modes</button>
+      ${m === 'classic' ? `<button class="btn btn-ghost sm-how" type="button" data-act="setup-rules">${core.ico('book')}Comment jouer</button>` : ''}
     </div>
     <header class="sm-head">
       <img class="sm-art" src="${ART[m]}" alt="" width="84" height="84">
       <div class="sm-id"><h1 class="sm-title">${M.title}</h1><p class="sm-tag">${M.tag}</p></div>
     </header>
     ${campTab ? START.tabsHtml() : ''}
+    ${topDice}
     <ul class="sm-details">${M.details.map((d, i) => `<li style="--i:${i}">${d}</li>`).join('')}</ul>
     ${m === 'powers' ? `<button class="btn btn-ghost sm-more" type="button" data-act="setup-powers-rules">${core.ico('book')}Les 21 pouvoirs</button>` : ''}
     <div class="stack" style="--gap:24px">
@@ -261,18 +276,17 @@ export function render(_game, core) {
         ${head('h-players', 'Joueurs', `<small class="setup-count num">${n} / ${maxPlayers(m)}</small>`)}
         <ol class="list p-list">${rows}</ol>
         <p class="p-said" aria-live="polite">${core.esc(said)}</p>
-        <p class="hint">Touchez le fanion du joueur qui commence.</p>
+        <p class="hint">${camp ? 'Touchez' : 'Touche'} le fanion du joueur qui commence.</p>
         ${adder(core, setup)}
         ${bannerHtml(core)}
       </section>
       <section class="stack sec-game" aria-labelledby="h-game">
         ${head('h-game', 'Réglages')}
-        ${roll}
+        ${camp ? roll : ''}
         ${
-          m === 'adventure'
+          camp
             ? START.difficultyHtml(core, setup)
-            : `${hasBots ? `<p class="hint setup-note">Les bots jouent avec les dés de l'app : toute la table aussi.</p>` : ''}
-        <div class="stack opt" style="--gap:6px"><h3 class="hint">Objectif</h3>${seg(core, setup, 'target', G.TARGETS, 'Objectif de points')}</div>
+            : `<div class="stack opt" style="--gap:6px"><h3 class="hint">Objectif</h3>${seg(core, setup, 'target', G.TARGETS, 'Objectif de points')}</div>
         <div class="stack opt" style="--gap:6px"><h3 class="hint">Nombre de dés</h3>${seg(core, setup, 'diceCount', G.DICE_COUNTS, 'Nombre de dés')}</div>`
         }
       </section>
@@ -498,6 +512,28 @@ function addFromRoster(core, name) {
   core.render();
 }
 
+/** Place à donner au bot : la première sans nom, sauf celle du joueur de l'appareil (la première tant qu'on ne sait pas
+ *  qui il est) ; -1 s'il faut en ajouter une. */
+export function botSeat(setup, me = '') {
+  const key = me.trim().toLowerCase();
+  const at = key ? setup.names.findIndex((n, i) => !setup.bots[i] && n.trim().toLowerCase() === key) : -1;
+  const mine = Math.max(0, at);
+  return setup.names.findIndex((n, i) => i !== mine && !n.trim() && !setup.bots[i]);
+}
+
+/** La page Classique prête pour une partie contre un bot : le joueur de l'appareil, un bot, les dés de l'app. */
+function againstBot(core) {
+  const s = core.getSetup();
+  const me = meName(core) || (s.names.find((n, i) => n.trim() && !s.bots[i]) ?? '');
+  core.setSetup({ ...s, mode: 'classic', names: [me, ''], bots: [null, 'ruse'], starter: 0, roll: 'app' });
+  ONLINE.close();
+  picked = true;
+  draft = '';
+  core.closePane();
+  core.render();
+  document.querySelector('#app .setup-start')?.focus({ preventScroll: true });
+}
+
 /** Nom d'une ligne : saisi, sinon celui proposé. */
 const rowName = (core, i) => {
   const s = core.getSetup();
@@ -511,7 +547,7 @@ function openHeads(core, i) {
     `<h2 class="sheet-title">La tête de ${core.esc(name)}</h2>
     <p class="sheet-text">Elle suit ce nom à chaque partie, sur tous les appareils.</p>
     <div class="head-grid">${lockedTappable(headGridHtml({ cur, unlocked: rightsOf(core.profiles.byName(name)), act: 'setup-head-pick', extra: `data-i="${i}"` }))}</div>
-    ${core.profiles.byName(name) ? `<button class="btn btn-secondary btn-block" type="button" data-act="setup-profile" data-id="${core.profiles.byName(name).id}">${core.ico('edit')}Profil et bannière</button>` : ''}`,
+    ${core.profiles.byName(name) ? `<button class="btn btn-secondary btn-block" type="button" data-act="setup-profile" data-id="${core.esc(core.profiles.byName(name).id)}">${core.ico('edit')}Profil et bannière</button>` : ''}`,
     'heads'
   );
 }
@@ -551,8 +587,16 @@ export const actions = {
   'setup-add': (_el, core) => addTyped(core),
   'setup-add-bot': (_el, core) => {
     const st = core.getSetup();
-    if (st.mode === 'adventure' || st.names.length >= maxPlayers(st.mode)) return;
+    if (st.mode === 'adventure') return;
+    // une place sans nom devient le bot : pas de joueur fantôme en plus
+    const free = botSeat(st, meName(core));
+    if (free < 0 && st.names.length >= maxPlayers(st.mode)) return;
     save(core, (s) => {
+      if (free >= 0) {
+        s.names[free] = '';
+        s.bots[free] = 'ruse';
+        return;
+      }
       s.names.push('');
       s.bots.push('ruse');
     });
@@ -602,15 +646,13 @@ export const actions = {
   'setup-join': (_el, core) => core.openPane('table'),
   // En ligne, personne en vue : la page Classique avec un bot face au joueur de l'appareil (rien n'est lancé)
   'online-bot': (_el, core) => {
-    const s = core.getSetup();
-    const me = s.names.find((n, i) => n.trim() && !s.bots[i]) ?? '';
-    core.setSetup({ ...s, mode: 'classic', names: [me, ''], bots: [null, 'ruse'], starter: 0, roll: 'app' });
-    ONLINE.close();
-    picked = true;
-    draft = '';
-    core.closePane();
-    core.render();
+    againstBot(core);
     core.toast('Une partie contre un bot', { sub: 'Touche Jouer pour la lancer : la recherche s’arrêtera.', ms: 2600, now: true });
+  },
+  // raccourci de la page Classique : la même mise en route, rien n'est lancé non plus
+  'setup-vs-bot': (_el, core) => {
+    againstBot(core);
+    core.toast('Toi contre un bot', { sub: 'Touche Jouer pour lancer la partie.', ms: 2200, now: true });
   },
   'setup-known-more': (_el, core) => {
     showAllKnown = !showAllKnown;
