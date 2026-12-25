@@ -184,8 +184,9 @@ export function logHtml(core, game, { limit = Infinity } = {}) {
   return body + '</ol>';
 }
 
-/** Chiffres d'un habitué sur les parties gardées de l'appareil. */
-function regularOf(name, past) {
+/** Chiffres d'un habitué sur les parties gardées de l'appareil, celles jouées sous un ancien nom comprises. */
+function regularOf(core, name, past) {
+  const id = core.profiles.byName(name)?.id;
   let played = 0;
   let wins = 0;
   let best = 0;
@@ -193,7 +194,8 @@ function regularOf(name, past) {
   let pts = 0;
   let turns = 0;
   for (const g of past) {
-    const i = g.players.findIndex((p) => p.name.toLowerCase() === name.toLowerCase());
+    let i = id ? g.players.findIndex((p) => S.pastPid(g, p) === id) : -1;
+    if (i < 0) i = g.players.findIndex((p) => p.name.toLowerCase() === name.toLowerCase() && (!id || !S.pastPid(g, p)));
     if (i < 0) continue;
     const pl = g.players[i];
     played++;
@@ -214,9 +216,9 @@ function habitues(core) {
   const roster = S.loadRoster();
   if (!roster.length) return `<p class="empty">Les joueurs de tes parties seront retenus ici.</p>`;
   if (asTable(core)) return habituesTable(core, roster, past);
-  return `<ol class="roster-list">${roster
+  return `<p class="hint">Les joueurs retenus sur cet appareil, d'après ses ${S.MAX_PAST} dernières parties.</p><ol class="roster-list">${roster
     .map((name) => {
-      const { played, wins, best, avgScore, perTurn } = regularOf(name, past);
+      const { played, wins, best, avgScore, perTurn } = regularOf(core, name, past);
       const avg = [];
       if (avgScore !== null) avg.push(`score moyen ${fmt(avgScore)}`);
       if (perTurn !== null) avg.push(`${fmt(perTurn)} par tour`);
@@ -284,7 +286,7 @@ function habituesTable(core, roster, past) {
   const num = (v) => (v === null || v === undefined ? '<span class="muted">–</span>' : fmt(v));
   const rows = roster
     .map((name) => {
-      const r = regularOf(name, past);
+      const r = regularOf(core, name, past);
       const prof = core.profiles.byName(name);
       const troph = prof && Number.isFinite(prof.trophies) ? `${core.ico('trophy', 'troph-ico')}${fmt(prof.trophies)}` : '<span class="muted">–</span>';
       return `<div class="row rt-row" role="row">
@@ -393,7 +395,7 @@ export function statsHtml(core, d, { all = false } = {}) {
       ${tile(fmt(d.bestScore), 'meilleur score')}
     </ul>
     ${form}${style}${oral}${rivals}
-    ${d.modes?.powers ? `<p class="hint pf-modes">${plural(d.modes.classic, 'partie')} classique${d.modes.classic > 1 ? 's' : ''} · ${num(d.modes.powers)} avec pouvoirs</p>` : ''}`;
+    ${d.modes?.powers && !d.split ? `<p class="hint pf-modes">${plural(d.modes.classic, 'partie')} classique${d.modes.classic > 1 ? 's' : ''} · ${num(d.modes.powers)} avec pouvoirs</p>` : ''}`;
 }
 
 export function render(_game, core, arg) {

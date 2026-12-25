@@ -898,58 +898,64 @@ export class Profiles extends DurableObject {
     const prof = this.byId(id);
     if (!prof) throw new HttpError(404, 'not_found');
     const games = this.gamesOf(prof);
-    const n = games.length;
-    const wins = games.filter((g) => g.win).length;
-    // adversaires, sans les bots : face-à-face (meilleur score que l'autre dans la même partie)
-    const opp = new Map();
     const known = new Map();
     const whose = (p) => {
       const k = `${p.pid ?? ''}:${nameKey(p.name)}`;
       if (!known.has(k)) known.set(k, (p.pid && this.byId(p.pid)) || this.byKey(nameKey(p.name)) || null);
       return known.get(k);
     };
-    for (const g of games) {
-      g.ps.forEach((p, j) => {
-        if (j === g.i || p.guest || p.bot) return;
-        // le profil d'aujourd'hui (nom actuel, page à ouvrir), sinon le nom d'alors
-        const q = whose(p);
-        if (q?.id === id) return;
-        const k = q?.id ?? nameKey(p.name);
-        const o = opp.get(k) ?? { name: q?.name ?? p.name, ...(q ? { id: q.id } : {}), games: 0, won: 0, lost: 0 };
-        o.games++;
-        if (g.rs[g.i] > g.rs[j]) o.won++;
-        else if (g.rs[g.i] < g.rs[j]) o.lost++;
-        opp.set(k, o);
-      });
-    }
-    const rivals = [...opp.values()].sort((a, b) => b.games - a.games || a.name.localeCompare(b.name)).slice(0, 60);
-    let streak = 0;
-    for (let k = n - 1; k >= 0 && games[k].win === games[n - 1].win; k--) streak++;
+    /** Chiffres d'une liste de parties : toutes, ou celles d'un genre (split). */
+    const sheet = (list) => {
+      const n = list.length;
+      // adversaires, sans les bots : face-à-face (meilleur score que l'autre dans la même partie)
+      const opp = new Map();
+      for (const g of list) {
+        g.ps.forEach((p, j) => {
+          if (j === g.i || p.guest || p.bot) return;
+          // le profil d'aujourd'hui (nom actuel, page à ouvrir), sinon le nom d'alors
+          const q = whose(p);
+          if (q?.id === id) return;
+          const k = q?.id ?? nameKey(p.name);
+          const o = opp.get(k) ?? { name: q?.name ?? p.name, ...(q ? { id: q.id } : {}), games: 0, won: 0, lost: 0 };
+          o.games++;
+          if (g.rs[g.i] > g.rs[j]) o.won++;
+          else if (g.rs[g.i] < g.rs[j]) o.lost++;
+          opp.set(k, o);
+        });
+      }
+      const rivals = [...opp.values()].sort((a, b) => b.games - a.games || a.name.localeCompare(b.name)).slice(0, 60);
+      let streak = 0;
+      for (let k = n - 1; k >= 0 && list[k].win === list[n - 1].win; k--) streak++;
+      const style = summarize(list.map((g) => g.st));
+      if (style) style.oral.fionHit += list.reduce((s, g) => s + lostFion(g.ps, g.i), 0);
+      return {
+        games: n,
+        wins: list.filter((g) => g.win).length,
+        avgScore: n ? Math.round(list.reduce((s, g) => s + g.score, 0) / n) : 0,
+        bestScore: n ? Math.max(...list.map((g) => g.score)) : 0,
+        avgRank: n ? +(list.reduce((s, g) => s + g.rank, 0) / n).toFixed(2) : 0,
+        podiums: list.filter((g) => g.rank <= 3 && g.n > 2).length,
+        form: list.slice(-10).map((g) => (g.win ? 'V' : 'D')),
+        streak: n ? { win: list[n - 1].win, n: streak } : null,
+        rivals,
+        style,
+      };
+    };
+    const online = games.filter((g) => g.mode === 'online');
+    const powers = games.filter((g) => g.mode === 'powers');
+    const plain = games.filter((g) => g.mode !== 'powers'); // les duels en ligne se jouent sans pouvoirs
     const rated = games.filter((g) => g.mode !== 'online' && g.d && Number.isFinite(g.d.after));
-    const style = summarize(games.map((g) => g.st));
-    if (style) style.oral.fionHit += games.reduce((s, g) => s + lostFion(g.ps, g.i), 0);
     return json({
       v: 1,
       profile: this.pub(prof),
-      games: n,
-      wins,
-      avgScore: n ? Math.round(games.reduce((s, g) => s + g.score, 0) / n) : 0,
-      bestScore: n ? Math.max(...games.map((g) => g.score)) : 0,
-      avgRank: n ? +(games.reduce((s, g) => s + g.rank, 0) / n).toFixed(2) : 0,
-      podiums: games.filter((g) => g.rank <= 3 && g.n > 2).length,
-      modes: {
-        classic: games.filter((g) => g.mode !== 'powers' && g.mode !== 'online').length,
-        powers: games.filter((g) => g.mode === 'powers').length,
-        online: games.filter((g) => g.mode === 'online').length,
-      },
-      online: { games: games.filter((g) => g.mode === 'online').length, wins: games.filter((g) => g.mode === 'online' && g.win).length },
-      form: games.slice(-10).map((g) => (g.win ? 'V' : 'D')),
-      streak: n ? { win: games[n - 1].win, n: streak } : null,
+      ...sheet(games),
+      // les deux genres joués : les mêmes chiffres pour chacun (avec les pouvoirs, tours et scores n'ont rien à voir)
+      ...(powers.length && plain.length ? { split: { plain: sheet(plain), powers: sheet(powers) } } : {}),
+      modes: { classic: plain.length - online.length, powers: powers.length, online: online.length },
+      online: { games: online.length, wins: online.filter((g) => g.win).length },
       peak: rated.length ? Math.max(...rated.map((g) => g.d.after)) : prof.trophies,
       history: rated.slice(-40).map((g) => ({ at: g.at, after: g.d.after, delta: g.d.delta })),
-      rivals,
-      style,
-      first: n ? games[0].at : null,
+      first: games.length ? games[0].at : null,
       facts: this.factsFor(prof, games),
     });
   }

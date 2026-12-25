@@ -574,3 +574,26 @@ test('en ligne : la cote bouge, pas les trophées ; à table, l’inverse ; un r
   const d = (await s.req('GET', `/api/profiles/${a.id}/stats`)).data;
   assert.deepEqual([d.peak, d.history.length, d.online], [330, 1, { games: 1, wins: 1 }]);
 });
+
+test('fiche : parties avec et sans pouvoirs comptées à part, seulement si les deux existent', async () => {
+  const s = makeServer();
+  const [a, b, c] = await create(s, 'Ana', 'Bert', 'Cid');
+  const st = (bp) => ({ t: 2, b: 2, f: 0, bt: bp, bp, k: 0, lf: 5, h: 0 });
+  const play = (id, mode, x, other, y) => {
+    s.clock.now += 1000;
+    return s.req('POST', '/api/results', { ...result(id, [{ pid: a.id, name: 'Ana', score: x, st: st(x) }, { pid: other.id, name: other.name, score: y, st: st(y) }]), mode }, K1);
+  };
+  const get = async (p) => (await s.req('GET', `/api/profiles/${p.id}/stats`)).data;
+  await play('g1', 'classic', 1000, b, 500);
+  assert.equal((await get(a)).split, undefined);
+  await play('g2', 'powers', 9000, b, 9500);
+  await play('g3', 'powers', 7000, c, 100);
+  const d = await get(a);
+  assert.deepEqual([d.games, d.wins, d.bestScore], [3, 2, 9000]);
+  assert.deepEqual([d.split.plain.games, d.split.plain.wins, d.split.plain.avgScore, d.split.plain.style.perTurn], [1, 1, 1000, 500]);
+  assert.deepEqual([d.split.powers.games, d.split.powers.wins, d.split.powers.avgScore, d.split.powers.form], [2, 1, 8000, ['D', 'V']]);
+  assert.deepEqual(d.split.plain.rivals.map((r) => [r.name, r.won, r.lost]), [['Bert', 1, 0]]);
+  assert.deepEqual(d.split.powers.rivals.map((r) => [r.name, r.won, r.lost]), [['Bert', 0, 1], ['Cid', 1, 0]]);
+  assert.deepEqual(d.modes, { classic: 1, powers: 2, online: 0 });
+  assert.equal((await get(c)).split, undefined, 'seulement avec pouvoirs : rien à séparer');
+});

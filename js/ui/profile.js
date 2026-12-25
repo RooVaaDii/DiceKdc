@@ -76,6 +76,18 @@ function goBack(core) {
   core.openPane(was.pane, was.pane === 'moi' ? undefined : { id: st.id });
 }
 
+// Parties comptées dans les statistiques : toutes, sans pouvoirs (plain), avec (powers). Gardé d'un profil à l'autre.
+let kind = 'all';
+const KINDS = [['all', 'Toutes'], ['plain', 'Sans pouvoirs'], ['powers', 'Avec pouvoirs']];
+/** Statistiques du genre choisi ; la courbe des trophées, commune aux deux, reste sur « Toutes ». */
+const seen = (d) => (d?.split?.[kind] ? { ...d, ...d.split[kind], history: [] } : d);
+const kindSeg = (core, d) =>
+  d.split
+    ? `<div class="seg pf-kind" role="radiogroup" aria-label="Parties comptées">${KINDS.map(
+        ([k, label]) => `<button type="button" role="radio" data-act="pro-kind" data-kind="${k}" aria-checked="${k === kind}">${label}<small class="num">${core.num(k === 'all' ? d.games : d.split[k].games)}</small></button>`
+      ).join('')}</div>`
+    : '';
+
 // état du panneau (un seul profil ouvert à la fois)
 let st = fresh(null);
 function fresh(id) {
@@ -461,14 +473,14 @@ function versusHtml(core, d) {
     r
       ? `<div class="pf-vs-row" role="img" aria-label="${core.plural(won, 'victoire')} pour toi, ${core.plural(lost, 'victoire')} pour ${core.esc(p.name)}">${side(me, won, won >= lost ? 'is-up' : '')}<i class="pf-vs-x" aria-hidden="true">–</i>${side(p, lost, lost >= won ? 'is-up' : '')}</div>
       <p class="hint">Sur ${core.plural(core.num(r.games), 'partie')} ensemble : qui finit devant l’autre.</p>`
-      : '<p class="hint">Vous n’avez pas encore joué ensemble.</p>'
+      : `<p class="hint">Vous n’avez pas encore joué ensemble${d.split && kind !== 'all' ? (kind === 'powers' ? ' avec pouvoirs' : ' sans pouvoirs') : ''}.</p>`
   }</section>`;
 }
 
 /** Étiquette de la manière de jouer : ce qu'elle veut dire, et le chiffre qui la donne. */
 function openTag(core, label) {
   const t = TAGS.find((x) => x.label === label);
-  const a = st.data?.style;
+  const a = seen(st.data)?.style;
   const p = profileOf(core);
   if (!t || !a || !p) return;
   const v = Number(t.value(a)) || 0;
@@ -488,7 +500,7 @@ function openTag(core, label) {
 function statsBody(core) {
   if (isEssai()) return '<p class="hint">Le profil d’essai n’a pas de statistiques.</p>';
   return st.load === 'ok'
-    ? `${versusHtml(core, st.data)}${onlineLine(st.data)}${statsHtml(core, st.data, { all: st.all })}`
+    ? `${kindSeg(core, st.data)}${versusHtml(core, seen(st.data))}${kind === 'powers' && st.data.split ? '' : onlineLine(st.data)}${statsHtml(core, seen(st.data), { all: st.all })}`
     : `<p class="hint">${st.load === 'err' ? 'Statistiques indisponibles hors ligne.' : 'Chargement des statistiques…'}</p>`;
 }
 
@@ -781,6 +793,11 @@ function openEditor(core, ed = null) {
 export const actions = {
   // Retour : le Classement reprend sa position et le focus revient sur la rangée touchée (js/ui/ranking.js)
   'pro-back': (_el, core) => goBack(core),
+  'pro-kind': (el, core) => {
+    if (kind === el.dataset.kind) return;
+    kind = el.dataset.kind;
+    redraw(core);
+  },
   'pro-rival': (el, core) => goTo(core, el.dataset.id, el),
   'pro-more': () => void (st.all = true), // <details> s'ouvre de lui-même ; gardé d'un dessin à l'autre
   'pro-tag': (el, core) => openTag(core, el.dataset.tag),

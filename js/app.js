@@ -358,6 +358,19 @@ function onOnline(kind) {
   render();
 }
 
+/** Joueurs renommés (ici ou sur un autre appareil) : habitués et écran Jouer prennent le nom actuel. Jamais en partie : un
+ *  nouveau joueur a pu y reprendre l'ancien nom. */
+function followRenames() {
+  const renamed = S.syncRoster(core.profiles);
+  if (!renamed.size) return;
+  const to = new Map([...renamed].map(([a, b]) => [a.toLowerCase(), b]));
+  const s = core.getSetup();
+  const names = s.names.map((n, i) => (s.bots[i] ? n : to.get(n.trim().toLowerCase()) ?? n));
+  if (names.every((n, i) => n === s.names[i])) return;
+  // déjà là sous son nouveau nom : la place se vide plutôt que de le compter deux fois
+  core.setSetup({ ...s, names: names.map((n, i) => (n !== s.names[i] && names.some((m, j) => j !== i && !s.bots[j] && m.trim().toLowerCase() === n.toLowerCase() && (j < i || m === s.names[j])) ? '' : n)) });
+}
+
 const dupToasted = new Set();
 function onProfiles() {
   const { profiles } = core;
@@ -368,6 +381,7 @@ function onProfiles() {
     if (r?.deltas) S.setPastDeltas(g.id, r.deltas);
   }
   const g = getGame();
+  if (!g) followRenames();
   if (g?.phase === 'over') {
     const r = profiles.resultFor(g.id);
     if (r?.deltas) S.setPastDeltas(g.id, r.deltas);

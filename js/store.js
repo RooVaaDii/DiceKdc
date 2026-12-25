@@ -77,7 +77,7 @@ export function saveSetup(setup) {
 const PAST_KEY = 'des-de-taverne.historique.v1';
 const ROSTER_KEY = 'des-de-taverne.joueurs.v1';
 const LIVE_KEY = 'des-de-taverne.table.v1';
-const MAX_PAST = 100;
+export const MAX_PAST = 100;
 
 export function loadPast() {
   const list = read(PAST_KEY);
@@ -151,6 +151,38 @@ export function rememberPlayers(names) {
 
 export function forgetPlayer(name) {
   write(ROSTER_KEY, loadRoster().filter((n) => n !== name));
+}
+
+/** Profil d'un joueur d'une partie passée : son pid, sinon celui des écarts de trophées à son nom ; null : inconnu ou invité. */
+export function pastPid(g, p) {
+  if (p.bot || p.guest) return null;
+  return p.pid ?? g.deltas?.find((d) => String(d.name ?? '').toLowerCase() === p.name.toLowerCase())?.pid ?? null;
+}
+
+/**
+ * Joueurs renommés : un habitué dont le nom n'est plus celui d'aucun profil, mais dont la dernière partie d'ici donne le
+ * profil, prend le nom actuel (une seule ligne par joueur). Rend les changements : ancien nom → nouveau.
+ * @param {{byName:(n:string)=>object|null, get:(id:string)=>object|null}} profiles
+ */
+export function syncRoster(profiles) {
+  const list = loadRoster();
+  const renamed = new Map();
+  let past = null;
+  for (const n of list) {
+    if (profiles.byName(n)) continue;
+    past ??= loadPast();
+    for (const g of past) {
+      const p = g.players?.find((x) => !x.bot && x.name.toLowerCase() === n.toLowerCase());
+      if (!p) continue;
+      const now = profiles.get(pastPid(g, p))?.name;
+      if (now) renamed.set(n, now);
+      break; // la plus récente fait foi : un invité ou un nouveau joueur a pu reprendre ce nom
+    }
+  }
+  if (!renamed.size) return renamed;
+  const seen = new Set();
+  write(ROSTER_KEY, list.map((n) => renamed.get(n) ?? n).filter((n) => !seen.has(n.toLowerCase()) && seen.add(n.toLowerCase())));
+  return renamed;
 }
 
 /* ---------- Table en direct ---------- */

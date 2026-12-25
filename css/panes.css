@@ -130,6 +130,10 @@ body[data-screen="game"] #pane .pane-title { margin-right: 48px; }
 .pf-style-name { margin: 0; font: 700 28px / 1 var(--font-display); color: var(--accent); }
 .pf-style-line { margin: 0; }
 .pf-tags { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; }
+/* parties comptées : toutes, sans pouvoirs, avec */
+.pf-kind { margin-bottom: 16px; }
+.pf-kind > button { min-height: 52px; padding: 4px 6px; line-height: 1.15; }
+.pf-kind small { display: block; font-size: var(--fs-13); font-weight: 400; }
 .pf-tags .chip { min-height: 44px; padding: 2px 12px; font-size: 14px; }
 .pf-tags .chip > .icon { width: 16px; height: 16px; opacity: 0.7; }
 /* page d'un autre joueur : moi contre lui */
