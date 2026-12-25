@@ -142,6 +142,8 @@
 .pa-go { flex: none; gap: 6px; min-height: 48px; padding: 6px 14px 6px 10px; font-size: 18px; }
 .pa-go .icon { width: 18px; height: 18px; }
 .pa-bot { color: var(--accent); }
+.known-local { display: inline-flex; align-items: center; }
+.known-forget { color: var(--muted); }
 .known-chip[hidden], .chip-more[hidden] { display: none; }
 .pa-full { text-align: center; }
 

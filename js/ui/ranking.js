@@ -1,4 +1,4 @@
-// Onglet Classement : trophées (profils partagés), parties passées, cette partie, habitués de l'appareil.
+// Onglet Classement : trophées (profils partagés), parties passées, cette partie.
 import * as G from '../game.js';
 import { headHtml } from '../heads.js';
 import * as S from '../store.js';
@@ -35,7 +35,6 @@ const TABS = [
   ['trophees', 'Trophées'],
   ['parties', 'Parties'],
   ['partie', 'En cours'],
-  ['habitues', 'Habitués'],
 ];
 
 function current(core) {
@@ -184,56 +183,8 @@ export function logHtml(core, game, { limit = Infinity } = {}) {
   return body + '</ol>';
 }
 
-/** Chiffres d'un habitué sur les parties gardées de l'appareil, celles jouées sous un ancien nom comprises. */
-function regularOf(core, name, past) {
-  const id = core.profiles.byName(name)?.id;
-  let played = 0;
-  let wins = 0;
-  let best = 0;
-  let total = 0;
-  let pts = 0;
-  let turns = 0;
-  for (const g of past) {
-    let i = id ? g.players.findIndex((p) => S.pastPid(g, p) === id) : -1;
-    if (i < 0) i = g.players.findIndex((p) => p.name.toLowerCase() === name.toLowerCase() && (!id || !S.pastPid(g, p)));
-    if (i < 0) continue;
-    const pl = g.players[i];
-    played++;
-    if (g.winners?.includes(i)) wins++;
-    best = Math.max(best, pl.bestTurn || 0);
-    total += pl.score;
-    if (pl.turns) {
-      pts += pl.score;
-      turns += pl.turns;
-    }
-  }
-  return { played, wins, best, avgScore: played ? Math.round(total / played) : null, perTurn: turns ? Math.round(pts / turns) : null };
-}
-
-function habitues(core) {
-  const { esc, fmt, plural } = core;
-  const past = S.loadPast();
-  const roster = S.loadRoster();
-  if (!roster.length) return `<p class="empty">Les joueurs de tes parties seront retenus ici.</p>`;
-  if (asTable(core)) return habituesTable(core, roster, past);
-  return `<p class="hint">Les joueurs retenus sur cet appareil, d'après ses ${S.MAX_PAST} dernières parties.</p><ol class="roster-list">${roster
-    .map((name) => {
-      const { played, wins, best, avgScore, perTurn } = regularOf(core, name, past);
-      const avg = [];
-      if (avgScore !== null) avg.push(`score moyen ${fmt(avgScore)}`);
-      if (perTurn !== null) avg.push(`${fmt(perTurn)} par tour`);
-      const prof = core.profiles.byName(name);
-      return `<li class="rs-row">
-        <span class="rs-name">${esc(name)}${prof && Number.isFinite(prof.trophies) ? ` <small class="rs-troph">${core.ico('trophy', 'troph-ico')}${fmt(prof.trophies)}</small>` : ''}</span>
-        <span class="rs-stats">${plural(played, 'partie')} · ${plural(wins, 'victoire')}${best ? ` · meilleur tour ${fmt(best)}` : ''}${avg.length ? `<br>moyenne : ${avg.join(' · ')}` : ''}</span>
-        <button class="icon-btn rs-forget" type="button" data-act="rank-forget" data-name="${esc(name)}" aria-label="Oublier ${esc(name)}">${core.ico('trash')}</button>
-      </li>`;
-    })
-    .join('')}</ol>`;
-}
-
-/* ---------- Classement agrandi sur ordinateur (bouton Agrandir) : Parties et Habitués en tableaux ----------
-   Mêmes données que les listes ; colonnes en grille CSS (css/wide-panes.css : .rk-table), rangées .list > .row.
+/* ---------- Classement agrandi sur ordinateur (bouton Agrandir) : Parties en tableau ----------
+   Mêmes données que la liste ; colonnes en grille CSS (css/wide-panes.css : .rk-table), rangées .list > .row.
    Rendu seulement en page sur ordinateur : la colonne, la tablette et le téléphone gardent les listes. */
 const asTable = (core) => isDesk() && !!core.paneIsPage?.();
 const cell = (cls, html, role = 'cell') => `<span class="rt-c ${cls}" role="${role}">${html}</span>`;
@@ -268,40 +219,6 @@ function partiesTable(core, past) {
     })
     .join('');
   return `<div class="list rk-table rt-past" role="table" aria-label="Parties terminées">${head}${rows}</div><button class="btn btn-ghost" type="button" data-act="rank-clear-past">Effacer l'historique des parties</button>`;
-}
-
-function habituesTable(core, roster, past) {
-  const { esc, fmt } = core;
-  const COLS = [
-    ['rt-name-c', 'Joueur'],
-    ['rt-n', 'Trophées'],
-    ['rt-n', 'Parties'],
-    ['rt-n', 'Victoires'],
-    ['rt-n', 'Meilleur tour'],
-    ['rt-n', 'Score moyen'],
-    ['rt-n', 'Par tour'],
-    ['rt-act', '<span class="sr-only">Oublier</span>'],
-  ];
-  const head = `<div class="row rt-head" role="row">${COLS.map(([c, t]) => cell(c, t, 'columnheader')).join('')}</div>`;
-  const num = (v) => (v === null || v === undefined ? '<span class="muted">–</span>' : fmt(v));
-  const rows = roster
-    .map((name) => {
-      const r = regularOf(core, name, past);
-      const prof = core.profiles.byName(name);
-      const troph = prof && Number.isFinite(prof.trophies) ? `${core.ico('trophy', 'troph-ico')}${fmt(prof.trophies)}` : '<span class="muted">–</span>';
-      return `<div class="row rt-row" role="row">
-        ${cell('rt-name-c', `${headHtml(core.headOf(name), 'rt-head-ico')}<span class="rt-name">${esc(name)}</span>`)}
-        ${cell('rt-n rt-troph', troph)}
-        ${cell('rt-n', fmt(r.played))}
-        ${cell('rt-n', fmt(r.wins))}
-        ${cell('rt-n', r.best ? fmt(r.best) : num(null))}
-        ${cell('rt-n', num(r.avgScore))}
-        ${cell('rt-n', num(r.perTurn))}
-        ${cell('rt-act', `<button class="icon-btn rs-forget" type="button" data-act="rank-forget" data-name="${esc(name)}" aria-label="Oublier ${esc(name)}">${core.ico('trash')}</button>`)}
-      </div>`;
-    })
-    .join('');
-  return `<div class="list rk-table rt-regulars" role="table" aria-label="Habitués de l'appareil">${head}${rows}</div>`;
 }
 
 /* ---------- Fiche d'un profil (GET /api/profiles/:id/stats) ---------- */
@@ -406,7 +323,7 @@ export function render(_game, core, arg) {
   const on = current(core);
   const game = core.getGame();
   const tabs = TABS.filter(([k]) => k !== 'partie' || game);
-  const body = { trophees: trophies, parties, partie, habitues }[on](core);
+  const body = { trophees: trophies, parties, partie }[on](core);
   return `<h2 class="pane-title">Classement</h2>
     <div class="seg rank-tabs" role="tablist">${tabs
       .map(([k, label]) => `<button type="button" role="tab" data-act="rank-tab" data-tab="${k}" aria-selected="${k === on}">${label}</button>`)
@@ -484,7 +401,7 @@ export function after(el, _core, arg) {
 export function sync(core, what = 'game') {
   if (core.paneName() !== 'classement') return;
   const on = current(core);
-  if ((what === 'game' && on === 'partie') || (what === 'profiles' && (on === 'trophees' || on === 'parties' || on === 'habitues'))) core.refreshPane('classement');
+  if ((what === 'game' && on === 'partie') || (what === 'profiles' && (on === 'trophees' || on === 'parties'))) core.refreshPane('classement');
 }
 
 export const actions = {
@@ -508,11 +425,6 @@ export const actions = {
   'rank-clear-past': (_el, core) => {
     S.clearPast();
     core.refreshPane('classement');
-  },
-  'rank-forget': (el, core) => {
-    S.forgetPlayer(el.dataset.name);
-    core.refreshPane('classement');
-    if (!core.getGame()) core.render();
   },
   'rank-refresh': (_el, core) => {
     core.profiles.flush({ force: true }).then(() => core.profiles.refresh()).then(() => core.refreshPane('classement'));

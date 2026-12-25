@@ -42,14 +42,11 @@ body[data-screen="game"] #pane .pane-title { margin-right: 48px; }
 /* ---------- Classement ---------- */
 
 .rank-tabs { margin-bottom: 16px; }
-.troph-row, .rs-row { display: flex; align-items: center; gap: 12px; min-height: 56px; padding: 6px 12px 6px 16px; }
-.troph-row + .troph-row, .rs-row + .rs-row { margin-top: 4px; }
+.troph-row { display: flex; align-items: center; gap: 12px; min-height: 56px; padding: 6px 12px 6px 16px; }
+.troph-row + .troph-row { margin-top: 4px; }
 .tr-pos { width: 24px; text-align: center; font: 600 20px / 1 var(--font-display); color: var(--muted); }
 .troph-row:first-child .tr-pos { color: var(--accent); }
-.rs-name { flex: 1 1 auto; min-width: 0; }
-.rs-stats { display: block; color: var(--muted); font-size: var(--fs-13); }
 
-.rs-troph { display: inline-flex; align-items: center; gap: 2px; color: var(--muted); }
 .log { display: flex; flex-direction: column; gap: 2px; }
 .log-round { margin: 12px 0 4px; font: 500 var(--fs-15) / 1.2 var(--font-label); color: var(--muted); }
 .log-row { display: flex; gap: 8px; align-items: baseline; padding: 4px 0; }

@@ -88,9 +88,12 @@ function adder(core, setup) {
   const chip = (name, k) => {
     const p = trophiesOf(core, name);
     const hide = q ? !fold(name).includes(q) : !showAllKnown && k >= KNOWN_SHOWN;
-    return `<button class="chip known-chip" type="button" data-act="setup-roster" data-name="${core.esc(name)}" data-k="${k}" ${hide ? 'hidden' : ''}>${headHtml(core.headOf(name), 'chip-head')}<span>${core.esc(name)}</span>${
-      p ? `<span class="chip-troph muted num">${trophyHtml(core, p)}</span>` : ''
-    }</button>`;
+    const at = `data-name="${core.esc(name)}" data-k="${k}" ${hide ? 'hidden' : ''}`;
+    const inner = `${headHtml(core.headOf(name), 'chip-head')}<span>${core.esc(name)}</span>${p ? `<span class="chip-troph muted num">${trophyHtml(core, p)}</span>` : ''}`;
+    // nom sans profil partagé, connu de ce seul appareil : une croix l'oublie (les autres reviendraient avec les profils)
+    if (core.profiles.list().length && !core.profiles.byName(name))
+      return `<span class="known-chip known-local" ${at}><button class="chip" type="button" data-act="setup-roster" data-name="${core.esc(name)}">${inner}</button><button class="icon-btn known-forget" type="button" data-act="setup-forget" data-name="${core.esc(name)}" aria-label="Oublier ${core.esc(name)}">${core.ico('close')}</button></span>`;
+    return `<button class="chip known-chip" type="button" data-act="setup-roster" ${at}>${inner}</button>`;
   };
   const more = all.length - KNOWN_SHOWN;
   return `<div class="p-adder">
@@ -99,7 +102,7 @@ function adder(core, setup) {
         autocomplete="off" autocapitalize="words" spellcheck="false" aria-label="Nom du joueur à ajouter">
       <button class="btn btn-secondary pa-go" type="button" data-act="setup-add">${core.ico('plus')}Ajouter</button>
     </form>
-    <div class="cluster setup-chips" aria-label="Habitués et bot">
+    <div class="cluster setup-chips" aria-label="Joueurs connus et bot">
       ${all.map(chip).join('')}
       ${more > 0 ? `<button class="chip chip-more" type="button" data-act="setup-known-more" ${q ? 'hidden' : ''}>${showAllKnown ? 'Moins' : `Tous (${all.length})`}</button>` : ''}
       ${setup.mode === 'adventure' ? '' : `<button class="chip pa-bot" type="button" data-act="setup-add-bot">${core.ico('bot')}<span>Un bot</span></button>`}
@@ -636,6 +639,11 @@ export const actions = {
     core.render();
   },
   'setup-roster': (el, core) => addFromRoster(core, el.dataset.name),
+  'setup-forget': (el, core) => {
+    S.forgetPlayer(el.dataset.name);
+    core.toast(`${el.dataset.name} oublié`, { now: true });
+    core.render();
+  },
   'setup-start': (_el, core) => {
     // une partie sur cet appareil et une recherche en ligne ne vont pas ensemble
     ONLINE.stopSearch(core, 'Une partie commence sur cet appareil.');

@@ -1,4 +1,4 @@
-/* Grand écran (tablette et ordinateur), L2 : Classement en colonne et en grille, tableaux Parties et Habitués, Règles, Table.
+/* Grand écran (tablette et ordinateur), L2 : Classement en colonne et en grille, tableau Parties, Règles, Table.
    Liée dans index.html avec media="(min-width: 700px) and (min-height: 600px)" : rien sous ce seuil.
    Place reçue : @container app (…) ou @container pane (…), pas @media (min-width) ; ordinateur seul :
    @media (min-width: 1100px). Jetons et coquille : css/app.css, css/wide-shell.css.
@@ -78,7 +78,7 @@
   body[data-pane="page"] #pane .rank-body[data-tab="trophees"] .rank-sync { text-align: center; }
   body[data-pane="page"] #pane .rank-body[data-tab="trophees"] .empty { text-align: center; }
 
-  /* ---------- Parties et Habitués : tableaux (js/ui/ranking.js : partiesTable, habituesTable) ----------
+  /* ---------- Parties : tableau (js/ui/ranking.js : partiesTable) ----------
      Rangées .list > .row (fonds et filets du fond de page de css/app.css) ; les colonnes sont une grille partagée. */
   .rk-table { margin-bottom: 12px; }
   .rk-table > .row {
@@ -89,16 +89,11 @@
     padding: 6px 12px 6px 16px;
   }
   .rt-past > .row { grid-template-columns: 8.5rem 11rem minmax(9rem, 13rem) minmax(0, 1fr); }
-  .rt-regulars > .row { grid-template-columns: minmax(11rem, 1.6fr) repeat(6, minmax(5.5rem, 1fr)) 44px; }
   .rk-table > .rt-head { min-height: 44px; font: 500 var(--fs-13) / 1.2 var(--font-label); letter-spacing: 0.04em; color: var(--muted); }
   .rk-table small { font-size: var(--fs-13); }
   .rt-c { min-width: 0; }
   .rt-date, .rt-mode { display: grid; gap: 1px; line-height: 1.25; }
   .rt-date small, .rt-mode small { color: var(--muted); }
-  .rt-n { text-align: right; font-variant-numeric: tabular-nums lining-nums; }
-  .rt-troph { display: inline-flex; align-items: center; justify-content: flex-end; gap: 3px; }
-  .rt-act { display: flex; justify-content: flex-end; }
-  .rt-name-c { display: flex; align-items: center; gap: 10px; font-weight: 600; }
   .rt-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .rt-head-ico { width: 32px; }
   .rt-p { display: inline-flex; align-items: center; gap: 6px; min-width: 0; }

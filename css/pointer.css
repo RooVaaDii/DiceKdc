@@ -9,7 +9,6 @@
 .btn-secondary:hover:not(:disabled),
 .chip:hover:not(:disabled):not([aria-pressed="true"]),
 .pw-card:hover:not(.full),
-.rs-row[data-act]:hover,
 .past-game[data-act]:hover,
 .ot-row[data-act]:hover,
 .troph-row:not(.is-plate)[data-act]:hover,

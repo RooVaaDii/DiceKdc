@@ -77,7 +77,7 @@ export function saveSetup(setup) {
 const PAST_KEY = 'des-de-taverne.historique.v1';
 const ROSTER_KEY = 'des-de-taverne.joueurs.v1';
 const LIVE_KEY = 'des-de-taverne.table.v1';
-export const MAX_PAST = 100;
+const MAX_PAST = 100;
 
 export function loadPast() {
   const list = read(PAST_KEY);

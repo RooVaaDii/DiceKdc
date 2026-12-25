@@ -204,7 +204,7 @@ def(1, 'Chargement à froid ; cinq onglets ; ouvrir et fermer chaque panneau', [
   assert((await count(page, '.score-table tr')) === 8 && (await count(page, '.pw-rules li')) === 21, 'règles : barème et 21 pouvoirs');
   await tap(page, '[data-act="close"]');
   await openPane('classement');
-  assert((await count(page, '[data-act="rank-tab"]')) === 3, 'classement : 3 onglets hors partie');
+  assert((await count(page, '[data-act="rank-tab"]')) === 2, 'classement : 2 onglets hors partie');
   await tap(page, '[data-act="close"]');
   await openPane('table');
   assert(await has(page, 'form[data-form="table-join"] input[name="code"]'), 'table : formulaire de code');
@@ -702,8 +702,6 @@ def(9, 'Migration : anciennes clés semées avant chargement ; la partie reprend
   await page.evaluate(() => document.querySelector('[data-act="history"], #tabs [data-tab="classement"]')?.click());
   await tap(page, '[data-act="rank-tab"][data-tab="parties"]');
   assert((await page.textContent('.past')).includes('Ana'), 'partie passée affichée');
-  await tap(page, '[data-act="rank-tab"][data-tab="habitues"]');
-  assert((await count(page, '.rs-row')) === 3, 'habitués affichés');
   await tap(page, '[data-act="close"]');
   // habitués postés une fois : drapeau posé, un seul envoi « ensure » (ou déjà parti si l'API répond)
   await until(page, () => JSON.parse(localStorage.getItem('des-de-taverne.migre.v1') || 'null')?.roster === true, null, 5000, 'drapeau de migration');

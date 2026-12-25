@@ -274,7 +274,7 @@ body[data-screen="game"] #shell { padding-bottom: var(--safe-b); }
    en quart de cercle (--n), comme le tapis et le choix des contrôles segmentés : quatre dégradés radiaux,
    sans masque (sûr avec les transformations, Safari compris). */
 :root { --zone: rgba(116, 81, 63, 0.09); --zone-2: rgba(116, 81, 63, 0.16); --n: 7px; }
-.btn, .chip, .seg, .input, .list, .card, .troph-row, .rs-row, .past-game, .ot-row, .pw-card, .game .score {
+.btn, .chip, .seg, .input, .list, .card, .troph-row, .past-game, .ot-row, .pw-card, .game .score {
   --fill: var(--zone);
   border: 0;
   border-radius: 0;
