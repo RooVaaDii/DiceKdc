@@ -74,6 +74,7 @@ export const PAIR = {
 //                                                   key : clé de l'appareil, KEY_RE ; profil sans clé : elle lui est liée)
 //   C → S  { t: 'cancel' }                          quitter la file
 //   S → C  { t: 'queued', since, online }           en file ; since : heure serveur d'entrée ; online : { queue, playing }
+//   (partout dans ce protocole, `trophies` et `deltas` portent la COTE en ligne, profil.duel, pas les trophées à table)
 //   S → C  { t: 'found', match, ticket, seat, target, foe: { name, head, look, trophies } }
 //   S → C  { t: 'resume', match }                   ce profil a déjà un duel en cours : l'app y retourne
 //   S → C  { t: 'error', code }                     code : ERR.*

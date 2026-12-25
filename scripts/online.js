@@ -199,7 +199,7 @@ export class Lobby extends DurableObject {
     const credit = await this.ctx.storage.get(`credit:${pid}`);
     if (credit) await this.ctx.storage.delete(`credit:${pid}`);
     const since = credit && credit.until > now && credit.since <= now ? credit.since : now;
-    ws.serializeAttachment({ pid, name: prof.name, head: prof.head ?? null, look: prof.look ?? null, trophies: prof.trophies, level: levelOf(prof).level, since });
+    ws.serializeAttachment({ pid, name: prof.name, head: prof.head ?? null, look: prof.look ?? null, trophies: prof.duel, level: levelOf(prof).level, since });
     send(ws, { t: 'queued', since, online: await this.count(now) });
     return this.match();
   }

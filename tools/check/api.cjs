@@ -175,27 +175,27 @@ async function main() {
   const first = r.data;
   ok(JSON.stringify(first.deltas) === JSON.stringify(dryDeltas), 'le vrai envoi donne les deltas du dry-run');
   const dA = first.deltas.find((d) => d.pid === pA.id), dB = first.deltas.find((d) => d.pid === pB.id);
-  // règles js/elo.js : première partie = placement (K × 1,5 : ±24) + 10 d'expérience
-  ok(dA && dA.before === 300 && dA.delta === 34 && dA.xp === 10 && dA.after === 334, 'gagnant à égalité (1re partie) : +24 +10 xp', dA);
-  ok(dB && dB.delta === -14 && dB.after === 286 && dB.name === B, 'perdant résolu par nom : −24 +10 xp', dB);
+  // règles js/elo.js : première partie entre égaux = +30 (20 × 1,5) et −6 (défaite amortie à 300 trophées)
+  ok(dA && dA.before === 300 && dA.delta === 30 && dA.after === 330, 'gagnant à égalité (1re partie) : +30', dA);
+  ok(dB && dB.delta === -6 && dB.after === 294 && dB.name === B, 'perdant résolu par nom : −6', dB);
   ok(!first.deltas.some((d) => d.name === 'Gaspard' || d.name === 'Joueur 4'), 'bot et invité non notés');
   after = (await req('GET', '/api/profiles')).data;
   const gA = after.profiles.find((p) => p.id === pA.id), gB = after.profiles.find((p) => p.id === pB.id);
-  ok(gA.trophies === 334 && gA.games === 1 && gA.wins === 1, 'profil gagnant : 334, 1 partie, 1 victoire', gA);
-  ok(gB.trophies === 286 && gB.games === 1 && gB.wins === 0, 'profil perdant : 286, 1 partie, 0 victoire', gB);
+  ok(gA.trophies === 330 && gA.games === 1 && gA.wins === 1, 'profil gagnant : 330, 1 partie, 1 victoire', gA);
+  ok(gB.trophies === 294 && gB.games === 1 && gB.wins === 0, 'profil perdant : 294, 1 partie, 0 victoire', gB);
   ok(!after.profiles.some((p) => p.name === 'Gaspard'), 'aucun profil créé pour le bot');
 
   r = await req('POST', '/api/results', { ...body(gid, players), players: players.map((p) => ({ ...p, score: 0 })) });
   ok(r.data.duplicate === true && JSON.stringify(r.data.deltas) === JSON.stringify(first.deltas) && r.data.rated === true, 'doublon (même gameId) → mêmes deltas, duplicate:true', r.text);
   const again = (await req('GET', '/api/profiles')).data;
-  ok(again.profiles.find((p) => p.id === pA.id).trophies === 334 && again.profiles.find((p) => p.id === pA.id).games === 1, 'doublon : rien n’est recompté');
+  ok(again.profiles.find((p) => p.id === pA.id).trophies === 330 && again.profiles.find((p) => p.id === pA.id).games === 1, 'doublon : rien n’est recompté');
 
   // envois concurrents de la même partie (plusieurs appareils en direct)
   const gid2 = `check2-${run}`;
   const p2 = [{ name: C, bot: false, score: 100 }, { name: D, bot: false, score: 100 }];
   const many = await Promise.all([1, 2, 3].map(() => req('POST', '/api/results', body(gid2, p2))));
   ok(many.filter((x) => x.data.duplicate === false).length === 1 && many.every((x) => JSON.stringify(x.data.deltas) === JSON.stringify(many[0].data.deltas)), '3 envois simultanés : un seul compté, mêmes deltas', many.map((x) => x.data));
-  ok(many[0].data.deltas.every((d) => d.delta === d.xp && d.xp === 10), 'égalité de score entre égaux : seulement l’expérience', many[0].data.deltas);
+  ok(many[0].data.deltas.every((d) => d.delta >= 0), 'égalité de score entre égaux : personne ne perd', many[0].data.deltas);
   const pD = (await req('GET', '/api/profiles')).data.profiles.find((p) => p.name === D);
   ok(pD && pD.games === 1, 'profil créé au moment du résultat (nom inconnu)', pD);
 

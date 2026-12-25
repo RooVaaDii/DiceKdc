@@ -118,7 +118,8 @@ function okLast(l, n) {
     opt(l.dice, (a) => list(a, 12, num)) &&
     opt(l.colors, (a) => list(a, 12, num)) &&
     opt(l.combos, (a) => list(a, 24, (c) => isObj(c) && str(c.label, 80) && num(c.points) && list(c.dice, 24, num))) &&
-    opt(l.tags, (a) => list(a, 24, (t) => str(t, 80)))
+    opt(l.tags, (a) => list(a, 24, (t) => str(t, 80))) &&
+    opt(l.all, (a) => list(a, 24, (x) => isObj(x) && int(x.p, 0, n - 1) && num(x.pts)))
   );
 }
 

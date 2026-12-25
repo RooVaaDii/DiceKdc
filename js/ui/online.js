@@ -1,10 +1,10 @@
 // En ligne : le duel classé du mode Classique (docs/plan-matchmaking.md, section 3).
 //   page du mode     ta bannière, ton bilan en ligne, le format, « Chercher un adversaire », joueurs en ligne
-//   recherche        chrono, fenêtre de trophées qui s'élargit, la place libre en face, Annuler ; après T.lonely,
+//   recherche        chrono, fenêtre de cote qui s'élargit, la place libre en face, Annuler ; après T.lonely,
 //                    une table ou un bot proposés (rien n'est lancé tout seul)
 //   adversaire trouvé les deux bannières face à face, T.foundScreen (l'app envoie « prêt » d'elle-même)
 //   en partie        compte à rebours sur la case du joueur qui joue, bandeau (connexion perdue, délais dépassés)
-//   fin              motif, trophées gagnés ou perdus, Revanche, Nouvelle recherche, Retour ; provocations
+//   fin              motif, cote gagnée ou perdue, Revanche, Nouvelle recherche, Retour ; provocations
 //                    (js/ui/taunts.js : bouton en haut à droite, bulles sur les lignes [data-taunt-seat])
 //
 // Contrat : js/online/proto.js (« Contrat de l'app ») : tout passe par core.online (phases CLIENT.*, champs,
@@ -12,6 +12,7 @@
 // l'écran « adversaire trouvé » est un écran à part (app.js : 'found'), la fin passe par js/ui/over.js.
 // Les textes qui changent chaque seconde (chrono, compte à rebours) sont mis à jour par un minuteur local (tick),
 // sans redessiner : les éléments portent data-ol-tick.
+import { DUEL_START } from '../elo.js';
 import { T, TARGET, PAIR, CLIENT, END, ERR } from '../online/proto.js';
 import { plateHtml } from './plate.js';
 import { ensureFx, mountBanners } from './fx.js';
@@ -74,7 +75,7 @@ export function clock(ms) {
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 }
 
-/** Écart de trophées accepté après `ms` d'attente (2.3) ; Infinity : tout le monde. */
+/** Écart de cote accepté après `ms` d'attente (2.3) ; Infinity : tout le monde. */
 export const windowAt = (ms) => (ms >= PAIR.open ? Infinity : PAIR.base + PAIR.step * Math.floor(Math.max(0, ms) / PAIR.every));
 
 const sinceOf = (core) => O(core)?.since ?? (searchAt || Date.now());
@@ -134,9 +135,17 @@ async function loadStats(core) {
 /* Bannières : la mienne, celle de l'adversaire                        */
 /* ------------------------------------------------------------------ */
 
+/** Cote en ligne d'un profil (js/elo.js : rateDuel), séparée de ses trophées. */
+const duelOf = (p) => (Number.isFinite(p?.duel) ? p.duel : DUEL_START);
+/** Ma fiche en ligne : mon profil, avec ma cote à la place des trophées. */
+const mineOnline = (core) => {
+  const p = meProfile(core);
+  return p && { ...p, trophies: duelOf(p) };
+};
+
 /** Bannière basse (300 × 68), comme au classement. level : niveau donné par le serveur (adversaire), sinon calculé. */
 function plateOf(core, p, cls, level) {
-  return plateHtml({ ...p, head: isHead(p.head) ? p.head : core.headOf(p.name) }, lookOf(p.name, p), { h: 68, cls: `ol-plate ${cls}`, ...(level ? { level } : {}) });
+  return plateHtml({ ...p, head: isHead(p.head) ? p.head : core.headOf(p.name) }, lookOf(p.name, p), { h: 68, duel: true, cls: `ol-plate ${cls}`, ...(level ? { level } : {}) });
 }
 
 /** Les deux bannières (moi, l'adversaire) animées, figées hors de l'écran : remontées quand elles changent. */
@@ -153,7 +162,7 @@ function mountPlates() {
 }
 
 function myPlate(core, cls = '') {
-  const p = meProfile(core);
+  const p = mineOnline(core);
   return p ? plateOf(core, p, cls) : '';
 }
 
@@ -170,7 +179,7 @@ function seatProfile(core, f) {
     ...rest,
     ...(Array.isArray(unlocks) ? { unlocks } : {}),
     name: f.name,
-    trophies: Number.isFinite(f.trophies) ? f.trophies : prof?.trophies ?? 0,
+    trophies: Number.isFinite(f.trophies) ? f.trophies : duelOf(prof),
     head: f.head ?? prof?.head,
     look: f.look ?? prof?.look,
   };
@@ -191,7 +200,7 @@ export function bannerMeta(core) {
   if (searching(core)) return 'Recherche en cours';
   const n = onlineCount(core);
   if (n) return `${core.plural(n, 'joueur')} en ligne`;
-  return 'Duel à 2, trophées en jeu';
+  return 'Duel à 2, cote en jeu';
 }
 
 /** Accueil : bandeau pendant une recherche (sinon rien). */
@@ -209,7 +218,7 @@ const DETAILS = [
   'Un duel à deux, avec les dés de l’app.',
   `Objectif ${'3 000'}, ${DICE} dés. Sans Trou de bite.`,
   '30 secondes par décision. Deux délais dépassés de suite, et le duel est perdu.',
-  'Les trophées comptent, comme entre amis.',
+  'Une cote à part, pour l’en ligne seulement : tes trophées ne bougent pas.',
 ];
 
 const ERRORS = {
@@ -241,13 +250,13 @@ function card(core) {
     const name = meName(core);
     return `<section class="card stack ol-card is-empty" style="--gap:8px" aria-label="Ton profil">
       <p class="ol-none-t">${name ? `${core.esc(name)} : profil en préparation` : 'Pas encore de profil'}</p>
-      <p class="hint">${name ? 'Il sera prêt dès que le réseau répond. Le jeu en ligne en a besoin pour compter tes trophées.' : 'Il faut un profil pour jouer en ligne : tes trophées et tes duels y sont comptés.'}</p>
+      <p class="hint">${name ? 'Il sera prêt dès que le réseau répond. Le jeu en ligne en a besoin pour compter ta cote.' : 'Il faut un profil pour jouer en ligne : ta cote et tes duels y sont comptés.'}</p>
       <button class="btn btn-secondary ol-me-btn" type="button" data-act="online-me">${core.ico('user')}${name ? 'Changer de joueur' : 'Choisir mon profil'}</button>
     </section>`;
   }
   const rec = stats?.id === p.id ? stats.rec : null;
   return `<section class="ol-card" aria-label="Ton profil">
-    ${plateOf(core, p, 'ol-plate-me')}
+    ${myPlate(core, 'ol-plate-me')}
     <div class="ol-card-foot">
       <p class="ol-record">${rec ? recordText(rec) : 'En ligne : aucun duel pour l’instant'}</p>
       <button class="btn btn-ghost ol-change" type="button" data-act="online-me">Changer</button>
@@ -277,14 +286,15 @@ function pageHtml(core) {
   </main>`;
 }
 
-/** Fenêtre de trophées autour des miens : largeur relative (0 à 1) sur une règle de ±600, et son texte. */
+/** Fenêtre de cote autour de la mienne : largeur relative (0 à 1) sur une règle de ±600, et son texte. */
 function rangeOf(core, ms) {
-  const mine = meProfile(core)?.trophies;
+  const me = meProfile(core);
+  const mine = me ? duelOf(me) : NaN;
   const w = windowAt(ms);
-  if (!Number.isFinite(w)) return { k: 1, text: 'Tous les joueurs, quels que soient leurs trophées' };
+  if (!Number.isFinite(w)) return { k: 1, text: 'Tous les joueurs, quelle que soit leur cote' };
   const k = Math.min(1, w / 600);
-  if (!Number.isFinite(mine)) return { k, text: `À ${w} trophées près` };
-  return { k, text: `Entre ${core.fmt(Math.max(0, mine - w))} et ${core.fmt(mine + w)} trophées` };
+  if (!Number.isFinite(mine)) return { k, text: `À ${w} points de cote près` };
+  return { k, text: `Cote de ${core.fmt(Math.max(0, mine - w))} à ${core.fmt(mine + w)}` };
 }
 
 function searchHtml(core) {
@@ -340,11 +350,11 @@ export const foundView = {
   render(_g, core) {
     coreRef = core;
     const o = O(core) ?? {};
-    const mine = meProfile(core);
+    const mine = mineOnline(core);
     const seat = o.seat ?? 0;
     const players = Array.isArray(o.players) && o.players.length === 2 ? o.players.map((p) => seatProfile(core, p)) : null;
-    const me = players?.[seat] ?? (mine ? { ...mine } : { name: meName(core) || 'Toi', trophies: 0 });
-    const foe = players?.[1 - seat] ?? seatProfile(core, o.foe) ?? { name: 'Adversaire', trophies: 0 };
+    const me = players?.[seat] ?? (mine ? { ...mine } : { name: meName(core) || 'Toi', trophies: DUEL_START });
+    const foe = players?.[1 - seat] ?? seatProfile(core, o.foe) ?? { name: 'Adversaire', trophies: DUEL_START };
     const started = o.phase === CLIENT.playing;
     // partie du serveur déjà reçue (core.online.game ; en phase found, getGame() rend encore la partie locale)
     const first = o.game?.players?.[o.game.current]?.name;
@@ -466,9 +476,9 @@ export function overHtml(g, core) {
         })
         .join('')
     : '';
-  // trophées : avant (au début du duel) › après, et l'écart (message over du serveur)
+  // cote : avant (au début du duel) › après, et l'écart (message over du serveur)
   const deltas = Array.isArray(over.deltas) ? over.deltas : null;
-  const before = (i) => Number(o.players?.[i]?.trophies ?? (i === seat ? meProfile(core)?.trophies : o.foe?.trophies));
+  const before = (i) => Number(o.players?.[i]?.trophies ?? (i === seat && meProfile(core) ? duelOf(meProfile(core)) : o.foe?.trophies));
   const troph = deltas
     ? [seat, 1 - seat]
         .map((i) => {
@@ -479,14 +489,14 @@ export function overHtml(g, core) {
           const path = from == null ? '' : `<span class="tr-from">${core.fmt(from)}</span><span class="tr-arrow" aria-hidden="true">›</span><b class="tr-to" data-from="${from}" data-to="${from + d}">${core.fmt(from + d)}</b>`;
           return `<li class="row tr-evo ${dir}">
             <span class="row-main">${core.esc(names[i])}${i === seat ? ' <small class="ol-you">toi</small>' : ''}</span>
-            <span class="row-end tr-path num" aria-label="${from == null ? '' : `${core.fmt(from)} à ${core.fmt(from + d)} trophées, `}${core.signed(d)}">${core.ico('trophy', 'troph-ico')}${path}<span class="pill rk-delta ${dir}">${core.signed(d)}</span></span>
+            <span class="row-end tr-path num" aria-label="${from == null ? '' : `cote de ${core.fmt(from)} à ${core.fmt(from + d)}, `}${core.signed(d)}">${core.ico('sword', 'troph-ico')}${path}<span class="pill rk-delta ${dir}">${core.signed(d)}</span></span>
           </li>`;
         })
         .join('')
     : '';
   const trophBlock = troph
-    ? `<section class="stack over-troph" style="--gap:8px"><h2 class="over-h">Trophées</h2><ul class="list">${troph}</ul></section>`
-    : `<p class="hint over-note">${cancelled ? 'Rien n’est compté.' : 'Trophées comptés dans un instant.'}</p>`;
+    ? `<section class="stack over-troph" style="--gap:8px"><h2 class="over-h">Cote en ligne</h2><ul class="list">${troph}</ul></section>`
+    : `<p class="hint over-note">${cancelled ? 'Rien n’est compté.' : 'Cote comptée dans un instant.'}</p>`;
   return `
   <main class="screen over players-2 ol-over">
     <header class="stack over-head" style="--gap:4px">
@@ -608,7 +618,7 @@ export function onChange(core, kind) {
 }
 
 /* ------------------------------------------------------------------ */
-/* Minuteur local : chrono, comptes à rebours, fenêtre de trophées      */
+/* Minuteur local : chrono, comptes à rebours, fenêtre de cote           */
 /* ------------------------------------------------------------------ */
 
 let ticker = 0;

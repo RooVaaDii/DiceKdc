@@ -1,6 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as G from '../js/game.js';
+import { gameStats, cleanStats } from '../js/stats.js';
+import { isPlayable } from '../js/valid.js';
 
 const start = (o = {}) => G.newGame({ names: ['Ana', 'Bert'], starter: 0, target: 2000, diceCount: 6, virtual: true, rng: () => 0.42, ...o });
 
@@ -92,4 +94,33 @@ test('fion à tort : vrais dés, la table le dit ; jamais avec une vraie paire d
   assert.equal(n.current, 0);
   const p = threeLeft([2, 2, 4]);
   assert.equal(G.fionWrong(p, 1), p, 'une paire : pas à tort');
+});
+
+test('fion à tort : tous ceux qui l’ont crié sont punis, le lanceur compris', () => {
+  const g0 = threeLeft([3, 4, 5], { names: ['Ana', 'Bert', 'Cid', 'Dom'] });
+  g0.players[1].score = 1200;
+  g0.players[2].score = 300;
+  const g = G.fionWrong(g0, [2, 1]);
+  assert.deepEqual(g.players.map((p) => p.score), [0, 700, 0, 0]);
+  assert.equal(g.current, 0, 'le lanceur n’a pas crié : il continue');
+  assert.deepEqual(g.last.all, [{ p: 2, pts: 300 }, { p: 1, pts: 500 }]);
+  const all = G.fionWrong(g0, [0, 1, 2, 1]);
+  assert.deepEqual(all.players.map((p) => p.score), [0, 700, 0, 0]);
+  assert.equal(all.current, 1, 'le lanceur a crié aussi : tour perdu');
+  assert.deepEqual([all.last.by, all.last.points], [0, 1000]);
+  assert.deepEqual(all.log.slice(-3).map((e) => [e.t, e.p]), [['fion-wrong', 1], ['fion-wrong', 2], ['farkle', 0]]);
+  assert.ok(isPlayable(all) && isPlayable(g));
+  assert.equal(G.fionWrong(g0, []), g0);
+  assert.equal(G.fionWrong(g0, [1, 9]), g0);
+});
+
+test('fion : les statistiques du lanceur gardent la partie, et le « Fion » subi', () => {
+  const g = G.fion(threeLeft([5, 5, 2]), 1);
+  const a = gameStats(g, 0);
+  assert.deepEqual([a.t, a.f, a.k, a.ofs], [1, 1, 1, 1]);
+  assert.deepEqual(cleanStats(a), a);
+  assert.equal(gameStats(G.fionWrong(threeLeft([3, 4, 6]), 0), 0).ofw, 1);
+  // partie commencée avant la correction : le tour n'a pas ses relances, elle compte quand même
+  const old = { log: g.log.map(({ k: _k, hot: _h, ...e }) => e) };
+  assert.equal(gameStats(old, 0).ofs, 1);
 });

@@ -457,6 +457,9 @@ body[data-screen="game"] #shell { padding-bottom: var(--safe-b); }
 .sheet-title { font: 700 28px / 1.15 var(--font-display); margin: 8px 48px 8px 0; }
 .sheet-text { color: var(--muted); margin-bottom: 16px; }
 .sheet-actions { display: flex; flex-direction: column; gap: 8px; margin-top: 16px; }
+.fion-all { display: grid; gap: 8px; margin-bottom: 8px; }
+.fion-all .btn[aria-pressed="true"], .fion-all .btn[aria-pressed="true"]:hover:not(:disabled) { --fill: var(--bad); color: var(--on-accent); }
+.fion-all .btn[aria-pressed="true"] small { color: inherit; }
 .sheet-actions.row-2 { flex-direction: row; }
 .sheet-actions.row-2 > .btn { flex: 1 1 0; }
 @media (min-width: 700px) and (min-height: 520px) {

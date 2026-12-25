@@ -370,28 +370,37 @@ export function canCallFion(state) {
 export const FION_WRONG = 500;
 
 /**
- * « Fion » crié sans paire (dés de l'app : vérifié ; vrais dés : la table le dit). Le lanceur : rien ne
- * marque, son tour est perdu. Un autre joueur : −500 sur son score (pas sous 0), le lanceur continue.
+ * « Fion » crié sans paire (dés de l'app : vérifié ; vrais dés : la table le dit). Tous ceux qui l'ont crié sont punis :
+ * chaque autre joueur perd 500 points (pas sous 0) ; le lanceur, rien ne marque, son tour est perdu (sinon il continue).
+ * @param {number|number[]} by celui, ou ceux, qui ont crié
  */
 export function fionWrong(state, by) {
-  if (!canCallFion(state) || !Number.isInteger(by) || by < 0 || by >= state.players.length) return state;
+  if (!canCallFion(state)) return state;
+  const all = [...new Set([].concat(by))];
+  if (!all.length || all.some((i) => !Number.isInteger(i) || i < 0 || i >= state.players.length)) return state;
   if (state.virtual && pairOf(state.turn.roll) != null) return state;
   const roller = state.current;
   const s = clone(state);
-  if (by === roller) {
-    const p = s.players[roller];
-    p.turns++;
-    p.farkles++;
-    s.last = { type: 'fion', player: roller, by, wrong: true, points: s.turn.points };
-    (s.log ??= []).push({ r: s.round, p: roller, t: 'farkle', fion: by, wrong: true, pts: s.turn.points, total: p.score });
-    return endTurn(s);
+  const fined = all
+    .filter((i) => i !== roller)
+    .map((i) => {
+      const w = s.players[i];
+      const lost = Math.min(FION_WRONG, w.score);
+      w.score -= lost;
+      (s.log ??= []).push({ r: s.round, p: i, t: 'fion-wrong', pts: lost, total: w.score });
+      return { p: i, pts: lost };
+    });
+  s.last = { type: 'fion', player: roller, by: all.includes(roller) ? roller : fined[0].p, wrong: true, ...(all.length > 1 ? { all: fined } : {}) };
+  if (!all.includes(roller)) {
+    s.last.penalty = fined[0].pts;
+    return s;
   }
-  const w = s.players[by];
-  const lost = Math.min(FION_WRONG, w.score);
-  w.score -= lost;
-  s.last = { type: 'fion', player: roller, by, wrong: true, penalty: lost };
-  (s.log ??= []).push({ r: s.round, p: by, t: 'fion-wrong', pts: lost, total: w.score });
-  return s;
+  const p = s.players[roller];
+  p.turns++;
+  p.farkles++;
+  s.last.points = s.turn.points;
+  (s.log ??= []).push({ r: s.round, p: roller, t: 'farkle', fion: roller, wrong: true, pts: s.turn.points, total: p.score, k: state.turn.rolls, hot: state.turn.hotDice });
+  return endTurn(s);
 }
 
 /** Face de la paire à compléter (dés de l'app), sinon null. */
@@ -423,7 +432,7 @@ export function fion(state, by, face) {
   p.turns++;
   p.farkles++;
   s.last = { type: 'fion', player: roller, by, points: s.turn.points };
-  (s.log ??= []).push({ r: s.round, p: roller, t: 'farkle', fion: by, pts: s.turn.points, total: p.score });
+  (s.log ??= []).push({ r: s.round, p: roller, t: 'farkle', fion: by, pts: s.turn.points, total: p.score, k: state.turn.rolls, hot: state.turn.hotDice });
   return endTurn(s);
 }
 

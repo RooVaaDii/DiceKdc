@@ -88,7 +88,7 @@ export function askResign(core) {
   const foe = core.esc(g?.players?.[1 - seat]?.name ?? 'Ton adversaire');
   core.openModal(
     `<h2 class="sheet-title">Abandonner le duel ?</h2>
-    <p class="sheet-text">${foe} gagne et les trophées sont comptés comme une défaite.</p>
+    <p class="sheet-text">${foe} gagne et la cote est comptée comme une défaite.</p>
     <div class="sheet-actions row-2">
       <button class="btn btn-secondary" type="button" data-act="close">Continuer le duel</button>
       <button class="btn btn-danger" type="button" data-act="menu-resign-yes">Abandonner</button>
@@ -289,20 +289,20 @@ export function openFion(core) {
   const roller = g.current;
   const rName = core.esc(g.players[roller].name);
   const face = G.fionFace(g);
-  // dés de l'app sans paire : celui qui crie a tort
+  // dés de l'app sans paire : tous ceux qui ont crié ont tort
   const wrong = g.virtual && !face;
   const what = (i) =>
-    wrong ? (i === roller ? 'à tort : rien ne marque' : `à tort : −${G.FION_WRONG}`)
-    : i === roller ? `brelan${face ? ` de ${face}` : ''}, main chaude` : `tout est perdu pour ${rName}`;
+    i === roller ? `brelan${face ? ` de ${face}` : ''}, main chaude` : `tout est perdu pour ${rName}`;
   // les bots crient d'eux-mêmes (js/ui/game.js : watchCry) ; un seul humain à table : c'est lui, sans rien demander
   const who = g.players
     .map((p, i) => ({ p, i }))
     .filter(({ p }) => !p.bot)
     .sort((a, b) => (a.i === roller ? -1 : b.i === roller ? 1 : 0));
   if (g.virtual && who.length === 1) return core.act(G.fion, who[0].i);
+  if (wrong) return openFionWrong(core);
   core.openModal(
     `<h2 class="sheet-title">Fion !</h2>
-    <p class="sheet-text">${face ? `Une paire de ${face} sur les 3 derniers dés. ` : wrong ? 'Pas de paire sur les 3 derniers dés ! ' : ''}Qui l'a dit en premier ?</p>
+    <p class="sheet-text">${face ? `Une paire de ${face} sur les 3 derniers dés. ` : ''}Qui l'a dit en premier ?</p>
     <div class="sheet-actions">
       ${who
         .map(
@@ -326,8 +326,30 @@ function openFionCheck(core, i) {
     <p class="sheet-text">${name} l'a dit. Y avait-il une paire sur les 3 dés ?</p>
     <div class="sheet-actions">
       <button class="btn btn-primary btn-block" type="button" data-act="menu-fion-yes" data-i="${i}">Oui, une paire<small>${i === roller ? 'brelan, main chaude' : `tout est perdu pour ${core.esc(g.players[roller].name)}`}</small></button>
-      <button class="btn btn-secondary btn-block" type="button" data-act="menu-fion-wrong" data-i="${i}">Non, crié à tort<small>${i === roller ? 'rien ne marque, tour perdu' : `${name} perd ${G.FION_WRONG}`}</small></button>
+      <button class="btn btn-secondary btn-block" type="button" data-act="menu-fion-wrong" data-i="${i}">Non, crié à tort<small>tous ceux qui l'ont crié sont punis</small></button>
       <button class="btn btn-ghost btn-block" type="button" data-act="menu-resume">Annuler</button>
+    </div>`,
+    'confirm tdb'
+  );
+}
+
+/** Pas de paire : tous ceux qui ont crié sont punis. `first` : celui déjà désigné (vrais dés), coché d'avance. */
+function openFionWrong(core, first = -1) {
+  const g = gameOf(core);
+  const roller = g.current;
+  const who = g.players.map((p, i) => ({ p, i })).filter(({ p }) => !p.bot);
+  core.openModal(
+    `<h2 class="sheet-title">Fion à tort</h2>
+    <p class="sheet-text">Pas de paire sur les 3 derniers dés. Touche tous ceux qui l'ont crié : chacun est puni.</p>
+    <div class="sheet-actions">
+      <div class="fion-all" role="group" aria-label="Qui a crié à tort ?">${who
+        .map(
+          ({ p, i }) =>
+            `<button class="btn btn-secondary btn-block" type="button" data-act="menu-fion-who" data-i="${i}" aria-pressed="${i === first}">${core.esc(p.name)}<small>${i === roller ? 'rien ne marque, tour perdu' : `perd ${G.FION_WRONG} points`}</small></button>`
+        )
+        .join('')}</div>
+      <button class="btn btn-primary btn-block" type="button" data-act="menu-fion-punish"${first < 0 ? ' disabled' : ''}>Punir</button>
+      <button class="btn btn-ghost btn-block" type="button" data-act="menu-resume">Personne</button>
     </div>`,
     'confirm tdb'
   );
@@ -480,8 +502,17 @@ export const actions = {
     core.act(G.fion, i);
   },
   'menu-fion-wrong': (el, core) => {
+    if (gameOf(core)) openFionWrong(core, Number(el.dataset.i));
+  },
+  'menu-fion-who': (el) => {
+    el.setAttribute('aria-pressed', String(el.getAttribute('aria-pressed') !== 'true'));
+    const box = el.closest('.sheet-actions');
+    box.querySelector('[data-act="menu-fion-punish"]').disabled = !box.querySelector('.fion-all [aria-pressed="true"]');
+  },
+  'menu-fion-punish': (el, core) => {
+    const all = [...el.closest('.sheet-actions').querySelectorAll('.fion-all [aria-pressed="true"]')].map((b) => Number(b.dataset.i));
     core.closeModal();
-    core.act(G.fionWrong, Number(el.dataset.i));
+    if (all.length) core.act(G.fionWrong, all);
   },
   'menu-fion-face': (el, core) => {
     const g = gameOf(core);

@@ -495,7 +495,7 @@ export function queueFeat(feat, players, key) {
 
 /**
  * Duel en ligne terminé (message `over` de js/online.js) : le serveur a déjà noté la partie et donne les écarts de
- * trophées par place. Ils sont rangés tout de suite dans le cache, sans rien envoyer : trophées, parties et
+ * cote par place (p.duel, séparée des trophées). Ils sont rangés tout de suite dans le cache, sans rien envoyer : cote, parties et
  * victoires des deux profils (Classement, Moi), et résultat de la partie sous son id (resultFor, écran de fin).
  * Une seule fois par partie (un second `over` de la même partie ne recompte rien). La prochaine synchronisation
  * recharge la liste complète du serveur, qui fait foi.
@@ -509,11 +509,13 @@ export function applyOnline({ id, players, deltas, winner = null } = {}) {
     const delta = deltas[i];
     if (!pl || !Number.isFinite(delta)) return;
     const p = (pl.pid && get(pl.pid)) || (pl.name ? byName(pl.name) : null);
-    const before = Number.isFinite(p?.trophies) ? p.trophies : Number.isFinite(pl.trophies) ? pl.trophies : null;
+    // (pl.trophies : la valeur en jeu du duel, donc la cote ; js/online/proto.js)
+    const before = Number.isFinite(p?.duel) ? p.duel : Number.isFinite(pl.trophies) ? pl.trophies : null;
     if (before == null) return;
     const after = before + delta;
     if (p) {
-      p.trophies = after;
+      p.duel = after;
+      p.duels = (p.duels ?? 0) + 1;
       p.games = (p.games ?? 0) + 1;
       if (winner === i) p.wins = (p.wins ?? 0) + 1;
     }

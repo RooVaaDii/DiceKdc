@@ -1,13 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { rate, expected, nameKey, cleanProfileName, ranks, xpBonus, K, START, XP_GAMES, NAME_MAX, PSEUDO_MAX } from '../js/elo.js';
+import { rate, rateDuel, duelK, expected, nameKey, cleanProfileName, ranks, START, DUEL_START, EARLY, NAME_MAX, PSEUDO_MAX } from '../js/elo.js';
 
 const byId = (out) => Object.fromEntries(out.map((d) => [d.id, d]));
-
-test('constantes : K = 32, départ 300', () => {
-  assert.equal(K, 32);
-  assert.equal(START, 300);
-});
 
 test('pseudo : saisie à 14 caractères, noms acceptés jusqu’à 18 (anciens pseudos gardés)', () => {
   assert.equal(PSEUDO_MAX, 14);
@@ -15,69 +10,87 @@ test('pseudo : saisie à 14 caractères, noms acceptés jusqu’à 18 (anciens p
   assert.equal(cleanProfileName('x'.repeat(18)).length, NAME_MAX); // un pseudo existant de 18 caractères reste entier
 });
 
-test('deux joueurs à égalité de trophées : ±16', () => {
-  const o = byId(rate([{ id: 'a', rating: 300, score: 2000 }, { id: 'b', rating: 300, score: 1500 }]));
-  assert.deepEqual(o.a, { id: 'a', before: 300, after: 316, delta: 16, xp: 0 });
-  assert.deepEqual(o.b, { id: 'b', before: 300, after: 284, delta: -16, xp: 0 });
+test('à table, entre égaux : +20 ; la défaite coûte peu en bas, autant à 1 000, plus au-dessus', () => {
+  const at = (r) => rate([{ id: 'a', rating: r, score: 2000 }, { id: 'b', rating: r, score: 1500 }]).map((d) => d.delta);
+  assert.deepEqual(at(300), [20, -6]);
+  assert.deepEqual(at(600), [20, -12]);
+  assert.deepEqual(at(1000), [20, -20]);
+  assert.deepEqual(at(1500), [20, -30]);
+  assert.deepEqual(at(3000), [20, -30]);
 });
 
-test('battre un joueur 200 au-dessus : +24 ; perdre contre 200 en dessous : −24', () => {
-  const o = byId(rate([{ id: 'low', rating: 400, score: 2000 }, { id: 'high', rating: 600, score: 100 }]));
-  assert.equal(o.low.delta, 24);
-  assert.equal(o.high.delta, -24);
+test('à table, contre un débutant : au moins +14, et une défaite reste bornée', () => {
+  for (const r of [600, 900, 1500, 3000]) {
+    const [w] = rate([{ id: 'a', rating: r, score: 2 }, { id: 'b', rating: 300, score: 1 }]);
+    const [l] = rate([{ id: 'a', rating: r, score: 1 }, { id: 'b', rating: 300, score: 2 }]);
+    assert.ok(w.delta >= 14 && w.delta < 20, `${r} : ${w.delta}`);
+    assert.ok(l.delta < 0 && l.delta >= -39, `${r} : ${l.delta}`);
+  }
+  // battre plus fort que soi rapporte plus
+  assert.equal(rate([{ id: 'a', rating: 600, score: 2 }, { id: 'b', rating: 900, score: 1 }])[0].delta, 26);
 });
 
-test('égalité de score : 0.5 chacun, rien ne bouge entre égaux', () => {
-  const o = byId(rate([{ id: 'a', rating: 300, score: 1000 }, { id: 'b', rating: 300, score: 1000 }]));
-  assert.equal(o.a.delta, 0);
-  assert.equal(o.b.delta, 0);
-  assert.ok(!Object.is(o.a.delta, -0));
+test('à table, à plusieurs : moyenne des duels, +4 au vainqueur par joueur au-delà de deux (12 au plus)', () => {
+  const four = (scores) => rate(scores.map((score, id) => ({ id, rating: 1000, score }))).map((d) => d.delta);
+  assert.deepEqual(four([3000, 2000, 1000, 0]), [28, 7, -7, -20]);
+  assert.deepEqual(four([3000, 3000, 1000, 0]).slice(0, 2), [13, 13], 'à égalité : pas de bonus');
+  assert.equal(rate(Array.from({ length: 9 }, (_, i) => ({ id: i, rating: 1000, score: 9 - i })))[0].delta, 32);
 });
 
-test('moyenne par paires : ±16 entre égaux quel que soit le nombre de joueurs', () => {
-  const o = byId(
-    rate([
-      { id: 1, rating: 300, score: 3000 },
-      { id: 2, rating: 300, score: 2000 },
-      { id: 3, rating: 300, score: 1000 },
-      { id: 4, rating: 300, score: 0 },
-    ]),
-  );
-  assert.equal(o[1].delta, 16);
-  assert.equal(o[4].delta, -16);
-  // 2e : (1 − 0.5)·2 + (0 − 0.5) = 0.5 → 32 × 0.5 / 3 = 5.33 → 5
-  assert.equal(o[2].delta, 5);
-  assert.equal(o[3].delta, -5);
+test('premières parties : gains × 1,5, défaites inchangées', () => {
+  const [a, b] = rate([{ id: 'a', rating: 300, score: 2, games: 0 }, { id: 'b', rating: 300, score: 1, games: 0 }]);
+  assert.deepEqual([a.delta, b.delta], [30, -6]);
+  assert.equal(rate([{ id: 'a', rating: 300, score: 2, games: EARLY }, { id: 'b', rating: 300, score: 1 }])[0].delta, 20);
 });
 
-test('moins de 2 joueurs notés : aucun changement', () => {
-  assert.deepEqual(rate([{ id: 'a', rating: 512, score: 9000 }]), [{ id: 'a', before: 512, after: 512, delta: 0, xp: 0 }]);
-  assert.deepEqual(rate([]), []);
-});
-
-test('plancher à 0 : le delta affiché est le changement réel', () => {
-  const o = byId(rate([{ id: 'a', rating: 5, score: 0 }, { id: 'b', rating: 5, score: 100 }]));
-  assert.equal(o.a.after, 0);
-  assert.equal(o.a.delta, -5);
-  assert.equal(o.b.after, 21);
-});
-
-test('rating absent : départ 300', () => {
-  const o = byId(rate([{ id: 'a', score: 10 }, { id: 'b', score: 0 }]));
-  assert.equal(o.a.before, 300);
-  assert.equal(o.a.after, 316);
-});
-
-test('somme nulle entre deux joueurs, et symétrie de l’arrondi', () => {
-  for (const [ra, rb] of [[300, 300], [300, 345], [1000, 250], [0, 37]]) {
-    const o = byId(rate([{ id: 'a', rating: ra + 400, score: 1 }, { id: 'b', rating: rb + 400, score: 0 }]));
-    assert.equal(o.a.delta + o.b.delta, 0, `${ra}/${rb}`);
+test('égalité de score entre égaux : rien ne bouge à 1 000 ; pas de -0', () => {
+  for (const f of [rate, rateDuel]) {
+    const o = f([{ id: 'a', rating: 1000, score: 1000 }, { id: 'b', rating: 1000, score: 1000 }]);
+    assert.ok(o.every((d) => Object.is(d.delta, 0)));
   }
 });
 
-test('expected est complémentaire', () => {
+test('moins de 2 joueurs notés : aucun changement', () => {
+  assert.deepEqual(rate([{ id: 'a', rating: 512, score: 9000 }]), [{ id: 'a', before: 512, after: 512, delta: 0 }]);
+  assert.deepEqual(rate([]), []);
+  assert.deepEqual(rateDuel([{ id: 'a', rating: 512, score: 9000 }]), [{ id: 'a', before: 512, after: 512, delta: 0 }]);
+});
+
+test('plancher à 0 : le delta affiché est le changement réel ; rating absent : départ', () => {
+  const o = byId(rate([{ id: 'a', rating: 5, score: 0 }, { id: 'b', rating: 5, score: 100 }]));
+  assert.deepEqual([o.a.after, o.a.delta], [0, -5]);
+  assert.equal(rate([{ id: 'a', score: 10 }, { id: 'b', score: 0 }])[0].before, START);
+  assert.equal(rateDuel([{ id: 'a', score: 10 }, { id: 'b', score: 0 }])[0].before, DUEL_START);
+});
+
+test('en ligne : somme nulle entre habitués, K qui baisse avec les duels joués', () => {
+  assert.deepEqual([duelK(0), duelK(10), duelK(30), duelK(undefined)], [64, 40, 28, 64]);
+  for (const [ra, rb] of [[1000, 1000], [1200, 1000], [900, 1450]]) {
+    const o = rateDuel([{ id: 'a', rating: ra, score: 1, games: 50 }, { id: 'b', rating: rb, score: 0, games: 50 }]);
+    assert.equal(o[0].delta + o[1].delta, 0, `${ra}/${rb}`);
+  }
+  assert.equal(rateDuel([{ id: 'a', rating: 1000, score: 1, games: 50 }, { id: 'b', rating: 1000, score: 0, games: 50 }])[0].delta, 14);
+});
+
+test('expected est complémentaire ; 300 points d’écart : 67 %', () => {
   assert.equal(expected(300, 300), 0.5);
   assert.ok(Math.abs(expected(500, 300) + expected(300, 500) - 1) < 1e-12);
+  assert.ok(Math.abs(expected(600, 300) - 0.666) < 0.001);
+});
+
+test('un groupe d’amis qui se retrouve et accueille des débutants dépasse le plafond d’avant (600)', () => {
+  // le meilleur gagne 6 duels sur 10 contre ses amis, 7 sur 10 contre les débutants (tirage fixe)
+  let me = 300;
+  let friend = 300;
+  for (let g = 0; g < 200; g++) {
+    const rookie = g % 3 === 0;
+    const win = rookie ? g % 10 < 7 : g % 5 < 3;
+    const [a, b] = rate([{ id: 'me', rating: me, score: win ? 2 : 1, games: g }, { id: 'x', rating: rookie ? 300 : friend, score: win ? 1 : 2, games: rookie ? 0 : g }]);
+    me = a.after;
+    if (!rookie) friend = b.after;
+  }
+  assert.ok(me > 800, `moi ${me}`);
+  assert.ok(friend > 600, `ami ${friend}`);
 });
 
 test('rangs partagés', () => {
@@ -91,43 +104,4 @@ test('nameKey : sans accents, sans casse, espaces resserrés', () => {
   assert.equal(nameKey(''), '');
   assert.equal(cleanProfileName('  a   b  '), 'a b');
   assert.equal(cleanProfileName('x'.repeat(30)).length, 18);
-});
-
-test('expérience : +10 à la première partie, décroissant, 0 dès la 50e ; ≈ +280 au total', () => {
-  assert.equal(xpBonus(0), 10);
-  assert.equal(xpBonus(25), 5);
-  assert.equal(xpBonus(49), 1);
-  assert.equal(xpBonus(XP_GAMES), 0);
-  assert.equal(xpBonus(500), 0);
-  assert.equal(xpBonus(undefined), 0);
-  let total = 0;
-  for (let g = 0; g < 200; g++) total += xpBonus(g);
-  assert.ok(total > 250 && total < 300, `total ${total}`);
-});
-
-test('avec games : expérience ajoutée, placement K × 1,5 sur les 10 premières parties', () => {
-  // deux débutants égaux : ±24 (placement) puis +10 d'expérience chacun
-  const o = byId(rate([{ id: 'a', rating: 300, score: 2, games: 0 }, { id: 'b', rating: 300, score: 1, games: 0 }]));
-  assert.deepEqual(o.a, { id: 'a', before: 300, after: 334, delta: 34, xp: 10 });
-  assert.deepEqual(o.b, { id: 'b', before: 300, after: 286, delta: -14, xp: 10 });
-  // deux habitués (60 parties) : Elo pur
-  const h = byId(rate([{ id: 'a', rating: 500, score: 2, games: 60 }, { id: 'b', rating: 500, score: 1, games: 60 }]));
-  assert.equal(h.a.delta, 16);
-  assert.equal(h.b.delta, -16);
-});
-
-test('un joueur régulier (41 % de victoires à 3 joueurs, 34 parties) dépasse nettement un nouveau', () => {
-  let r = { me: 300, x: 300, y: 300 };
-  let g = 0;
-  for (let i = 0; i < 34; i++) {
-    const win = i % 5 < 2; // 2 victoires sur 5
-    const out = byId(rate([
-      { id: 'me', rating: r.me, score: win ? 3 : 1, games: g },
-      { id: 'x', rating: r.x, score: 2, games: g },
-      { id: 'y', rating: r.y, score: win ? 1 : 3, games: g },
-    ]));
-    r = { me: out.me.after, x: out.x.after, y: out.y.after };
-    g++;
-  }
-  assert.ok(r.me > START + 150, `trophées ${r.me}`);
 });

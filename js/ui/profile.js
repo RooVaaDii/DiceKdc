@@ -9,7 +9,8 @@
 // Elle est validée par le serveur (PATCH /api/profiles/:id { look }) d'après les paliers atteints.
 import * as U from '../unlocks.js';
 import { RULE } from '../unlocks.js';
-import { PSEUDO_MAX } from '../elo.js';
+import { PSEUDO_MAX, DUEL_START } from '../elo.js';
+import { TAGS } from '../stats.js';
 import { HEADS, headHtml } from '../heads.js';
 import { medalSvg, partSwatch, pruneShared } from './arms.js';
 import { plateHtml, partPreview, frameThumb } from './plate.js';
@@ -28,7 +29,7 @@ export const title = 'Profil';
 /** Bilan des duels en ligne (« En ligne : 7 victoires, 5 défaites »), s'il y en a. */
 const onlineLine = (d) => {
   const r = onlineRecord(d);
-  return r ? `<p class="pf-online">${recordText(r)}</p>` : '';
+  return r ? `<p class="pf-online">${recordText(r)}, cote ${Number(d.profile?.duel) || DUEL_START}</p>` : '';
 };
 
 const TABS = [
@@ -59,13 +60,29 @@ const FRAME_FAM = { braise: 'fer', royal: 'or' };
 // Profil d'essai : tout est débloqué, rien ne part au serveur (bannière, nom et tête gardés sur l'appareil).
 export const ESSAI = 'essai';
 
+// Pages quittées pour celle d'un adversaire (ou le profil d'essai) : Retour les rend telles quelles, à la même hauteur.
+let trail = [];
+function goTo(core, id, el) {
+  trail.push({ pane: here(core), st, top: scrollRoot(el)?.scrollTop ?? 0 });
+  core.openPane('profil', { id, from: 'suite' });
+}
+function goBack(core) {
+  if (st.from !== 'suite') return st.from ? core.openPane(st.from, st.from === 'classement' ? { back: true } : undefined) : core.closePane();
+  const was = trail.pop();
+  if (!was) return core.closePane();
+  st = was.st;
+  st.stale = true;
+  st.backTop = was.top;
+  core.openPane(was.pane, was.pane === 'moi' ? undefined : { id: st.id });
+}
+
 // état du panneau (un seul profil ouvert à la fois)
 let st = fresh(null);
 function fresh(id) {
   // swap : le contenu glisse à l'arrivée et au changement d'onglet, pas à chaque retouche ;
   // bar : barre Enregistrer déjà montrée (elle ne remonte qu'à son apparition) ;
   // edit : fenêtre « Ma bannière » ouverte, ed : sa rubrique ; draft / head : brouillon du look et de la tête
-  return { id, from: null, local: false, load: 'idle', data: null, tab: 'stats', edit: id === ESSAI, ed: 'perso', draft: null, head: null, navX: 0, jump: false, top: false, saving: false, code: '', codeErr: '', busy: false, entered: false, swap: true, bar: false };
+  return { id, from: null, local: false, load: 'idle', data: null, tab: 'stats', all: false, edit: id === ESSAI, ed: 'perso', draft: null, head: null, navX: 0, jump: false, top: false, saving: false, code: '', codeErr: '', busy: false, entered: false, swap: true, bar: false };
 }
 
 const ESSAI_KEY = 'des-de-taverne.essai.v1';
@@ -431,17 +448,57 @@ function exploits(core, p, look) {
 /* Vue                                                                 */
 /* ------------------------------------------------------------------ */
 
+/** Page de quelqu'un d'autre : mes parties avec lui, vues de mon côté. */
+function versusHtml(core, d) {
+  const p = profileOf(core);
+  const me = core.mePid() ? core.profiles.get(core.mePid()) : null;
+  if (!p || !me || isMe(core, p)) return '';
+  const r = (d.rivals ?? []).find((o) => !o.bot && (o.id ? o.id === me.id : fold(o.name) === fold(me.name)));
+  const won = core.num(r?.lost);
+  const lost = core.num(r?.won);
+  const side = (q, n, cls) => `<span class="pf-vs-side ${cls}">${headHtml(core.headOf(q.name), 'pf-vs-head')}<b class="num">${n}</b><small>victoire${n > 1 ? 's' : ''}</small></span>`;
+  return `<section class="pf-sec pf-vs"><h3 class="pf-h">Toi contre ${core.esc(p.name)}</h3>${
+    r
+      ? `<div class="pf-vs-row" role="img" aria-label="${core.plural(won, 'victoire')} pour toi, ${core.plural(lost, 'victoire')} pour ${core.esc(p.name)}">${side(me, won, won >= lost ? 'is-up' : '')}<i class="pf-vs-x" aria-hidden="true">–</i>${side(p, lost, lost >= won ? 'is-up' : '')}</div>
+      <p class="hint">Sur ${core.plural(core.num(r.games), 'partie')} ensemble : qui finit devant l’autre.</p>`
+      : '<p class="hint">Vous n’avez pas encore joué ensemble.</p>'
+  }</section>`;
+}
+
+/** Étiquette de la manière de jouer : ce qu'elle veut dire, et le chiffre qui la donne. */
+function openTag(core, label) {
+  const t = TAGS.find((x) => x.label === label);
+  const a = st.data?.style;
+  const p = profileOf(core);
+  if (!t || !a || !p) return;
+  const v = Number(t.value(a)) || 0;
+  const shown = t.unit === 'pct' ? `${Math.round(v * 100)} %` : v.toLocaleString('fr-FR', { maximumFractionDigits: 1 });
+  core.openModal(
+    `<h2 class="sheet-title">${core.esc(t.label)}</h2>
+    <p class="sheet-text">${core.esc(t.text)}</p>
+    <ul class="pf-tiles">
+      <li class="pf-tile"><b class="num">${shown}</b><span>${core.esc(t.what)}, pour ${core.esc(p.name)}</span></li>
+      <li class="pf-tile"><b class="num">${core.esc(t.goal)}</b><span>pour avoir cette étiquette</span></li>
+    </ul>
+    <p class="hint">Calculé sur ${core.plural(core.num(a.games), 'partie')} et ${core.plural(core.num(a.turns), 'tour')}. L’étiquette suit la façon de jouer.</p>`,
+    'tag'
+  );
+}
+
 function statsBody(core) {
   if (isEssai()) return '<p class="hint">Le profil d’essai n’a pas de statistiques.</p>';
   return st.load === 'ok'
-    ? `${onlineLine(st.data)}${statsHtml(core, st.data)}`
+    ? `${versusHtml(core, st.data)}${onlineLine(st.data)}${statsHtml(core, st.data, { all: st.all })}`
     : `<p class="hint">${st.load === 'err' ? 'Statistiques indisponibles hors ligne.' : 'Chargement des statistiques…'}</p>`;
 }
 
 export function render(_game, core, arg) {
   const id = arg?.id ?? st.id;
   if (id !== st.id) st = fresh(id);
-  if (arg?.from !== undefined) st.from = arg.from;
+  if (arg?.from !== undefined) {
+    st.from = arg.from;
+    if (arg.from !== 'suite') trail = [];
+  }
   if (arg?.local) st.local = true;
   if (arg?.tab) {
     st.tab = arg.tab;
@@ -604,6 +661,11 @@ export function after(el, core) {
     const box = scrollRoot(el.querySelector('.pro'));
     if (box) box.scrollTop = 0;
   }
+  if (st.backTop != null) {
+    const box = scrollRoot(el.querySelector('.pro'));
+    if (box) box.scrollTop = st.backTop;
+    st.backTop = null;
+  }
   editorAfter(el);
   if ((st.load === 'idle' || st.stale) && !isEssai()) load(core);
   const p = profileOf(core);
@@ -718,12 +780,11 @@ function openEditor(core, ed = null) {
 
 export const actions = {
   // Retour : le Classement reprend sa position et le focus revient sur la rangée touchée (js/ui/ranking.js)
-  'pro-back': (_el, core) => (st.from ? core.openPane(st.from, st.from === 'profil' ? { id: st.back } : st.from === 'classement' ? { back: true } : undefined) : core.closePane()),
-  'pro-essai': (_el, core) => {
-    const back = st.id;
-    core.openPane('profil', { id: ESSAI, from: here(core) });
-    st.back = back;
-  },
+  'pro-back': (_el, core) => goBack(core),
+  'pro-rival': (el, core) => goTo(core, el.dataset.id, el),
+  'pro-more': () => void (st.all = true), // <details> s'ouvre de lui-même ; gardé d'un dessin à l'autre
+  'pro-tag': (el, core) => openTag(core, el.dataset.tag),
+  'pro-essai': (el, core) => goTo(core, ESSAI, el),
   'pro-tab': (el, core) => {
     st.swap = st.tab !== el.dataset.tab;
     st.tab = el.dataset.tab;

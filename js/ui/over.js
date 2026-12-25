@@ -2,6 +2,7 @@
 // Duel en ligne : écran propre (motif, trophées du serveur, Revanche, Nouvelle recherche, Retour) : js/ui/online.js.
 // Rendu simple sur les composants de css/app.css ; la mise en page propre à l'écran va dans css/setup.css.
 import * as G from '../game.js';
+import { XP_GAME, XP_WIN } from '../unlocks.js';
 import { headHtml } from '../heads.js';
 import { isOnlineOver, overHtml as onlineOverHtml } from './online.js';
 import { openButton as tauntButton, tableOn } from './taunts.js';
@@ -27,6 +28,7 @@ export function deltasOf(g, core) {
 /** Trophées : une ligne par joueur classé, avant -> après et l'écart ; sinon la note (non classée, en cours). */
 function trophyBlock(g, core, ranks, trophies) {
   const { esc, fmt } = core;
+  const best = Math.max(...ranks.filter((p) => trophies.of(p)).map((p) => p.score)); // victoire : premier des joueurs notés
   const rows = ranks
     .map((p) => {
       const d = trophies.of(p);
@@ -35,7 +37,7 @@ function trophyBlock(g, core, ranks, trophies) {
       const after = Number(d.after) || 0;
       const from = Number.isFinite(d.before) ? d.before : after - d.delta;
       return `<li class="row tr-evo ${dir}">
-        <span class="row-main">${esc(p.name)}${d.xp > 0 ? `<small class="tr-xp">dont +${Number(d.xp)} d’expérience</small>` : ''}</span>
+        <span class="row-main">${esc(p.name)}<small class="tr-xp">+${XP_GAME + (p.score === best ? XP_WIN : 0)} XP</small></span>
         <span class="row-end tr-path num" aria-label="${fmt(from)} à ${fmt(after)} trophées">${core.ico('trophy', 'troph-ico')}<span class="tr-from">${fmt(from)}</span><span class="tr-arrow" aria-hidden="true">›</span><b class="tr-to" data-from="${from}" data-to="${after}">${fmt(after)}</b><span class="pill rk-delta ${dir}">${core.signed(d.delta)}</span></span>
       </li>`;
     })

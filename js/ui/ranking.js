@@ -327,8 +327,10 @@ function curve(history, core) {
     <figcaption><span>${core.fmt(lo)}</span><span>${history.length} parties notées</span><span>${core.fmt(hi)}</span></figcaption></figure>`;
 }
 
+const RIVALS = 8; // adversaires montrés d'office, les autres sur demande
+
 /** Sections de statistiques d'une fiche (GET /api/profiles/:id/stats), pour la page profil. */
-export function statsHtml(core, d) {
+export function statsHtml(core, d, { all = false } = {}) {
   const { esc, fmt, plural, num } = core;
   const st = d.style;
   const tile = (v, label) => `<li class="pf-tile"><b class="num">${v}</b><span>${label}</span></li>`;
@@ -343,7 +345,7 @@ export function statsHtml(core, d) {
   const style = st
     ? `<section class="pf-sec pf-style"><h3 class="pf-h">Manière de jouer</h3>
         ${st.style ? `<p class="pf-style-name">${esc(st.style.label)}</p><p class="pf-style-line">${esc(st.style.line)}</p>` : ''}
-        ${st.style?.tags?.length ? `<p class="pf-tags">${st.style.tags.map((t) => `<span class="chip">${esc(t)}</span>`).join('')}</p>` : ''}
+        ${st.style?.tags?.length ? `<p class="pf-tags">${st.style.tags.map((t) => `<button class="chip" type="button" data-act="pro-tag" data-tag="${esc(t)}">${esc(t)}${core.ico('info')}</button>`).join('')}</p>` : ''}
         <div class="pf-gauge" role="img" aria-label="Prise de risque : ${Math.round(risk * 100)} sur 100"><span>Prudent</span><i style="--at:${risk}"></i><span>Téméraire</span></div>
         <ul class="pf-tiles">
           ${tile(fmt(st.perTurn), 'points par tour')}
@@ -367,13 +369,21 @@ export function statsHtml(core, d) {
       : st
         ? `<section class="pf-sec pf-oral"><h3 class="pf-h">Règles orales</h3><p class="hint">Aucun « Trou de bite » ni « Fion » encore compté (depuis cette version).</p></section>`
         : '';
-  const rivals = d.rivals?.length
-    ? `<section class="pf-sec"><h3 class="pf-h">Adversaires</h3><ul class="list pf-rivals">${d.rivals
-        .map(
-          (o) => `<li class="row"><span class="row-main">${o.bot ? core.ico('bot', 'pf-bot') : headHtml(core.headOf(o.name), 'pf-rhead')}${esc(o.name)}<small>${plural(o.games, 'partie')}</small></span>
-          <span class="row-end pf-h2h num"><b class="${o.won > o.lost ? 'up' : o.won < o.lost ? 'down' : ''}">${num(o.won)} – ${num(o.lost)}</b></span></li>`
-        )
-        .join('')}</ul><p class="hint">Devant / derrière l’adversaire, partie par partie.</p></section>`
+  // adversaires (sans les bots), du plus rencontré au moins rencontré ; toucher un joueur ouvre sa page (js/ui/profile.js, pro-rival)
+  const rivalRow = (o) => {
+    const id = o.id ?? core.profiles.byName(o.name)?.id;
+    const inner = `<span class="row-main">${headHtml(core.headOf(o.name), 'pf-rhead')}<span class="pf-rname">${esc(o.name)}</span><small>${plural(num(o.games), 'partie')}</small></span>
+          <span class="row-end pf-h2h num"><b class="${o.won > o.lost ? 'up' : o.won < o.lost ? 'down' : ''}">${num(o.won)} – ${num(o.lost)}</b></span>`;
+    return id
+      ? `<li class="row pf-rival"><button class="pf-rival-btn" type="button" data-act="pro-rival" data-id="${esc(id)}" aria-label="Page de ${esc(o.name)} : ${plural(num(o.games), 'partie')}, ${num(o.won)} fois devant, ${num(o.lost)} fois derrière">${inner}${core.ico('chevron', 'pf-rgo')}</button></li>`
+      : `<li class="row pf-rival">${inner}<i class="pf-rgo"></i></li>`;
+  };
+  const met = (d.rivals ?? []).filter((o) => !o.bot).sort((a, b) => num(b.games) - num(a.games));
+  const more = met.slice(RIVALS);
+  const rivals = met.length
+    ? `<section class="pf-sec"><h3 class="pf-h">Adversaires</h3><ul class="list pf-rivals">${met.slice(0, RIVALS).map(rivalRow).join('')}</ul>${
+        more.length ? `<details class="pf-more"${all ? ' open' : ''}><summary class="btn btn-ghost btn-block" data-act="pro-more">Voir les ${more.length} autres</summary><ul class="list pf-rivals">${more.map(rivalRow).join('')}</ul></details>` : ''
+      }<p class="hint">Devant / derrière l’adversaire, partie par partie.</p></section>`
     : '';
   return `${curve(d.history, core)}
     <ul class="pf-tiles">

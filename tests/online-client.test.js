@@ -678,8 +678,8 @@ test('profiles.applyOnline : trophées rangés tout de suite, une seule fois par
       rev: 4,
       at: 1,
       profiles: [
-        { id: 'p1', name: 'Romain', trophies: 412, games: 10, wins: 6 },
-        { id: 'p2', name: 'Mathurin', trophies: 455, games: 3, wins: 1 },
+        { id: 'p1', name: 'Romain', trophies: 700, duel: 412, games: 10, wins: 6 },
+        { id: 'p2', name: 'Mathurin', trophies: 700, duel: 455, games: 3, wins: 1 },
       ],
       results: {},
     },
@@ -687,9 +687,10 @@ test('profiles.applyOnline : trophées rangés tout de suite, une seule fois par
   const kinds = [];
   P.init({ storage, auto: false, onChange: (k) => kinds.push(k), fetch: async () => ({ ok: false, status: 0, json: async () => null }) });
   assert.equal(P.applyOnline({ id: 'g1', players: PLAYERS, deltas: [16, -16], winner: 0 }), true);
-  assert.equal(P.get('p1').trophies, 428);
+  assert.equal(P.get('p1').duel, 428);
   assert.equal(P.get('p1').wins, 7);
-  assert.equal(P.get('p2').trophies, 439);
+  assert.equal(P.get('p2').duel, 439);
+  assert.equal(P.get('p2').trophies, 700, 'les trophées ne bougent pas');
   assert.equal(P.get('p2').games, 4);
   assert.deepEqual(P.resultFor('g1').deltas, [
     { pid: 'p1', name: 'Romain', before: 412, after: 428, delta: 16 },
@@ -698,7 +699,7 @@ test('profiles.applyOnline : trophées rangés tout de suite, une seule fois par
   assert.equal(P.resultFor('g1').rated, true);
   assert.deepEqual(kinds, ['result']);
   assert.equal(P.applyOnline({ id: 'g1', players: PLAYERS, deltas: [16, -16], winner: 0 }), false, 'second over : rien de recompté');
-  assert.equal(P.get('p1').trophies, 428);
+  assert.equal(P.get('p1').duel, 428);
   assert.equal(JSON.parse(storage.getItem(P.CACHE_KEY)).rev, null, 'rechargement complet à la prochaine synchronisation');
   assert.equal(P.pending(), 0, 'rien n’est envoyé');
   P.stop();

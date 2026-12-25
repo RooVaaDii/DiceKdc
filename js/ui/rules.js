@@ -50,9 +50,17 @@ export function render(_game, core) {
         <p>Le premier qui crie le nom de la règle l'emporte (bouton « Règles orales » en jeu).</p>
         <ul>
           <li><b>Trou de bite</b> : 2, 2, 4, 4, 6, 6 au premier lancer des six dés. Le premier qui le crie gagne : le lanceur rejoue, un autre joueur prend 250 points.</li>
-          <li><b>Fion</b> : il reste 3 dés et le lancer fait une paire. Le premier qui le crie gagne : le lanceur change le 3e dé pour faire un brelan (main chaude, il relance tout) ; si c'est un autre joueur, le lanceur perd tout son tour. Crié sans paire : le lanceur ne marque rien (tour perdu), un autre joueur perd 500 points. Si plusieurs joueurs le crient à tort, chacun perd 500 points.</li>
+          <li><b>Fion</b> : il reste 3 dés et le lancer fait une paire. Le premier qui le crie gagne : le lanceur change le 3e dé pour faire un brelan (main chaude, il relance tout) ; si c'est un autre joueur, le lanceur perd tout son tour. Crié sans paire : tous ceux qui l'ont crié sont punis. Le lanceur ne marque rien (tour perdu), chaque autre joueur perd 500 points.</li>
           <li><b>Duel en ligne</b> : pas de Trou de bite. Fion, mêmes règles : un bouton « Fion ! » paraît chez les deux joueurs, le même temps, après chaque lancer de 3 dés, paire ou non ; le premier qui le touche l'emporte. Le lanceur attend qu'il disparaisse pour jouer.</li>
           <li><b>Contre un bot</b> : les bots crient « Fion » eux aussi, plus ou moins vite selon leur tempérament. Sois plus rapide qu'eux.</li>
+        </ul>
+        <h3>Les trophées</h3>
+        <ul>
+          <li>Comptés dès que deux joueurs ont un profil. Chacun est comparé à chacun des autres : battre plus fort que soi rapporte plus.</li>
+          <li><b>Sous 1 000 trophées</b>, une défaite coûte moins qu'une victoire ne rapporte : 20 gagnés contre 6 perdus à 300, contre 12 à 600. Au-dessus de 1 000, c'est l'inverse.</li>
+          <li><b>Contre un débutant</b>, une victoire rapporte toujours au moins 14 trophées. À plusieurs, le vainqueur gagne 4 trophées de plus par joueur au-delà de deux. Les gains sont plus forts pendant les 20 premières parties.</li>
+          <li><b>En ligne</b>, une cote à part, qui commence à 1 000 : autant perdu par l'un que gagné par l'autre, ou presque.</li>
+          <li><b>L'expérience</b> fait monter le niveau : 100 par partie notée, 150 de plus pour une victoire.</li>
         </ul>
       `;
   const scale = `

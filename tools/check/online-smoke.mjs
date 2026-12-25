@@ -132,9 +132,10 @@ async function profile(tag) {
   keys.set(p.id, newKey());
   return p;
 }
+/** Valeur en jeu d'un duel : la cote en ligne. */
 async function trophiesOf(id) {
   const r = await req('GET', '/api/profiles');
-  return r.data.profiles.find((p) => p.id === id)?.trophies;
+  return r.data.profiles.find((p) => p.id === id)?.duel;
 }
 
 /** Entre en file (key : la clé de l'appareil de ce profil, sauf demande contraire ; null : sans clé). */

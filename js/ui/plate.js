@@ -425,6 +425,7 @@ function fieldHtml(look, field, base, alt, h, mini) {
  * @param look look v2 (js/unlocks.js : lookOf / fixLook) ; un id inconnu revient au défaut
  * @param o   { h: 80 | 68, cls, edit (tête et nom cliquables), mini (vignette fixe), fx (false : sans effet),
  *            level (niveau déjà calculé), rankN (numéro de classement, pastille sur le bord gauche),
+ *            duel (la cote en ligne à la place des trophées),
  *            lazyFx (effet posé à l'approche de l'écran par mountBanners ; défaut : oui avec rankN) }
  * @returns <div class="plate fr-<frame> …" data-fx="<id>" style="--lbh:<h>;…">…</div> ; avec lazyFx, l'effet est posé
  *          par mountBanners (js/ui/fx.js), qui doit donc couvrir la liste
@@ -466,7 +467,7 @@ export function plateHtml(p, look, o = {}) {
     <i class="plate-sep plate-sep-1" aria-hidden="true"></i>
     <span class="plate-main">
       ${o.edit ? `<button class="plate-rename" type="button" data-act="pro-rename" aria-label="Renommer">${name}${icon('edit', 'plate-pen-ico')}</button>` : name}
-      <span class="plate-troph">${icon('trophy')}<b class="num" data-count="${p.trophies ?? 0}">${fmt(p.trophies ?? 0)}</b></span>
+      <span class="plate-troph">${icon(o.duel ? 'sword' : 'trophy')}<b class="num" data-count="${p.trophies ?? 0}">${fmt(p.trophies ?? 0)}</b></span>
       ${xp ? `<span class="plate-xp"><span class="plate-bar"><i style="--at:${f1(lv.xp / lv.need)}"></i></span><small class="num">${fmt(lv.xp)} / ${fmt(lv.need)} XP</small></span>` : ''}
     </span>
     <i class="plate-sep plate-sep-2" aria-hidden="true"></i>

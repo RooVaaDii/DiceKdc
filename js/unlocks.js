@@ -472,7 +472,9 @@ export function fixLook(look, unlocked = null) {
 /* ------------------------------------------------------------------ */
 
 /** Expérience : 100 par partie, 150 de plus par victoire, 200 par palier atteint. */
-export const xpOf = (p) => (p?.games ?? 0) * 100 + (p?.wins ?? 0) * 150 + (p?.unlocks?.length ?? 0) * 200;
+export const XP_GAME = 100;
+export const XP_WIN = 150;
+export const xpOf = (p) => (p?.games ?? 0) * XP_GAME + (p?.wins ?? 0) * XP_WIN + (p?.unlocks?.length ?? 0) * 200;
 
 /** Niveau d'un profil : passer du niveau L au suivant demande 300 + 100 × L points. */
 export function levelOf(p) {

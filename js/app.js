@@ -287,7 +287,13 @@ function announce(ev) {
     const by = game.players[ev.by]?.name ?? '';
     // duel en ligne : le Fion se touche (bouton), il ne se crie pas
     const first = game.online ? 'l’a touché le premier' : 'l\'a dit le premier';
-    if (ev.wrong) say('Fion à tort !', { tone: 'bad', sub: ev.by === ev.player ? `${name} : pas de paire, rien ne marque${ev.points ? ` (${fmt(ev.points)} perdus)` : ''}` : `${by} : pas de paire, −${fmt(ev.penalty ?? 0)}`, ms: 2400, now: true });
+    if (ev.wrong) {
+      // tous ceux qui l'ont crié à tort sont punis (ev.all : les autres joueurs, s'ils sont plusieurs)
+      const roller = ev.by === ev.player ? `${name}${ev.all ? '' : ' : pas de paire,'} rien ne marque${ev.points ? ` (${fmt(ev.points)} perdus)` : ''}` : '';
+      const others = (ev.all ?? (roller ? [] : [{ p: ev.by, pts: ev.penalty ?? 0 }])).map((x) => `${game.players[x.p]?.name ?? ''} −${fmt(x.pts)}`);
+      const sub = ev.all ? `Pas de paire : ${[...others, roller].filter(Boolean).join(', ')}` : roller || `${by} : pas de paire, −${fmt(ev.penalty ?? 0)}`;
+      say('Fion à tort !', { tone: 'bad', sub, ms: ev.all ? 3200 : 2400, now: true });
+    }
     else if (ev.by === ev.player) say('Fion !', { tone: 'accent', sub: `${name} fait un brelan de ${ev.face}${ev.hot ? ' : main chaude, il relance tout' : ''}`, ms: 2400, now: true });
     else say('Fion !', { tone: 'bad', sub: `${by} ${first} : ${name} perd tout${ev.points ? ` (${fmt(ev.points)})` : ''}`, ms: 2400, now: true });
   } else if (ev.type === 'bank') {

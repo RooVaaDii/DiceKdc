@@ -10,14 +10,14 @@
 import { DurableObject } from 'cloudflare:workers';
 import { hashKey, sha256 } from './online.js';
 import { LOBBY_PATH, MATCH_PATH, ONLINE_PATH, MATCH_ID, RESULT_PREFIX, END, TAUNTS, T } from './online/proto.js';
-import { rate, ranks, nameKey, cleanProfileName, START } from './elo.js';
-import { cleanStats, summarize } from './stats.js';
+import { rate, rateDuel, ranks, nameKey, cleanProfileName, START, DUEL_START } from './elo.js';
+import { cleanStats, summarize, lostFion } from './stats.js';
 import { UNLOCK_RULES, CAMP_FEATS, SEAL_FEATS, sealsOfFeats, factsOf, unlockedOf, cleanLook, legacyOf, rightsOf, LOOK_VERSION } from './unlocks.js';
 import { isPlayable, isCampSummary } from './valid.js';
 
 export { Lobby, Match } from './online.js';
 
-const ELO_RULES = 2; // version des règles de trophées : un changement rejoue l'historique (Profiles.replayRatings)
+const ELO_RULES = 3; // version des règles de trophées : un changement rejoue l'historique (Profiles.replayRatings)
 
 const CODE_RE = /^[A-HJ-NP-Z2-9]{5}$/; // pas de I, O, 0, 1 : codes lisibles à voix haute
 const MAX_HISTORY = 200;
@@ -468,6 +468,8 @@ const publicProfile = (r, seals = [], claimed = false) => ({
   crest: r.crest,
   head: r.head ?? null,
   trophies: r.trophies,
+  duel: r.duel ?? DUEL_START,
+  duels: r.duels ?? 0,
   games: r.games,
   wins: r.wins,
   updatedAt: r.updated_at,
@@ -515,10 +517,21 @@ export class Profiles extends DurableObject {
     this.column('profiles', 'closed', 'INTEGER'); // « déconnecter les autres » : plus de rattachement sans code, même pendant la transition
     this.column('results', 'author', 'TEXT');
     this.sql.exec(`CREATE INDEX IF NOT EXISTS results_author ON results(author, created_at)`);
+    // règles 3 : cote des duels en ligne, séparée des trophées (js/elo.js : rateDuel), et duels déjà joués
+    this.column('profiles', 'duel', 'INTEGER');
+    this.column('profiles', 'duels', 'INTEGER');
     // heure de cette mise à jour : les profils d'avant peuvent être réclamés sans code pendant la transition
     this.sql.exec(`INSERT OR IGNORE INTO meta(k, v) VALUES('keys', ?)`, String(this.now()));
-    // v72 : trophées avec expérience et placement (js/elo.js) : tout l'historique est rejoué une fois
-    if (this.row(`SELECT v FROM meta WHERE k = 'elo'`)?.v !== String(ELO_RULES)) this.ctx.storage.transactionSync(() => this.replayRatings());
+    // règles de trophées changées (js/elo.js) : tout l'historique est rejoué une fois
+    // (l'ancien classement est gardé dans meta, « elo:<règles d'avant> » : { id: trophées })
+    const rules = this.row(`SELECT v FROM meta WHERE k = 'elo'`)?.v;
+    const replayed = rules !== String(ELO_RULES);
+    if (replayed)
+      this.ctx.storage.transactionSync(() => {
+        const old = this.rows(`SELECT id, trophies FROM profiles`);
+        if (old.length) this.sql.exec(`INSERT OR IGNORE INTO meta(k, v) VALUES(?, ?)`, `elo:${rules ?? 1}`, JSON.stringify(Object.fromEntries(old.map((p) => [p.id, p.trophies]))));
+        this.replayRatings();
+      });
     // v76 : armoiries (look), paliers atteints (unlocks), exploits de campagne (feats)
     this.column('profiles', 'look', 'TEXT');
     this.column('profiles', 'unlocks', 'TEXT');
@@ -540,7 +553,7 @@ export class Profiles extends DurableObject {
         this.sql.exec(`INSERT OR REPLACE INTO meta(k, v) VALUES('legacy', '1')`);
         this.bump();
       });
-    if (this.row(`SELECT v FROM meta WHERE k = 'unlocks'`)?.v !== String(UNLOCK_RULES))
+    if (replayed || this.row(`SELECT v FROM meta WHERE k = 'unlocks'`)?.v !== String(UNLOCK_RULES))
       this.ctx.storage.transactionSync(() => {
         for (const p of this.rows(`SELECT * FROM profiles`)) this.refreshUnlocks(p);
         this.sql.exec(`INSERT OR REPLACE INTO meta(k, v) VALUES('unlocks', ?)`, String(UNLOCK_RULES));
@@ -579,7 +592,7 @@ export class Profiles extends DurableObject {
 
   /** Chiffres d'un profil pour les paliers (record de trophées, exploits de campagne compris). */
   factsFor(prof, games = this.gamesOf(prof)) {
-    const rated = games.filter((g) => g.d && Number.isFinite(g.d.after));
+    const rated = games.filter((g) => g.mode !== 'online' && g.d && Number.isFinite(g.d.after));
     const peak = Math.max(prof.trophies ?? START, ...rated.map((g) => g.d.after));
     const feats = this.rows(`SELECT feat FROM feats WHERE pid = ?`, prof.id).map((x) => x.feat);
     return factsOf(games, { peak, feats });
@@ -599,30 +612,33 @@ export class Profiles extends DurableObject {
   /** Rejoue toutes les parties notées dans l'ordre, avec les règles actuelles de js/elo.js : trophées, parties,
    *  victoires et écarts enregistrés sont recalculés (les profils supprimés comptent encore pour leurs adversaires). */
   replayRatings() {
-    const st = new Map(); // pid -> { r, g, w }
-    const get = (pid) => st.get(pid) ?? (st.set(pid, { r: START, g: 0, w: 0 }), st.get(pid));
+    const st = new Map(); // pid -> { r, g, w : trophées, parties, victoires ; d, dg : cote et duels en ligne }
+    const zero = () => ({ r: START, g: 0, w: 0, d: DUEL_START, dg: 0 });
+    const get = (pid) => st.get(pid) ?? (st.set(pid, zero()), st.get(pid));
     for (const res of this.rows(`SELECT game_id, body, deltas FROM results WHERE rated = 1 ORDER BY ended_at ASC, created_at ASC`)) {
       const old = JSON.parse(res.deltas);
-      const players = JSON.parse(res.body).players ?? [];
+      const { players = [], mode } = JSON.parse(res.body);
+      const duel = mode === 'online';
       const list = old
         .map((d) => ({ d: { ...d, pid: d.pid || this.byKey(nameKey(d.name))?.id || null }, p: players.find((p) => p.name === d.name) }))
         .filter((x) => x.d.pid && x.p);
       if (list.length < 2) continue;
-      const out = rate(list.map(({ d, p }, i) => ({ id: i, rating: get(d.pid).r, score: p.score, games: get(d.pid).g })));
+      const out = (duel ? rateDuel : rate)(list.map(({ d, p }, i) => ({ id: i, rating: get(d.pid)[duel ? 'd' : 'r'], score: p.score, games: get(d.pid)[duel ? 'dg' : 'g'] - (duel ? 0 : get(d.pid).dg) })));
       const rk = ranks(list.map(({ p }) => p.score));
       const deltas = out.map((o, i) => {
         const me = get(list[i].d.pid);
-        me.r = o.after;
+        me[duel ? 'd' : 'r'] = o.after;
         me.g++;
+        if (duel) me.dg++;
         if (rk[i] === 1) me.w++;
-        return { pid: list[i].d.pid, name: list[i].d.name, before: o.before, after: o.after, delta: o.delta, xp: o.xp };
+        return { pid: list[i].d.pid, name: list[i].d.name, before: o.before, after: o.after, delta: o.delta };
       });
       this.sql.exec(`UPDATE results SET deltas = ? WHERE game_id = ?`, JSON.stringify(deltas), res.game_id);
     }
     const now = this.now();
     for (const p of this.rows(`SELECT id FROM profiles`)) {
-      const x = st.get(p.id) ?? { r: START, g: 0, w: 0 };
-      this.sql.exec(`UPDATE profiles SET trophies = ?, games = ?, wins = ? , updated_at = ? WHERE id = ?`, x.r, x.g, x.w, now, p.id);
+      const x = st.get(p.id) ?? zero();
+      this.sql.exec(`UPDATE profiles SET trophies = ?, duel = ?, duels = ?, games = ?, wins = ? , updated_at = ? WHERE id = ?`, x.r, x.d, x.dg, x.g, x.w, now, p.id);
     }
     this.sql.exec(`INSERT OR REPLACE INTO meta(k, v) VALUES('elo', ?)`, String(ELO_RULES));
     this.bump();
@@ -884,23 +900,34 @@ export class Profiles extends DurableObject {
     const games = this.gamesOf(prof);
     const n = games.length;
     const wins = games.filter((g) => g.win).length;
-    // adversaires : face-à-face (meilleur score que l'autre dans la même partie)
+    // adversaires, sans les bots : face-à-face (meilleur score que l'autre dans la même partie)
     const opp = new Map();
+    const known = new Map();
+    const whose = (p) => {
+      const k = `${p.pid ?? ''}:${nameKey(p.name)}`;
+      if (!known.has(k)) known.set(k, (p.pid && this.byId(p.pid)) || this.byKey(nameKey(p.name)) || null);
+      return known.get(k);
+    };
     for (const g of games) {
       g.ps.forEach((p, j) => {
-        if (j === g.i || p.guest) return;
-        const k = p.bot ? `bot:${p.name}` : nameKey(p.name);
-        const o = opp.get(k) ?? { name: p.name, bot: !!p.bot, games: 0, won: 0, lost: 0 };
+        if (j === g.i || p.guest || p.bot) return;
+        // le profil d'aujourd'hui (nom actuel, page à ouvrir), sinon le nom d'alors
+        const q = whose(p);
+        if (q?.id === id) return;
+        const k = q?.id ?? nameKey(p.name);
+        const o = opp.get(k) ?? { name: q?.name ?? p.name, ...(q ? { id: q.id } : {}), games: 0, won: 0, lost: 0 };
         o.games++;
         if (g.rs[g.i] > g.rs[j]) o.won++;
         else if (g.rs[g.i] < g.rs[j]) o.lost++;
         opp.set(k, o);
       });
     }
-    const rivals = [...opp.values()].sort((a, b) => b.games - a.games || a.name.localeCompare(b.name)).slice(0, 6);
+    const rivals = [...opp.values()].sort((a, b) => b.games - a.games || a.name.localeCompare(b.name)).slice(0, 60);
     let streak = 0;
     for (let k = n - 1; k >= 0 && games[k].win === games[n - 1].win; k--) streak++;
-    const rated = games.filter((g) => g.d && Number.isFinite(g.d.after));
+    const rated = games.filter((g) => g.mode !== 'online' && g.d && Number.isFinite(g.d.after));
+    const style = summarize(games.map((g) => g.st));
+    if (style) style.oral.fionHit += games.reduce((s, g) => s + lostFion(g.ps, g.i), 0);
     return json({
       v: 1,
       profile: this.pub(prof),
@@ -921,7 +948,7 @@ export class Profiles extends DurableObject {
       peak: rated.length ? Math.max(...rated.map((g) => g.d.after)) : prof.trophies,
       history: rated.slice(-40).map((g) => ({ at: g.at, after: g.d.after, delta: g.d.delta })),
       rivals,
-      style: summarize(games.map((g) => g.st)),
+      style,
       first: n ? games[0].at : null,
       facts: this.factsFor(prof, games),
     });
@@ -1153,7 +1180,7 @@ export class Profiles extends DurableObject {
   profileFor(pid) {
     if (typeof pid !== 'string' || !pid || pid.length > 64) return null;
     const r = this.byId(pid);
-    return r ? { pid: r.id, name: r.name, head: r.head ?? null, look: parse(r.look, null), trophies: r.trophies, games: r.games, wins: r.wins, unlocks: parse(r.unlocks, []), legacy: parse(r.legacy, []) } : null;
+    return r ? { pid: r.id, name: r.name, head: r.head ?? null, look: parse(r.look, null), trophies: r.trophies, duel: r.duel ?? DUEL_START, games: r.games, wins: r.wins, unlocks: parse(r.unlocks, []), legacy: parse(r.legacy, []) } : null;
   }
 
   /** Enregistre un résultat validé (dry : calcul seul, sans écriture). */
@@ -1191,14 +1218,18 @@ export class Profiles extends DurableObject {
     const isRated = rated.length >= 2;
     let deltas = [];
     if (isRated) {
-      const out = rate(rated.map(({ p, prof }, i) => ({ id: i, rating: prof.trophies, score: p.score, games: prof.games ?? 0 })));
+      // en ligne : la cote ; à table : les trophées (js/elo.js)
+      const duel = body.mode === 'online';
+      const out = duel
+        ? rateDuel(rated.map(({ p, prof }, i) => ({ id: i, rating: prof.duel ?? DUEL_START, score: p.score, games: prof.duels ?? 0 })))
+        : rate(rated.map(({ p, prof }, i) => ({ id: i, rating: prof.trophies, score: p.score, games: (prof.games ?? 0) - (prof.duels ?? 0) })));
       const rk = ranks(rated.map(({ p }) => p.score));
-      deltas = out.map((d, i) => ({ pid: rated[i].prof.id, name: rated[i].p.name, before: d.before, after: d.after, delta: d.delta, xp: d.xp }));
+      deltas = out.map((d, i) => ({ pid: rated[i].prof.id, name: rated[i].p.name, before: d.before, after: d.after, delta: d.delta }));
       if (!dry) {
         const now = this.now();
         rated.forEach(({ prof }, i) => {
           this.sql.exec(
-            `UPDATE profiles SET trophies = ?, games = games + 1, wins = wins + ?, updated_at = ? WHERE id = ?`,
+            `UPDATE profiles SET ${duel ? 'duels = COALESCE(duels, 0) + 1, duel' : 'trophies'} = ?, games = games + 1, wins = wins + ?, updated_at = ? WHERE id = ?`,
             out[i].after, rk[i] === 1 ? 1 : 0, now, prof.id,
           );
         });

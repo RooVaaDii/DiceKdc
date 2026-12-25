@@ -43,14 +43,18 @@ function oldDb({ profiles = 3, at = Date.UTC(2026, 5, 1) } = {}) {
 
 test('migration d’une base d’avant : rien de perdu, colonnes ajoutées, rejouable', async () => {
   const db = oldDb({ profiles: 17 });
-  const before = db.prepare(`SELECT id, name, name_key, crest, trophies, games, wins, created_at, head, look, legacy FROM profiles ORDER BY id`).all();
-  const results = db.prepare(`SELECT game_id, ended_at, rated, body, deltas, created_at FROM results`).all();
+  const before = db.prepare(`SELECT id, name, name_key, crest, created_at, head, look, legacy FROM profiles ORDER BY id`).all();
+  const old = Object.fromEntries(db.prepare(`SELECT id, trophies FROM profiles`).all().map((p) => [p.id, p.trophies]));
+  const results = db.prepare(`SELECT game_id, ended_at, rated, body, created_at FROM results`).all();
   const s = makeServer({ db });
   const all = await list(s);
   assert.equal(all.length, 17);
   assert.ok(all.every((p) => p.claimed === false && !('code' in p) && !('hash' in p) && !('deleted_at' in p)));
-  assert.deepEqual(db.prepare(`SELECT id, name, name_key, crest, trophies, games, wins, created_at, head, look, legacy FROM profiles ORDER BY id`).all(), before);
-  assert.deepEqual(db.prepare(`SELECT game_id, ended_at, rated, body, deltas, created_at FROM results`).all(), results);
+  assert.deepEqual(db.prepare(`SELECT id, name, name_key, crest, created_at, head, look, legacy FROM profiles ORDER BY id`).all(), before);
+  assert.deepEqual(db.prepare(`SELECT game_id, ended_at, rated, body, created_at FROM results`).all(), results);
+  // trophées rejoués avec les règles 3 (js/elo.js), l'ancien classement gardé
+  assert.deepEqual(all.filter((p) => ['p0', 'p1', 'p2'].includes(p.id)).map((p) => [p.id, p.trophies, p.games, p.wins, p.duel]).sort(), [['p0', 330, 1, 1, 1000], ['p1', 294, 1, 0, 1000], ['p2', 300, 0, 0, 1000]]);
+  assert.deepEqual(JSON.parse(db.prepare(`SELECT v FROM meta WHERE k = 'elo:2'`).get().v), old);
   assert.equal(db.prepare(`SELECT COUNT(*) AS n FROM feats`).get().n, 1);
   // paliers recalculés avec les règles 3, sans rien retirer
   assert.equal(db.prepare(`SELECT v FROM meta WHERE k = 'unlocks'`).get().v, String(UNLOCK_RULES));
@@ -535,4 +539,38 @@ test('santé : simple, puis profonde (Profiles et Lobby)', async () => {
   };
   const ko = await s.req('GET', '/api/health?deep=1');
   assert.deepEqual([ko.status, ko.data.ok, ko.data.profiles.ok, ko.data.lobby.ok], [503, false, false, true]);
+});
+
+test('fiche : adversaires sans les bots, du plus rencontré au moins rencontré, avec leur profil ; « Fion » subi retrouvé', async () => {
+  const s = makeServer();
+  const [a, b, c] = await create(s, 'Ana', 'Bert', 'Cid');
+  const st = (o = {}) => ({ t: 1, b: 1, f: 0, bt: 50, bp: 50, k: 0, lf: 5, h: 0, ...o });
+  const play = (id, players) => {
+    s.clock.now += 1000;
+    return s.req('POST', '/api/results', result(id, players), K1);
+  };
+  await play('g1', [{ pid: a.id, name: 'Ana', score: 9, st: st() }, { pid: c.id, name: 'Cid', score: 1, st: st() }, { name: 'Gaspard', bot: true, score: 5 }]);
+  await play('g2', [{ pid: a.id, name: 'Ana', score: 1 }, { pid: b.id, name: 'Bert', score: 2, st: st({ of: 1 }) }]); // résumé d'Ana perdu : elle a subi un Fion
+  await play('g3', [{ pid: a.id, name: 'Ana', score: 3, st: st({ ofs: 2 }) }, { name: 'Bert', score: 2, st: st({ of: 2 }) }]);
+  const d = (await s.req('GET', `/api/profiles/${a.id}/stats`)).data;
+  assert.deepEqual(d.rivals.map((r) => [r.id, r.games, r.won, r.lost]), [[b.id, 2, 1, 1], [c.id, 1, 1, 0]]);
+  assert.equal(d.style.oral.fionHit, 3);
+  assert.equal((await s.req('GET', `/api/profiles/${b.id}/stats`)).data.style.oral.fionHit, 0);
+});
+
+test('en ligne : la cote bouge, pas les trophées ; à table, l’inverse ; un rejeu donne la même chose', async () => {
+  const s = makeServer();
+  const [a, b] = await create(s, 'Ana', 'Bert');
+  const ps = (x, y) => [{ pid: a.id, name: 'Ana', score: x }, { pid: b.id, name: 'Bert', score: y }];
+  s.profiles().postOnline({ ...result('online:m1:1', ps(2, 1), s.clock.now), mode: 'online', end: 'score' });
+  const see = async () => (await list(s)).map((p) => [p.name, p.trophies, p.duel, p.duels, p.games]).sort();
+  assert.deepEqual(await see(), [['Ana', 300, 1032, 1, 1], ['Bert', 300, 968, 1, 1]]);
+  s.clock.now += 1000;
+  await s.req('POST', '/api/results', result('g1', ps(2, 1)), K1);
+  const both = await see();
+  assert.deepEqual(both, [['Ana', 330, 1032, 1, 2], ['Bert', 294, 968, 1, 2]]);
+  s.profiles().ctx.storage.transactionSync(() => s.profiles().replayRatings());
+  assert.deepEqual(await see(), both);
+  const d = (await s.req('GET', `/api/profiles/${a.id}/stats`)).data;
+  assert.deepEqual([d.peak, d.history.length, d.online], [330, 1, { games: 1, wins: 1 }]);
 });
