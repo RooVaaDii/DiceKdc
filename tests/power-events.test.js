@@ -266,3 +266,13 @@ test('notes : les 21 pouvoirs ont une note lisible (titre, texte sans trou ni va
   check(powerEventsOf(st.last, st));
   assert.deepEqual([...seen].sort(), Object.keys(POWERS).sort());
 });
+
+test('Voleur : sa victime repasse sous l’objectif, le dernier tour est annulé ; s’il l’atteint, il reste', () => {
+  const g = game({ voleur: 2 }, { scores: [100, 2100] });
+  g.finalRound = { by: 1 };
+  const s = G.togglePower(g, 'voleur');
+  assert.deepEqual([s.players[1].score, s.finalRound, s.last.undone], [1800, null, true]);
+  const h = game({ voleur: 2 }, { scores: [1800, 2100] });
+  h.finalRound = { by: 1 };
+  assert.deepEqual(G.togglePower(h, 'voleur').finalRound, { by: 0 });
+});

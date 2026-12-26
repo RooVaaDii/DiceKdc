@@ -274,6 +274,7 @@ function announce(ev) {
   } else if (ev.type === 'steal') {
     core.vibrate([20, 40, 20]);
     if (ev.reached) say(`${name} atteint ${fmt(game.target)}`, { tone: 'good' });
+    else if (ev.undone) say('La partie continue', { sub: `${game.players[ev.from]?.name ?? ''} repasse sous ${fmt(game.target)}` });
   } else if (ev.type === 'rescue') {
     core.vibrate([30, 30, 60]);
   } else if (game.campaign && ['tdb', 'fion', 'bank'].includes(ev.type)) {
@@ -292,7 +293,8 @@ function announce(ev) {
       const roller = ev.by === ev.player ? `${name}${ev.all ? '' : ' : pas de paire,'} rien ne marque${ev.points ? ` (${fmt(ev.points)} perdus)` : ''}` : '';
       const others = (ev.all ?? (roller ? [] : [{ p: ev.by, pts: ev.penalty ?? 0 }])).map((x) => `${game.players[x.p]?.name ?? ''} −${fmt(x.pts)}`);
       const sub = ev.all ? `Pas de paire : ${[...others, roller].filter(Boolean).join(', ')}` : roller || `${by} : pas de paire, −${fmt(ev.penalty ?? 0)}`;
-      say('Fion à tort !', { tone: 'bad', sub, ms: ev.all ? 3200 : 2400, now: true });
+      // repassé sous l'objectif : plus de dernier tour
+      say('Fion à tort !', { tone: 'bad', sub: ev.undone ? `${sub}. Sous ${fmt(game.target)} : la partie continue` : sub, ms: ev.all || ev.undone ? 3200 : 2400, now: true });
     }
     else if (ev.by === ev.player) say('Fion !', { tone: 'accent', sub: `${name} fait un brelan de ${ev.face}${ev.hot ? ' : main chaude, il relance tout' : ''}`, ms: 2400, now: true });
     else say('Fion !', { tone: 'bad', sub: `${by} ${first} : ${name} perd tout${ev.points ? ` (${fmt(ev.points)})` : ''}`, ms: 2400, now: true });

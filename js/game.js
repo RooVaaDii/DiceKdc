@@ -391,6 +391,7 @@ export function fionWrong(state, by) {
       return { p: i, pts: lost };
     });
   s.last = { type: 'fion', player: roller, by: all.includes(roller) ? roller : fined[0].p, wrong: true, ...(all.length > 1 ? { all: fined } : {}) };
+  recheckFinal(s);
   if (!all.includes(roller)) {
     s.last.penalty = fined[0].pts;
     return s;
@@ -442,6 +443,17 @@ export function passTurn(state) {
   const s = clone(state);
   s.last = { type: 'pass', player: s.current };
   return endTurn(s);
+}
+
+/**
+ * Des points viennent d'être perdus (« Fion » à tort, Voleur) : plus personne à l'objectif, le dernier tour est annulé et
+ * la partie continue (`last.undone`). Un autre joueur y est encore : le dernier tour reste, à son nom.
+ */
+function recheckFinal(s) {
+  if (!s.finalRound || s.players[s.finalRound.by].score >= s.target) return;
+  const by = s.players.findIndex((p) => p.score >= s.target);
+  s.finalRound = by < 0 ? null : { by };
+  if (by < 0) s.last.undone = true;
 }
 
 function endTurn(s) {
@@ -701,7 +713,8 @@ export function togglePower(state, id) {
     me.score += pts;
     (s.log ??= []).push({ r: s.round, p: s.current, t: 'steal', from: victim, pts, total: me.score });
     s.last = { type: 'steal', id, player: s.current, from: victim, points: pts };
-    if (!s.finalRound && me.score >= s.target) {
+    if (s.finalRound) recheckFinal(s);
+    else if (me.score >= s.target) {
       s.finalRound = { by: s.current };
       s.last.reached = true;
     }

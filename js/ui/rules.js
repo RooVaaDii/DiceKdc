@@ -42,7 +42,7 @@ export function render(_game, core) {
         </ul>
         <h3>La fin</h3>
         <ul>
-          <li>Dès qu'un joueur atteint l'objectif, ceux qui n'ont pas joué dans la manche ont un dernier tour.</li>
+          <li>Dès qu'un joueur atteint l'objectif, ceux qui n'ont pas joué dans la manche ont un dernier tour. S'il perd des points et repasse dessous (« Fion » à tort, Voleur), la partie continue.</li>
           <li>Le meilleur score gagne ; l'égalité est possible.</li>
           <li>À la revanche, le gagnant commence ; après une égalité, c'est au joueur suivant.</li>
         </ul>

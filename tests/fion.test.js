@@ -124,3 +124,36 @@ test('fion : les statistiques du lanceur gardent la partie, et le « Fion » sub
   const old = { log: g.log.map(({ k: _k, hot: _h, ...e }) => e) };
   assert.equal(gameStats(old, 0).ofs, 1);
 });
+
+test('fion à tort : repassé sous l’objectif, le dernier tour est annulé et la partie continue', () => {
+  const g0 = threeLeft([3, 4, 6], { starter: 1 }); // Bert a ouvert la manche, Ana (la dernière) joue
+  const at = (b, o = {}) => {
+    const g = structuredClone(g0);
+    g.current = 0;
+    g.players[1].score = b;
+    g.finalRound = { by: 1 };
+    return Object.assign(g, o);
+  };
+  const g = G.fionWrong(at(2300), 1);
+  assert.deepEqual([g.players[1].score, g.finalRound, g.last.undone], [1800, null, true]);
+  const next = G.farkle(g);
+  assert.deepEqual([next.phase, next.winners, next.current], ['playing', null, 1]);
+  assert.ok(isPlayable(g));
+  // il reste au-dessus : rien ne change
+  const up = G.fionWrong(at(2600), 1);
+  assert.deepEqual([up.finalRound, up.last.undone], [{ by: 1 }, undefined]);
+  assert.equal(G.farkle(up).phase, 'over');
+  // le lanceur s'est trompé aussi : son tour finit, sans finir la partie
+  const both = G.fionWrong(at(2300), [0, 1]);
+  assert.deepEqual([both.phase, both.finalRound, both.current], ['playing', null, 1]);
+});
+
+test('fion à tort : un autre joueur est encore à l’objectif, le dernier tour reste', () => {
+  const g0 = threeLeft([3, 4, 6], { names: ['Ana', 'Bert', 'Cid'], starter: 1 });
+  Object.assign(g0, { current: 0, finalRound: { by: 1 } }); // ordre : Bert, Cid, Ana ; Ana joue en dernier
+  g0.players[1].score = 2100;
+  g0.players[2].score = 2050;
+  const g = G.fionWrong(g0, 1);
+  assert.deepEqual(g.finalRound, { by: 2 });
+  assert.deepEqual(G.farkle(g).winners, [2]);
+});
